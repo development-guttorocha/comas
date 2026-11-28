@@ -11,14 +11,16 @@ novamente. A cópia do navegador não acompanha a conta para outros dispositivos
 
 ## Preparar a distribuição
 
-Execute `node scripts/prepare-background-removal.mjs` antes de iniciar o dev ou
-rodar o build de um ambiente que disponibilize o recorte. O script prepara apenas
+Os arquivos necessários do motor ONNX, pesos e licenças estão versionados em
+`public/background-removal/assets-v1`. Para atualizá-los de forma reproduzível,
+execute `node scripts/prepare-background-removal.mjs`. O script prepara apenas
 arquivos públicos de software, licencia-os junto ao artefato e confere o SHA-256
 do modelo. Ele requer npm, tar e acesso ao registro npm, ao release rembg no
 GitHub e ao texto da licença Apache. Para um ambiente de preview com a ferramenta
 ativa, o comando de build pode usar `node scripts/prepare-background-removal.mjs && pnpm run build`.
-O deploy padrão não baixa pesos sozinho. Sem os assets, a ferramenta mostra um
-erro de indisponibilidade e conserva a foto selecionada.
+O deploy padrão publica esses assets a partir do repositório; não depende de
+downloads do npm ou GitHub durante o build. Se faltar um arquivo, a ferramenta
+mostra um erro de indisponibilidade sem descartar a foto selecionada.
 
 O worker carrega o runtime e o modelo da própria origem, só quando acionado.
 A foto e o recorte trafegam apenas entre a página e o worker. WASM usa CPU, uma

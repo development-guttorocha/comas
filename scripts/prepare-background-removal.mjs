@@ -26,22 +26,26 @@ try {
   if (!model.ok) throw new Error(`Download dos pesos falhou (HTTP ${model.status}).`);
   const weights = Buffer.from(await model.arrayBuffer());
   if (createHash("sha256").update(weights).digest("hex") !== modelSha256) throw new Error("O SHA-256 do modelo não confere.");
-  const license = await fetch("https://www.apache.org/licenses/LICENSE-2.0.txt", { signal: AbortSignal.timeout(30_000) });
-  if (!license.ok) throw new Error("Não foi possível baixar a licença Apache-2.0.");
+  const apacheLicense = await fetch("https://www.apache.org/licenses/LICENSE-2.0.txt", { signal: AbortSignal.timeout(30_000) });
+  if (!apacheLicense.ok) throw new Error("Não foi possível baixar a licença Apache-2.0.");
+  const mitLicense = await fetch("https://raw.githubusercontent.com/spdx/license-list-data/main/text/MIT.txt", { signal: AbortSignal.timeout(30_000) });
+  if (!mitLicense.ok) throw new Error("Não foi possível baixar a licença MIT.");
 
   await mkdir(staging, { recursive: true });
   for (const name of ["ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) {
     await writeFile(path.join(staging, name), unpack(`dist/${name}`));
   }
-  await writeFile(path.join(staging, "LICENSE-ONNX.txt"), unpack("LICENSE"));
-  await writeFile(path.join(staging, "LICENSE-U2NET.txt"), await license.text());
+  await writeFile(path.join(staging, "LICENSE-ONNX.txt"), "ONNX Runtime Web\nCopyright (c) Microsoft Corporation\n\n" + await mitLicense.text());
+  await writeFile(path.join(staging, "LICENSE-U2NET.txt"), await apacheLicense.text());
   await writeFile(path.join(staging, "NOTICE.txt"), "U²-Net-P by Xuebin Qin et al.\nhttps://github.com/xuebinqin/U-2-Net\nONNX conversion distributed by rembg (MIT): https://github.com/danielgatis/rembg\n");
   await writeFile(path.join(staging, "u2netp.onnx"), weights);
   await rm(target, { recursive: true, force: true });
   await rename(staging, target);
   console.log("Motor de recorte local preparado em public/background-removal/assets-v1.");
 } catch (error) {
-  const details = error?.stderr?.trim() || (error instanceof Error ? error.message : String(error));
+  const stderr = error?.stderr;
+  const details = (typeof stderr === "string" ? stderr : Buffer.isBuffer(stderr) ? stderr.toString("utf8") : "")?.trim() ||
+    (error instanceof Error ? error.message : String(error));
   console.error(`Falha ao preparar o motor de recorte: ${details}`);
   process.exitCode = 1;
 } finally {
