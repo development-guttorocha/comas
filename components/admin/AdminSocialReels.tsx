@@ -98,7 +98,7 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
       const res = await fetch("/api/social/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ post: { ...target, format: "reel" } }),
+        body: JSON.stringify({ action: "update_post", post: { ...target, format: "reel" } }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao salvar vídeo");
@@ -112,7 +112,7 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
   }
 
   async function removeReel() {
-    if (!current || !confirm(`Excluir "${current.title}"?`)) return;
+    if (!current || !confirm(`Mover o vídeo "${current.title}" para a lixeira? Ele pode ser restaurado por 30 dias.`)) return;
     try {
       const res = await fetch(`/api/social/posts?id=${encodeURIComponent(current.id)}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Erro ao excluir vídeo");
@@ -141,7 +141,7 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
               <PlayIcon />Clipe IA
             </button>
             <button type="button" className={`${styles.button} ${styles.ghost} ${styles.danger}`} onClick={() => void removeReel()}>
-              <TrashIcon />Excluir
+              <TrashIcon />Mover vídeo para a lixeira
             </button>
             <button
               type="button"

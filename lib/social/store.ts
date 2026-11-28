@@ -1,8 +1,9 @@
 import { promises as fs } from "node:fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
 import { DEFAULT_SOCIAL_THEME, STARTER_POSTS } from "./presets";
-import type { SocialPost, SocialTheme } from "./types";
+import type { SocialPost, SocialTheme, SocialTrashItem } from "./types";
 
 export type StorageStatus = "supabase" | "supabase_missing_table" | "local";
 
@@ -10,6 +11,10 @@ const LOCAL_DIR = path.join(process.cwd(), ".social-studio");
 const POSTS_FILE = path.join(LOCAL_DIR, "posts.json");
 const THEME_FILE = path.join(LOCAL_DIR, "theme.json");
 const TIMEOUT_MS = 8_000;
+const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+const TRASHED_POST_MESSAGE = "Este post está na lixeira. Restaure-o antes de editar.";
+type LocalPost = SocialPost & { deletedAt?: string };
+let localPostsQueue = Promise.resolve();
 
 type StoredSlidesPayload =
   | SocialPost["slides"]
@@ -62,19 +67,40 @@ function toRow(post: SocialPost): SupabasePostRow {
   };
 }
 
-async function readLocalPosts(): Promise<SocialPost[]> {
+async function readLocalPosts(): Promise<LocalPost[]> {
   try {
     const raw = await fs.readFile(POSTS_FILE, "utf8");
-    const parsed = JSON.parse(raw) as SocialPost[];
-    return Array.isArray(parsed) && parsed.length ? parsed : STARTER_POSTS;
-  } catch {
-    return STARTER_POSTS;
+    return JSON.parse(raw) as LocalPost[];
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [...STARTER_POSTS];
+    throw err;
   }
 }
 
-async function writeLocalPosts(posts: SocialPost[]): Promise<void> {
-  await fs.mkdir(LOCAL_DIR, { recursive: true });
-  await fs.writeFile(POSTS_FILE, `${JSON.stringify(posts, null, 2)}\n`, "utf8");
+function withLocalPosts<T>(operation: (posts: LocalPost[], now: number) => { result: T; changed?: boolean }): Promise<T> {
+  const task = localPostsQueue.then(async () => {
+    const stored = await readLocalPosts();
+    const now = Date.now();
+    const posts = stored.filter(post => !post.deletedAt || Date.parse(post.deletedAt) + TRASH_RETENTION_MS > now);
+    const { result, changed } = operation(posts, now);
+    if (changed || posts.length !== stored.length) {
+      await fs.mkdir(LOCAL_DIR, { recursive: true });
+      const tempFile = `${POSTS_FILE}.${randomUUID()}.tmp`;
+      try {
+        await fs.writeFile(tempFile, `${JSON.stringify(posts, null, 2)}\n`, "utf8");
+        await fs.rename(tempFile, POSTS_FILE);
+      } finally {
+        await fs.rm(tempFile, { force: true });
+      }
+    }
+    return result;
+  });
+  localPostsQueue = task.then(() => {}, () => {});
+  return task;
+}
+
+function listActiveLocalPosts() {
+  return withLocalPosts(posts => ({ result: posts.filter(post => !post.deletedAt) }));
 }
 
 async function readLocalTheme(): Promise<SocialTheme> {
@@ -98,13 +124,13 @@ export async function listSocialState(): Promise<{
 }> {
   const sb = getSupabaseConfig();
   if (!sb) {
-    const [posts, theme] = await Promise.all([readLocalPosts(), readLocalTheme()]);
+    const [posts, theme] = await Promise.all([listActiveLocalPosts(), readLocalTheme()]);
     return { posts, theme, storage: "local" };
   }
 
   try {
     const [postsRes, themeRes] = await Promise.all([
-      fetch(`${sb.url}/rest/v1/social_posts?select=*&order=updated_at.desc`, {
+      fetch(`${sb.url}/rest/v1/social_posts?select=*&deleted_at=is.null&order=updated_at.desc`, {
         headers: supabaseHeaders(sb.key),
         cache: "no-store",
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -129,18 +155,7 @@ export async function listSocialState(): Promise<{
     }
 
     const rows = (await postsRes.json()) as SupabasePostRow[];
-    let posts = rows.map(fromRow);
-
-    // Seed starter examples on first run when table is empty
-    if (posts.length === 0) {
-      await fetch(`${sb.url}/rest/v1/social_posts`, {
-        method: "POST",
-        headers: supabaseHeaders(sb.key, { Prefer: "resolution=merge-duplicates,return=minimal" }),
-        body: JSON.stringify(STARTER_POSTS.map(toRow)),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }).catch(() => {});
-      posts = STARTER_POSTS;
-    }
+    const posts = rows.map(fromRow);
 
     let theme = DEFAULT_SOCIAL_THEME;
     if (themeRes.ok) {
@@ -156,63 +171,128 @@ export async function listSocialState(): Promise<{
 
     return { posts, theme, storage: "supabase" };
   } catch {
-    const [posts, theme] = await Promise.all([readLocalPosts(), readLocalTheme()]);
+    const [posts, theme] = await Promise.all([listActiveLocalPosts(), readLocalTheme()]);
     return { posts, theme, storage: "supabase_missing_table" };
   }
 }
 
-export async function saveSocialPost(post: SocialPost): Promise<{ post: SocialPost; storage: StorageStatus }> {
+export async function saveSocialPost(post: SocialPost, updateOnly = false): Promise<{ post: SocialPost; storage: StorageStatus }> {
   const now = new Date().toISOString();
-  const next: SocialPost = {
+  const next: LocalPost = {
     ...post,
     createdAt: post.createdAt || now,
     updatedAt: now,
   };
+  delete next.deletedAt;
 
   const sb = getSupabaseConfig();
   if (!sb) {
-    const posts = await readLocalPosts();
-    const idx = posts.findIndex(p => p.id === next.id);
-    if (idx >= 0) posts[idx] = next;
-    else posts.unshift(next);
-    await writeLocalPosts(posts);
+    await withLocalPosts(posts => {
+      const idx = posts.findIndex(p => p.id === next.id);
+      if (posts[idx]?.deletedAt) throw new SocialPostInTrashError();
+      if (idx < 0 && updateOnly) throw new SocialPostUnavailableError();
+      if (idx >= 0) posts[idx] = next;
+      else posts.unshift(next);
+      return { result: undefined, changed: true };
+    });
     return { post: next, storage: "local" };
   }
 
-  const res = await fetch(`${sb.url}/rest/v1/social_posts`, {
-    method: "POST",
-    headers: supabaseHeaders(sb.key, { Prefer: "resolution=merge-duplicates,return=representation" }),
+  const query = new URLSearchParams({ id: `eq.${next.id}`, deleted_at: "is.null" });
+  const url = `${sb.url}/rest/v1/social_posts`;
+  const res = await fetch(updateOnly ? `${url}?${query}` : url, {
+    method: updateOnly ? "PATCH" : "POST",
+    headers: supabaseHeaders(sb.key, {
+      Prefer: updateOnly ? "return=representation" : "resolution=merge-duplicates,return=representation",
+    }),
     body: JSON.stringify(toRow(next)),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
   if (!res.ok) {
+    if (res.status === 409) {
+      const error = await res.json().catch(() => null) as { code?: string } | null;
+      if (error?.code === "PT409") throw new SocialPostInTrashError();
+      throw new Error("Conflito ao salvar o post no Supabase.");
+    }
     const text = await res.text().catch(() => "");
     throw new Error(`Erro ao salvar no Supabase (${res.status}): ${text}`);
   }
 
   const rows = (await res.json()) as SupabasePostRow[];
+  if (updateOnly && !rows[0]) throw new SocialPostUnavailableError();
   return { post: rows[0] ? fromRow(rows[0]) : next, storage: "supabase" };
 }
 
-export async function deleteSocialPost(id: string): Promise<void> {
+export class SocialPostUnavailableError extends Error {
+  constructor(message = "Este post não está disponível para edição.") {
+    super(message);
+  }
+}
+
+class SocialPostInTrashError extends SocialPostUnavailableError {
+  constructor() {
+    super(TRASHED_POST_MESSAGE);
+  }
+}
+
+export async function listSocialTrash(): Promise<SocialTrashItem[]> {
   const sb = getSupabaseConfig();
   if (!sb) {
-    const posts = await readLocalPosts();
-    await writeLocalPosts(posts.filter(p => p.id !== id));
-    return;
+    return withLocalPosts(posts => ({
+      result: posts.flatMap(({ id, title, format, deletedAt }) =>
+        deletedAt ? [trashItem(id, title, format, deletedAt)] : [],
+      ).sort((a, b) => Date.parse(b.expiresAt) - Date.parse(a.expiresAt)),
+    }));
   }
 
-  const res = await fetch(`${sb.url}/rest/v1/social_posts?id=eq.${encodeURIComponent(id)}`, {
-    method: "DELETE",
+  const cutoff = new Date(Date.now() - TRASH_RETENTION_MS).toISOString();
+  const query = new URLSearchParams({
+    select: "id,title,format,deleted_at",
+    deleted_at: `gt.${cutoff}`,
+    order: "deleted_at.desc",
+  });
+  const res = await fetch(`${sb.url}/rest/v1/social_posts?${query}`, {
     headers: supabaseHeaders(sb.key),
+    cache: "no-store",
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  if (!res.ok) throw new Error("Não foi possível carregar a lixeira.");
+  const rows = await res.json() as Array<Pick<SupabasePostRow, "id" | "title" | "format"> & { deleted_at: string }>;
+  return rows.map(row => trashItem(row.id, row.title, row.format, row.deleted_at));
+}
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Erro ao excluir no Supabase (${res.status}): ${text}`);
+function trashItem(id: string, title: string, format: SocialPost["format"], deletedAt: string): SocialTrashItem {
+  return { id, title, format, expiresAt: new Date(Date.parse(deletedAt) + TRASH_RETENTION_MS).toISOString() };
+}
+
+export async function setSocialPostTrashed(id: string, trashed: boolean): Promise<boolean> {
+  const sb = getSupabaseConfig();
+  if (!sb) {
+    return withLocalPosts((posts, now) => {
+      const post = posts.find(p => p.id === id);
+      if (!post || Boolean(post.deletedAt) === trashed) return { result: false };
+      if (trashed) post.deletedAt = new Date(now).toISOString();
+      else delete post.deletedAt;
+      return { result: true, changed: true };
+    });
   }
+
+  const now = Date.now();
+  const query = new URLSearchParams({
+    id: `eq.${id}`,
+    deleted_at: trashed ? "is.null" : `gt.${new Date(now - TRASH_RETENTION_MS).toISOString()}`,
+    select: "id",
+  });
+  const res = await fetch(`${sb.url}/rest/v1/social_posts?${query}`, {
+    method: "PATCH",
+    headers: supabaseHeaders(sb.key, { Prefer: "return=representation" }),
+    body: JSON.stringify({ deleted_at: trashed ? new Date(now).toISOString() : null }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(trashed ? "Não foi possível mover o post para a lixeira." : "Não foi possível restaurar o post.");
+  const rows = await res.json() as Array<{ id: string }>;
+  return rows.length > 0;
 }
 
 export async function saveSocialTheme(theme: SocialTheme): Promise<SocialTheme> {

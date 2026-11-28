@@ -260,12 +260,12 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
   }
 
   async function deleteReel(item: SocialPost) {
-    if (!confirm(`Excluir o vídeo "${item.title}"?`)) return;
+    if (!confirm(`Mover o vídeo "${item.title}" para a lixeira? Ele pode ser restaurado por 30 dias.`)) return;
     try {
       const res = await fetch(`/api/social/posts?id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Erro ao excluir vídeo");
       setReels(list => (list ?? []).filter(r => r.id !== item.id));
-      show("Vídeo excluído.");
+      show("Vídeo movido para a lixeira.");
     } catch (err) {
       show(err);
     }
@@ -275,9 +275,12 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
     <AdminShell
       crumbs={[{ label: "Vídeos (Reels)" }]}
       actions={
-        <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => void createBlankReel()}>
-          <PlusIcon />Novo vídeo
-        </button>
+        <>
+          <Link href="/admin/estudio/lixeira" className={styles.button}><TrashIcon />Lixeira</Link>
+          <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => void createBlankReel()}>
+            <PlusIcon />Novo vídeo
+          </button>
+        </>
       }
     >
       <div className={styles.sheet}>
@@ -397,8 +400,8 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
                           <button
                             type="button"
                             className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.iconButton} ${styles.danger}`}
-                            title="Excluir vídeo"
-                            aria-label={`Excluir ${item.title}`}
+                            title="Mover vídeo para a lixeira"
+                            aria-label={`Mover ${item.title} para a lixeira`}
                             onClick={() => void deleteReel(item)}
                           >
                             <TrashIcon />

@@ -284,6 +284,7 @@ function StudioInner({
 
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [postUnavailable, setPostUnavailable] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
   const [savedSnapshot, setSavedSnapshot] = useState<SocialPost>(post);
 
@@ -344,7 +345,7 @@ function StudioInner({
     if (!el) return;
     const measure = () => {
       const availW = Math.max(220, el.clientWidth - 36);
-      const availH = Math.max(240, el.clientHeight - 32);
+      const availH = Math.max(200, el.clientHeight - 76);
       const byH = availH * (W / H);
       setStageFitWidth(Math.round(Math.min(availW, byH, 540)));
     };
@@ -472,14 +473,11 @@ function StudioInner({
       };
       setSaving(true);
       try {
-        const res = await fetch("/api/social/posts", {
+        const data = await api<{ post: SocialPost }>("/api/social/posts", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ post: payload }),
+          body: { action: "update_post", post: payload },
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Erro ao salvar");
-        const saved = (data.post as SocialPost) ?? payload;
+        const saved = data.post;
         setPost(saved);
         setSavedSnapshot(saved);
         setSavedRevision(saved.updatedAt);
@@ -487,7 +485,9 @@ function StudioInner({
         if (!silent) show("Alterações salvas!", "good");
         return true;
       } catch (err) {
-        if (!silent) show(err);
+        const unavailable = (err as { status?: number }).status === 409;
+        if (unavailable) setPostUnavailable(true);
+        if (!silent || unavailable) show(err);
         return false;
       } finally {
         setSaving(false);
@@ -498,12 +498,12 @@ function StudioInner({
 
   // Quiet auto-save after 1.6s of inactivity so Renata never worries about clicking Save
   useEffect(() => {
-    if (!dirty || saving || editingElementId) return;
+    if (!dirty || saving || editingElementId || postUnavailable || busyLabel) return;
     const timer = window.setTimeout(() => {
       void save(undefined, true);
     }, 1600);
     return () => window.clearTimeout(timer);
-  }, [dirty, editingElementId, post, save, saving]);
+  }, [busyLabel, dirty, editingElementId, post, postUnavailable, save, saving]);
 
   const leaveGuard = useLeaveGuard<SocialPost>({
     id: `studio:${post.id}`,
@@ -832,20 +832,33 @@ function StudioInner({
   }
 
   async function removeDoc() {
-    setDownloadOpen(false);
-    if (!confirm(`Excluir o post "${post.title}"?`)) return;
-    setBusyLabel("Excluindo post…");
+    if (!confirm(`Mover o post inteiro "${post.title}" para a lixeira? Todas as artes e a legenda podem ser restauradas por 30 dias.`)) return;
+    setBusyLabel("Movendo post para a lixeira…");
     try {
-      const res = await fetch(`/api/social/posts?id=${encodeURIComponent(post.id)}`, { method: "DELETE" });
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error((data as { error?: string } | null)?.error || "Não foi possível excluir o post.");
+      if (dirty && !(await save(undefined, true))) {
+        throw new Error("Não foi possível salvar suas alterações antes de mover o post para a lixeira.");
       }
-      router.push("/admin/estudio");
+      await api(`/api/social/posts?id=${encodeURIComponent(post.id)}`, { method: "DELETE" });
+      router.replace("/admin/estudio/lixeira");
     } catch (err) {
       show(err);
       setBusyLabel("");
     }
+  }
+
+  function removeSlide(idx: number) {
+    const remaining = slides.filter((_, i) => i !== idx);
+    const next = remaining.length ? remaining : [{
+      ...blankSlide(aspect),
+      content: { kind: "free" as const },
+      elements: [],
+    }];
+    commitCanvas({ ...canvas, slides: next });
+    const currentIdx = idx < safeIdx ? safeIdx - 1 : safeIdx;
+    setSelectedSlideIdx(Math.min(currentIdx, next.length - 1));
+    setSelectedElementId(null);
+    setEditingElementId(null);
+    show(`Arte da página ${idx + 1} excluída. Você pode desfazer.`, "good");
   }
 
   const candidateLayouts = useMemo(
@@ -889,7 +902,7 @@ function StudioInner({
               aria-label="Nome do post"
             />
             <span className={st.savePill}>
-              {saving ? "Salvando…" : dirty ? "Salvando já…" : "✓ Salvo"}
+              {postUnavailable ? "Post indisponível" : saving ? "Salvando…" : dirty ? "Salvando já…" : "✓ Salvo"}
             </span>
           </div>
 
@@ -944,13 +957,11 @@ function StudioInner({
             </button>
             <button
               type="button"
-              className={st.iconAction}
-              title="Excluir este post"
-              aria-label="Excluir este post"
-              style={{ color: "#d9383a" }}
+              className={st.deleteAction}
+              disabled={saving || postUnavailable || Boolean(busyLabel)}
               onClick={() => void removeDoc()}
             >
-              <TrashIcon />
+              <TrashIcon /> Excluir post inteiro
             </button>
 
             <div ref={downloadBoxRef} className={st.downloadWrap}>
@@ -988,10 +999,6 @@ function StudioInner({
                   <button type="button" className={st.downloadItem} onClick={convertToReel}>
                     <strong>Transformar em vídeo (Reel)</strong>
                     <span>Cria cenas animadas a partir deste post</span>
-                  </button>
-                  <hr style={{ border: 0, borderTop: "1px solid #eceef6", margin: "4px 0" }} />
-                  <button type="button" className={st.downloadItem} onClick={removeDoc}>
-                    <strong style={{ color: "#d9383a" }}>Apagar este post</strong>
                   </button>
                 </div>
               ) : null}
@@ -1670,20 +1677,19 @@ function StudioInner({
                                 {sum.detail ? <span>{sum.detail}</span> : null}
                               </div>
                               <div style={{ display: "grid", gap: 4 }}>
-                                {slides.length > 1 ? (
-                                  <button
-                                    type="button"
-                                    className={st.slideMiniBtn}
-                                    title="Remover página"
-                                    onClick={e => {
-                                      e.stopPropagation();
-                                      commitCanvas({ ...canvas, slides: slides.filter((_, i) => i !== idx) });
-                                      setSelectedSlideIdx(Math.max(0, idx - 1));
-                                    }}
-                                  >
-                                    ×
-                                  </button>
-                                ) : null}
+                                <button
+                                  type="button"
+                                  className={st.slideMiniBtn}
+                                  aria-label={`Excluir arte da página ${idx + 1}`}
+                                  title={`Excluir arte da página ${idx + 1}`}
+                                  disabled={saving || Boolean(busyLabel)}
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    removeSlide(idx);
+                                  }}
+                                >
+                                  ×
+                                </button>
                                 <button
                                   type="button"
                                   className={st.slideMiniBtn}
@@ -1824,52 +1830,64 @@ function StudioInner({
               }
             }}
           >
-            <div
-              className={st.stageArtFrame}
-              style={{ width: artWidth, height: Math.round(H * scale) }}
-            >
+            <div className={st.stageWork}>
+              <div className={st.stageActions}>
+                <button
+                  type="button"
+                  className={st.deleteAction}
+                  disabled={saving || Boolean(busyLabel)}
+                  onClick={() => removeSlide(safeIdx)}
+                >
+                  <TrashIcon /> Excluir esta arte
+                </button>
+              </div>
               <div
-                style={{
-                  width: W,
-                  height: H,
-                  transformOrigin: "top left",
-                  transform: `scale(${scale})`,
-                }}
+                className={st.stageArtFrame}
+                style={{ width: artWidth, height: Math.round(H * scale) }}
               >
-                <CanvasSlideView
-                  slide={activeSlide}
-                  index={safeIdx}
-                  total={slides.length}
-                  handle={theme.handle}
-                  palette={palette}
-                  aspect={aspect}
-                  scale={scale}
-                  interactive
-                  selectedElementId={selectedElementId}
-                  editingElementId={editingElementId}
-                  showSafeGuides={Boolean(selectedElementId)}
-                  onSelectElement={elId => {
-                    setSelectedElementId(elId);
-                    if (elId !== editingElementId) setEditingElementId(null);
+                <div
+                  style={{
+                    width: W,
+                    height: H,
+                    transformOrigin: "top left",
+                    transform: `scale(${scale})`,
                   }}
-                  onStartEditing={elId => {
-                    setSelectedElementId(elId);
-                    setEditingElementId(elId);
-                  }}
-                  onStopEditing={() => setEditingElementId(null)}
-                  onSelectionRange={setSelectionRange}
-                  onPickImage={(elId, src) => void handlePickElementImage(elId, src)}
-                  onChangeElement={(elId, patch) => {
-                    updateSlideAt(
-                      safeIdx,
-                      s => ({
-                        ...s,
-                        elements: s.elements.map(el => (el.id === elId ? ({ ...el, ...patch } as CanvasElement) : el)),
-                      }),
-                      false,
-                    );
-                  }}
-                />
+                >
+                  <CanvasSlideView
+                    slide={activeSlide}
+                    index={safeIdx}
+                    total={slides.length}
+                    handle={theme.handle}
+                    palette={palette}
+                    aspect={aspect}
+                    scale={scale}
+                    interactive
+                    selectedElementId={selectedElementId}
+                    editingElementId={editingElementId}
+                    showSafeGuides={Boolean(selectedElementId)}
+                    onSelectElement={elId => {
+                      setSelectedElementId(elId);
+                      if (elId !== editingElementId) setEditingElementId(null);
+                    }}
+                    onStartEditing={elId => {
+                      setSelectedElementId(elId);
+                      setEditingElementId(elId);
+                    }}
+                    onStopEditing={() => setEditingElementId(null)}
+                    onSelectionRange={setSelectionRange}
+                    onPickImage={(elId, src) => void handlePickElementImage(elId, src)}
+                    onChangeElement={(elId, patch) => {
+                      updateSlideAt(
+                        safeIdx,
+                        s => ({
+                          ...s,
+                          elements: s.elements.map(el => (el.id === elId ? ({ ...el, ...patch } as CanvasElement) : el)),
+                        }),
+                        false,
+                      );
+                    }}
+                  />
+                </div>
               </div>
             </div>
           </div>

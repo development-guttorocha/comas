@@ -29,5 +29,5 @@ alter table public.social_settings enable row level security;
 revoke all on table public.social_posts from public, anon, authenticated;
 revoke all on table public.social_settings from public, anon, authenticated;
 
-grant all on table public.social_posts to service_role;
+grant select, insert, update on table public.social_posts to service_role;
 grant all on table public.social_settings to service_role;
