@@ -1,0 +1,254 @@
+{
+  "sources": {
+    "icons": {
+      "label": "Ícones",
+      "provider": "Lucide",
+      "license": "ISC / MIT",
+      "licenseUrl": "/studio-resources/lucide-license.txt"
+    },
+    "photos": {
+      "label": "Fotos",
+      "provider": "Wikimedia Commons",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "illustrations": {
+      "label": "Ilustrações",
+      "provider": "Open Doodles",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  },
+  "assets": [
+    {
+      "id": "book-open",
+      "label": "Livro aberto",
+      "keywords": "leitura repertório literatura",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/book-open"
+    },
+    {
+      "id": "notebook-pen",
+      "label": "Caderno com caneta",
+      "keywords": "escrita redação estudo",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/notebook-pen"
+    },
+    {
+      "id": "pencil-line",
+      "label": "Lápis",
+      "keywords": "escrever edição escrever",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/pencil-line"
+    },
+    {
+      "id": "quote",
+      "label": "Aspas",
+      "keywords": "citação fala comentário",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/quote"
+    },
+    {
+      "id": "lightbulb",
+      "label": "Lâmpada",
+      "keywords": "ideia dica insight",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/lightbulb"
+    },
+    {
+      "id": "graduation-cap",
+      "label": "Capelo",
+      "keywords": "formatura vestibular ensino educação",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/graduation-cap"
+    },
+    {
+      "id": "list-checks",
+      "label": "Lista de revisão",
+      "keywords": "checklist passos marcar",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/list-checks"
+    },
+    {
+      "id": "target",
+      "label": "Alvo",
+      "keywords": "objetivo foco meta",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/target"
+    },
+    {
+      "id": "brain",
+      "label": "Cérebro",
+      "keywords": "pensamento memória aprendizagem",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/brain"
+    },
+    {
+      "id": "message-circle",
+      "label": "Balão de fala",
+      "keywords": "diálogo comentário conversa",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/message-circle"
+    },
+    {
+      "id": "sparkles",
+      "label": "Brilhos",
+      "keywords": "destaque estrela novidade",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/sparkles"
+    },
+    {
+      "id": "highlighter",
+      "label": "Marca-texto",
+      "keywords": "grifo destaque sublinhar",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "author": "Lucide e colaboradores",
+      "sourceUrl": "https://lucide.dev/icons/highlighter"
+    },
+    {
+      "id": "writing",
+      "label": "Escrevendo à mão",
+      "keywords": "redação caneta caderno",
+      "category": "photos",
+      "width": 1440,
+      "height": 960,
+      "author": "Kristin Hardwick",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Woman_writing_on_a_notebook_with_a_pen.jpg"
+    },
+    {
+      "id": "notebook",
+      "label": "Caderno aberto",
+      "keywords": "estudo página escrita",
+      "category": "photos",
+      "width": 1440,
+      "height": 960,
+      "author": "Jan Kahánek",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:A_notebook.jpg"
+    },
+    {
+      "id": "library",
+      "label": "Estantes de biblioteca",
+      "keywords": "livros literatura repertório",
+      "category": "photos",
+      "width": 1440,
+      "height": 1440,
+      "author": "Gwyneth Perry",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Library_book_stacks.jpg"
+    },
+    {
+      "id": "reading-room",
+      "label": "Sala de leitura",
+      "keywords": "biblioteca livros estudo",
+      "category": "photos",
+      "width": 1440,
+      "height": 954,
+      "author": "Raysonho @ Open Grid Scheduler / Grid Engine",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:LibraryReadingRoom4.jpg"
+    },
+    {
+      "id": "study-desk",
+      "label": "Mesa de estudo",
+      "keywords": "café computador notebook caderno",
+      "category": "photos",
+      "width": 1440,
+      "height": 960,
+      "author": "Pixel.la Free Stock Photos",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Coffee-desk-laptop-notebook_(24244320481).jpg"
+    },
+    {
+      "id": "reading-side",
+      "label": "Pessoa lendo",
+      "keywords": "livro literatura repertório leitura",
+      "category": "illustrations",
+      "width": 1000,
+      "height": 619,
+      "author": "Pablo Stanley",
+      "sourceUrl": "https://www.opendoodles.com/"
+    },
+    {
+      "id": "meditating",
+      "label": "Pausa para respirar",
+      "keywords": "calma concentração foco",
+      "category": "illustrations",
+      "width": 1000,
+      "height": 768,
+      "author": "Pablo Stanley",
+      "sourceUrl": "https://www.opendoodles.com/"
+    },
+    {
+      "id": "coffee",
+      "label": "Abraço no café",
+      "keywords": "xícara descanso estudo",
+      "category": "illustrations",
+      "width": 1000,
+      "height": 772,
+      "author": "Pablo Stanley",
+      "sourceUrl": "https://www.opendoodles.com/"
+    },
+    {
+      "id": "plant",
+      "label": "Pessoa com planta",
+      "keywords": "crescimento aprendizado",
+      "category": "illustrations",
+      "width": 1000,
+      "height": 936,
+      "author": "Pablo Stanley",
+      "sourceUrl": "https://www.opendoodles.com/"
+    },
+    {
+      "id": "clumsy",
+      "label": "Papéis voando",
+      "keywords": "redação folha pressa",
+      "category": "illustrations",
+      "width": 1000,
+      "height": 793,
+      "author": "Pablo Stanley",
+      "sourceUrl": "https://www.opendoodles.com/"
+    },
+    {
+      "id": "loving",
+      "label": "Pessoa com coração",
+      "keywords": "acolhimento afeto incentivo",
+      "category": "illustrations",
+      "width": 1000,
+      "height": 714,
+      "author": "Pablo Stanley",
+      "sourceUrl": "https://www.opendoodles.com/"
+    }
+  ]
+}
