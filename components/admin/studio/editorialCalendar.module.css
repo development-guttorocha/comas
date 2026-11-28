@@ -1,0 +1,106 @@
+.content {
+  display: grid;
+  gap: 28px;
+  margin-top: 20px;
+}
+
+.week {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.week h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+}
+
+.weekTop,
+.weekControls,
+.form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.weekTop {
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.day {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.day h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.day h3 time::first-letter {
+  text-transform: uppercase;
+}
+
+.day h3 span {
+  color: var(--select-ink);
+  font-size: 12px;
+}
+
+.list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.post {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--panel-hover);
+}
+
+.postTitle {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.postTitle a {
+  color: var(--select-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.postTitle span,
+.empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.empty {
+  margin: 0;
+}
+
+.form input {
+  width: auto;
+  min-width: 0;
+}
