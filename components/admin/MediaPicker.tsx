@@ -120,6 +120,11 @@ export function MediaProvider({
       >
         <div className={styles.dialogHead}>
           <h2>{source === "social" ? "Biblioteca de Mídia" : "Mídia do case"}</h2>
+          {source === "social" && folder === "estudio" ? (
+            <a className={`${styles.button} ${styles.small}`} href="/admin/midia/remover-fundo" target="_blank" rel="noopener noreferrer" aria-label="Remover fundo (abre em nova aba)">
+              Remover fundo
+            </a>
+          ) : null}
           {source === "social" ? (
             <button
               type="button"

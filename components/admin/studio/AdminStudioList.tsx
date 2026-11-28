@@ -421,6 +421,7 @@ export default function AdminStudioList() {
       crumbs={[{ label: "Meus posts" }]}
       actions={
         <>
+          <Link href="/admin/estudio/importar-layout" className={styles.button}>Importar layout</Link>
           <Link href="/admin/estudio/lixeira" className={styles.button}><TrashIcon />Lixeira</Link>
           <button type="button" className={styles.button} onClick={() => void createPost(false)}>
             <PlusIcon />Começar em branco
