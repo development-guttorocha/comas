@@ -1,0 +1,38 @@
+name: Integração Zernio
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/zernio.yml'
+      - 'app/**/integracoes/zernio/**'
+      - 'app/api/social/zernio/**'
+      - 'lib/social/zernio/**'
+      - 'supabase/social_zernio.sql'
+      - 'supabase/tests/social_zernio.test.sql'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check:types
+      - run: npm test
+      - name: Testar migração e idempotência no PostgreSQL local
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -f supabase/tests/social_zernio.test.sql

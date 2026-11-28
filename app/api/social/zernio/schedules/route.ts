@@ -1,0 +1,51 @@
+import { readForm, UploadError } from "@/lib/admin/form";
+import { IntegrationError, MAX_FORM_BYTES, parseSchedule } from "@/lib/social/zernio/contracts";
+import { schedulePost } from "@/lib/social/zernio/schedule";
+import {
+  boundedBody, createProvider, createStore, getZernioConfig, json, reportError,
+  requireConfig, requireSameOrigin, requireZernioOwner,
+} from "@/lib/social/zernio/server";
+
+function dateParam(value: string | null): number {
+  if (!value || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value)) return NaN;
+  return Date.parse(value);
+}
+
+export async function GET(request: Request) {
+  try {
+    await requireZernioOwner();
+    const config = getZernioConfig();
+    if (!config) return json({ state: "unconfigured", schedules: [], truncated: false });
+    const query = new URL(request.url).searchParams;
+    const from = dateParam(query.get("from"));
+    const until = dateParam(query.get("until"));
+    if (!Number.isFinite(from) || !Number.isFinite(until) || until <= from || until - from > 62 * 86_400_000) {
+      throw new IntegrationError("invalid_calendar_range");
+    }
+    return json({ state: "available", ...await createStore(config.profileId).list(
+      new Date(from).toISOString(), new Date(until).toISOString(),
+    ) });
+  } catch (error) {
+    return reportError("calendar_status", error);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    await requireZernioOwner();
+    const config = requireConfig();
+    requireSameOrigin(request, config);
+    if (!config.schedulingEnabled || !config.accountId) {
+      throw new IntegrationError("scheduling_disabled", 403);
+    }
+    const body = await boundedBody(request, MAX_FORM_BYTES);
+    const form = await readForm(new Request(request.url, {
+      method: "POST", headers: request.headers, body: new Uint8Array(body),
+    }), { maxMb: 4 });
+    const input = parseSchedule(form);
+    const status = await schedulePost(input, createProvider(config), createStore(config.profileId), config.accountId);
+    return json(status);
+  } catch (error) {
+    return reportError("schedule", error instanceof UploadError ? new IntegrationError("invalid_upload", error.status) : error);
+  }
+}

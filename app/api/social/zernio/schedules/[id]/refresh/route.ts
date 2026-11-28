@@ -1,0 +1,16 @@
+import { refreshPost } from "@/lib/social/zernio/schedule";
+import {
+  createProvider, createStore, json, operationId, reportError, requireConfig, requireSameOrigin, requireZernioOwner,
+} from "@/lib/social/zernio/server";
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    await requireZernioOwner();
+    const config = requireConfig();
+    requireSameOrigin(request, config);
+    const id = operationId((await params).id);
+    return json(await refreshPost(id, createProvider(config), createStore(config.profileId)));
+  } catch (error) {
+    return reportError("schedule_refresh", error);
+  }
+}

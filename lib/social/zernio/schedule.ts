@@ -1,0 +1,77 @@
+import { createHash } from "node:crypto";
+import sharp from "sharp";
+import { assertLeadTime, IntegrationError, RETRY_WINDOW_MS, type ImageUpload, type PublishingProvider, type ScheduleInput } from "./contracts";
+import type { ScheduleStore } from "./store";
+
+async function prepareImage(file: File): Promise<ImageUpload> {
+  try {
+    const image = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 12_000_000 });
+    const { format, pages = 1 } = await image.metadata();
+    if (pages !== 1 || `image/${format}` !== file.type) {
+      throw new IntegrationError("invalid_images");
+    }
+    // Re-encoding validates the pixels and removes original metadata.
+    const { data, info } = await image.autoOrient().toFormat(format === "jpeg" ? "jpeg" : "png")
+      .toBuffer({ resolveWithObject: true });
+    const ratio = info.width / info.height;
+    if (data.length > 8_000_000 || ratio < 9 / 16 || ratio > 1.91) throw new IntegrationError("invalid_images");
+    return { bytes: data, contentType: format === "jpeg" ? "image/jpeg" : "image/png" };
+  } catch {
+    throw new IntegrationError("invalid_images");
+  }
+}
+
+export async function schedulePost(
+  input: ScheduleInput,
+  provider: PublishingProvider,
+  store: ScheduleStore,
+  targetId: string,
+) {
+  if (input.accountId !== targetId) throw new IntegrationError("account_not_enabled", 403);
+  assertLeadTime(input.scheduledFor);
+  const hashes: string[] = [];
+  const images: ImageUpload[] = [];
+  for (const file of input.images) {
+    hashes.push(createHash("sha256").update(Buffer.from(await file.arrayBuffer())).digest("hex"));
+    images.push(await prepareImage(file));
+  }
+  const hash = createHash("sha256").update(JSON.stringify([
+    input.studioPostId, input.accountId, input.scheduledFor, input.caption, hashes,
+  ])).digest("hex");
+
+  const accounts = await provider.listAccounts();
+  if (!accounts.some(account => account.id === input.accountId) || !(await provider.canPost(input.accountId))) {
+    throw new IntegrationError("account_not_connected", 409);
+  }
+  // Persist intent before sending anything that could create a scheduled publication.
+  const intent = await store.reserve(input, hash);
+  if (intent.remote_id) return store.status(input.id);
+  const recovered = await provider.findPost(input.id, input.accountId);
+  if (recovered) {
+    await store.save(input.id, recovered);
+    return store.status(input.id);
+  }
+  if (Date.now() - Date.parse(intent.created_at) >= RETRY_WINDOW_MS) {
+    throw new IntegrationError("schedule_requires_reconciliation", 409);
+  }
+  const urls: string[] = [];
+  // Limit parallel uploads while retaining the exact exported slide order.
+  for (let offset = 0; offset < images.length; offset += 4) {
+    urls.push(...await Promise.all(images.slice(offset, offset + 4).map(image => provider.upload(image))));
+  }
+  if (Date.now() - Date.parse(intent.created_at) >= RETRY_WINDOW_MS) {
+    throw new IntegrationError("schedule_requires_reconciliation", 409);
+  }
+  const remote = await provider.schedule(input, urls);
+  await store.save(input.id, remote);
+  return store.status(input.id);
+}
+
+export async function refreshPost(id: string, provider: PublishingProvider, store: ScheduleStore) {
+  const intent = await store.find(id);
+  const remote = intent.remote_id
+    ? await provider.getPost(intent.remote_id, id, intent.account_id)
+    : await provider.findPost(id, intent.account_id);
+  if (remote) await store.save(id, remote);
+  return store.status(id);
+}

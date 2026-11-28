@@ -1,0 +1,256 @@
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { test } from "node:test";
+import sharp from "sharp";
+import { assertLeadTime, IntegrationError, parseSchedule, type ProviderPost, type PublishingProvider, type ScheduleInput } from "./contracts";
+import { makeConnectState, validConnectState } from "./oauth";
+import { ZernioRestProvider } from "./provider";
+import { refreshPost, schedulePost } from "./schedule";
+import { boundedBody, requireSameOrigin, type ZernioConfig } from "./server";
+import { SupabaseScheduleStore, type Intent, type ScheduleStore } from "./store";
+import { readPublicationEvent } from "./webhook";
+
+const profileId = "aaaaaaaaaaaaaaaaaaaaaaaa";
+const accountId = "bbbbbbbbbbbbbbbbbbbbbbbb";
+const providerId = "cccccccccccccccccccccccc";
+const operationId = "f8474aef-cc08-4f3d-8e11-226a8ad07eb2";
+const expected = { id: providerId, status: "scheduled", updatedAt: "2026-11-20T09:00:00.000Z" } satisfies ProviderPost;
+const providerPost = {
+  _id: expected.id, externalId: operationId, updatedAt: expected.updatedAt, status: expected.status,
+  platforms: [{ platform: "instagram", accountId }],
+};
+
+test("browser mutations require the canonical Origin and request host", () => {
+  const config: ZernioConfig = {
+    key: "mock-key", profileId, accountId, origin: "https://comas.example",
+    connectEnabled: false, schedulingEnabled: false,
+  };
+  const request = (origin: string, host: string) => new Request("http://localhost:3000/api/social/zernio/schedules", {
+    method: "POST", headers: { origin, host },
+  });
+  assert.doesNotThrow(() => requireSameOrigin(request("https://comas.example", "comas.example"), config));
+  assert.throws(() => requireSameOrigin(request("https://elsewhere.example", "comas.example"), config), { code: "invalid_origin" });
+  assert.throws(() => requireSameOrigin(request("https://comas.example", "elsewhere.example"), config), { code: "invalid_origin" });
+});
+
+test("body bounds apply even without Content-Length", async () => {
+  const request = new Request("https://comas.example", { method: "POST", body: "1234" });
+  await assert.rejects(boundedBody(request, 3), { code: "payload_too_large" });
+  const accepted = new Request("https://comas.example", { method: "POST", body: "123" });
+  assert.equal((await boundedBody(accepted, 3)).toString(), "123");
+});
+
+test("REST validates account scope, requests hosted posting consent and uses the exact schedule contract", async () => {
+  const dates = new Date(Date.now() + 30 * 60_000).toISOString();
+  const returned = [
+    { accounts: [
+      { _id: accountId, profileId: { _id: profileId }, platform: "instagram", username: "example", isActive: true, accessToken: "private" },
+      { _id: profileId, profileId: "bad", platform: "instagram", isActive: true },
+    ] },
+    { authUrl: "https://www.instagram.com/oauth/authorize?state=opaque" },
+    { accountId, platform: "instagram", status: "warning", permissions: { canPost: true }, tokenStatus: { valid: true } },
+    { post: providerPost },
+    { posts: [providerPost] },
+    { post: providerPost },
+  ];
+  const calls: { url: URL; init?: RequestInit }[] = [];
+  const client = new ZernioRestProvider("test-key", profileId, async (input, init) => {
+    calls.push({ url: new URL(String(input)), init });
+    return Response.json(returned.shift());
+  });
+
+  assert.deepEqual(await client.listAccounts(), [{ id: accountId, username: "example" }]);
+  assert.equal(calls[0].url.href, `https://zernio.com/api/v1/accounts?profileId=${profileId}&platform=instagram&status=connected&excludeHidden=true&limit=100`);
+  const callback = new URL("https://comas.example/api/social/zernio/connect/callback?comas_nonce=opaque");
+  assert.equal((await client.connectUrl(callback)).hostname, "www.instagram.com");
+  assert.equal(calls[1].url.pathname, "/api/v1/connect/instagram");
+  assert.equal(calls[1].url.searchParams.get("scopes"), "posting");
+  assert.equal(calls[1].url.searchParams.get("redirect_url"), callback.href);
+  assert.equal(await client.canPost(accountId), true);
+  assert.equal(calls[2].url.pathname, `/api/v1/accounts/${accountId}/health`);
+  const images = ["https://media.zernio.com/first.png", "https://media.zernio.com/second.png"];
+  assert.deepEqual(await client.schedule({ id: operationId, accountId, caption: "Legenda", scheduledFor: dates }, images), expected);
+  assert.equal(calls[3].url.pathname, "/api/v1/posts");
+  assert.equal(calls[3].init?.method, "POST");
+  assert.equal(new Headers(calls[3].init?.headers).get("Idempotency-Key"), operationId);
+  assert.equal(new Headers(calls[3].init?.headers).get("authorization"), "Bearer test-key");
+  assert.deepEqual(JSON.parse(String(calls[3].init?.body)), {
+    externalId: operationId, content: "Legenda", platforms: [{ platform: "instagram", accountId }],
+    mediaItems: images.map(url => ({ type: "image", url })), scheduledFor: dates, timezone: "UTC",
+  });
+  assert.deepEqual(await client.findPost(operationId, accountId), expected);
+  assert.equal(calls[4].url.searchParams.get("externalId"), operationId);
+  assert.deepEqual(await client.getPost(providerId, operationId, accountId), expected);
+  assert.equal(calls[5].url.pathname, `/api/v1/posts/${providerId}`);
+});
+
+test("presigned upload sends only media headers and blocks unexpected URL hosts", async () => {
+  const seen: RequestInit[] = [];
+  const mock: typeof fetch = async (_input, init) => {
+    if (init?.method === "PUT") {
+      seen.push(init);
+      return new Response(null, { status: 200 });
+    }
+    return Response.json({
+      uploadUrl: "https://bucket.r2.cloudflarestorage.com/temp/valid?signature=test",
+      publicUrl: "https://media.zernio.com/temp/photo.png",
+    });
+  };
+  const provider = new ZernioRestProvider("test-key", profileId, mock);
+  const image = { bytes: Buffer.from("bytes"), contentType: "image/png" } as const;
+  assert.equal(await provider.upload(image), "https://media.zernio.com/temp/photo.png");
+  assert.deepEqual(seen[0].headers, { "Content-Type": "image/png" });
+  const rogue = new ZernioRestProvider("test-key", profileId,
+    async () => Response.json({ uploadUrl: "https://r2.cloudflarestorage.com.bad.example/secret" }));
+  await assert.rejects(rogue.upload(image), { code: "unexpected_provider_response" });
+  const wrongOAuth = new ZernioRestProvider("test-key", profileId,
+    async () => Response.json({ authUrl: "https://www.instagram.com.bad.example/login" }));
+  await assert.rejects(wrongOAuth.connectUrl(new URL("https://comas.example")), { code: "unexpected_provider_response" });
+});
+
+test("provider billing, rate and concurrency responses expose safe codes without raw upstream content", async () => {
+  for (const [status, code, expectedCode] of [
+    [402, "workspace_billing_required", "provider_billing_required"],
+    [429, "rate_limit", "provider_rate_limited"],
+    [409, "idempotency_conflict", "provider_write_pending"],
+  ] as const) {
+    const client = new ZernioRestProvider("test-key", profileId,
+      async () => Response.json({ code, error: "private provider diagnostics" }, { status, headers: { "retry-after": "7" } }));
+    await assert.rejects(client.listAccounts(), (error: IntegrationError) =>
+      error.code === expectedCode && error.status === status && !error.message.includes("private") &&
+      (status === 402 || error.retryAfter === 7));
+  }
+});
+
+test("the provider refuses dates that could become immediate publications before hitting the network", async () => {
+  const client = new ZernioRestProvider("test-key", profileId, async () => assert.fail("network request"));
+  await assert.rejects(client.schedule({
+    id: operationId, accountId, caption: "", scheduledFor: new Date(Date.now() + 60_000).toISOString(),
+  }, []), { code: "insufficient_schedule_lead" });
+  assert.throws(() => assertLeadTime("invalid"), { code: "insufficient_schedule_lead" });
+});
+
+test("schedule input requires explicit confirmation and an absolute time", () => {
+  const data = new FormData();
+  data.set("id", operationId);
+  data.set("studioPostId", "studio_post");
+  data.set("accountId", accountId);
+  data.set("caption", "");
+  data.set("confirm", "schedule");
+  data.set("scheduledFor", "2027-01-25T12:00:00-03:00");
+  data.append("images", new Blob(["photo"], { type: "image/png" }), "photo.png");
+  assert.equal(parseSchedule(data).scheduledFor, "2027-01-25T15:00:00.000Z");
+  data.set("scheduledFor", "2027-01-25T12:00:00");
+  assert.throws(() => parseSchedule(data), { code: "invalid_schedule" });
+  data.set("scheduledFor", "2027-02-30T12:00:00Z");
+  assert.throws(() => parseSchedule(data), { code: "invalid_schedule" });
+  data.set("scheduledFor", "2027-01-25T12:00:00Z");
+  data.delete("confirm");
+  assert.throws(() => parseSchedule(data), { code: "invalid_schedule" });
+});
+
+async function image(pixel: string) {
+  const bytes = await sharp({ create: { width: 40, height: 40, channels: 3, background: pixel } }).png().toBuffer();
+  return new File([new Uint8Array(bytes)], "slide.png", { type: "image/png" });
+}
+
+test("timeout after provider create is reconciled before any new upload or publication", async () => {
+  const input: ScheduleInput = {
+    id: operationId, studioPostId: "studio_post", accountId, caption: "teste",
+    scheduledFor: new Date(Date.now() + 30 * 60_000).toISOString(),
+    images: await Promise.all([image("red"), image("blue")]),
+  };
+  let intent: Intent;
+  let remote: ProviderPost | null = null;
+  let creates = 0;
+  let uploads = 0;
+  const store: ScheduleStore = {
+    reserve: async (data, hash) => {
+      intent ??= {
+        id: data.id, account_id: data.accountId, studio_post_id: data.studioPostId, payload_hash: hash,
+        created_at: new Date().toISOString(), remote_id: null, scheduled_for: data.scheduledFor,
+      };
+      if (intent.payload_hash !== hash) throw new IntegrationError("schedule_payload_changed", 409);
+      return intent;
+    },
+    find: async () => intent,
+    save: async (_id, post) => { intent.remote_id = post.id; },
+    status: async () => ({
+      status: intent.remote_id ? "scheduled" : "pending_confirmation", id: input.id, accountId,
+      studioPostId: input.studioPostId, scheduledFor: input.scheduledFor, statusUpdatedAt: null,
+    }),
+  };
+  const client: PublishingProvider = {
+    listAccounts: async () => [{ id: accountId, username: "example" }],
+    canPost: async () => true,
+    connectUrl: async () => assert.fail("unexpected OAuth"),
+    upload: async media => {
+      uploads++;
+      const [r, , b] = await sharp(media.bytes).raw().toBuffer();
+      return r > b ? "first" : "second";
+    },
+    schedule: async (_data, urls) => {
+      assert.deepEqual(urls, ["first", "second"]);
+      creates++;
+      remote = expected;
+      throw new IntegrationError("provider_unavailable", 503);
+    },
+    getPost: async () => expected,
+    findPost: async () => remote,
+  };
+  await assert.rejects(schedulePost(input, client, store, accountId), { code: "provider_unavailable" });
+  assert.equal(creates, 1);
+  await assert.rejects(schedulePost({ ...input, caption: "alterado" }, client, store, accountId), { code: "schedule_payload_changed" });
+  assert.equal((await refreshPost(operationId, client, store)).status, "scheduled");
+  assert.equal((await schedulePost(input, client, store, accountId)).status, "scheduled");
+  assert.equal(creates, 1);
+  assert.equal(uploads, 2);
+  await assert.rejects(schedulePost(input, client, store, profileId), { code: "account_not_enabled" });
+  await assert.rejects(schedulePost(input, {
+    ...client, findPost: async () => null, listAccounts: async () => [],
+  }, {
+    ...store, reserve: async () => ({ ...intent, remote_id: null }),
+  }, accountId), { code: "account_not_connected" });
+  assert.equal(uploads, 2);
+});
+
+test("OAuth state is signed, expiring and bound to the owner and profile", () => {
+  const now = 1_800_000_000_000;
+  const state = makeConnectState("owner:profile", "mock-key", now);
+  assert.equal(validConnectState(state.nonce, state.cookie, "owner:profile", "mock-key", now), true);
+  assert.equal(validConnectState(state.nonce, state.cookie, "other:profile", "mock-key", now), false);
+  assert.equal(validConnectState("different", state.cookie, "owner:profile", "mock-key", now), false);
+  assert.equal(validConnectState(state.nonce, state.cookie, "owner:profile", "mock-key", now + 600_000), false);
+});
+
+test("signed webhook projects minimal data and uses the signed event ID for duplicate delivery", async () => {
+  const secret = "mock-webhook-key";
+  const payload = {
+    id: operationId, event: "post.published", timestamp: "2026-11-20T09:00:00Z",
+    profiles: [{ id: profileId }],
+    post: { id: providerId, content: "private caption", platforms: [{ accountId, platform: "instagram" }] },
+  };
+  const raw = Buffer.from(JSON.stringify(payload));
+  const signature = createHmac("sha256", secret).update(raw).digest("hex");
+  assert.throws(() => readPublicationEvent(Buffer.concat([raw, Buffer.from(" ")]), signature, secret, profileId), { code: "invalid_webhook_signature" });
+  assert.equal(readPublicationEvent(raw, signature, secret, accountId), null);
+  const event = readPublicationEvent(raw, signature, secret, profileId)!;
+  assert.deepEqual(event, {
+    id: operationId, remote_id: providerId, account_id: accountId,
+    status: "published", occurred_at: "2026-11-20T09:00:00.000Z",
+  });
+
+  const saved = new Map();
+  const store = new SupabaseScheduleStore({ key: "mock-key", url: "https://db.example" }, profileId, async (input, init) => {
+    assert.equal(new URL(String(input)).searchParams.get("on_conflict"), "id");
+    assert.equal(new Headers(init?.headers).get("Prefer"), "resolution=ignore-duplicates,return=minimal");
+    const eventRow = JSON.parse(String(init?.body));
+    assert.equal(eventRow.profile_id, profileId);
+    assert.doesNotMatch(String(init?.body), /private caption/);
+    if (!saved.has(eventRow.id)) saved.set(eventRow.id, eventRow);
+    return new Response(null, { status: 201 });
+  });
+  await store.recordEvent(event);
+  await store.recordEvent(event);
+  assert.equal(saved.size, 1);
+});
