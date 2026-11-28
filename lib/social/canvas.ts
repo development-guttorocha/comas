@@ -42,7 +42,7 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   },
 ];
 
-export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast";
+export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | `#${string}`;
 export type CanvasFont = "serif" | "sans" | "display" | "hand";
 export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots";
 export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker";
@@ -206,6 +206,7 @@ const FIXED: Record<string, string> = {
  */
 export function resolveColor(token: CanvasColor | undefined, palette: SocialPalette, behind?: string): string {
   if (!token) return "transparent";
+  if (/^#[\da-f]{6}$/i.test(token)) return token;
   if (token === "contrast") {
     const bg = behind && behind !== "transparent" ? behind : palette.background;
     if (contrastRatio(palette.primary, bg) >= 5.5) return palette.primary;

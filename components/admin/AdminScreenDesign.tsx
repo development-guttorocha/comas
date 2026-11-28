@@ -27,11 +27,17 @@ export default function AdminScreenDesign() {
   const input = useRef<HTMLInputElement>(null);
   const [pluginKey, setPluginKey] = useState("");
   const [copied, setCopied] = useState(false);
+  const [studioAspect, setStudioAspect] = useState<"carousel" | "story">("carousel");
+  const [studioImporting, setStudioImporting] = useState(false);
+  const [studioPost, setStudioPost] = useState<string | null>(null);
+  const [studioError, setStudioError] = useState("");
   useEffect(() => {
     fetch("/api/admin/figma-import?key=1").then(r => r.json()).then(d => setPluginKey(d.key ?? "")).catch(() => {});
   }, []);
 
   async function convert(file: File) {
+    setStudioPost(null);
+    setStudioError("");
     setState("busy"); setLines([]); setResult(null); setPreview(URL.createObjectURL(file));
     const body = new FormData();
     body.append("image", file);
@@ -60,6 +66,23 @@ export default function AdminScreenDesign() {
   }
 
   const file = (f: string) => `/api/admin/screen-design?id=${result?.id}&f=${f}`;
+
+  async function importStudio() {
+    if (!result || studioImporting || studioPost) return;
+    setStudioImporting(true);
+    setStudioError("");
+    try {
+      const query = new URLSearchParams({ id: result.id, aspect: studioAspect });
+      const response = await fetch(`/api/admin/screen-design/studio?${query}`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok || typeof data.id !== "string") throw new Error(data.error || "Não consegui criar a arte.");
+      setStudioPost(data.id);
+    } catch (error) {
+      setStudioError(error instanceof Error ? error.message : "Não consegui criar a arte.");
+    } finally {
+      setStudioImporting(false);
+    }
+  }
 
   return (
     <AdminShell crumbs={[{ label: "Mídia", href: "/admin/midia" }, { label: "Figma" }]}>
@@ -95,11 +118,11 @@ export default function AdminScreenDesign() {
           className={styles.panel}
           style={{ padding: 24, display: "grid", gap: 12, justifyItems: "start" }}
           onDragOver={e => e.preventDefault()}
-          onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f && state !== "busy") void convert(f); }}
+          onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f && state !== "busy" && !studioImporting) void convert(f); }}
           aria-label="Enviar imagem"
         >
           <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void convert(f); e.target.value = ""; }} />
-          <button type="button" className={`${styles.button} ${styles.primary}`} disabled={state === "busy"} onClick={() => input.current?.click()}>
+          <button type="button" className={`${styles.button} ${styles.primary}`} disabled={state === "busy" || studioImporting} onClick={() => input.current?.click()}>
             {state === "busy" ? "Convertendo…" : "Escolher imagem"}
           </button>
           <p className={styles.subtitle} style={{ margin: 0 }}>Ou arraste o arquivo para cá. Funciona melhor com o print puro de uma tela, sem moldura de aparelho.</p>
@@ -134,6 +157,26 @@ export default function AdminScreenDesign() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={file("comparacao.png")} alt="Original, tela reconstruída e diferença entre as duas" style={{ width: "100%", maxWidth: 1100, borderRadius: 8 }} />
             <p className={styles.rowMeta} style={{ margin: 0 }}>Original · reconstruída · diferença (vermelho onde as duas não batem)</p>
+            <div>
+              <p className={styles.rowMeta}>O Estúdio cria uma nova arte com texto, formas e recortes editáveis individualmente. As fontes são aproximadas e grupos e máscaras de frame são simplificados.</p>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <label>
+                  Formato da arte{" "}
+                  <select value={studioAspect} disabled={studioImporting || Boolean(studioPost)} onChange={event => setStudioAspect(event.target.value === "story" ? "story" : "carousel")}>
+                    <option value="carousel">Carrossel 4:5</option>
+                    <option value="story">Stories 9:16</option>
+                  </select>
+                </label>
+                {studioPost ? (
+                  <a className={`${styles.button} ${styles.primary}`} href={`/admin/estudio/${encodeURIComponent(studioPost)}`}>Abrir nova arte</a>
+                ) : (
+                  <button type="button" className={styles.button} disabled={studioImporting} onClick={() => void importStudio()}>
+                    {studioImporting ? "Criando arte…" : "Importar para o Estúdio"}
+                  </button>
+                )}
+              </div>
+              {studioError ? <p className={styles.error} role="alert">{studioError}</p> : null}
+            </div>
           </section>
         ) : null}
       </div>

@@ -1,0 +1,48 @@
+.panel {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: clamp(12px, 3vw, 24px);
+}
+
+.file,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.file input {
+  max-width: 100%;
+}
+
+.filename,
+.status {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions [aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.preview {
+  display: grid;
+  width: min(100%, 40rem);
+  min-height: 6rem;
+  place-items: center;
+  border: 1px solid #b4aec0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: repeating-conic-gradient(#eeeaf2 0% 25%, #fff 0% 50%) 0 0 / 16px 16px;
+}
+
+.preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 55vh;
+  object-fit: contain;
+}
