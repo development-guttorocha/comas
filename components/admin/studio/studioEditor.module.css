@@ -375,7 +375,13 @@
 }
 
 .iconAction:disabled {
-  opacity: 0.32;
+  opacity: 0.48;
+  cursor: default;
+}
+
+.iconAction:focus-visible {
+  outline: 2px solid #5b46e5;
+  outline-offset: 2px;
 }
 
 .aspectPill {
