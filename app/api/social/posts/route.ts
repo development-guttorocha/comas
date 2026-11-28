@@ -9,7 +9,9 @@ import {
   setSessionCookie,
   verifyLoginCode,
 } from "@/lib/social/auth";
-import { deleteSocialPost, listSocialState, saveSocialPost, saveSocialTheme } from "@/lib/social/store";
+import {
+  listSocialState, listSocialTrash, saveSocialPost, saveSocialTheme, setSocialPostTrashed, SocialPostUnavailableError,
+} from "@/lib/social/store";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -53,6 +55,17 @@ export async function GET(request: NextRequest) {
       },
       { headers: NO_STORE },
     );
+  }
+
+  if (request.nextUrl.searchParams.get("trash") === "1") {
+    if (!session.authenticated) {
+      return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
+    }
+    try {
+      return NextResponse.json({ items: await listSocialTrash() }, { headers: NO_STORE });
+    } catch {
+      return NextResponse.json({ error: "Não foi possível carregar a lixeira." }, { status: 500, headers: NO_STORE });
+    }
   }
 
   const state = await listSocialState();
@@ -113,6 +126,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    if (body.action === "restore_post") {
+      if (!(await getSocialSession()).authenticated) {
+        return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
+      }
+      const id = typeof body.id === "string" ? body.id.trim() : "";
+      if (!id) return NextResponse.json({ error: "Informe o post a restaurar." }, { status: 400, headers: NO_STORE });
+      if (!(await setSocialPostTrashed(id, false))) {
+        return NextResponse.json({ error: "Este post já saiu da lixeira." }, { status: 404, headers: NO_STORE });
+      }
+      return NextResponse.json({ ok: true }, { headers: NO_STORE });
+    }
+
     if (body.action === "save_theme" && body.theme) {
       const theme = await saveSocialTheme(body.theme as SocialTheme);
       return NextResponse.json({ theme }, { headers: NO_STORE });
@@ -126,11 +151,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const saved = await saveSocialPost(post);
+    const saved = await saveSocialPost(post, body.action === "update_post");
     return NextResponse.json(saved, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro ao salvar.";
-    return NextResponse.json({ error: message }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ error: message }, { status: err instanceof SocialPostUnavailableError ? 409 : 500, headers: NO_STORE });
   }
 }
 
@@ -145,7 +170,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    await deleteSocialPost(id);
+    await setSocialPostTrashed(id, true);
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro ao excluir.";

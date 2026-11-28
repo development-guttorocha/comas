@@ -150,7 +150,7 @@ export default function SocialPostEditor({ id }: { id: string }) {
       const res = await fetch("/api/social/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ post: target }),
+        body: JSON.stringify({ action: "update_post", post: target }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao salvar");
@@ -245,8 +245,8 @@ export default function SocialPostEditor({ id }: { id: string }) {
   }
 
   async function removePost() {
-    if (!post || !confirm(`Excluir "${post.title}"?`)) return;
-    setBusyLabel("Excluindo…");
+    if (!post || !confirm(`Mover o carrossel "${post.title}" para a lixeira? Ele pode ser restaurado por 30 dias.`)) return;
+    setBusyLabel("Movendo para a lixeira…");
     try {
       const res = await fetch(`/api/social/posts?id=${encodeURIComponent(post.id)}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Erro ao excluir");
@@ -704,7 +704,7 @@ export default function SocialPostEditor({ id }: { id: string }) {
                   </div>
                   <div>
                     <button type="button" className={`${styles.button} ${styles.ghost} ${styles.danger}`} onClick={removePost}>
-                      <TrashIcon />Excluir carrossel
+                      <TrashIcon />Mover carrossel para a lixeira
                     </button>
                   </div>
                 </div>

@@ -26,7 +26,7 @@ import {
 import CanvasSlideView from "@/components/social/CanvasSlideView";
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
-import { Toast, useToast } from "../client";
+import { api, Toast, useToast } from "../client";
 import { CopyIcon, PlusIcon, SearchIcon, SparkIcon, TrashIcon } from "../icons";
 import Skeleton from "../Skeleton";
 import styles from "../admin.module.css";
@@ -89,47 +89,17 @@ export default function AdminStudioList() {
   const { toast, show, clear } = useToast();
 
   useEffect(() => {
-    fetch("/api/social/posts", { cache: "no-store" })
-      .then(r => r.json())
+    api<{ posts: SocialPost[]; theme: SocialTheme; aiProvider: string | null }>("/api/social/posts")
       .then(data => {
-        const all = Array.isArray(data.posts) ? (data.posts as SocialPost[]) : [];
-        const studioDocs = all.filter(p => p.format === "studio_doc" || p.studioDoc);
-        if (data.theme) setTheme(data.theme as SocialTheme);
-        setAiProvider(data.aiProvider ?? null);
-        if (all.length === 0) {
-          const now = new Date().toISOString();
-          const compiled = compileDocToSlides(STARTER_STUDIO_DOC.blocks);
-          const starter: SocialPost = {
-            id: "studio_demo_que",
-            title: "Pare de repetir 'que' na sua redação",
-            format: "studio_doc",
-            status: "in_review",
-            slides: [],
-            studioDoc: {
-              ...STARTER_STUDIO_DOC,
-              canvas: canvasFromCompiled(compiled, "carousel", "indigo_mostarda"),
-            },
-            caption:
-              "Você relê um parágrafo e percebe que usou 'que' quatro vezes?\n\nIsso não é falta de vocabulário — é falta de um checklist rápido na segunda leitura.\n\nSalva esse post para revisar sua próxima redação :) Vamos juntos?\n\n#textoemciclo #redacao #vestibular #escrita",
-            createdAt: now,
-            updatedAt: now,
-          };
-          setDocs([starter]);
-          void fetch("/api/social/posts", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ post: starter }),
-          }).catch(() => {});
-        } else {
-          setDocs(studioDocs);
-        }
+        setDocs(data.posts.filter(p => p.format === "studio_doc" || p.studioDoc));
+        setTheme(data.theme);
+        setAiProvider(data.aiProvider);
       })
       .catch(err => {
         show(err);
         setDocs([]);
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [show]);
 
   useEffect(() => {
     if (!recording) return;
@@ -423,7 +393,7 @@ export default function AdminStudioList() {
   }
 
   async function deletePost(doc: SocialPost) {
-    if (!confirm(`Excluir o post "${doc.title}"?`)) return;
+    if (!confirm(`Mover o post inteiro "${doc.title}" para a lixeira? Ele pode ser restaurado por 30 dias.`)) return;
     try {
       const res = await fetch(`/api/social/posts?id=${encodeURIComponent(doc.id)}`, { method: "DELETE" });
       if (!res.ok) {
@@ -431,7 +401,7 @@ export default function AdminStudioList() {
         throw new Error((data as { error?: string } | null)?.error || "Não foi possível excluir o post.");
       }
       setDocs(list => (list ?? []).filter(item => item.id !== doc.id));
-      show("Post excluído.");
+      show("Post movido para a lixeira.");
     } catch (err) {
       show(err);
     }
@@ -441,9 +411,12 @@ export default function AdminStudioList() {
     <AdminShell
       crumbs={[{ label: "Meus posts" }]}
       actions={
-        <button type="button" className={styles.button} onClick={createBlank}>
-          <PlusIcon />Começar em branco
-        </button>
+        <>
+          <Link href="/admin/estudio/lixeira" className={styles.button}><TrashIcon />Lixeira</Link>
+          <button type="button" className={styles.button} onClick={createBlank}>
+            <PlusIcon />Começar em branco
+          </button>
+        </>
       }
     >
       <div className={styles.sheet}>
@@ -734,8 +707,8 @@ export default function AdminStudioList() {
                           <button
                             type="button"
                             className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.iconButton} ${styles.danger}`}
-                            title="Excluir post"
-                            aria-label={`Excluir ${doc.title}`}
+                            title="Mover post para a lixeira"
+                            aria-label={`Mover ${doc.title} para a lixeira`}
                             onClick={() => void deletePost(doc)}
                           >
                             <TrashIcon />

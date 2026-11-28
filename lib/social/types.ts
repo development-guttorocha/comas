@@ -84,6 +84,8 @@ export type SocialPost = {
   updatedAt: string;
 };
 
+export type SocialTrashItem = Pick<SocialPost, "id" | "title" | "format"> & { expiresAt: string };
+
 export type SocialPalette = {
   background: string;
   surface: string;
