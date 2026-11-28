@@ -355,13 +355,14 @@ export default function CanvasSlideView({
   onSelectElement?: (id: string | null) => void;
   onStartEditing?: (id: string) => void;
   onStopEditing?: () => void;
-  onChangeElement?: (id: string, patch: Partial<CanvasElement>) => void;
+  onChangeElement?: (id: string, patch: Partial<CanvasElement>, recordHistory: boolean) => void;
   onPickImage?: (id: string, currentSrc: string) => void;
   onSelectionRange?: (range: TextSelectionRange | null) => void;
 }) {
   const { width: W, height: H } = CANVAS_SIZE[aspect];
   const rootRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textChanged = useRef(false);
   const [dragging, setDragging] = useState(false);
 
   const dragRef = useRef<{
@@ -375,6 +376,7 @@ export default function CanvasSlideView({
   } | null>(null);
 
   useEffect(() => {
+    textChanged.current = false;
     if (editingElementId && textareaRef.current) {
       textareaRef.current.focus();
       const len = textareaRef.current.value.length;
@@ -408,7 +410,9 @@ export default function CanvasSlideView({
     if (!d || !onChangeElement) return;
     const dx = (e.clientX - d.startClientX) / (scale || 1);
     const dy = (e.clientY - d.startClientY) / (scale || 1);
-    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) d.moved = true;
+    if (!d.moved && Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY) < 3) return;
+    const recordHistory = !d.moved;
+    d.moved = true;
 
     const s = d.startBox;
     if (d.kind === "rotate") {
@@ -419,14 +423,14 @@ export default function CanvasSlideView({
       let deg = Math.round((Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI + 90);
       if (deg > 180) deg -= 360;
       if (Math.abs(deg) <= 2) deg = 0;
-      onChangeElement(d.id, { rotation: deg });
+      onChangeElement(d.id, { rotation: deg }, recordHistory);
       return;
     }
 
     if (d.kind === "move") {
       if (d.fullBleed) return;
       const clamped = clampToMargin({ x: s.x + dx, y: s.y + dy, w: s.w, h: s.h }, aspect);
-      onChangeElement(d.id, { x: clamped.x, y: clamped.y });
+      onChangeElement(d.id, { x: clamped.x, y: clamped.y }, recordHistory);
       return;
     }
 
@@ -446,7 +450,7 @@ export default function CanvasSlideView({
       h = nextH;
     }
     const clamped = clampToMargin({ x, y, w, h }, aspect);
-    onChangeElement(d.id, clamped);
+    onChangeElement(d.id, clamped, recordHistory);
   }
 
   function endDrag(e: ReactPointerEvent, el: CanvasElement) {
@@ -462,7 +466,7 @@ export default function CanvasSlideView({
       /* ignore */
     }
 
-    if (!moved && el.type === "text" && el.role !== "chrome" && wasSelected) {
+    if (!moved && d.kind === "move" && el.type === "text" && el.role !== "chrome" && wasSelected) {
       onStartEditing?.(el.id);
     }
     if (!moved && el.type === "image" && !el.src) {
@@ -572,8 +576,12 @@ export default function CanvasSlideView({
       return (
         <textarea
           ref={textareaRef}
+          aria-label="Editar texto na arte"
           value={el.text}
-          onChange={e => onChangeElement?.(el.id, { text: e.target.value })}
+          onChange={e => {
+            onChangeElement?.(el.id, { text: e.target.value }, !textChanged.current);
+            textChanged.current = true;
+          }}
           onSelect={e => {
             const t = e.currentTarget;
             onSelectionRange?.({ elementId: el.id, start: t.selectionStart, end: t.selectionEnd });
@@ -786,6 +794,10 @@ export default function CanvasSlideView({
   return (
     <div
       ref={rootRef}
+      onPointerCancel={() => {
+        dragRef.current = null;
+        setDragging(false);
+      }}
       onPointerDown={e => {
         if (!interactive) return;
         if (e.target === rootRef.current) {

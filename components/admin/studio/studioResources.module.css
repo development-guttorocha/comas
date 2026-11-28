@@ -101,3 +101,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+@media (pointer: coarse), (max-width: 760px) {
+  .category, .search { min-height: 44px; }
+  .credit { display: flex; align-items: center; min-height: 44px; }
+}

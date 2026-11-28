@@ -40,13 +40,17 @@
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   position: fixed;
-  inset: 0;
+  inset: var(--admin-offset, 0px) 0 auto;
+  box-sizing: border-box;
+  height: var(--admin-height, 100dvh);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   z-index: 60;
   display: grid;
   grid-template-columns: 208px minmax(0, 1fr);
   grid-template-rows: 56px minmax(0, 1fr);
   background: var(--bg);
   color: var(--ink);
+  color-scheme: light;
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
@@ -65,8 +69,8 @@
 .app button:disabled { cursor: default; }
 
 /* Side nav: clean, welcoming rail with clear icons and simple names. */
-.rail { grid-row: 1 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 12px; }
-.brand { display: flex; align-items: center; gap: 10px; height: 36px; margin: 0 0 16px 4px; color: var(--ink); font-weight: 600; text-decoration: none; }
+.rail { grid-row: 1 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-y: auto; padding: 14px 12px; }
+.brand { display: flex; flex-shrink: 0; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 8px 4px; color: var(--ink); font-weight: 600; text-decoration: none; }
 .logo { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: #3e2a8d; color: #ffffff; }
 .logo svg { width: 18px; height: 18px; }
 .railButton { position: relative; display: flex; flex-shrink: 0; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 500; text-align: left; text-decoration: none; white-space: nowrap; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
@@ -77,13 +81,28 @@
 .railCount[data-tone="bad"] { background: var(--bad); color: #ffffff; }
 .navLabel { overflow: hidden; text-overflow: ellipsis; }
 .railSpacer { flex: 1; }
-@media (max-width: 900px) {
-  .app { grid-template-columns: 60px minmax(0, 1fr); }
-  .rail { align-items: center; padding-inline: 6px; }
-  .brand { margin-left: 0; }
-  .navLabel { display: none; }
-  .railButton { justify-content: center; width: 40px; padding: 0; }
-  .railCount { position: absolute; top: -4px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+.navToggle { display: none; }
+.navDialog { margin: 0; }
+.navDialog::backdrop { background: rgb(24 25 38 / 46%); }
+.navDialogContent { padding: 12px; }
+.navDialogContent nav { display: grid; gap: 4px; }
+.navDialogHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.navDialogHeader h2 { margin: 0; font-size: 16px; }
+.navDialog .railButton { min-height: 44px; }
+
+@media (min-width: 761px) and (max-width: 1024px) {
+  .app { grid-template-columns: 168px minmax(0, 1fr); }
+  .rail { padding-inline: 8px; }
+  .railButton { padding-inline: 8px; }
+}
+
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .rail { display: none; }
+  .app .top { padding-inline: 12px; }
+  .navToggle { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: var(--panel); color: var(--ink); }
+  .navToggle svg { width: 20px; height: 20px; }
+  .navDialog { box-sizing: border-box; inset: calc(var(--admin-offset, 0px) + env(safe-area-inset-top) + 8px) auto auto calc(env(safe-area-inset-left) + 8px); width: min(304px, calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right))); max-height: calc(var(--admin-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); color: var(--ink); box-shadow: var(--shadow); overscroll-behavior: contain; }
 }
 
 .top { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 20px 0 8px; }
@@ -98,9 +117,9 @@
 .topActions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .top .moreActions { display: none; }
 @media (max-width: 900px) {
-  .top .moreActions { display: inline-flex; margin-left: auto; }
+  .top .moreActions { display: inline-flex; width: 44px; height: 44px; margin-left: auto; }
   .topActions { display: none; }
-  .topActions[data-open] { position: absolute; top: calc(100% + 6px); right: 12px; z-index: 65; display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 220px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: var(--shadow); animation: floatIn var(--base) var(--ease) both; }
+  .topActions[data-open] { position: absolute; top: calc(100% + 6px); right: 12px; z-index: 65; display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: min(280px, calc(100% - 24px)); max-height: calc(var(--admin-height, 100dvh) - 78px); overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: var(--shadow); animation: floatIn var(--base) var(--ease) both; }
   .topActions[data-open] > * { justify-content: flex-start; }
   .topActions[data-open] .saveState { padding: 4px 6px; }
 }
@@ -114,6 +133,17 @@
 .immersiveMain { padding: 0 !important; overflow: hidden; }
 .main:has(> .sheet) { padding: 0 12px 12px 0; }
 .sheet { min-height: 100%; padding: 28px 24px 44px; border-radius: 18px; background: var(--panel); box-shadow: var(--card-shadow); border: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .main { padding-inline: 12px; scrollbar-gutter: auto; }
+  .main:has(> .sheet) { padding-inline: 8px; }
+  .main > .sheet { padding-inline: 12px; }
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .app :is(.railButton, .button, .topActions > a) { min-height: 44px; }
+  .app .iconButton { min-width: 44px; }
+  .app :is(.input, .textarea, .select, .search input) { font-size: 16px; }
+}
 .main > * { animation: screenIn var(--screen) var(--ease) both; }
 @keyframes screenIn { from { opacity: 0; } }
 .arrive { transition: opacity var(--base) var(--ease), translate var(--base) var(--ease); }

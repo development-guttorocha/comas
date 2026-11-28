@@ -16,8 +16,11 @@ const LockIcon = () => (
 );
 
 /** The rail's padlock: covers the admin (see `AdminLock`). */
-export function LockButton() {
-  return <button type="button" className={styles.railButton} title="Travar o admin (⌘⇧L)" onClick={() => window.dispatchEvent(new Event(LOCK_EVENT))}><LockIcon /><span className={styles.navLabel}>Travar</span></button>;
+export function LockButton({ onLock }: { onLock?: () => void }) {
+  return <button type="button" className={styles.railButton} title="Travar o admin (⌘⇧L)" onClick={() => {
+    onLock?.();
+    window.dispatchEvent(new Event(LOCK_EVENT));
+  }}><LockIcon /><span className={styles.navLabel}>Travar</span></button>;
 }
 
 /** A slow action is on screen (the busy overlay, or anything marked aria-busy): idleness waits for it. */

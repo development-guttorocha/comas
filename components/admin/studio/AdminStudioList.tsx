@@ -431,7 +431,7 @@ export default function AdminStudioList() {
         </>
       }
     >
-      <div className={styles.sheet}>
+      <div className={`${styles.sheet} ${st.studioList}`}>
         <div className={styles.page} data-wide>
           {/* CAIXA SIMPLES DE CRIAÇÃO */}
           <section className={st.homeHero} aria-label="Criar novo post">
@@ -450,6 +450,11 @@ export default function AdminStudioList() {
                 </Link>
               ) : null}
             </div>
+            <div className={st.formatCardsRow}>
+              <button type="button" className={styles.button} onClick={() => void createPost(false)}>
+                <PlusIcon />Começar em branco
+              </button>
+            </div>
 
             <div className={st.seedBox}>
               <textarea
@@ -459,15 +464,18 @@ export default function AdminStudioList() {
                 value={idea}
                 onChange={e => setIdea(e.target.value)}
                 placeholder="Ex.: Quero explicar como usar O Bem-Amado e o conceito de Homem Cordial na prova da UERJ…"
+                aria-label="Ideia para o post"
               />
 
               {urlOpen ? (
-                <div style={{ display: "flex", gap: 8 }}>
+                <div className={st.seedLink}>
                   <input
                     className={styles.input}
                     value={newsUrl}
                     onChange={e => setNewsUrl(e.target.value)}
                     placeholder="Cole aqui o link da notícia (https://...)"
+                    aria-label="Link da notícia"
+                    type="url"
                   />
                   <button type="button" className={styles.button} onClick={handleFetchUrl}>
                     Ler link
@@ -506,8 +514,7 @@ export default function AdminStudioList() {
 
                 <div className={st.formatCardsRow}>
                   <select
-                    className={styles.select}
-                    style={{ width: "auto", height: 34, borderRadius: 999, fontSize: 12.5 }}
+                    className={`${styles.select} ${st.seedPreset}`}
                     value={preset}
                     onChange={e => setPreset(e.target.value as TemplatePreset)}
                     aria-label="Tipo de aula"
@@ -685,6 +692,7 @@ export default function AdminStudioList() {
                     value={query}
                     onChange={e => setQuery(e.target.value)}
                     placeholder="Buscar um post…"
+                    aria-label="Buscar um post"
                   />
                 </label>
               ) : null}
