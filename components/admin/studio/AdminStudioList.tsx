@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { StudioOutputKind } from "@/lib/social/ai";
 import {
   applyLayout,
+  blankSlide,
   CANVAS_PALETTES,
   CANVAS_SIZE,
   canvasFromCompiled,
@@ -123,48 +124,25 @@ export default function AdminStudioList() {
     });
   }
 
-  async function createBlank() {
-    setBusyLabel("Preparando um post em branco…");
+  async function createPost(withExample: boolean) {
+    setBusyLabel(withExample ? "Preparando um exemplo…" : "Preparando um post em branco…");
     try {
       const now = new Date().toISOString();
-      const blocks = [
-        {
-          type: "socialCover",
-          props: {
-            eyebrow: "TEXTO EM CICLO",
-            title: "Escreva o título do seu post",
-            subtitle: "Clique em qualquer frase na imagem para trocar o texto.",
-            cta: "deslize →",
-          },
-        },
-        {
-          type: "socialBeforeAfter",
-          props: {
-            eyebrow: "[regência verbal]",
-            title: "CORROBORAR",
-            wrongLabel: "Erro comum",
-            wrongText: "As ONGs corroboram com o governo.",
-            rightLabel: "Na dissertação",
-            rightText: "Os dados corroboram a tese apresentada.",
-            note: "Anota no post-it: corroborar é transitivo direto!",
-          },
-        },
-        {
-          type: "socialCta",
-          props: {
-            eyebrow: "SALVE ESSE POST",
-            title: "Quer revisar antes da prova?",
-            body: "Salve para consultar quando for passar a redação a limpo.",
-            buttonLabel: "Vamos juntos? :)",
-          },
-        },
-      ];
-      const canvas = canvasFromCompiled(compileDocToSlides(blocks), "carousel", "indigo_mostarda");
+      const slide = blankSlide("carousel");
+      const blankCanvas = {
+        version: 1 as const,
+        paletteId: DEFAULT_PALETTE_ID,
+        slides: [{ ...slide, content: { kind: "free" as const, title: "" }, elements: [] }],
+      };
+      const blocks = withExample ? STARTER_STUDIO_DOC.blocks : [];
+      const canvas = withExample
+        ? canvasFromCompiled(compileDocToSlides(blocks), "carousel", DEFAULT_PALETTE_ID)
+        : blankCanvas;
       const post: SocialPost = {
-        id: `studio_${Date.now().toString(36)}`,
+        id: `studio_${Date.parse(now).toString(36)}`,
         title: "Novo post",
         format: "studio_doc",
-        status: "in_review",
+        status: "draft_ai",
         slides: [],
         studioDoc: {
           artDirection: "editorial",
@@ -444,13 +422,13 @@ export default function AdminStudioList() {
       actions={
         <>
           <Link href="/admin/estudio/lixeira" className={styles.button}><TrashIcon />Lixeira</Link>
-          <button type="button" className={styles.button} onClick={createBlank}>
-            <PlusIcon />Começar em branco
+          <button type="button" className={styles.button} onClick={() => void createPost(true)}>
+            Explorar exemplo
           </button>
         </>
       }
     >
-      <div className={styles.sheet}>
+      <div className={`${styles.sheet} ${st.studioList}`}>
         <div className={styles.page} data-wide>
           {/* CAIXA SIMPLES DE CRIAÇÃO */}
           <section className={st.homeHero} aria-label="Criar novo post">
@@ -469,6 +447,11 @@ export default function AdminStudioList() {
                 </Link>
               ) : null}
             </div>
+            <div className={st.formatCardsRow}>
+              <button type="button" className={styles.button} onClick={() => void createPost(false)}>
+                <PlusIcon />Começar em branco
+              </button>
+            </div>
 
             <div className={st.seedBox}>
               <textarea
@@ -478,15 +461,18 @@ export default function AdminStudioList() {
                 value={idea}
                 onChange={e => setIdea(e.target.value)}
                 placeholder="Ex.: Quero explicar como usar O Bem-Amado e o conceito de Homem Cordial na prova da UERJ…"
+                aria-label="Ideia para o post"
               />
 
               {urlOpen ? (
-                <div style={{ display: "flex", gap: 8 }}>
+                <div className={st.seedLink}>
                   <input
                     className={styles.input}
                     value={newsUrl}
                     onChange={e => setNewsUrl(e.target.value)}
                     placeholder="Cole aqui o link da notícia (https://...)"
+                    aria-label="Link da notícia"
+                    type="url"
                   />
                   <button type="button" className={styles.button} onClick={handleFetchUrl}>
                     Ler link
@@ -525,8 +511,7 @@ export default function AdminStudioList() {
 
                 <div className={st.formatCardsRow}>
                   <select
-                    className={styles.select}
-                    style={{ width: "auto", height: 34, borderRadius: 999, fontSize: 12.5 }}
+                    className={`${styles.select} ${st.seedPreset}`}
                     value={preset}
                     onChange={e => setPreset(e.target.value as TemplatePreset)}
                     aria-label="Tipo de aula"
@@ -704,6 +689,7 @@ export default function AdminStudioList() {
                     value={query}
                     onChange={e => setQuery(e.target.value)}
                     placeholder="Buscar um post…"
+                    aria-label="Buscar um post"
                   />
                 </label>
               ) : null}
@@ -714,8 +700,11 @@ export default function AdminStudioList() {
             ) : visible.length === 0 ? (
               <div className={styles.emptyBody}>
                 <p style={{ margin: 0 }}>Nenhum post encontrado.</p>
-                <button type="button" className={`${styles.button} ${styles.primary}`} onClick={createBlank}>
+                <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => void createPost(false)}>
                   <PlusIcon />Começar um post em branco
+                </button>
+                <button type="button" className={styles.button} onClick={() => void createPost(true)}>
+                  Abrir um exemplo editável
                 </button>
               </div>
             ) : (

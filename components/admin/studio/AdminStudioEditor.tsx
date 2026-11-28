@@ -60,7 +60,7 @@ import { api, Toast, useToast } from "../client";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider } from "../CropDialog";
 import { move } from "../Fields";
-import { CopyIcon, MessageIcon, PlusIcon, SparkIcon, TrashIcon, UploadIcon } from "../icons";
+import { ArrowIcon, CloseIcon, CopyIcon, MoreIcon, PlusIcon, RedoIcon, SparkIcon, TrashIcon, UndoIcon, UploadIcon } from "../icons";
 import { MediaProvider, useMediaPicker } from "../MediaPicker";
 import MuapiGeneratorDialog from "../MuapiGeneratorDialog";
 import Skeleton from "../Skeleton";
@@ -76,6 +76,8 @@ const SocialDocEditor = dynamic(() => import("./SocialDocEditor"), {
 
 type DockTool = "modelos" | "texto" | "elementos" | "fotos" | "recursos" | "cores" | "roteiro" | "ia";
 type RoteiroSubTab = "paginas" | "completo" | "legenda";
+type PostMenu = "options" | "download";
+const compactEditor = "(max-width: 700px)";
 
 const STICKER_EMOJIS = ["✍️", "💡", "📌", "🎯", "📚", "❤️", "⭐", "🤔"];
 
@@ -293,7 +295,13 @@ function StudioInner({
 
   const stageRef = useRef<HTMLDivElement>(null);
   const exportRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const downloadBoxRef = useRef<HTMLDivElement>(null);
+  const postActionsRef = useRef<HTMLDivElement>(null);
+  const optionsButtonRef = useRef<HTMLButtonElement>(null);
+  const downloadButtonRef = useRef<HTMLButtonElement>(null);
+  const panelHeadingRef = useRef<HTMLHeadingElement>(null);
+  const panelOpenerRef = useRef<HTMLButtonElement | null>(null);
+  const focusPanelRef = useRef(false);
+  const inspectorTextChanged = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
@@ -306,17 +314,18 @@ function StudioInner({
   // Active tool & panels
   const [activeTool, setActiveTool] = useState<DockTool>("modelos");
   const [modelFamily, setModelFamily] = useState<StyleFamily | "all">("all");
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(() => typeof window !== "undefined" && !window.matchMedia(compactEditor).matches);
   const [roteiroTab, setRoteiroTab] = useState<RoteiroSubTab>("paginas");
   const [roteiroRevision, setRoteiroRevision] = useState(0);
   const [pendingBlocks, setPendingBlocks] = useState<StudioBlockJson[] | null>(null);
-  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<PostMenu | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   // Canvas selection & zoom
   const [selectedSlideIdx, setSelectedSlideIdx] = useState(0);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [editingElementId, setEditingElementId] = useState<string | null>(null);
+  const [inspectorEditing, setInspectorEditing] = useState(false);
   const [selectionRange, setSelectionRange] = useState<TextSelectionRange | null>(null);
   const [stageFitWidth, setStageFitWidth] = useState(400);
   const [zoom, setZoom] = useState(1);
@@ -333,12 +342,11 @@ function StudioInner({
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
 
-  // On narrow screens, start with the side card closed so Renata sees the artboard first
   useEffect(() => {
-    if (typeof window !== "undefined" && window.innerWidth <= 900) {
-      setPanelOpen(false);
-    }
-  }, []);
+    if (!panelOpen || !focusPanelRef.current) return;
+    focusPanelRef.current = false;
+    panelHeadingRef.current?.focus();
+  }, [panelOpen, activeTool]);
 
   const studioDoc: StudioDocumentData = useMemo(
     () => post.studioDoc ?? STARTER_STUDIO_DOC,
@@ -359,16 +367,19 @@ function StudioInner({
     const el = stageRef.current;
     if (!el) return;
     const measure = () => {
-      const availW = Math.max(220, el.clientWidth - 36);
-      const availH = Math.max(200, el.clientHeight - 76);
+      const availW = Math.max(1, el.clientWidth - 24);
+      const actions = el.querySelector<HTMLElement>(`.${st.stageActions}`);
+      const availH = Math.max(120, el.clientHeight - (actions?.offsetHeight ?? 44) - 48);
       const byH = availH * (W / H);
       setStageFitWidth(Math.round(Math.min(availW, byH, 540)));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    const actions = el.querySelector<HTMLElement>(`.${st.stageActions}`);
+    if (actions) ro.observe(actions);
     return () => ro.disconnect();
-  }, [W, H, panelOpen]);
+  }, [W, H]);
 
   // Load saved photos when opening the "Fotos" tool
   const loadPhotos = useCallback(() => {
@@ -382,15 +393,24 @@ function StudioInner({
     loadPhotos();
   }, [loadPhotos]);
 
-  // Close Download menu on outside click
   useEffect(() => {
-    if (!downloadOpen) return;
+    if (!openMenu) return;
     const onPointer = (e: PointerEvent) => {
-      if (!downloadBoxRef.current?.contains(e.target as Node)) setDownloadOpen(false);
+      if (!postActionsRef.current?.contains(e.target as Node)) setOpenMenu(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || !postActionsRef.current?.contains(document.activeElement)) return;
+      event.preventDefault();
+      setOpenMenu(null);
+      (openMenu === "download" ? downloadButtonRef : optionsButtonRef).current?.focus();
     };
     document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
-  }, [downloadOpen]);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [openMenu]);
 
   useEffect(() => {
     if (!recording) return;
@@ -432,42 +452,56 @@ function StudioInner({
     [canvas, commitCanvas, slides],
   );
 
-  function handleUndo() {
+  const handleUndo = useCallback(() => {
     const prev = past.at(-1);
     if (!prev) return;
     setPast(p => p.slice(0, -1));
     setFuture(f => [canvas, ...f.slice(0, 24)]);
     commitCanvas(prev, { recordHistory: false });
-  }
+  }, [past, canvas, commitCanvas]);
 
-  function handleRedo() {
+  const handleRedo = useCallback(() => {
     const next = future[0];
     if (!next) return;
     setFuture(f => f.slice(1));
     setPast(p => [...p, canvas]);
     commitCanvas(next, { recordHistory: false });
-  }
+  }, [future, canvas, commitCanvas]);
 
-  // Delete selected element on Backspace/Delete when not typing
+  const removeSelectedElement = useCallback(() => {
+    if (!selectedElementId || !activeSlide.elements.some(el => el.id === selectedElementId)) return;
+    updateSlideAt(safeIdx, slide => ({
+      ...slide,
+      elements: slide.elements.filter(el => el.id !== selectedElementId),
+    }));
+    setSelectedElementId(null);
+    setEditingElementId(null);
+  }, [activeSlide, safeIdx, selectedElementId, updateSlideAt, setSelectedElementId, setEditingElementId]);
+
+  // Canvas shortcuts should leave text editing to the focused editor.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (editingElementId) return;
+      if (editingElementId || e.defaultPrevented || (e.target as HTMLElement | null)?.closest("dialog[open]")) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement | null)?.isContentEditable) {
         return;
       }
+      if (!e.altKey && !e.repeat && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        if (e.shiftKey ? future.length : past.length) {
+          e.preventDefault();
+          if (e.shiftKey) handleRedo();
+          else handleUndo();
+        }
+        return;
+      }
       if ((e.key === "Delete" || e.key === "Backspace") && selectedElementId) {
         e.preventDefault();
-        updateSlideAt(safeIdx, s => ({
-          ...s,
-          elements: s.elements.filter(el => el.id !== selectedElementId),
-        }));
-        setSelectedElementId(null);
+        removeSelectedElement();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editingElementId, safeIdx, selectedElementId, updateSlideAt]);
+  }, [editingElementId, selectedElementId, removeSelectedElement, past, future, handleUndo, handleRedo]);
 
   const save = useCallback(
     async (override?: SocialPost, silent = false): Promise<boolean> => {
@@ -513,12 +547,12 @@ function StudioInner({
 
   // Quiet auto-save after 1.6s of inactivity so Renata never worries about clicking Save
   useEffect(() => {
-    if (!dirty || saving || editingElementId || postUnavailable || busyLabel) return;
+    if (!dirty || saving || editingElementId || inspectorEditing || postUnavailable || busyLabel) return;
     const timer = window.setTimeout(() => {
       void save(undefined, true);
     }, 1600);
     return () => window.clearTimeout(timer);
-  }, [busyLabel, dirty, editingElementId, post, postUnavailable, save, saving]);
+  }, [busyLabel, dirty, editingElementId, inspectorEditing, post, postUnavailable, save, saving]);
 
   const leaveGuard = useLeaveGuard<SocialPost>({
     id: `studio:${post.id}`,
@@ -539,11 +573,24 @@ function StudioInner({
     onSave: () => save(),
   });
 
-  function selectTool(tool: DockTool) {
+  function closePanel() {
+    setInspectorEditing(false);
+    setPanelOpen(false);
+    requestAnimationFrame(() => panelOpenerRef.current?.focus());
+  }
+
+  function closeCompactPanel() {
+    if (window.matchMedia(compactEditor).matches) closePanel();
+  }
+
+  function selectTool(tool: DockTool, opener: HTMLButtonElement, toggle = true) {
+    panelOpenerRef.current = opener;
     if (activeTool === tool && panelOpen) {
-      setPanelOpen(false);
+      if (toggle) closePanel();
+      else panelHeadingRef.current?.focus();
       return;
     }
+    focusPanelRef.current = true;
     if (tool === "roteiro") {
       setPost(prev =>
         prev
@@ -616,7 +663,7 @@ function StudioInner({
     const made = preset.make(aspect);
     updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, made] }));
     setSelectedElementId(made.id);
-    if (typeof window !== "undefined" && window.innerWidth <= 900) setPanelOpen(false);
+    closeCompactPanel();
   }
 
   function addEmojiSticker(emoji: string) {
@@ -627,7 +674,7 @@ function StudioInner({
     };
     updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, made] }));
     setSelectedElementId(made.id);
-    if (typeof window !== "undefined" && window.innerWidth <= 900) setPanelOpen(false);
+    closeCompactPanel();
   }
 
   function insertImageOnSlide(url: string) {
@@ -649,7 +696,7 @@ function StudioInner({
       updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, made] }));
       setSelectedElementId(made.id);
     }
-    if (typeof window !== "undefined" && window.innerWidth <= 900) setPanelOpen(false);
+    closeCompactPanel();
   }
 
   function insertResource(asset: StudioResource) {
@@ -668,7 +715,7 @@ function StudioInner({
     updateSlideAt(safeIdx, slide => ({ ...slide, elements: [...slide.elements, element] }));
     setSelectedElementId(element.id);
     setEditingElementId(null);
-    if (window.innerWidth <= 900) setPanelOpen(false);
+    closeCompactPanel();
     show(`${asset.label} · adicionado à arte.`, "good");
   }
 
@@ -785,7 +832,8 @@ function StudioInner({
   }
 
   async function convertToReel() {
-    setDownloadOpen(false);
+    setOpenMenu(null);
+    downloadButtonRef.current?.focus();
     const compiled = compileDocToSlides(blocksFromCanvas(canvas));
     if (!compiled.length) return;
     setBusyLabel("Transformando seu post em vídeo (Reel)…");
@@ -821,7 +869,8 @@ function StudioInner({
   }
 
   async function exportSingle(idx = safeIdx) {
-    setDownloadOpen(false);
+    setOpenMenu(null);
+    downloadButtonRef.current?.focus();
     const node = exportRefs.current[idx];
     if (!node) return;
     setEditingElementId(null);
@@ -839,7 +888,8 @@ function StudioInner({
   }
 
   async function exportZip() {
-    setDownloadOpen(false);
+    setOpenMenu(null);
+    downloadButtonRef.current?.focus();
     if (!slides.length) return;
     setEditingElementId(null);
     setBusyLabel(`Preparando suas ${slides.length} páginas para baixar…`);
@@ -868,6 +918,7 @@ function StudioInner({
 
   async function removeDoc() {
     if (!confirm(`Mover o post inteiro "${post.title}" para a lixeira? Todas as artes e a legenda podem ser restauradas por 30 dias.`)) return;
+    setOpenMenu(null);
     setBusyLabel("Movendo post para a lixeira…");
     try {
       if (dirty && !(await save(undefined, true))) {
@@ -915,15 +966,20 @@ function StudioInner({
   const stripThumbScale = stripThumbW / W;
 
   const toolTitle = DOCK_ITEMS.find(d => d.id === activeTool)?.title ?? "Ferramentas";
+  const selectableElements = activeSlide.elements.filter(el => el.role !== "chrome" && !(el.type === "shape" && (el.shape === "frame" || el.shape === "notebook-margin")));
 
   return (
     <>
-      <div className={st.veedShell}>
+      <div className={st.veedShell} onKeyDown={event => {
+        if (event.key !== "Escape" || event.defaultPrevented || !panelOpen || openMenu || (event.target as HTMLElement).closest("dialog[open]")) return;
+        event.preventDefault();
+        closePanel();
+      }}>
         {/* ==================== ZONA A: TOPO MINIMALISTA ==================== */}
         <header className={st.veedTop}>
           <div className={st.veedTopLeft}>
-            <Link href="/admin/estudio" className={st.backBtn}>
-              ← Meus posts
+            <Link href="/admin/estudio" className={st.backBtn} aria-label="Voltar para Meus posts">
+              <ArrowIcon /><span>Meus posts</span>
             </Link>
             <input
               className={st.projectTitle}
@@ -936,81 +992,80 @@ function StudioInner({
               placeholder="Nome do seu post"
               aria-label="Nome do post"
             />
-            <span className={st.savePill}>
-              {postUnavailable ? "Post indisponível" : saving ? "Salvando…" : dirty ? "Salvando já…" : "✓ Salvo"}
+            <span className={st.savePill} role="status">
+              {postUnavailable ? "Indisponível" : saving ? "Salvando…" : dirty ? "A salvar" : "✓ Salvo"}
             </span>
           </div>
 
-          <div className={st.veedTopRight}>
-            <div className={st.aspectPill} role="group" aria-label="Formato do post">
-              <button
-                type="button"
-                className={st.aspectBtn}
-                aria-pressed={aspect === "carousel"}
-                onClick={() => handleAspectChange("carousel")}
-              >
-                Post 4:5
-              </button>
-              <button
-                type="button"
-                className={st.aspectBtn}
-                aria-pressed={aspect === "story"}
-                onClick={() => handleAspectChange("story")}
-              >
-                Stories
-              </button>
-            </div>
+          <div ref={postActionsRef} className={st.veedTopRight}>
+            <select className={st.aspectSelect} aria-label="Formato do post" value={aspect} onChange={e => handleAspectChange(e.target.value as StudioAspect)}>
+              <option value="carousel">Post 4:5</option>
+              <option value="story">Stories</option>
+            </select>
 
             <button
               type="button"
               className={st.iconAction}
-              title="Desfazer"
+              title="Desfazer (Ctrl/Cmd+Z)"
               aria-label="Desfazer"
+              aria-keyshortcuts="Control+Z Meta+Z"
               disabled={!past.length}
               onClick={handleUndo}
             >
-              ↶
+              <UndoIcon />
             </button>
             <button
               type="button"
               className={st.iconAction}
-              title="Refazer"
+              title="Refazer (Ctrl/Cmd+Shift+Z)"
               aria-label="Refazer"
+              aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"
               disabled={!future.length}
               onClick={handleRedo}
             >
-              ↷
+              <RedoIcon />
             </button>
             <button
+              ref={optionsButtonRef}
               type="button"
               className={st.iconAction}
-              title="Falar com o criador · Feedback ou ajuda"
-              aria-label="Falar com o criador"
-              onClick={() => setFeedbackOpen(true)}
+              title="Opções do post"
+              aria-label="Opções do post"
+              aria-controls="studio-post-options"
+              aria-expanded={openMenu === "options"}
+              onClick={() => setOpenMenu(openMenu === "options" ? null : "options")}
             >
-              <MessageIcon />
+              <MoreIcon />
             </button>
-            <button
-              type="button"
-              className={st.deleteAction}
-              disabled={saving || postUnavailable || Boolean(busyLabel)}
-              onClick={() => void removeDoc()}
-            >
-              <TrashIcon /> Excluir post inteiro
-            </button>
+            <div id="studio-post-options" className={st.postMenu} hidden={openMenu !== "options"}>
+              <button type="button" className={st.downloadItem} disabled={saving || !dirty || postUnavailable || Boolean(busyLabel)} onClick={() => {
+                setOpenMenu(null);
+                optionsButtonRef.current?.focus();
+                void save();
+              }}>Salvar agora</button>
+              <button type="button" className={st.downloadItem} onClick={() => {
+                setOpenMenu(null);
+                optionsButtonRef.current?.focus();
+                setFeedbackOpen(true);
+              }}>Falar com o criador</button>
+              <button type="button" className={`${st.downloadItem} ${st.dangerItem}`} disabled={saving || postUnavailable || Boolean(busyLabel)} onClick={() => void removeDoc()}>
+                Excluir post inteiro
+              </button>
+            </div>
 
-            <div ref={downloadBoxRef} className={st.downloadWrap}>
+            <div>
               <button
+                ref={downloadButtonRef}
                 type="button"
                 className={st.downloadBtn}
-                aria-expanded={downloadOpen}
-                onClick={() => setDownloadOpen(o => !o)}
+                aria-controls="studio-export-options"
+                aria-expanded={openMenu === "download"}
+                onClick={() => setOpenMenu(openMenu === "download" ? null : "download")}
               >
                 Baixar
               </button>
 
-              {downloadOpen ? (
-                <div className={st.downloadMenu} role="menu">
+                <div id="studio-export-options" className={st.postMenu} hidden={openMenu !== "download"}>
                   <button type="button" className={st.downloadItem} onClick={exportZip}>
                     <strong>Baixar post completo ({slides.length} {slides.length === 1 ? "página" : "páginas"})</strong>
                     <span>Pacote .zip com todas as imagens + legenda</span>
@@ -1023,7 +1078,8 @@ function StudioInner({
                     type="button"
                     className={st.downloadItem}
                     onClick={() => {
-                      setDownloadOpen(false);
+                      setOpenMenu(null);
+                      downloadButtonRef.current?.focus();
                       void navigator.clipboard.writeText(post.caption || "");
                       show("Legenda copiada!", "good");
                     }}
@@ -1036,12 +1092,11 @@ function StudioInner({
                     <span>Cria cenas animadas a partir deste post</span>
                   </button>
                 </div>
-              ) : null}
             </div>
           </div>
         </header>
 
-        {leaveGuard.note}
+        <div className={st.editorNotice}>{leaveGuard.note}</div>
 
         {/* ==================== CORPO CENTRAL (DOCK + CARTÃO + PALCO) ==================== */}
         <div className={st.veedBody} data-panel={panelOpen ? "open" : "closed"}>
@@ -1052,8 +1107,9 @@ function StudioInner({
                 key={item.id}
                 type="button"
                 className={st.dockTile}
-                aria-pressed={panelOpen && activeTool === item.id}
-                onClick={() => selectTool(item.id)}
+                aria-expanded={panelOpen && activeTool === item.id}
+                aria-controls="studio-tool-panel"
+                onClick={event => selectTool(item.id, event.currentTarget)}
               >
                 {item.icon}
                 <span>{item.label}</span>
@@ -1062,21 +1118,37 @@ function StudioInner({
           </nav>
 
           {/* ZONA C: ÚNICO CARTÃO BRANCO FLUTUANTE */}
-          {panelOpen ? (
-            <aside className={st.sideCard} aria-label={toolTitle}>
+            <aside id="studio-tool-panel" className={st.sideCard} aria-labelledby="studio-tool-heading" hidden={!panelOpen}>
               <div className={st.sideCardHead}>
-                <h2 className={st.sideCardTitle}>{toolTitle}</h2>
+                <h2 id="studio-tool-heading" className={st.sideCardTitle} ref={panelHeadingRef} tabIndex={-1}>{toolTitle}</h2>
                 <button
                   type="button"
                   className={st.sideCardClose}
-                  aria-label="Fechar painel lateral"
-                  onClick={() => setPanelOpen(false)}
+                  aria-label="Fechar painel de ferramentas"
+                  onClick={closePanel}
                 >
-                  ×
+                  <CloseIcon />
                 </button>
               </div>
 
-              <div className={st.sideCardScroll}>
+              {panelOpen ? <div className={st.sideCardScroll} key={activeTool}>
+                {activeTool === "texto" && selectableElements.length > 0 ? (
+                  <label className={st.inspectorField}>
+                    <span>Elemento da página</span>
+                    <select className={styles.select} value={selectedElementId ?? ""} onChange={e => {
+                      setSelectedElementId(e.target.value || null);
+                      setEditingElementId(null);
+                      setSelectionRange(null);
+                    }}>
+                      <option value="">Selecionar elemento</option>
+                      {selectableElements.map((el, idx) => (
+                        <option key={el.id} value={el.id}>
+                          {idx + 1}. {el.type === "text" ? stripMarks(el.text).trim().slice(0, 55) || "Texto sem conteúdo" : el.type === "image" ? "Foto" : "Forma"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
                 {/* Se houver elemento selecionado, mostra controles simples e diretos no topo */}
                 {selectedElement && activeTool !== "recursos" ? (
                   <div className={st.inspectorBox}>
@@ -1092,20 +1164,42 @@ function StudioInner({
                         type="button"
                         className={`${styles.button} ${styles.ghost} ${styles.small}`}
                         style={{ color: "#d9383a" }}
-                        onClick={() => {
-                          updateSlideAt(safeIdx, s => ({
-                            ...s,
-                            elements: s.elements.filter(el => el.id !== selectedElement.id),
-                          }));
-                          setSelectedElementId(null);
-                        }}
+                        aria-label="Excluir elemento selecionado"
+                        title="Excluir elemento selecionado"
+                        onClick={removeSelectedElement}
                       >
-                        <TrashIcon />Apagar
+                        <TrashIcon /> Excluir elemento
                       </button>
                     </div>
 
                     {selectedElement.type === "text" ? (
                       <>
+                        <label className={st.inspectorField}>
+                          <span>Editar texto na arte</span>
+                          <textarea
+                            key={selectedElement.id}
+                            className={styles.textarea}
+                            rows={3}
+                            value={selectedElement.text}
+                            onFocus={() => {
+                              inspectorTextChanged.current = false;
+                              setInspectorEditing(true);
+                            }}
+                            onBlur={() => setInspectorEditing(false)}
+                            onSelect={event => {
+                              const field = event.currentTarget;
+                              setSelectionRange({ elementId: selectedElement.id, start: field.selectionStart, end: field.selectionEnd });
+                            }}
+                            onChange={event => {
+                              const text = event.currentTarget.value;
+                              updateSlideAt(safeIdx, slide => ({
+                                ...slide,
+                                elements: slide.elements.map(el => el.id === selectedElement.id && el.type === "text" ? { ...el, text } : el),
+                              }), !inspectorTextChanged.current);
+                              inspectorTextChanged.current = true;
+                            }}
+                          />
+                        </label>
                         <div className={st.pillGrid}>
                           <button type="button" className={st.softChip} onClick={handleHighlight}>
                             🖍 Grifar palavra
@@ -1526,14 +1620,14 @@ function StudioInner({
                 {activeTool === "fotos" ? (
                   <>
                     <div style={{ display: "grid", gap: 8 }}>
-                      <label className={`${styles.button} ${styles.primary} ${st.wrapBtn}`} style={{ cursor: "pointer" }}>
+                      <label className={`${styles.button} ${styles.primary} ${st.wrapBtn} ${st.fileLabel}`}>
                         <UploadIcon />
                         {uploadingPhoto ? "Enviando foto…" : "Enviar foto"}
                         <input
                           type="file"
                           accept="image/*"
                           multiple
-                          hidden
+                          className={st.fileInput}
                           disabled={uploadingPhoto}
                           onChange={e => {
                             void handleDirectPhotoUpload(e.target.files);
@@ -1663,30 +1757,27 @@ function StudioInner({
                 {/* 6. ABA ROTEIRO (estilo Subtitle Video da image.png + Legenda) */}
                 {activeTool === "roteiro" ? (
                   <>
-                    <div className={styles.tabs} role="tablist">
+                    <div className={styles.tabs} role="group" aria-label="Seções do roteiro">
                       <button
                         type="button"
-                        role="tab"
                         className={styles.tab}
-                        aria-selected={roteiroTab === "paginas"}
+                        aria-pressed={roteiroTab === "paginas"}
                         onClick={() => setRoteiroTab("paginas")}
                       >
                         Páginas
                       </button>
                       <button
                         type="button"
-                        role="tab"
                         className={styles.tab}
-                        aria-selected={roteiroTab === "legenda"}
+                        aria-pressed={roteiroTab === "legenda"}
                         onClick={() => setRoteiroTab("legenda")}
                       >
                         Legenda
                       </button>
                       <button
                         type="button"
-                        role="tab"
                         className={styles.tab}
-                        aria-selected={roteiroTab === "completo"}
+                        aria-pressed={roteiroTab === "completo"}
                         onClick={() => setRoteiroTab("completo")}
                       >
                         Texto corrido
@@ -1703,16 +1794,18 @@ function StudioInner({
                               key={sl.id}
                               className={st.scriptBlock}
                               data-active={active || undefined}
-                              onClick={() => {
+                            >
+                              <button type="button" className={st.scriptSelect} aria-current={active ? "step" : undefined} onClick={() => {
                                 setSelectedSlideIdx(idx);
                                 setSelectedElementId(null);
-                              }}
-                            >
-                              <span className={st.scriptNum}>{String(idx + 1).padStart(2, "0")}</span>
-                              <div className={st.scriptText}>
-                                <strong>{sum.heading}</strong>
-                                {sum.detail ? <span>{sum.detail}</span> : null}
-                              </div>
+                                setEditingElementId(null);
+                              }}>
+                                <span className={st.scriptNum}>{String(idx + 1).padStart(2, "0")}</span>
+                                <span className={st.scriptText}>
+                                  <strong>{sum.heading}</strong>
+                                  {sum.detail ? <span>{sum.detail}</span> : null}
+                                </span>
+                              </button>
                               <div style={{ display: "grid", gap: 4 }}>
                                 <button
                                   type="button"
@@ -1730,7 +1823,7 @@ function StudioInner({
                                 <button
                                   type="button"
                                   className={st.slideMiniBtn}
-                                  title="Duplicar página abaixo"
+                                  aria-label={`Duplicar página ${idx + 1}`}
                                   onClick={e => {
                                     e.stopPropagation();
                                     const copy = cloneSlide(sl);
@@ -1764,6 +1857,7 @@ function StudioInner({
                         <textarea
                           className={styles.textarea}
                           rows={12}
+                          aria-label="Legenda do Instagram"
                           value={post.caption}
                           placeholder="Escreva a legenda que vai acompanhar o post…"
                           onChange={e => {
@@ -1838,6 +1932,7 @@ function StudioInner({
                       <textarea
                         className={styles.textarea}
                         rows={3}
+                        aria-label="Pedido para a IA"
                         value={customAiPrompt}
                         onChange={e => setCustomAiPrompt(e.target.value)}
                         placeholder="Ou escreva seu pedido (ex.: cite Sérgio Buarque de Holanda)…"
@@ -1852,9 +1947,8 @@ function StudioInner({
                     </form>
                   </div>
                 ) : null}
-              </div>
+              </div> : null}
             </aside>
-          ) : null}
 
           {/* ZONA D1: PALCO CENTRAL COM UMA ÚNICA ARTE GRANDE */}
           <div
@@ -1869,9 +1963,27 @@ function StudioInner({
           >
             <div className={st.stageWork}>
               <div className={st.stageActions}>
+                {selectedElement ? (
+                  <button type="button" className={styles.button} onClick={event => selectTool("texto", event.currentTarget, false)}>
+                    {selectedElement.type === "text" ? "Editar texto" : "Propriedades"}
+                  </button>
+                ) : null}
+                {selectedElement ? (
+                  <button
+                    type="button"
+                    className={st.deleteAction}
+                    aria-label="Excluir elemento selecionado"
+                    title="Excluir somente o elemento selecionado; é possível desfazer"
+                    disabled={saving || Boolean(busyLabel)}
+                    onClick={removeSelectedElement}
+                  >
+                    <TrashIcon /> Excluir elemento
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className={st.deleteAction}
+                  aria-label="Excluir esta página da publicação"
                   disabled={saving || Boolean(busyLabel)}
                   onClick={() => removeSlide(safeIdx)}
                 >
@@ -1908,24 +2020,29 @@ function StudioInner({
                     }}
                     onStartEditing={elId => {
                       setSelectedElementId(elId);
-                      setEditingElementId(elId);
+                      if (!window.matchMedia("(pointer: coarse)").matches) setEditingElementId(elId);
                     }}
                     onStopEditing={() => setEditingElementId(null)}
                     onSelectionRange={setSelectionRange}
                     onPickImage={(elId, src) => void handlePickElementImage(elId, src)}
-                    onChangeElement={(elId, patch) => {
+                    onChangeElement={(elId, patch, recordHistory) => {
                       updateSlideAt(
                         safeIdx,
                         s => ({
                           ...s,
                           elements: s.elements.map(el => (el.id === elId ? ({ ...el, ...patch } as CanvasElement) : el)),
                         }),
-                        false,
+                        recordHistory,
                       );
                     }}
                   />
                 </div>
               </div>
+              {activeSlide.elements.length === 0 ? (
+                <button type="button" className={`${styles.button} ${styles.small}`} onClick={event => selectTool("texto", event.currentTarget, false)}>
+                  Adicionar o primeiro texto
+                </button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -1933,9 +2050,21 @@ function StudioInner({
         {/* ==================== ZONA D2: FITA DE PÁGINAS NO RODAPÉ ==================== */}
         <footer className={st.veedTimeline} aria-label="Páginas do post">
           <div className={st.timelineMeta}>
-            <span>
-              <strong>Página {safeIdx + 1}</strong> de {slides.length} · Clique em qualquer texto na imagem para editar
+            <span aria-live="polite">
+              <strong>Página {safeIdx + 1}</strong> de {slides.length}
             </span>
+            {slides.length > 1 ? (
+              <div className={st.pageOrder} role="group" aria-label="Ordem da página">
+                <button type="button" className={st.slideMiniBtn} aria-label="Mover página para trás" disabled={safeIdx === 0} onClick={() => {
+                  commitCanvas({ ...canvas, slides: move(slides, safeIdx, safeIdx - 1) });
+                  setSelectedSlideIdx(safeIdx - 1);
+                }}>←</button>
+                <button type="button" className={st.slideMiniBtn} aria-label="Mover página para frente" disabled={safeIdx >= slides.length - 1} onClick={() => {
+                  commitCanvas({ ...canvas, slides: move(slides, safeIdx, safeIdx + 1) });
+                  setSelectedSlideIdx(safeIdx + 1);
+                }}>→</button>
+              </div>
+            ) : null}
             <label className={st.zoomControl}>
               <span>Zoom</span>
               <input
@@ -1977,6 +2106,7 @@ function StudioInner({
                       data-active={active || undefined}
                       style={{ width: stripThumbW, height: Math.round(H * stripThumbScale) }}
                       aria-label={`Ir para página ${idx + 1}`}
+                      aria-current={active ? "step" : undefined}
                       onClick={() => {
                         setSelectedSlideIdx(idx);
                         setSelectedElementId(null);
@@ -1995,44 +2125,13 @@ function StudioInner({
                         />
                       </div>
 
-                      {active ? (
-                        <span className={st.slideMiniActions} onClick={e => e.stopPropagation()}>
-                          {idx > 0 ? (
-                            <span
-                              role="button"
-                              tabIndex={0}
-                              className={st.slideMiniBtn}
-                              title="Mover para trás"
-                              onClick={() => {
-                                commitCanvas({ ...canvas, slides: move(slides, idx, idx - 1) });
-                                setSelectedSlideIdx(idx - 1);
-                              }}
-                            >
-                              ←
-                            </span>
-                          ) : null}
-                          {idx < slides.length - 1 ? (
-                            <span
-                              role="button"
-                              tabIndex={0}
-                              className={st.slideMiniBtn}
-                              title="Mover para frente"
-                              onClick={() => {
-                                commitCanvas({ ...canvas, slides: move(slides, idx, idx + 1) });
-                                setSelectedSlideIdx(idx + 1);
-                              }}
-                            >
-                              →
-                            </span>
-                          ) : null}
-                        </span>
-                      ) : null}
                     </button>
                   </div>
                 );
               })}
 
-              <button
+            </div>
+            <button
                 type="button"
                 className={st.addSlideFab}
                 title="Adicionar nova página"
@@ -2045,8 +2144,7 @@ function StudioInner({
                 }}
               >
                 <PlusIcon />
-              </button>
-            </div>
+            </button>
 
             <button
               type="button"
