@@ -477,7 +477,7 @@
 
 .veedBody {
   display: grid;
-  grid-template-columns: 74px 332px minmax(0, 1fr);
+  grid-template-columns: 90px 332px minmax(0, 1fr);
   gap: 18px;
   padding: 4px 24px 16px;
   min-height: 0;
@@ -485,7 +485,7 @@
 }
 
 .veedBody[data-panel="closed"] {
-  grid-template-columns: 74px minmax(0, 1fr);
+  grid-template-columns: 90px minmax(0, 1fr);
 }
 
 /* ---------- ZONA B: Coluna de Ferramentas Quadradas ---------- */
@@ -497,7 +497,8 @@
   gap: 8px;
   padding-top: 2px;
   overflow-y: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: #c8cde0 transparent;
 }
 
 .dockTile {
@@ -506,17 +507,29 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  width: 64px;
-  height: 62px;
+  width: 84px;
+  min-height: 70px;
   flex-shrink: 0;
-  padding: 6px 4px;
+  padding: 6px;
   border-radius: 14px;
   border: 1px solid #e6e8f1;
   background: #ffffff;
   color: #4a4e68;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
   transition: transform 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.dockTile span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.dockTile:focus-visible {
+  outline: 2px solid #5b46e5;
+  outline-offset: 2px;
 }
 
 .dockTile svg {
@@ -1155,12 +1168,14 @@
     justify-content: flex-start;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 4px 2px;
+    padding: 4px 12px 8px 2px;
+    scroll-snap-type: x proximity;
   }
 
   .dockTile {
-    width: 58px;
-    height: 54px;
+    width: 80px;
+    min-height: 64px;
+    scroll-snap-align: start;
   }
 
   .sideCard {
