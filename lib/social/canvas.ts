@@ -101,6 +101,7 @@ export type CanvasShapeEl = ElBase & {
 export type CanvasImageEl = ElBase & {
   type: "image";
   src: string;
+  fit?: "contain";
   radius?: number;
   overlay?: number;
   shadow?: CanvasShadow;

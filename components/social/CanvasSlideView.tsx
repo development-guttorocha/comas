@@ -765,7 +765,7 @@ export default function CanvasSlideView({
           src={el.src}
           alt=""
           draggable={false}
-          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+          style={{ width: "100%", height: "100%", objectFit: el.fit ?? "cover", display: "block" }}
         />
         {el.overlay ? (
           <div

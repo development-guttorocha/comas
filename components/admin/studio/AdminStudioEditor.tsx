@@ -18,14 +18,17 @@ import {
   CANVAS_SIZE,
   canvasFromCompiled,
   cloneSlide,
+  contrastRatio,
   DEFAULT_PALETTE_ID,
   ELEMENT_PRESETS,
+  imageEl,
   layoutById,
   layoutsFor,
   paletteById,
   readCanvas,
   reflowCanvas,
   remixLayoutId,
+  resolveColor,
   stripMarks,
   STYLE_FAMILIES,
   syncContent,
@@ -42,6 +45,7 @@ import {
 } from "@/lib/social/canvas";
 import { compileDocToSlides, compileSlidesToReel } from "@/lib/social/compileDoc";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
+import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import {
   STARTER_STUDIO_DOC,
   type StudioAspect,
@@ -63,13 +67,14 @@ import Skeleton from "../Skeleton";
 import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
+import StudioResourceLibrary from "./StudioResourceLibrary";
 
 const SocialDocEditor = dynamic(() => import("./SocialDocEditor"), {
   ssr: false,
   loading: () => <Skeleton kind="text" label="Abrindo texto completo" />,
 });
 
-type DockTool = "modelos" | "texto" | "elementos" | "fotos" | "cores" | "roteiro" | "ia";
+type DockTool = "modelos" | "texto" | "elementos" | "fotos" | "recursos" | "cores" | "roteiro" | "ia";
 type RoteiroSubTab = "paginas" | "completo" | "legenda";
 
 const STICKER_EMOJIS = ["✍️", "💡", "📌", "🎯", "📚", "❤️", "⭐", "🤔"];
@@ -174,6 +179,16 @@ const DOCK_ITEMS: Array<{ id: DockTool; label: string; title: string; icon: Reac
         <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
         <circle cx="8.5" cy="10" r="1.6" />
         <path d="m20.5 16-5-5-8 8" />
+      </DockIcon>
+    ),
+  },
+  {
+    id: "recursos",
+    label: "Recursos",
+    title: "Recursos gratuitos",
+    icon: (
+      <DockIcon>
+        <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7" />
       </DockIcon>
     ),
   },
@@ -637,6 +652,26 @@ function StudioInner({
     if (typeof window !== "undefined" && window.innerWidth <= 900) setPanelOpen(false);
   }
 
+  function insertResource(asset: StudioResource) {
+    const background = resolveColor(activeSlide.background, palette);
+    const lightIcon = contrastRatio("#ffffff", background) > contrastRatio("#242032", background);
+    const limit = W * (asset.category === "icons" ? 0.17 : 0.52);
+    const factor = limit / Math.max(asset.width, asset.height);
+    const w = asset.width * factor;
+    const h = asset.height * factor;
+    const element = imageEl(
+      "free",
+      studioResourceUrl(asset, lightIcon),
+      { x: (W - w) / 2, y: (H - h) / 2, w, h },
+      asset.category === "photos" ? { radius: 16 } : { fit: "contain" },
+    );
+    updateSlideAt(safeIdx, slide => ({ ...slide, elements: [...slide.elements, element] }));
+    setSelectedElementId(element.id);
+    setEditingElementId(null);
+    if (window.innerWidth <= 900) setPanelOpen(false);
+    show(`${asset.label} · adicionado à arte.`, "good");
+  }
+
   async function handleDirectPhotoUpload(files: FileList | null) {
     if (!files?.length) return;
     setUploadingPhoto(true);
@@ -1017,7 +1052,7 @@ function StudioInner({
                 key={item.id}
                 type="button"
                 className={st.dockTile}
-                aria-selected={panelOpen && activeTool === item.id}
+                aria-pressed={panelOpen && activeTool === item.id}
                 onClick={() => selectTool(item.id)}
               >
                 {item.icon}
@@ -1043,7 +1078,7 @@ function StudioInner({
 
               <div className={st.sideCardScroll}>
                 {/* Se houver elemento selecionado, mostra controles simples e diretos no topo */}
-                {selectedElement ? (
+                {selectedElement && activeTool !== "recursos" ? (
                   <div className={st.inspectorBox}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <strong style={{ fontSize: 12.5 }}>
@@ -1561,6 +1596,8 @@ function StudioInner({
                     </div>
                   </>
                 ) : null}
+
+                {activeTool === "recursos" ? <StudioResourceLibrary onInsert={insertResource} /> : null}
 
                 {/* 5. ABA CORES */}
                 {activeTool === "cores" ? (
