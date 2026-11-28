@@ -18,6 +18,7 @@ import {
 import { compileDocToSlides } from "@/lib/social/compileDoc";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { STARTER_STUDIO_DOC } from "@/lib/social/studioTypes";
+import { STARTER_TEMPLATES, type StarterTemplate } from "@/lib/social/starterTemplates";
 import {
   type SocialPost,
   type SocialTheme,
@@ -181,6 +182,36 @@ export default function AdminStudioList() {
         body: JSON.stringify({ post }),
       });
       if (!res.ok) throw new Error("Erro ao criar post");
+      router.push(`/admin/estudio/${encodeURIComponent(post.id)}`);
+    } catch (err) {
+      show(err);
+      setBusyLabel("");
+    }
+  }
+
+  async function createFromTemplate(template: StarterTemplate) {
+    setBusyLabel(`Preparando ${template.name.toLowerCase()}…`);
+    try {
+      const now = new Date().toISOString();
+      const blocks = structuredClone(template.blocks);
+      const canvas = canvasFromCompiled(compileDocToSlides(blocks), "carousel", template.paletteId, 0, template.family);
+      const post: SocialPost = {
+        id: `studio_${Date.parse(now).toString(36)}`,
+        title: template.name,
+        format: "studio_doc",
+        status: "draft_ai",
+        slides: [],
+        studioDoc: { artDirection: "editorial", aspect: "carousel", blocks, canvas },
+        caption: "",
+        createdAt: now,
+        updatedAt: now,
+      };
+      const res = await fetch("/api/social/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ post }),
+      });
+      if (!res.ok) throw new Error("Não foi possível criar o post a partir do modelo.");
       router.push(`/admin/estudio/${encodeURIComponent(post.id)}`);
     } catch (err) {
       show(err);
@@ -372,7 +403,7 @@ export default function AdminStudioList() {
       const now = new Date().toISOString();
       const copy: SocialPost = {
         ...structuredClone(doc),
-        id: `studio_${Date.now().toString(36)}`,
+        id: `studio_${Date.parse(now).toString(36)}`,
         title: `${doc.title} (cópia)`,
         createdAt: now,
         updatedAt: now,
@@ -533,6 +564,48 @@ export default function AdminStudioList() {
                   </button>
                 </div>
               </div>
+            </div>
+          </section>
+
+          <section className={st.templatesSection} aria-labelledby="starter-templates-title">
+            <div>
+              <h2 id="starter-templates-title">Comece por um modelo</h2>
+              <p>Escolha um roteiro visual e troque os textos pelos seus.</p>
+            </div>
+            <div className={st.templatesGrid}>
+              {STARTER_TEMPLATES.map(template => {
+                const preview = canvasFromCompiled(
+                  compileDocToSlides(template.blocks), "carousel", template.paletteId, 0, template.family,
+                );
+                const width = 140;
+                const scale = width / CANVAS_SIZE.carousel.width;
+                return (
+                  <article key={template.id} className={st.templateCard}>
+                    <div className={st.templatePreview} aria-hidden="true">
+                      <div style={{ width, height: Math.round(CANVAS_SIZE.carousel.height * scale), overflow: "hidden" }}>
+                        <div style={{ width: CANVAS_SIZE.carousel.width, height: CANVAS_SIZE.carousel.height, transformOrigin: "top left", transform: `scale(${scale})` }}>
+                          <CanvasSlideView
+                            slide={preview.slides[0]!}
+                            index={0}
+                            total={preview.slides.length}
+                            handle={theme.handle}
+                            palette={paletteById(template.paletteId)}
+                            aspect="carousel"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div className={st.templateCopy}>
+                      <h3>{template.name}</h3>
+                      <p>{template.description}</p>
+                      <span>{template.blocks.length} páginas · {template.family === "pop" ? "Expressivo" : template.family === "minimal" ? "Minimalista" : "Editorial"}</span>
+                      <button type="button" className={`${styles.button} ${styles.small}`} aria-label={`Usar modelo ${template.name}`} onClick={() => void createFromTemplate(template)}>
+                        Usar modelo
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </section>
 
