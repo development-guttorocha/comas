@@ -60,7 +60,7 @@ import { api, Toast, useToast } from "../client";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider } from "../CropDialog";
 import { move } from "../Fields";
-import { CopyIcon, MessageIcon, PlusIcon, SparkIcon, TrashIcon, UploadIcon } from "../icons";
+import { CopyIcon, MessageIcon, PlusIcon, RedoIcon, SparkIcon, TrashIcon, UndoIcon, UploadIcon } from "../icons";
 import { MediaProvider, useMediaPicker } from "../MediaPicker";
 import MuapiGeneratorDialog from "../MuapiGeneratorDialog";
 import Skeleton from "../Skeleton";
@@ -432,28 +432,36 @@ function StudioInner({
     [canvas, commitCanvas, slides],
   );
 
-  function handleUndo() {
+  const handleUndo = useCallback(() => {
     const prev = past.at(-1);
     if (!prev) return;
     setPast(p => p.slice(0, -1));
     setFuture(f => [canvas, ...f.slice(0, 24)]);
     commitCanvas(prev, { recordHistory: false });
-  }
+  }, [past, canvas, commitCanvas]);
 
-  function handleRedo() {
+  const handleRedo = useCallback(() => {
     const next = future[0];
     if (!next) return;
     setFuture(f => f.slice(1));
     setPast(p => [...p, canvas]);
     commitCanvas(next, { recordHistory: false });
-  }
+  }, [future, canvas, commitCanvas]);
 
-  // Delete selected element on Backspace/Delete when not typing
+  // Canvas shortcuts should leave text editing to the focused editor.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (editingElementId) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement | null)?.isContentEditable) {
+        return;
+      }
+      if (!e.altKey && !e.repeat && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        if (e.shiftKey ? future.length : past.length) {
+          e.preventDefault();
+          if (e.shiftKey) handleRedo();
+          else handleUndo();
+        }
         return;
       }
       if ((e.key === "Delete" || e.key === "Backspace") && selectedElementId) {
@@ -467,7 +475,7 @@ function StudioInner({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editingElementId, safeIdx, selectedElementId, updateSlideAt]);
+  }, [editingElementId, safeIdx, selectedElementId, updateSlideAt, past, future, handleUndo, handleRedo]);
 
   const save = useCallback(
     async (override?: SocialPost, silent = false): Promise<boolean> => {
@@ -964,22 +972,22 @@ function StudioInner({
             <button
               type="button"
               className={st.iconAction}
-              title="Desfazer"
+              title="Desfazer (Ctrl/Cmd+Z)"
               aria-label="Desfazer"
               disabled={!past.length}
               onClick={handleUndo}
             >
-              ↶
+              <UndoIcon />
             </button>
             <button
               type="button"
               className={st.iconAction}
-              title="Refazer"
+              title="Refazer (Ctrl/Cmd+Shift+Z)"
               aria-label="Refazer"
               disabled={!future.length}
               onClick={handleRedo}
             >
-              ↷
+              <RedoIcon />
             </button>
             <button
               type="button"
