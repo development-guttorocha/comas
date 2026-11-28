@@ -1305,6 +1305,87 @@
   background: #f3f4fa;
 }
 
+.templatesSection {
+  display: grid;
+  gap: 16px;
+}
+
+.templatesSection h2 {
+  margin: 0;
+  color: #181926;
+  font-size: 20px;
+}
+
+.templatesSection > div:first-child p {
+  margin: 4px 0 0;
+  color: #60657e;
+}
+
+.templatesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 14px;
+}
+
+.templateCard {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e6e8f1;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.templatePreview {
+  flex: 0 0 140px;
+  align-self: flex-start;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 5px 18px rgb(20 22 46 / 12%);
+  pointer-events: none;
+}
+
+.templateCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 8px;
+}
+
+.templateCopy h3,
+.templateCopy p {
+  margin: 0;
+}
+
+.templateCopy h3 {
+  color: #181926;
+  font-size: 16px;
+}
+
+.templateCopy p,
+.templateCopy span {
+  color: #60657e;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.templateCopy button {
+  margin-top: auto;
+}
+
+@media (max-width: 400px) {
+  .templateCard {
+    flex-direction: column;
+  }
+
+  .templatePreview {
+    flex: none;
+    align-self: center;
+  }
+}
+
 /* Grade visual de posts salvos (estilo Canva) */
 .postsGrid {
   display: grid;
