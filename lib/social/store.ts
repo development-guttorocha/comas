@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
+import type { CalendarPost } from "./calendar";
 import { DEFAULT_SOCIAL_THEME, STARTER_POSTS } from "./presets";
 import type { SocialPost, SocialTheme, SocialTrashItem } from "./types";
 
@@ -13,7 +14,7 @@ const THEME_FILE = path.join(LOCAL_DIR, "theme.json");
 const TIMEOUT_MS = 8_000;
 const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const TRASHED_POST_MESSAGE = "Este post está na lixeira. Restaure-o antes de editar.";
-type LocalPost = SocialPost & { deletedAt?: string };
+type LocalPost = SocialPost & { deletedAt?: string; plannedDate?: CalendarPost["plannedDate"] };
 let localPostsQueue = Promise.resolve();
 
 type StoredSlidesPayload =
@@ -184,6 +185,7 @@ export async function saveSocialPost(post: SocialPost, updateOnly = false): Prom
     updatedAt: now,
   };
   delete next.deletedAt;
+  delete next.plannedDate;
 
   const sb = getSupabaseConfig();
   if (!sb) {
@@ -191,7 +193,7 @@ export async function saveSocialPost(post: SocialPost, updateOnly = false): Prom
       const idx = posts.findIndex(p => p.id === next.id);
       if (posts[idx]?.deletedAt) throw new SocialPostInTrashError();
       if (idx < 0 && updateOnly) throw new SocialPostUnavailableError();
-      if (idx >= 0) posts[idx] = next;
+      if (idx >= 0) posts[idx] = { ...next, plannedDate: posts[idx].plannedDate };
       else posts.unshift(next);
       return { result: undefined, changed: true };
     });
@@ -234,6 +236,59 @@ class SocialPostInTrashError extends SocialPostUnavailableError {
   constructor() {
     super(TRASHED_POST_MESSAGE);
   }
+}
+
+type CalendarPostRow = Pick<SupabasePostRow, "id" | "title" | "format"> & { planned_date: string | null };
+const CALENDAR_COLUMNS = "id,title,format,planned_date";
+
+function calendarPostFromRow({ id, title, format, planned_date }: CalendarPostRow): CalendarPost {
+  return { id, title, format, plannedDate: planned_date };
+}
+
+export async function listCalendarPosts(): Promise<CalendarPost[]> {
+  const sb = getSupabaseConfig();
+  if (!sb) {
+    return (await listActiveLocalPosts()).map(({ id, title, format, plannedDate }) => ({
+      id, title, format, plannedDate: plannedDate ?? null,
+    }));
+  }
+
+  const query = new URLSearchParams({
+    select: CALENDAR_COLUMNS,
+    deleted_at: "is.null",
+    order: "updated_at.desc,id.asc",
+  });
+  const res = await fetch(`${sb.url}/rest/v1/social_posts?${query}`, {
+    headers: supabaseHeaders(sb.key),
+    cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error("Não foi possível carregar o calendário.");
+  const rows = await res.json() as CalendarPostRow[];
+  return rows.map(calendarPostFromRow);
+}
+
+export async function setSocialPostPlannedDate(id: string, plannedDate: CalendarPost["plannedDate"]): Promise<CalendarPost | null> {
+  const sb = getSupabaseConfig();
+  if (!sb) {
+    return withLocalPosts(posts => {
+      const post = posts.find(post => post.id === id && !post.deletedAt);
+      if (!post) return { result: null };
+      post.plannedDate = plannedDate;
+      return { result: { id, title: post.title, format: post.format, plannedDate }, changed: true };
+    });
+  }
+
+  const query = new URLSearchParams({ id: `eq.${id}`, deleted_at: "is.null", select: CALENDAR_COLUMNS });
+  const res = await fetch(`${sb.url}/rest/v1/social_posts?${query}`, {
+    method: "PATCH",
+    headers: supabaseHeaders(sb.key, { Prefer: "return=representation" }),
+    body: JSON.stringify({ planned_date: plannedDate }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error("Não foi possível salvar a data.");
+  const rows = await res.json() as CalendarPostRow[];
+  return rows[0] ? calendarPostFromRow(rows[0]) : null;
 }
 
 export async function listSocialTrash(): Promise<SocialTrashItem[]> {
