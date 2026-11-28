@@ -531,7 +531,7 @@
   color: #181926;
 }
 
-.dockTile[aria-selected="true"] {
+.dockTile[aria-pressed="true"] {
   border-color: #5b46e5;
   color: #5b46e5;
   font-weight: 600;
