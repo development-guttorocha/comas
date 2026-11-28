@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ArrowIcon, CloseIcon, GearIcon, GridIcon, ImageIcon, KeyIcon, LogoMark, MessageIcon, MoreIcon, PagesIcon, PlayIcon } from "./icons";
+import { ArrowIcon, CalendarIcon, CloseIcon, GearIcon, GridIcon, ImageIcon, KeyIcon, LogoMark, MessageIcon, MoreIcon, PagesIcon, PlayIcon } from "./icons";
 import AdminAuthGate, { getCachedEmail, logoutAdminSession } from "./AdminAuthGate";
 import AdminLock, { LockButton } from "./AdminLock";
 import CreatorFeedbackDialog from "./CreatorFeedbackDialog";
@@ -13,6 +13,7 @@ export type Crumb = { label: string; href?: string };
 
 const NAV: Array<{ href: string; label: string; icon: ReactNode; match: string[] }> = [
   { href: "/admin/estudio", label: "Meus posts", icon: <PagesIcon />, match: ["/admin/estudio"] },
+  { href: "/admin/calendario", label: "Calendário", icon: <CalendarIcon />, match: ["/admin/calendario"] },
   { href: "/admin/reels", label: "Vídeos", icon: <PlayIcon />, match: ["/admin/reels"] },
   { href: "/admin/midia", label: "Fotos", icon: <ImageIcon />, match: ["/admin/midia", "/admin/galeria"] },
   { href: "/admin/marca", label: "Identidade", icon: <GearIcon />, match: ["/admin/marca"] },

@@ -2052,6 +2052,7 @@ function StudioInner({
           <div className={st.timelineMeta}>
             <span aria-live="polite">
               <strong>Página {safeIdx + 1}</strong> de {slides.length}
+              {activeSlide.elements.length > 0 ? " · Clique em qualquer texto na imagem para editar" : " · Adicione texto ou elementos para começar"}
             </span>
             {slides.length > 1 ? (
               <div className={st.pageOrder} role="group" aria-label="Ordem da página">

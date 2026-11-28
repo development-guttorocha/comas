@@ -1168,7 +1168,10 @@
   .toolDock {
     grid-column: 1 / -1;
     flex-direction: row;
-    overflow: auto hidden;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px 12px 8px 2px;
     scroll-snap-type: x proximity;
   }
 

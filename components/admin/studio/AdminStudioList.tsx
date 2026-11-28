@@ -422,6 +422,9 @@ export default function AdminStudioList() {
       actions={
         <>
           <Link href="/admin/estudio/lixeira" className={styles.button}><TrashIcon />Lixeira</Link>
+          <button type="button" className={styles.button} onClick={() => void createPost(false)}>
+            <PlusIcon />Começar em branco
+          </button>
           <button type="button" className={styles.button} onClick={() => void createPost(true)}>
             Explorar exemplo
           </button>
