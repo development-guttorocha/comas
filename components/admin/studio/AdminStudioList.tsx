@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { StudioOutputKind } from "@/lib/social/ai";
 import {
   applyLayout,
+  blankSlide,
   CANVAS_PALETTES,
   CANVAS_SIZE,
   canvasFromCompiled,
@@ -122,48 +123,25 @@ export default function AdminStudioList() {
     });
   }
 
-  async function createBlank() {
-    setBusyLabel("Preparando um post em branco…");
+  async function createPost(withExample: boolean) {
+    setBusyLabel(withExample ? "Preparando um exemplo…" : "Preparando um post em branco…");
     try {
       const now = new Date().toISOString();
-      const blocks = [
-        {
-          type: "socialCover",
-          props: {
-            eyebrow: "TEXTO EM CICLO",
-            title: "Escreva o título do seu post",
-            subtitle: "Clique em qualquer frase na imagem para trocar o texto.",
-            cta: "deslize →",
-          },
-        },
-        {
-          type: "socialBeforeAfter",
-          props: {
-            eyebrow: "[regência verbal]",
-            title: "CORROBORAR",
-            wrongLabel: "Erro comum",
-            wrongText: "As ONGs corroboram com o governo.",
-            rightLabel: "Na dissertação",
-            rightText: "Os dados corroboram a tese apresentada.",
-            note: "Anota no post-it: corroborar é transitivo direto!",
-          },
-        },
-        {
-          type: "socialCta",
-          props: {
-            eyebrow: "SALVE ESSE POST",
-            title: "Quer revisar antes da prova?",
-            body: "Salve para consultar quando for passar a redação a limpo.",
-            buttonLabel: "Vamos juntos? :)",
-          },
-        },
-      ];
-      const canvas = canvasFromCompiled(compileDocToSlides(blocks), "carousel", "indigo_mostarda");
+      const slide = blankSlide("carousel");
+      const blankCanvas = {
+        version: 1 as const,
+        paletteId: DEFAULT_PALETTE_ID,
+        slides: [{ ...slide, content: { kind: "free" as const, title: "" }, elements: [] }],
+      };
+      const blocks = withExample ? STARTER_STUDIO_DOC.blocks : [];
+      const canvas = withExample
+        ? canvasFromCompiled(compileDocToSlides(blocks), "carousel", DEFAULT_PALETTE_ID)
+        : blankCanvas;
       const post: SocialPost = {
-        id: `studio_${Date.now().toString(36)}`,
+        id: `studio_${Date.parse(now).toString(36)}`,
         title: "Novo post",
         format: "studio_doc",
-        status: "in_review",
+        status: "draft_ai",
         slides: [],
         studioDoc: {
           artDirection: "editorial",
@@ -372,7 +350,7 @@ export default function AdminStudioList() {
       const now = new Date().toISOString();
       const copy: SocialPost = {
         ...structuredClone(doc),
-        id: `studio_${Date.now().toString(36)}`,
+        id: `studio_${Date.parse(now).toString(36)}`,
         title: `${doc.title} (cópia)`,
         createdAt: now,
         updatedAt: now,
@@ -413,8 +391,11 @@ export default function AdminStudioList() {
       actions={
         <>
           <Link href="/admin/estudio/lixeira" className={styles.button}><TrashIcon />Lixeira</Link>
-          <button type="button" className={styles.button} onClick={createBlank}>
+          <button type="button" className={styles.button} onClick={() => void createPost(false)}>
             <PlusIcon />Começar em branco
+          </button>
+          <button type="button" className={styles.button} onClick={() => void createPost(true)}>
+            Explorar exemplo
           </button>
         </>
       }
@@ -641,8 +622,11 @@ export default function AdminStudioList() {
             ) : visible.length === 0 ? (
               <div className={styles.emptyBody}>
                 <p style={{ margin: 0 }}>Nenhum post encontrado.</p>
-                <button type="button" className={`${styles.button} ${styles.primary}`} onClick={createBlank}>
+                <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => void createPost(false)}>
                   <PlusIcon />Começar um post em branco
+                </button>
+                <button type="button" className={styles.button} onClick={() => void createPost(true)}>
+                  Abrir um exemplo editável
                 </button>
               </div>
             ) : (
