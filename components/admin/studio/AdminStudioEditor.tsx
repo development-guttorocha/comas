@@ -1926,6 +1926,11 @@ function StudioInner({
                   />
                 </div>
               </div>
+              {activeSlide.elements.length === 0 ? (
+                <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => selectTool("texto")}>
+                  Adicionar o primeiro texto
+                </button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -1934,7 +1939,8 @@ function StudioInner({
         <footer className={st.veedTimeline} aria-label="Páginas do post">
           <div className={st.timelineMeta}>
             <span>
-              <strong>Página {safeIdx + 1}</strong> de {slides.length} · Clique em qualquer texto na imagem para editar
+              <strong>Página {safeIdx + 1}</strong> de {slides.length}
+              {activeSlide.elements.length > 0 ? " · Clique em qualquer texto na imagem para editar" : " · Adicione texto ou elementos para começar"}
             </span>
             <label className={st.zoomControl}>
               <span>Zoom</span>
