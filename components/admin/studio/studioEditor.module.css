@@ -225,6 +225,7 @@
 
 .veedShell {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 60px minmax(0, 1fr) auto;
   height: 100dvh;
   width: 100%;
@@ -1189,6 +1190,7 @@
   }
 
   .veedTopRight {
+    min-width: 0;
     flex-wrap: wrap;
     gap: 4px;
   }
