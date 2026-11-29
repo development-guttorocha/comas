@@ -31,6 +31,9 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
   const [saving, setSaving] = useState(false);
   const [packaging, setPackaging] = useState(false);
   const [advancedUploading, setAdvancedUploading] = useState(false);
+  // This is a workspace view preference only; switching modes never saves
+  // a modified ReelDoc nor changes scene or music data.
+  const [detailedMode, setDetailedMode] = useState(false);
   const [packageProgress, setPackageProgress] = useState("");
   const [proposal, setProposal] = useState<ReelProposal | null>(null);
   const [undo, setUndo] = useState<ReelDoc | null>(null);
@@ -313,7 +316,10 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
                 </div>
               ) : (
                 <>
+                <div id="video-editor">
                 <ReelStudio
+                  detailedMode={detailedMode}
+                  onDetailedModeChange={setDetailedMode}
                   slug={current.id}
                   reel={current.reel ?? null}
                   onChange={updateCurrentReel}
@@ -328,16 +334,17 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
                   generateUrl="/api/social/generate"
                   socialMode
                 />
+                </div>
                 <details className={styles.panel} style={{ padding: "12px 16px", marginTop: 14 }}>
                   <summary style={{ cursor: "pointer", fontWeight: 600 }}>
                     Exportação técnica para o Concat (opcional)
                   </summary>
                   <div style={{ display: "grid", gap: 12, paddingTop: 12 }}>
                     <p className={styles.hint} style={{ margin: 0, maxWidth: 740 }}>
-                      Para editar com mais precisão sem sair do Comas, use a aba Edição detalhada acima.
                       Este recurso de transferência é opcional e voltado a quem já usa o programa
                       Concat no computador. O ZIP exige importação manual e não é necessário
-                      para usar o editor do Comas.
+                      para usar o editor do Comas. Para ajustar cenas e movimentos sem sair do
+                      navegador, use o botão Edição detalhada abaixo.
                     </p>
                     <div>
                       <button type="button" className={`${styles.button} ${styles.primary}`}
@@ -377,6 +384,27 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
                     </div>
                   </div>
                 </details>
+                {current.reel && !detailedMode ? (
+                  <div style={{ display: "grid", justifyItems: "start", gap: 5, marginTop: 12 }}>
+                    <button
+                      type="button"
+                      className={`${styles.button} ${styles.primary}`}
+                      onClick={() => {
+                        setDetailedMode(true);
+                        window.requestAnimationFrame(() => {
+                          document.getElementById("video-editor")?.scrollIntoView({
+                            behavior: "smooth", block: "start",
+                          });
+                        });
+                      }}
+                    >
+                      Edição detalhada
+                    </button>
+                    <span className={styles.hint}>
+                      Ajuste individualmente tempos, movimentos, cenas e transições no Comas.
+                    </span>
+                  </div>
+                ) : null}
                 </>
               )}
             </div>
