@@ -214,6 +214,7 @@ export default function AdminEditorialCalendar() {
                   <button type="button" aria-pressed={view === "month"} onClick={() => setView("month")}>Mês</button>
                   <button type="button" aria-pressed={view === "week"} onClick={() => setView("week")}>Semana</button>
                 </div>
+                <Link href="/admin/integracoes/google" className={`${styles.button} ${styles.small}`}>Google Calendar</Link>
               </header>
               <div className={calendar.layout}>
                 <div className={calendar.calendarArea}>
