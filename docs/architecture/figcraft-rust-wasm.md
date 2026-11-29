@@ -4,7 +4,7 @@ Status: estratégia incremental, **não** requer trocar a aplicação, iniciar u
 
 ## Base verificada
 
-- Fonte FigCraft v0.17.0 inspecionada em `/Users/gustavorocha/Documents/Codex/2026-11-10/referenced-chatgpt-conversation-this-is-an/work/figcraft-0.17.0` no Mac do proprietário.
+- Fonte FigCraft v0.17.0 inspecionada em uma cópia local autorizada do projeto.
 - Referências reais: `crates/engine/src/canvas/tools/drag.rs`, `crates/engine/src/cmd/arrange.rs`,
   `crates/engine/src/selection_behaviour_tests.rs`, `crates/ui-egui/src/panels/layers.rs`.
 - FigCraft usa seleção múltipla com Shift + clique, seleção por área, transformação de grupo e reordenação de camadas.
