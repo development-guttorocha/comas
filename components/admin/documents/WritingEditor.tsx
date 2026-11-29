@@ -5,7 +5,7 @@ import "../editor/blocknote-theme.css";
 import { BlockNoteView } from "@blocknote/ariakit";
 import { pt } from "@blocknote/core/locales";
 import { SuggestionMenuController, getDefaultReactSlashMenuItems, useCreateBlockNote } from "@blocknote/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DOCUMENT_IMAGE_LIMIT, isDocumentImage, type DocumentBlock } from "@/lib/documents/model";
 import { documentSchema } from "@/lib/documents/schema";
 import editorStyles from "../editor/editor.module.css";
@@ -30,6 +30,9 @@ export default function WritingEditor({ blocks, onChange }: {
   onChange: (blocks: DocumentBlock[]) => void;
 }) {
   const [imageError, setImageError] = useState("");
+  const imageInput = useRef<HTMLInputElement>(null);
+  const history = useRef({ edits: 0, redos: 0, action: "" });
+  const [selection, setSelection] = useState({ type: "paragraph", level: 1, bold: false, italic: false, link: false, hasText: false, canUndo: false, canRedo: false });
   const editor = useCreateBlockNote({
     schema: documentSchema,
     initialContent: blocks.length ? blocks : undefined,
@@ -50,10 +53,123 @@ export default function WritingEditor({ blocks, onChange }: {
     resolveFileUrl: async url => isDocumentImage(url) ? url : "about:blank",
   });
 
+  function refreshSelection() {
+    const block = editor.getTextCursorPosition().block;
+    const styles = editor.getActiveStyles();
+    setSelection({
+      type: block.type,
+      level: block.type === "heading" ? block.props.level : 1,
+      bold: !!styles.bold,
+      italic: !!styles.italic,
+      link: !!editor.getSelectedLinkUrl(),
+      hasText: !!editor.getSelectedText(),
+      canUndo: history.current.edits > 0,
+      canRedo: history.current.redos > 0,
+    });
+  }
+
+  function setBlock(type: "paragraph" | "heading" | "bulletListItem" | "numberedListItem", level = 1) {
+    const block = editor.getTextCursorPosition().block;
+    editor.updateBlock(block, type === "heading" ? { type, props: { level } } : { type });
+    editor.focus();
+    refreshSelection();
+  }
+
+  function setLink() {
+    const text = editor.getSelectedText();
+    if (!text) return;
+    const answer = window.prompt("Endereço do link", editor.getSelectedLinkUrl() || "https://");
+    if (answer === null) return;
+    try {
+      const url = new URL(answer.trim());
+      if (!["http:", "https:", "mailto:", "tel:"].includes(url.protocol)) throw new Error();
+      editor.createLink(url.toString(), text);
+      setImageError("");
+      refreshSelection();
+    } catch {
+      setImageError("Use um endereço https, http, mailto ou tel válido.");
+    }
+  }
+
+  async function addImage(file: File | null) {
+    if (!file) return;
+    setImageError("");
+    try {
+      const url = await imageData(file);
+      editor.insertBlocks([{ type: "image", props: { url, name: file.name } }], editor.getTextCursorPosition().block, "after");
+      refreshSelection();
+    } catch (error) {
+      setImageError(error instanceof Error ? error.message : "Não foi possível inserir a imagem.");
+    }
+  }
+
+  function travel(action: "undo" | "redo") {
+    history.current.action = action;
+    const changed = action === "undo" ? editor.undo() : editor.redo();
+    history.current.action = "";
+    if (!changed) {
+      if (action === "undo") history.current.edits = 0;
+      else history.current.redos = 0;
+    }
+    refreshSelection();
+  }
+
   return (
     <div className={`${editorStyles.doc} ${styles.writing}`}>
+      <div className={styles.formatBar} role="toolbar" aria-label="Formatação do documento">
+        <label className={styles.formatSelectLabel}>
+          <span className={styles.visuallyHidden}>Tipo de bloco</span>
+          <select aria-label="Tipo de bloco" value={selection.type === "heading" ? `heading-${selection.level}` : selection.type}
+            onChange={event => {
+              const value = event.target.value;
+              if (value.startsWith("heading-")) setBlock("heading", Number(value.slice(8)));
+              else setBlock(value as "paragraph" | "bulletListItem" | "numberedListItem");
+            }}>
+            <option value="paragraph">Parágrafo</option>
+            <option value="heading-1">Título 1</option>
+            <option value="heading-2">Título 2</option>
+            <option value="heading-3">Título 3</option>
+            <option value="heading-4">Título 4</option>
+            <option value="heading-5">Título 5</option>
+            <option value="heading-6">Título 6</option>
+            <option value="bulletListItem">Lista com marcadores</option>
+            <option value="numberedListItem">Lista numerada</option>
+            <option value="image" disabled>Imagem</option>
+          </select>
+        </label>
+        <span className={styles.formatSeparator} aria-hidden="true" />
+        <button type="button" className={styles.formatButton} aria-label="Negrito" title="Negrito · Ctrl+B"
+          aria-pressed={selection.bold} onMouseDown={event => event.preventDefault()}
+          onClick={() => { editor.toggleStyles({ bold: true }); refreshSelection(); }}><strong>B</strong></button>
+        <button type="button" className={styles.formatButton} aria-label="Itálico" title="Itálico · Ctrl+I"
+          aria-pressed={selection.italic} onMouseDown={event => event.preventDefault()}
+          onClick={() => { editor.toggleStyles({ italic: true }); refreshSelection(); }}><em>I</em></button>
+        <button type="button" className={styles.formatButton} aria-label="Criar link" title="Criar link para o texto selecionado"
+          aria-pressed={selection.link} disabled={!selection.hasText} onMouseDown={event => event.preventDefault()}
+          onClick={setLink}>Link</button>
+        <span className={styles.formatSeparator} aria-hidden="true" />
+        <button type="button" className={styles.formatButton} aria-label="Inserir imagem" title="Inserir imagem"
+          onClick={() => imageInput.current?.click()}>Imagem</button>
+        <input ref={imageInput} className={styles.visuallyHidden} type="file" accept="image/png,image/jpeg,image/gif,image/webp"
+          tabIndex={-1} onChange={event => { const file = event.target.files?.[0] ?? null; event.target.value = ""; void addImage(file); }} />
+        <span className={styles.formatSpacer} />
+        <button type="button" className={styles.formatButton} aria-label="Desfazer" title="Desfazer · Ctrl+Z"
+          disabled={!selection.canUndo} onMouseDown={event => event.preventDefault()}
+          onClick={() => travel("undo")}>↶</button>
+        <button type="button" className={styles.formatButton} aria-label="Refazer" title="Refazer · Ctrl+Shift+Z"
+          disabled={!selection.canRedo} onMouseDown={event => event.preventDefault()}
+          onClick={() => travel("redo")}>↷</button>
+      </div>
       {imageError && <p className={styles.error} role="alert">{imageError}</p>}
-      <BlockNoteView editor={editor} theme="light" slashMenu={false} onChange={() => onChange(editor.document)}>
+      <BlockNoteView editor={editor} theme="light" slashMenu={false} formattingToolbar={false}
+        onSelectionChange={refreshSelection} onChange={() => {
+          const state = history.current;
+          if (state.action === "undo") { state.edits = Math.max(0, state.edits - 1); state.redos++; }
+          else if (state.action === "redo") { state.edits++; state.redos = Math.max(0, state.redos - 1); }
+          else { state.edits++; state.redos = 0; }
+          onChange(editor.document);
+          refreshSelection();
+        }}>
         <SuggestionMenuController triggerCharacter="/" getItems={async query => {
           const fold = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
           const search = fold(query.trim());
