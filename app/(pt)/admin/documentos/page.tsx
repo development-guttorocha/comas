@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
-import { NewDocumentButton, RetryDocumentButton } from "@/components/admin/documents/DocumentActions";
+import { NewDocumentButton, RetryDocumentButton, TrashDocumentButton } from "@/components/admin/documents/DocumentActions";
 import admin from "@/components/admin/admin.module.css";
 import styles from "@/components/admin/documents/documents.module.css";
 import { requireSocialSession } from "@/lib/social/auth";
@@ -25,7 +25,10 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
       <div className={styles.workspace}>
         <header className={styles.editorHeader}>
           <h1 className={admin.title}>Documentos</h1>
-          {result && <NewDocumentButton />}
+          {result && <div className={styles.actions}>
+            <Link href="/admin/documentos/lixeira" className={admin.button}>Lixeira</Link>
+            <NewDocumentButton />
+          </div>}
         </header>
         <div className={styles.paper}>
           {!result ? (
@@ -37,10 +40,13 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             <ul className={styles.list}>
               {result.documents.map(doc => (
                 <li key={doc.id}>
-                  <Link href={`/admin/documentos/${doc.id}`} prefetch={false} className={styles.row}>
-                    <span>{doc.title}</span>
-                    <time dateTime={doc.updatedAt}>{dateFormat.format(new Date(doc.updatedAt))}</time>
-                  </Link>
+                  <div className={styles.documentRow}>
+                    <Link href={`/admin/documentos/${doc.id}`} prefetch={false} className={styles.row}>
+                      <span>{doc.title}</span>
+                      <time dateTime={doc.updatedAt}>{dateFormat.format(new Date(doc.updatedAt))}</time>
+                    </Link>
+                    <TrashDocumentButton id={doc.id} title={doc.title} />
+                  </div>
                 </li>
               ))}
             </ul>

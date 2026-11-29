@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyDocument, isDocumentImage, parseDocumentWrite, type DocumentWrite } from "./model";
 import { createDocumentSaver, type SaveStatus } from "./save";
+import { getDocument, listDocuments, listTrashedDocuments, restoreDocument, trashDocument, writeDocument } from "./store";
 
 const first = "d523172d-d077-4daa-a6cb-8bdac9fd6ec6";
 const next = "765e0205-61f9-4a28-9628-ce9d9a5e42fa";
@@ -72,4 +73,63 @@ test("retry after a lost response confirms the same write before sending the lat
   assert.deepEqual(writes[1], writes[0]);
   assert.equal(writes[2].baseRevision, writes[1].revision);
   assert.equal(writes[2].title, "B");
+});
+
+test("document trash filters active reads and restores only within 30 days", async () => {
+  const oldUrl = process.env.SUPABASE_URL;
+  const oldKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const oldFetch = globalThis.fetch;
+  const calls: { url: URL; method: string; body: unknown }[] = [];
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: new URL(String(input)), method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : null });
+    return Response.json([]);
+  };
+  try {
+    await listDocuments(1);
+    await getDocument(first);
+    await listTrashedDocuments(1);
+    await trashDocument(first);
+    await restoreDocument(first);
+    assert.equal(calls[0].url.searchParams.get("deleted_at"), "is.null");
+    assert.equal(calls[1].url.searchParams.get("deleted_at"), "is.null");
+    assert.match(calls[2].url.searchParams.get("deleted_at") ?? "", /^gt\.\d{4}-/);
+    assert.equal(calls[3].method, "PATCH");
+    assert.equal(calls[3].url.searchParams.get("deleted_at"), "is.null");
+    assert.equal(typeof (calls[3].body as { deleted_at: unknown }).deleted_at, "string");
+    assert.equal(calls[4].method, "PATCH");
+    assert.match(calls[4].url.searchParams.get("deleted_at") ?? "", /^gt\.\d{4}-/);
+    assert.equal((calls[4].body as { deleted_at: unknown }).deleted_at, null);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = oldUrl;
+    if (oldKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = oldKey;
+  }
+});
+
+test("a late save cannot recreate a trashed document", async () => {
+  const oldUrl = process.env.SUPABASE_URL;
+  const oldKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const oldFetch = globalThis.fetch;
+  const calls: { method: string; deletedAtFilter: string | null }[] = [];
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    calls.push({ method: init?.method ?? "GET", deletedAtFilter: url.searchParams.get("deleted_at") });
+    return Response.json(calls.length === 1 ? [] : [{ revision: first, deleted_at: "2026-11-28T00:00:00Z" }]);
+  };
+  try {
+    const result = await writeDocument(first, { title: "Novo", blocks: [], baseRevision: first, revision: next });
+    assert.equal(result, "trashed");
+    assert.deepEqual(calls, [
+      { method: "PATCH", deletedAtFilter: "is.null" },
+      { method: "GET", deletedAtFilter: null },
+    ]);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = oldUrl;
+    if (oldKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = oldKey;
+  }
 });

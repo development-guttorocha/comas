@@ -6,6 +6,7 @@ import { DOCUMENT_TITLE_LIMIT, type DocumentContent, type SavedDocument } from "
 import { createDocumentSaver, type SaveStatus } from "@/lib/documents/save";
 import { api } from "../client";
 import { useLeaveGuard } from "../useLeaveGuard";
+import { TrashDocumentButton } from "./DocumentActions";
 import admin from "../admin.module.css";
 import styles from "./documents.module.css";
 
@@ -71,6 +72,7 @@ export default function DocumentWorkspace({ document, accountKey }: { document: 
         <h1 className={admin.title}>Editar documento</h1>
         <div className={styles.actions}>
           <span className={admin.saveState} data-dirty={dirty} data-saving={saving || undefined} role="status">{statusLabel}</span>
+          <TrashDocumentButton id={document.id} title={draft.title} redirect disabled={dirty || saving} />
           {failure?.conflict ? (
             <button type="button" className={`${admin.button} ${admin.primary}`} onClick={() => { if (guard.keep()) window.location.reload(); else setBackupFailed(true); }}>Reabrir versão salva</button>
           ) : (
