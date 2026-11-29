@@ -1145,6 +1145,8 @@
 .editorNotice { grid-row: 2; }
 .veedBody { grid-row: 3; }
 .veedTimeline { grid-row: 4; }
+.mobileOnly { display: none; }
+.studioToast { display: contents; }
 
 .inspectorField { display: grid; gap: 4px; min-width: 0; font-weight: 600; }
 .inspectorField textarea { font-weight: 400; }
@@ -1198,17 +1200,170 @@
   .timelineTrack { gap: 8px; }
 }
 
-@media (max-width: 700px) {
-  .veedBody[data-panel="open"] { grid-template-columns: minmax(0, 1fr); }
-  .sideCard, .stageArea { grid-column: 1; grid-row: 2; }
-  .veedBody[data-panel="open"] .stageArea { visibility: hidden; }
+@media (max-width: 700px), (max-width: 950px) and (max-height: 540px) and (pointer: coarse) {
+  .veedShell { grid-template-rows: auto auto minmax(240px, 1fr) auto; }
+  .veedShell .desktopOnly, .stageActions { display: none; }
+
+  .veedTop {
+    display: grid;
+    position: relative;
+    z-index: 3;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .veedTopLeft {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-rows: 27px 17px;
+    gap: 0 4px;
+  }
+  .backBtn {
+    grid-row: 1 / -1;
+    justify-content: center;
+    min-width: 44px;
+    padding-inline: 0;
+  }
   .backBtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .backBtn { justify-content: center; min-width: 44px; padding-inline: 0; }
-  .projectTitle { font-size: 16px; }
-  .veedTopLeft { gap: 6px; }
-  .veedTopRight { gap: 4px; }
+  .veedTop .projectTitle {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    min-height: 44px;
+    padding: 0 2px 14px;
+    font-size: 16px;
+    text-overflow: ellipsis;
+  }
+  .savePill {
+    grid-column: 2;
+    grid-row: 2;
+    overflow: hidden;
+    padding-inline: 3px;
+    font-size: 11px;
+    pointer-events: none;
+    text-overflow: ellipsis;
+  }
+  .veedTopRight { flex-wrap: nowrap; gap: 0; }
   .downloadBtn { padding-inline: 10px; }
   .aspectSelect { font-size: 16px; }
+  .postMenu {
+    width: min(268px, calc(100dvw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    max-height: min(20rem, calc(var(--admin-height, 100dvh) - 74px));
+    scroll-padding: 8px;
+  }
+  .mobileFormat {
+    display: grid;
+    gap: 4px;
+    padding: 4px 12px;
+    color: #35384f;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .mobileFormat input { min-height: 44px; accent-color: #5b46e5; }
+
+  .veedBody, .veedBody[data-panel] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 0;
+    padding: 0;
+  }
+  .stageArea, .sideCard { grid-column: 1; grid-row: 1; }
+  .stageArea { overscroll-behavior: contain; }
+  .stageWork { gap: 0; }
+  .emptyCanvasAction { margin-top: 4px; }
+
+  .toolDock {
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(44px, 1fr));
+    gap: 2px;
+    padding: 4px 8px;
+    border-top: 1px solid #e6e8f1;
+    background: #fff;
+    scroll-snap-type: none;
+  }
+  .toolDock .dockTile:not(.desktopOnly) {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    min-height: 48px;
+    padding: 3px 1px;
+    border-color: transparent;
+    border-radius: 8px;
+    font-size: 10.5px;
+    line-height: 1.15;
+    box-shadow: none;
+  }
+  .toolDock .dockTile span { overflow-wrap: normal; white-space: nowrap; }
+  .dockTile[aria-expanded="true"] { background: #ebe7ff; box-shadow: none; }
+  .mobileToolList { display: grid; gap: 4px; }
+  .mobileToolList button { flex-direction: row; align-items: center; gap: 8px; }
+  .mobileToolList svg { width: 18px; height: 18px; }
+
+  .sideCard {
+    z-index: 2;
+    align-self: end;
+    height: clamp(0px, max(58%, 192px), 100%);
+    max-height: 100%;
+    margin-inline: 4px;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -8px 24px rgb(20 22 46 / 14%);
+  }
+  .sideCard[data-expanded="true"] { height: 100%; }
+  .sideCardHead { padding: 4px 8px 4px 12px; }
+  .sideCardTitle { margin-inline-end: auto; }
+  .sideCardClose.mobileOnly { display: grid; }
+  .sideCardScroll { padding-inline: 12px; }
+  .sideCardScroll :is(input:not([type="file"]), select, textarea, button) { min-height: 44px; }
+
+  .mobileSelection {
+    grid-column: 1;
+    grid-row: 1;
+    z-index: 1;
+    align-self: end;
+    justify-self: center;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0 8px 4px;
+    padding: 2px 4px 2px 12px;
+    border: 1px solid #e6e8f1;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 14px rgb(20 22 46 / 10%);
+  }
+  .mobileSelection > span {
+    margin-inline-end: auto;
+    color: #35384f;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .veedBody[data-panel="open"] .mobileSelection { visibility: hidden; }
+
+  .veedTimeline { position: relative; z-index: 3; padding: 0 8px 2px; }
+  .mobilePageBar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .mobilePageBar > button:first-child > svg { transform: rotate(180deg); }
+  .mobilePageActions { margin-inline-start: auto; }
+  .mobilePageMenu { inset: auto 8px calc(100% + 4px) auto; }
+  .studioToast > div {
+    top: calc(var(--admin-offset, 0px) + env(safe-area-inset-top) + 60px);
+    bottom: auto;
+    width: max-content;
+    max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+  .studioToast > div > button { min-height: 44px; color: #fff; }
+  .studioToast > div > button:hover:not(:disabled) { background: rgb(255 255 255 / 16%); }
+  .studioToast > div > button:focus-visible { outline-color: #fff; }
+
+  @media (max-height: 520px) {
+    .mobileSelection { align-self: start; margin-block: 4px 0; }
+  }
 }
 
 @media (pointer: coarse), (max-width: 860px) {
@@ -1556,7 +1711,6 @@
   background: #ffe6ef;
   min-height: 42px;
 }
-@media (max-width: 700px) {
-  .layersList { max-height: 35dvh; }
-  .stageActions > button { min-height: 44px; }
+@media (max-width: 700px), (max-width: 950px) and (max-height: 540px) and (pointer: coarse) {
+  .layersList { max-height: none; overflow: visible; }
 }
