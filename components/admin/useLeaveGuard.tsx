@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./admin.module.css";
 import g from "./leaveGuard.module.css";
 
@@ -23,7 +23,13 @@ function read<T>(key: string): Kept<T> | null {
   } catch { return null; }
 }
 function write(key: string, kept: Kept<unknown> | null) {
-  try { if (kept) localStorage.setItem(key, JSON.stringify(kept)); else localStorage.removeItem(key); } catch { /* storage off or full: the warning still guards */ }
+  try {
+    if (kept) localStorage.setItem(key, JSON.stringify(kept));
+    else localStorage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The internal link a click would follow, or null when the click leaves the admin alone. */
@@ -37,7 +43,7 @@ function internalLink(event: MouseEvent): string | null {
   return url.pathname + url.search + url.hash;
 }
 
-export function useLeaveGuard<T>({ id, dirty, value, base, onRestore, onDiscard, onSave, restore: restoreMode = "auto" }: {
+export function useLeaveGuard<T>({ id, dirty, value, base, onRestore, onDiscard, onSave, restore: restoreMode = "auto", requireDraftOnLeave = false, saveError }: {
   /** One per screen and item, e.g. "case:picpay". */
   id: string;
   dirty: boolean;
@@ -56,19 +62,24 @@ export function useLeaveGuard<T>({ id, dirty, value, base, onRestore, onDiscard,
    * tab of the same screen (the browser shares this storage) are never applied behind its back.
    */
   restore?: "auto" | "offer";
+  requireDraftOnLeave?: boolean;
+  saveError?: string;
 }) {
   const key = PREFIX + id;
   const router = useRouter();
   const [note, setNote] = useState<{ kind: "restored" | "older"; at: string; value?: T } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [keepFailed, setKeepFailed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const latest = useRef({ dirty, value, base });
-  latest.current = { dirty, value, base };
   const checked = useRef(false);
   const older = useRef(false);
   const restore = useRef(onRestore);
-  restore.current = onRestore;
+  useLayoutEffect(() => {
+    restore.current = onRestore;
+    latest.current = { dirty, value, base };
+  }, [dirty, value, base, onRestore]);
 
   // Opening the screen: edits kept from a previous visit come back.
   useEffect(() => {
@@ -80,7 +91,7 @@ export function useLeaveGuard<T>({ id, dirty, value, base, onRestore, onDiscard,
     if (JSON.stringify(kept.value) === JSON.stringify(latest.current.value)) { write(key, null); return; }
     if (kept.base === latest.current.base && restoreMode === "auto") { restore.current(kept.value); setNote({ kind: "restored", at: kept.at }); }
     else { older.current = true; setNote({ kind: "older", at: kept.at, value: kept.value }); }
-  }, [key]);
+  }, [key, restoreMode]);
 
   // Each change is kept a moment later; a clean screen keeps nothing (unless an older copy waits for a choice).
   useEffect(() => {
@@ -112,6 +123,7 @@ export function useLeaveGuard<T>({ id, dirty, value, base, onRestore, onDiscard,
       if (!href) return;
       event.preventDefault();
       event.stopPropagation(); // the link's own router never sees the click
+      setKeepFailed(false);
       setLeaving(href);
     };
     window.addEventListener("beforeunload", onUnload);
@@ -126,9 +138,16 @@ export function useLeaveGuard<T>({ id, dirty, value, base, onRestore, onDiscard,
     if (!leaving && el.open) el.close();
   }, [leaving]);
 
-  function go(href: string) {
+  function keep() {
     const { dirty: d, value: v, base: b } = latest.current;
-    if (d) write(key, { at: new Date().toISOString(), base: b, value: v });
+    return !d || write(key, { at: new Date().toISOString(), base: b, value: v });
+  }
+
+  function go(href: string) {
+    if (!keep() && requireDraftOnLeave) {
+      setKeepFailed(true);
+      return;
+    }
     setLeaving(null);
     router.push(href);
   }
@@ -156,15 +175,19 @@ export function useLeaveGuard<T>({ id, dirty, value, base, onRestore, onDiscard,
   const dialogUi = (
       <dialog ref={dialog} className={g.dialog} aria-labelledby="leave-title" onCancel={e => { e.preventDefault(); setLeaving(null); }}>
         <h2 id="leave-title">Sair sem salvar?</h2>
-        <p>As alterações ficam guardadas neste navegador e voltam quando você abrir esta tela de novo.</p>
+        {requireDraftOnLeave
+          ? <p>Você pode salvar ou guardar uma cópia neste navegador para recuperar depois.</p>
+          : <p>As alterações ficam guardadas neste navegador e voltam quando você abrir esta tela de novo.</p>}
+        {leaving && saveError && <p role="alert">{saveError}</p>}
+        {keepFailed && <p role="alert">O navegador não conseguiu guardar a cópia. Salve o documento ou fique para continuar editando.</p>}
         <div className={g.actions}>
           <button type="button" className={`${styles.button} ${styles.ghost}`} onClick={() => setLeaving(null)} autoFocus={!onSave}>Ficar</button>
-          <button type="button" className={styles.button} onClick={() => leaving && go(leaving)}>Sair</button>
+          <button type="button" className={styles.button} onClick={() => leaving && go(leaving)}>{requireDraftOnLeave ? "Guardar cópia e sair" : "Sair"}</button>
           {onSave ? <button type="button" className={`${styles.button} ${styles.primary}`} disabled={saving} autoFocus onClick={() => leaving && void saveAndGo(leaving)}>{saving ? "Salvando…" : "Salvar e sair"}</button> : null}
         </div>
       </dialog>
   );
 
   /** `ui` is both; a screen that places them apart uses `note` (in the flow) and `dialog` (anywhere). */
-  return { ui: <>{noteUi}{dialogUi}</>, note: noteUi, dialog: dialogUi };
+  return { ui: <>{noteUi}{dialogUi}</>, note: noteUi, dialog: dialogUi, keep };
 }

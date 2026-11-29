@@ -1,0 +1,78 @@
+.workspace {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 880px);
+  margin-inline: auto;
+  padding-block: 14px;
+}
+
+.editorHeader,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.editorHeader { justify-content: space-between; }
+.newDocument { display: grid; justify-items: end; gap: 6px; }
+
+.paper {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: var(--card-shadow);
+}
+
+.list { margin: 0; padding: 0; list-style: none; }
+.list li + li { border-top: 1px solid var(--line); }
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 16px 24px;
+  border-radius: 16px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.row:hover { background: var(--panel-hover); }
+.row time { color: var(--muted); font-size: 13px; font-weight: 400; }
+.empty { margin: 0; padding: 24px; color: var(--muted); }
+.empty p { margin: 0 0 12px; }
+.loading { padding: 12px 24px; color: var(--muted); }
+.error { margin: 0; color: #a51d36; overflow-wrap: anywhere; }
+
+.label {
+  display: block;
+  margin: 24px clamp(20px, 6vw, 52px) 6px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.titleInput {
+  display: block;
+  width: calc(100% - 2 * clamp(20px, 6vw, 52px));
+  margin: 0 auto;
+  padding: 8px 12px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(20px, 4vw, 30px);
+  font-weight: 650;
+}
+.writing :global(.bn-editor) { min-height: 240px; overflow-wrap: anywhere; }
+.writing :global(.bn-visual-media) { max-width: 100%; height: auto; }
+.writing .error { margin-inline: 12px; margin-block-end: 12px; }
+
+@media (max-width: 600px) {
+  .row { padding-inline: 16px; }
+  .writing :global(.bn-editor) { padding-inline: 30px 10px; }
+  .actions button, .newDocument button { min-height: 44px; }
+}

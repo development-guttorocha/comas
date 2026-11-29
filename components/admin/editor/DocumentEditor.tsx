@@ -3,7 +3,7 @@
 import "@blocknote/ariakit/style.css";
 import "./blocknote-theme.css";
 import { BlockNoteView } from "@blocknote/ariakit";
-import { BlockNoteSchema, defaultBlockSpecs, defaultStyleSpecs, insertOrUpdateBlockForSlashMenu, type PartialBlock } from "@blocknote/core";
+import { BlockNoteSchema, defaultBlockSpecs, insertOrUpdateBlockForSlashMenu, type PartialBlock } from "@blocknote/core";
 import { FilePanelExtension } from "@blocknote/core/extensions";
 import { pt } from "@blocknote/core/locales";
 import {
@@ -12,6 +12,7 @@ import {
   type FilePanelProps,
 } from "@blocknote/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { writingBlocks, writingStyles } from "@/lib/admin/blockEditorSchema";
 import { IMAGE_SIZES } from "@/lib/admin/caseBlocks";
 import { SPACE_OPTIONS } from "@/lib/caseEmbedSpace";
 import { PARAGRAPH_COLORS, PARAGRAPH_SIZES } from "@/lib/caseParagraph";
@@ -27,14 +28,14 @@ import styles from "./editor.module.css";
 
 // The editor's own image, plus the version shown on phones (written as `image.mobile_url`)
 // how wide it sits on the page (`image.case_size`) and whether it keeps its card background and border.
-const imageSpec = defaultBlockSpecs.image;
+const imageSpec = writingBlocks.image;
 const caseImage = {
   ...imageSpec,
   config: { ...imageSpec.config, propSchema: { ...imageSpec.config.propSchema, mobileUrl: { default: "" }, size: { default: "" }, crop: { default: "" }, mobileCrop: { default: "" }, background: { default: true }, border: { default: true }, spaceTop: { default: "" }, spaceBottom: { default: "" } } },
 } as unknown as typeof imageSpec;
 
 // A paragraph's own font size and colour (`case_size`, `case_color`); alignment is the editor's own.
-const paragraphSpec = defaultBlockSpecs.paragraph;
+const paragraphSpec = writingBlocks.paragraph;
 const caseParagraph = {
   ...paragraphSpec,
   config: { ...paragraphSpec.config, propSchema: { ...paragraphSpec.config.propSchema, size: { default: "" }, color: { default: "" } } },
@@ -44,10 +45,10 @@ const caseParagraph = {
 const schema = BlockNoteSchema.create({
   blockSpecs: {
     paragraph: caseParagraph,
-    heading: defaultBlockSpecs.heading,
+    heading: writingBlocks.heading,
     quote: defaultBlockSpecs.quote,
-    bulletListItem: defaultBlockSpecs.bulletListItem,
-    numberedListItem: defaultBlockSpecs.numberedListItem,
+    bulletListItem: writingBlocks.bulletListItem,
+    numberedListItem: writingBlocks.numberedListItem,
     image: caseImage,
     caseVideo: VideoBlock(),
     divider: DividerBlock(),
@@ -57,7 +58,7 @@ const schema = BlockNoteSchema.create({
     embedLink: EmbedBlock(),
     rawBlock: RawBlock(),
   },
-  styleSpecs: { bold: defaultStyleSpecs.bold, italic: defaultStyleSpecs.italic, strike: defaultStyleSpecs.strike, code: defaultStyleSpecs.code },
+  styleSpecs: writingStyles,
 });
 type Editor = typeof schema.BlockNoteEditor;
 
