@@ -251,6 +251,15 @@ export interface ReelDoc {
   /** where the case page shows it (REEL_DISPLAYS); "destaque" when absent */
   display?: ReelDisplay;
   scenes: ReelScene[];
+  /** Independently exported advanced edits. Never replaces the source ReelDoc. */
+  advancedRenders?: {
+    id: string;
+    editor: "concat";
+    url: string;
+    name: string;
+    size: number;
+    createdAt: string;
+  }[];
   /** set when the reel is shown translated (lib/reel/translate.ts); never stored */
   lang?: "pt" | "en";
 }
@@ -281,6 +290,17 @@ export function parseReel(raw: unknown): ReelDoc | null {
     ...(["energetic", "premium", "corporate", "playful"].includes(r.motion as string) ? { motion: r.motion } : {}),
     ...(DISPLAY_IDS.has(r.display as string) && r.display !== "destaque" ? { display: r.display as ReelDisplay } : {}),
     scenes: r.scenes as ReelScene[],
+    ...(Array.isArray(r.advancedRenders) ? {
+      advancedRenders: r.advancedRenders.filter(render =>
+        render && render.editor === "concat" &&
+        typeof render.id === "string" && render.id.length <= 100 &&
+        typeof render.size === "number" && Number.isFinite(render.size) &&
+        render.size > 0 && render.size <= 50 * 1024 * 1024 &&
+        typeof render.url === "string" &&
+        (/^https:\/\//i.test(render.url) || /^\/(?!\/)/.test(render.url)) &&
+        typeof render.name === "string" && typeof render.createdAt === "string"
+      ).slice(-12),
+    } : {}),
   };
 }
 

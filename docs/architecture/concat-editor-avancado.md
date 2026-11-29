@@ -19,6 +19,50 @@ A experiência desejada na UI é **Editar → Rápido | Avançado**. A entrada n
 não deve descartar nem alterar o Reel original; deve gerar uma nova revisão/arquivo.
 **Não expor o seletor na UI antes de integrar a preparação dos arquivos e o motor de modo funcional.**
 
+
+
+## Issue #20 — Transferência utilizável via ZIP (entrega incremental)
+
+O Comas pode oferecer um caminho de ida e volta **sem hospedar o motor Rust**:
+
+1. No admin do vídeo, expandir **Editor avançado (Concat) · Transferir uma cópia**.
+2. **Baixar pacote para o Concat**. O navegador recolhe todas as mídias locais e
+   mídias remotas permitidas (Vercel Blob/Supabase com CORS), incluindo a música;
+   um ZIP contém `reel.json`, `concat-plan.json`, trilha, mídias e `manifest.json`.
+   Se alguma mídia não puder ser acessada, o site mostra quais faltam e **solicita
+   confirmação** antes de baixar um pacote parcial.
+3. No Mac/PC com Concat autorizado e Comas instalado, na pasta do repo:
+
+   ```sh
+   CONCAT_BIN="/Applications/Concat.app/Contents/MacOS/concat" \
+     npm run video:concat:import -- \
+     --bundle "$HOME/Downloads/comas-meu-reel-concat.zip" \
+     --out "$HOME/Documents/Comas - Concat"
+   ```
+
+   O importador valida nomes dos arquivos, tipos, tamanho, limite e versão,
+   extrai apenas dados/mídias, cria **nova cópia** do projeto Concat, guardando
+   os arquivos em `.comas-bundles` até a edição terminar.
+4. Editar e exportar MP4 no Concat. Voltar ao mesmo Reel no Comas e escolher
+   o MP4 em **Trazer o vídeo exportado de volta** (limite: 50 MB).
+5. O arquivo é salvo pela API de mídia existente, e uma referência com nome,
+   data, tamanho e URL é persistida em `ReelDoc.advancedRenders`, dentro do
+   JSON do post no Supabase. A edição rápida permanece intocada e editável.
+
+**Limites honestos:** não há ainda UI nativa web do Concat, sincronização
+bidirecional de todos os objetos ou download automático pelo navegador do
+programa Concat. O importador local precisa de Node.js, do repo Comas e de
+um executável Concat confiável. Caminhos de mídia locais referenciados pelo
+projeto devem continuar acessíveis. O ZIP máximo contém cerca de 125 MB
+de mídias; cada arquivo no máximo 32 MB. O resultado MP4 tem limite 50 MB.
+Nenhum binário AGPL, FFmpeg ou Whisper foi incorporado ao deploy Next.js.
+
+**Segurança e regressão:** media remoto somente de origens permitidas;
+não salvar tokens de URL no pacote; bloquear `../`, protocolos perigosos,
+entradas ZIP inesperadas e mídias gigantes. Testes de ZIP sem vazamento,
+extração e importação real por MCP, TypeScript/lint/build e QA desktop/mobile.
+A opção de transferir é secundária e não interfere no Editor rápido.
+
 ## O que foi realmente testado
 
 - Baixado release oficial macOS x86_64 v0.2.13 e verificado SHA-256 conforme o release;
