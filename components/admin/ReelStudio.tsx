@@ -459,6 +459,7 @@ export default function ReelStudio({
   socialMode,
   detailedMode = false,
   onDetailedModeChange,
+  fullScreen = false,
 }: {
   slug: string;
   reel: ReelDoc | null;
@@ -480,6 +481,7 @@ export default function ReelStudio({
   /** Controls social Reel editing mode from outside the studio workspace. */
   detailedMode?: boolean;
   onDetailedModeChange?: (detailed: boolean) => void;
+  fullScreen?: boolean;
 }) {
   const [caseMode, setCaseMode] = useState<"simple" | "advanced">("simple");
   const mode = socialMode ? (detailedMode ? "advanced" : "simple") : caseMode;
@@ -667,7 +669,7 @@ export default function ReelStudio({
     );
   }
 
-  return (
+  const content = (
     <>
       {aiBar}
       {!socialMode ? (
@@ -678,10 +680,11 @@ export default function ReelStudio({
           </button>
         </div>
       ) : null}
-      <Studio key={proposal && viewing === "proposal" ? proposal.at : "current"} reel={showing!} tracks={tracks} socialMode={socialMode} onChange={edit} onGenerate={() => setAsking(true)} onUpload={uploadTrack} onLibrary={openLibrary} />
+      <Studio key={proposal && viewing === "proposal" ? proposal.at : "current"} reel={showing!} tracks={tracks} socialMode={socialMode} fullScreen={fullScreen} onChange={edit} onGenerate={() => setAsking(true)} onUpload={uploadTrack} onLibrary={openLibrary} />
       {busy}
     </>
   );
+  return fullScreen ? <div className={s.fullscreenStack}>{content}</div> : content;
 }
 
 const TRANSITION_GLYPH: Partial<Record<NonNullable<ReelScene["enter"]>, string>> = {
@@ -743,7 +746,7 @@ function TransitionPicker({ scene, left, onChange, onPlay, onClose }: { scene: R
   );
 }
 
-function Studio({ reel, tracks, socialMode, onChange, onGenerate, onUpload, onLibrary }: { reel: ReelDoc; tracks: ReelTrack[]; socialMode?: boolean; onChange: (reel: ReelDoc | null) => void; onGenerate: () => void; onUpload: (file: File) => Promise<ReelTrack | null>; onLibrary: () => Promise<ReelTrack | null> }) {
+function Studio({ reel, tracks, socialMode, fullScreen, onChange, onGenerate, onUpload, onLibrary }: { reel: ReelDoc; tracks: ReelTrack[]; socialMode?: boolean; fullScreen?: boolean; onChange: (reel: ReelDoc | null) => void; onGenerate: () => void; onUpload: (file: File) => Promise<ReelTrack | null>; onLibrary: () => Promise<ReelTrack | null> }) {
   const track = tracks.find((t) => t.id === reel.track) ?? tracks[0];
   const aspect: ReelAspect = reel.aspect ?? (socialMode ? "9:16" : "16:9");
   const { w: stageW, h: stageH } = STAGE_SIZE[aspect];
@@ -958,6 +961,7 @@ function Studio({ reel, tracks, socialMode, onChange, onGenerate, onUpload, onLi
 
   return (
     <div className={`${s.studio}${socialMode ? " " + s.socialStudio : ""}`}
+      data-fullscreen={fullScreen || undefined}
       data-tool={socialMode ? activeTool ?? "none" : undefined}
       data-timeline={socialMode ? (timelineOpen ? "open" : "closed") : undefined}
       onKeyDown={event => {
