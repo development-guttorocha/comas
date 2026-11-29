@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useReelPlayback } from "./useReelPlayback";
 import ReelStage from "@/components/reel/ReelStage";
-import { W } from "@/components/reel/motion";
+import { STAGE_SIZE } from "@/components/reel/motion";
 import { kindLabel } from "@/lib/reel/sceneFields";
 import { beatLength, beatTime, type ReelTrack } from "@/lib/reel/tracks";
 import type { ReelDoc } from "@/lib/reel/types";
@@ -32,6 +32,7 @@ export default function ReelPreview({
   const boxRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
   const { t, playing, play, stop, seek, onReady } = useReelPlayback(doc, track);
+  const { w: stageWidth, h: stageHeight } = STAGE_SIZE[doc.aspect === "9:16" ? "9:16" : "16:9"];
   const beat = beatLength(track);
   const toBeat = (time: number) => Math.max(0, (time - track.t0) / beat);
   const duration = beatTime(track, doc.end);
@@ -39,10 +40,10 @@ export default function ReelPreview({
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / W));
+    const ro = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / stageWidth));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [stageWidth]);
 
   // Picking a scene shows it with its content in: two beats into it.
   const sorted = useMemo(() => ({ ...doc, scenes: [...doc.scenes].sort((a, b) => a.at - b.at) }), [doc]);
@@ -63,7 +64,7 @@ export default function ReelPreview({
   return (
     <aside className={`${styles.panel} ${r.preview}`} aria-label="Prévia do vídeo">
       <span className={styles.previewLabel}>Prévia</span>
-      <div ref={boxRef} className={r.screen} style={{ height: scale ? 1080 * scale : undefined }}>
+      <div ref={boxRef} className={r.screen} style={{ aspectRatio: `${stageWidth} / ${stageHeight}`, height: scale ? stageHeight * scale : undefined }}>
         {scale > 0 ? <ReelStage doc={sorted} track={track} scale={scale} reducedMotion={false} onReady={onReady} /> : null}
       </div>
       <div className={r.controls}>

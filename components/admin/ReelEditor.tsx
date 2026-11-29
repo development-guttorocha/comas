@@ -41,12 +41,14 @@ export default function ReelEditor({
   accent,
   company,
   tracks,
+  socialMode = false,
 }: {
   reel: ReelDoc | null;
   onChange: (reel: ReelDoc | null) => void;
   accent: string;
   company: string;
   tracks: ReelTrack[];
+  socialMode?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(reel?.scenes[0]?.id ?? null);
   const [addKind, setAddKind] = useState<SceneKind>("title");
@@ -112,39 +114,49 @@ export default function ReelEditor({
           <div className={r.panelHead}>
             <div>
               <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                Vídeo do case
-                {reel.draft ? <span className={styles.chip} data-tone="warn">Rascunho, fora do site</span> : <span className={styles.chip} data-tone="good">No site</span>}
+                {socialMode ? "Propriedades detalhadas do Reel" : "Vídeo do case"}
+                {!socialMode ? (
+                  reel.draft
+                    ? <span className={styles.chip} data-tone="warn">Rascunho, fora do site</span>
+                    : <span className={styles.chip} data-tone="good">No site</span>
+                ) : null}
               </h2>
               <p className={styles.hint} style={{ margin: "2px 0 0" }}>
                 {scenes.length} cenas · {fmt(beatTime(track, reel.end))} · música {track.title}, {track.bpm} BPM
               </p>
             </div>
-            <label className={r.publish}>
-              <span>Mostrar no site</span>
-              <input
-                type="checkbox"
-                className={styles.switch}
-                checked={!reel.draft}
-                onChange={(e) => {
-                  const next = { ...reel };
-                  if (e.target.checked) delete next.draft;
-                  else next.draft = true;
-                  onChange(next);
-                }}
-              />
-            </label>
-            <button
-              type="button"
-              className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.danger}`}
-              onClick={() => {
-                if (window.confirm("Remover o vídeo deste case? Ao salvar, o arquivo do vídeo é apagado (fica uma cópia no histórico).")) onChange(null);
-              }}
-            >
-              <TrashIcon />
-              Remover vídeo
-            </button>
+            {!socialMode ? (
+              <>
+                <label className={r.publish}>
+                  <span>Mostrar no site</span>
+                  <input
+                    type="checkbox"
+                    className={styles.switch}
+                    checked={!reel.draft}
+                    onChange={(e) => {
+                      const next = { ...reel };
+                      if (e.target.checked) delete next.draft;
+                      else next.draft = true;
+                      onChange(next);
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.danger}`}
+                  onClick={() => {
+                    if (window.confirm("Remover o vídeo deste case? Ao salvar, o arquivo do vídeo é apagado (fica uma cópia no histórico).")) onChange(null);
+                  }}
+                >
+                  <TrashIcon />
+                  Remover vídeo
+                </button>
+              </>
+            ) : null}
           </div>
-          <Fields defs={reelFields(tracks)} values={settings} onChange={(v) => onChange(reelFromForm(reel, v))} />
+          <Fields defs={reelFields(tracks).filter(field =>
+            !socialMode || !["ctaLabel", "ctaHref"].includes(field.key)
+          )} values={settings} onChange={(v) => onChange(reelFromForm(reel, v))} />
         </section>
 
         <ol className={r.sceneList}>
