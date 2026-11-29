@@ -45,6 +45,10 @@ import {
 } from "@/lib/social/canvas";
 import { compileDocToSlides, compileSlidesToReel } from "@/lib/social/compileDoc";
 import { applyBackgroundCutout, restoreBackgroundOriginal } from "@/lib/social/backgroundCutout";
+import {
+  multiSelectable, reorderSelectedElements, scaleSelectedElements,
+  type LayerMove,
+} from "@/lib/social/multiSelection";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import {
@@ -76,7 +80,7 @@ const SocialDocEditor = dynamic(() => import("./SocialDocEditor"), {
   loading: () => <Skeleton kind="text" label="Abrindo texto completo" />,
 });
 
-type DockTool = "modelos" | "texto" | "elementos" | "fotos" | "recursos" | "cores" | "roteiro" | "ia";
+type DockTool = "modelos" | "texto" | "elementos" | "camadas" | "fotos" | "recursos" | "cores" | "roteiro" | "ia";
 type RoteiroSubTab = "paginas" | "completo" | "legenda";
 type PostMenu = "options" | "download";
 const compactEditor = "(max-width: 700px)";
@@ -171,6 +175,16 @@ const DOCK_ITEMS: Array<{ id: DockTool; label: string; title: string; icon: Reac
         <circle cx="8" cy="8.5" r="4" />
         <rect x="13" y="13" width="7.5" height="7.5" rx="2" />
         <path d="m16.5 4.5 3.5 6h-7z" />
+      </DockIcon>
+    ),
+  },
+  {
+    id: "camadas",
+    label: "Camadas",
+    title: "Camadas e seleção múltipla",
+    icon: (
+      <DockIcon>
+        <path d="m12 2 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 17l9 5 9-5" />
       </DockIcon>
     ),
   },
@@ -325,7 +339,11 @@ function StudioInner({
 
   // Canvas selection & zoom
   const [selectedSlideIdx, setSelectedSlideIdx] = useState(0);
-  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [selectedElementIds, setSelectedElementIds] = useState<string[]>([]);
+  const selectedElementId = selectedElementIds.length === 1 ? selectedElementIds[0]! : null;
+  // Legacy single-element controls and the inspector keep using the same setter.
+  const setSelectedElementId = useCallback((id: string | null) => setSelectedElementIds(id ? [id] : []), [setSelectedElementIds]);
+  const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [editingElementId, setEditingElementId] = useState<string | null>(null);
   const [inspectorEditing, setInspectorEditing] = useState(false);
   const [selectionRange, setSelectionRange] = useState<TextSelectionRange | null>(null);
@@ -472,14 +490,15 @@ function StudioInner({
   }, [future, canvas, commitCanvas]);
 
   const removeSelectedElement = useCallback(() => {
-    if (!selectedElementId || !activeSlide.elements.some(el => el.id === selectedElementId)) return;
+    const selection = new Set(selectedElementIds);
+    if (!activeSlide.elements.some(el => selection.has(el.id))) return;
     updateSlideAt(safeIdx, slide => ({
       ...slide,
-      elements: slide.elements.filter(el => el.id !== selectedElementId),
+      elements: slide.elements.filter(el => !selection.has(el.id)),
     }));
-    setSelectedElementId(null);
+    setSelectedElementIds([]);
     setEditingElementId(null);
-  }, [activeSlide, safeIdx, selectedElementId, updateSlideAt, setSelectedElementId, setEditingElementId]);
+  }, [activeSlide, safeIdx, selectedElementIds, updateSlideAt, setSelectedElementIds, setEditingElementId]);
 
   // Canvas shortcuts should leave text editing to the focused editor.
   useEffect(() => {
@@ -497,14 +516,26 @@ function StudioInner({
         }
         return;
       }
-      if ((e.key === "Delete" || e.key === "Backspace") && selectedElementId) {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        setSelectedElementIds(activeSlide.elements.filter(multiSelectable).map(el => el.id));
+        setEditingElementId(null);
+        return;
+      }
+      if (e.key === "Escape" && selectedElementIds.length) {
+        e.preventDefault();
+        setSelectedElementIds([]);
+        setMultiSelectMode(false);
+        return;
+      }
+      if ((e.key === "Delete" || e.key === "Backspace") && selectedElementIds.length) {
         e.preventDefault();
         removeSelectedElement();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editingElementId, selectedElementId, removeSelectedElement, past, future, handleUndo, handleRedo]);
+  }, [editingElementId, selectedElementIds, activeSlide, removeSelectedElement, past, future, handleUndo, handleRedo]);
 
   const save = useCallback(
     async (override?: SocialPost, silent = false): Promise<boolean> => {
@@ -992,7 +1023,34 @@ function StudioInner({
   const stripThumbScale = stripThumbW / W;
 
   const toolTitle = DOCK_ITEMS.find(d => d.id === activeTool)?.title ?? "Ferramentas";
-  const selectableElements = activeSlide.elements.filter(el => el.role !== "chrome" && !(el.type === "shape" && (el.shape === "frame" || el.shape === "notebook-margin")));
+  const selectableElements = activeSlide.elements.filter(multiSelectable);
+  const activeSelectionIds = selectedElementIds.filter(id => selectableElements.some(el => el.id === id));
+  const selectedCount = activeSelectionIds.length;
+
+  function toggleLayerSelection(id: string, toggle = false) {
+    if (!toggle) {
+      setSelectedElementId(id);
+    } else {
+      setSelectedElementIds(prev => prev.includes(id) ? prev.filter(existing => existing !== id) : [...prev, id]);
+    }
+    setEditingElementId(null);
+    setSelectionRange(null);
+  }
+
+  function changeLayerOrder(move: LayerMove) {
+    if (!selectedCount) return;
+    updateSlideAt(safeIdx, slide => ({
+      ...slide, elements: reorderSelectedElements(slide.elements, activeSelectionIds, move),
+    }));
+  }
+
+  function scaleGroup(factor: number) {
+    if (selectedCount < 2) return;
+    updateSlideAt(safeIdx, slide => ({
+      ...slide,
+      elements: scaleSelectedElements(slide.elements, activeSelectionIds, factor, aspect),
+    }));
+  }
 
   return (
     <>
@@ -1388,6 +1446,76 @@ function StudioInner({
                       </div>
                     ) : null}
                   </div>
+                ) : null}
+
+                {activeTool === "camadas" ? (
+                  <section className={st.layersPanel} aria-label="Lista de camadas da arte">
+                    <p className={styles.hint} style={{ margin: 0 }}>
+                      A camada do topo aparece na frente. No computador, Shift + clique adiciona à seleção.
+                      No celular, ative Selecionar vários para tocar nas camadas ou nos objetos da arte.
+                    </p>
+                    <button type="button" className={st.softChip}
+                      aria-pressed={multiSelectMode} onClick={() => setMultiSelectMode(on => !on)}>
+                      {multiSelectMode ? "Concluir seleção múltipla" : "Selecionar vários"}
+                    </button>
+                    <div className={st.layersActions}>
+                      <button type="button" className={st.softChip}
+                        disabled={!selectableElements.length}
+                        onClick={() => { setSelectedElementIds(selectableElements.map(el => el.id)); setEditingElementId(null); }}>
+                        Selecionar tudo
+                      </button>
+                      <button type="button" className={st.softChip}
+                        disabled={!selectedCount} onClick={() => setSelectedElementIds([])}>
+                        Limpar seleção
+                      </button>
+                    </div>
+                    <div className={st.layersList} role="group" aria-label="Camadas em ordem de frente para trás">
+                      {[...selectableElements].reverse().map((el, index) => {
+                        const active = activeSelectionIds.includes(el.id);
+                        const label = el.type === "text" ? stripMarks(el.text).trim().slice(0, 52) || "Texto sem conteúdo"
+                          : el.type === "image" ? "Imagem" : "Forma";
+                        return (
+                          <button type="button" key={el.id}
+                            className={st.layerRow} aria-pressed={active}
+                            onClick={event => toggleLayerSelection(el.id, multiSelectMode || event.shiftKey || event.metaKey || event.ctrlKey)}>
+                            <span className={st.layerCheck} aria-hidden>{active ? "✓" : ""}</span>
+                            <span className={st.layerSymbol} aria-hidden>
+                              {el.type === "image" ? "▧" : el.type === "text" ? "T" : "◇"}
+                            </span>
+                            <span className={st.layerName}>{label}</span>
+                            <span className={st.layerOrder} aria-label={index === 0 ? "Na frente" : undefined}>{index === 0 ? "Topo" : ""}</span>
+                          </button>
+                        );
+                      })}
+                      {!selectableElements.length ? <p className={styles.hint}>Adicione elementos à arte para ver as camadas.</p> : null}
+                    </div>
+                    <p className={styles.hint} aria-live="polite" style={{ margin: 0 }}>
+                      {selectedCount === 0 ? "Nenhuma camada selecionada."
+                        : selectedCount === 1 ? "1 camada selecionada."
+                          : `${selectedCount} camadas selecionadas. Arraste-as na arte ou aumente/diminua juntas.`}
+                    </p>
+                    <div className={st.layersActions}>
+                      <button type="button" className={st.softChip} disabled={!selectedCount} onClick={() => changeLayerOrder("front")}>
+                        Trazer para frente
+                      </button>
+                      <button type="button" className={st.softChip} disabled={!selectedCount} onClick={() => changeLayerOrder("forward")}>
+                        Avançar uma
+                      </button>
+                      <button type="button" className={st.softChip} disabled={!selectedCount} onClick={() => changeLayerOrder("backward")}>
+                        Recuar uma
+                      </button>
+                      <button type="button" className={st.softChip} disabled={!selectedCount} onClick={() => changeLayerOrder("back")}>
+                        Enviar para trás
+                      </button>
+                    </div>
+                    {selectedCount > 1 ? <div className={st.layersActions}>
+                      <button type="button" className={st.softChip} onClick={() => scaleGroup(.9)}>Diminuir 10%</button>
+                      <button type="button" className={st.softChip} onClick={() => scaleGroup(1.1)}>Aumentar 10%</button>
+                    </div> : null}
+                    {selectedCount > 0 ? <button type="button"
+                      className={`${styles.button} ${styles.ghost}`}
+                      onClick={removeSelectedElement}>Excluir {selectedCount > 1 ? selectedCount + " elementos" : "elemento"}</button> : null}
+                  </section>
                 ) : null}
 
                 {/* 1. ABA MODELOS */}
@@ -2002,6 +2130,24 @@ function StudioInner({
           >
             <div className={st.stageWork}>
               <div className={st.stageActions}>
+                <button type="button" className={styles.button}
+                  aria-pressed={multiSelectMode}
+                  onClick={() => setMultiSelectMode(on => !on)}>
+                  {multiSelectMode ? "Concluir seleção" : "Selecionar vários"}
+                </button>
+                {selectedCount > 0 ? (
+                  <button type="button" className={styles.button}
+                    onClick={event => selectTool("camadas", event.currentTarget, false)}>
+                    Camadas ({selectedCount})
+                  </button>
+                ) : null}
+                {selectedCount > 1 ? (
+                  <>
+                    <span className={st.groupCount} role="status">{selectedCount} elementos</span>
+                    <button type="button" className={styles.button} onClick={() => scaleGroup(.9)}>− 10%</button>
+                    <button type="button" className={styles.button} onClick={() => scaleGroup(1.1)}>+ 10%</button>
+                  </>
+                ) : null}
                 {selectedElement ? (
                   <button type="button" className={styles.button} onClick={event => selectTool("texto", event.currentTarget, false)}>
                     {selectedElement.type === "text" ? "Editar texto" : "Propriedades"}
@@ -2066,19 +2212,31 @@ function StudioInner({
                     scale={scale}
                     interactive
                     selectedElementId={selectedElementId}
+                    selectedElementIds={activeSelectionIds}
+                    multiSelectMode={multiSelectMode}
                     editingElementId={editingElementId}
                     showSafeGuides={Boolean(selectedElementId)}
-                    onSelectElement={elId => {
-                      setSelectedElementId(elId);
+                    onSelectElement={(elId, options) => {
+                      if (!elId) {
+                        setSelectedElementIds([]);
+                      } else if (options?.toggle || multiSelectMode) {
+                        toggleLayerSelection(elId, true);
+                      } else if (!(options?.keepGroup && selectedElementIds.includes(elId))) {
+                        setSelectedElementId(elId);
+                      }
                       if (elId !== editingElementId) setEditingElementId(null);
                     }}
                     onStartEditing={elId => {
+                      if (selectedCount > 1 || multiSelectMode) return;
                       setSelectedElementId(elId);
                       if (!window.matchMedia("(pointer: coarse)").matches) setEditingElementId(elId);
                     }}
                     onStopEditing={() => setEditingElementId(null)}
                     onSelectionRange={setSelectionRange}
                     onPickImage={(elId, src) => void handlePickElementImage(elId, src)}
+                    onChangeSelection={(elements, recordHistory) => {
+                      updateSlideAt(safeIdx, slide => ({ ...slide, elements }), recordHistory);
+                    }}
                     onChangeElement={(elId, patch, recordHistory) => {
                       updateSlideAt(
                         safeIdx,

@@ -20,6 +20,7 @@ import {
   type CanvasTextEl,
 } from "@/lib/social/canvas";
 import type { StudioAspect } from "@/lib/social/studioTypes";
+import { moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
 import type { SocialPalette } from "@/lib/social/types";
 
 type HandleKind = "move" | "rotate" | "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -332,9 +333,12 @@ export default function CanvasSlideView({
   scale = 1,
   interactive = false,
   selectedElementId = null,
+  selectedElementIds = [],
+  multiSelectMode = false,
   editingElementId = null,
   showSafeGuides = false,
   onSelectElement,
+  onChangeSelection,
   onStartEditing,
   onStopEditing,
   onChangeElement,
@@ -350,9 +354,12 @@ export default function CanvasSlideView({
   scale?: number;
   interactive?: boolean;
   selectedElementId?: string | null;
+  selectedElementIds?: string[];
+  multiSelectMode?: boolean;
   editingElementId?: string | null;
   showSafeGuides?: boolean;
-  onSelectElement?: (id: string | null) => void;
+  onSelectElement?: (id: string | null, options?: { toggle?: boolean; keepGroup?: boolean }) => void;
+  onChangeSelection?: (elements: CanvasElement[], recordHistory: boolean) => void;
   onStartEditing?: (id: string) => void;
   onStopEditing?: () => void;
   onChangeElement?: (id: string, patch: Partial<CanvasElement>, recordHistory: boolean) => void;
@@ -373,7 +380,19 @@ export default function CanvasSlideView({
     startBox: { x: number; y: number; w: number; h: number; rotation: number };
     fullBleed: boolean;
     moved: boolean;
+    groupBase?: CanvasElement[];
+    groupIds?: string[];
   } | null>(null);
+
+  const groupResizeRef = useRef<{
+    startX: number;
+    startY: number;
+    base: CanvasElement[];
+    ids: string[];
+    bounds: SelectionBounds;
+    moved: boolean;
+  } | null>(null);
+  const selectionBox = interactive ? selectedBounds(slide.elements, selectedElementIds) : null;
 
   useEffect(() => {
     textChanged.current = false;
@@ -391,8 +410,14 @@ export default function CanvasSlideView({
     if (!interactive || editingElementId === el.id) return;
     e.stopPropagation();
     e.preventDefault();
+    // FigCraft's Shift-toggle pattern, also available through the explicit mobile mode.
+    if (kind === "move" && (e.shiftKey || e.metaKey || e.ctrlKey || multiSelectMode)) {
+      onSelectElement?.(el.id, { toggle: true });
+      return;
+    }
+    const inGroup = selectedElementIds.length > 1 && selectedElementIds.includes(el.id) && kind === "move";
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    onSelectElement?.(el.id);
+    onSelectElement?.(el.id, { keepGroup: inGroup });
     dragRef.current = {
       id: el.id,
       kind,
@@ -401,6 +426,8 @@ export default function CanvasSlideView({
       startBox: { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation },
       fullBleed: el.type === "image" && el.x === 0 && el.y === 0 && el.w === W && el.h === H,
       moved: false,
+      groupBase: inGroup ? slide.elements : undefined,
+      groupIds: inGroup ? [...selectedElementIds] : undefined,
     };
     setDragging(true);
   }
@@ -413,6 +440,11 @@ export default function CanvasSlideView({
     if (!d.moved && Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY) < 3) return;
     const recordHistory = !d.moved;
     d.moved = true;
+
+    if (d.groupBase && d.groupIds && d.kind === "move" && onChangeSelection) {
+      onChangeSelection(moveSelectedElements(d.groupBase, d.groupIds, dx, dy, aspect), recordHistory);
+      return;
+    }
 
     const s = d.startBox;
     if (d.kind === "rotate") {
@@ -466,12 +498,48 @@ export default function CanvasSlideView({
       /* ignore */
     }
 
-    if (!moved && d.kind === "move" && el.type === "text" && el.role !== "chrome" && wasSelected) {
+    if (!moved && selectedElementIds.length <= 1 && d.kind === "move" && el.type === "text" && el.role !== "chrome" && wasSelected) {
       onStartEditing?.(el.id);
     }
-    if (!moved && el.type === "image" && !el.src) {
+    if (!moved && selectedElementIds.length <= 1 && el.type === "image" && !el.src) {
       onPickImage?.(el.id, el.src);
     }
+  }
+
+  function startGroupResize(e: ReactPointerEvent) {
+    if (!selectionBox || !onChangeSelection || selectedElementIds.length < 2) return;
+    e.stopPropagation();
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    groupResizeRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      base: slide.elements,
+      ids: [...selectedElementIds],
+      bounds: selectionBox,
+      moved: false,
+    };
+    setDragging(true);
+  }
+
+  function moveGroupResize(e: ReactPointerEvent) {
+    const d = groupResizeRef.current;
+    if (!d || !onChangeSelection) return;
+    if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 3) return;
+    const recordHistory = !d.moved;
+    d.moved = true;
+    const dx = (e.clientX - d.startX) / (scale || 1);
+    const dy = (e.clientY - d.startY) / (scale || 1);
+    const factor = Math.max(.05, 1 + ((dx / Math.max(d.bounds.w, 1)) + (dy / Math.max(d.bounds.h, 1))) / 2);
+    onChangeSelection(scaleSelectedElements(d.base, d.ids, factor, aspect), recordHistory);
+  }
+
+  function endGroupResize(e: ReactPointerEvent) {
+    groupResizeRef.current = null;
+    setDragging(false);
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch { /* pointer capture may already have been released */ }
   }
 
   function renderTextElement(el: CanvasTextEl, zIdx: number) {
@@ -816,7 +884,7 @@ export default function CanvasSlideView({
       }}
     >
       {slide.elements.map((el, zIdx) => {
-        const isSelected = interactive && selectedElementId === el.id;
+        const isSelected = interactive && (selectedElementId === el.id || selectedElementIds.includes(el.id));
         const isEditing = interactive && editingElementId === el.id;
         const isFullBleedImg = el.type === "image" && el.x === 0 && el.y === 0 && el.w === W && el.h === H;
         const isPassiveDecor = el.type === "shape" && (el.shape === "frame" || el.shape === "notebook-margin");
@@ -830,6 +898,7 @@ export default function CanvasSlideView({
             onDoubleClick={e => {
               if (!interactive || isPassiveDecor) return;
               e.stopPropagation();
+              if (multiSelectMode || selectedElementIds.length > 1) return;
               if (el.type === "text" && el.role !== "chrome") onStartEditing?.(el.id);
               if (el.type === "image") onPickImage?.(el.id, el.src);
             }}
@@ -858,7 +927,7 @@ export default function CanvasSlideView({
               renderTextElement(el, zIdx)
             )}
 
-            {isSelected && !isEditing && !isFullBleedImg ? (
+            {isSelected && selectedElementIds.length <= 1 && !isEditing && !isFullBleedImg ? (
               <>
                 <div
                   onPointerDown={e => beginDrag(e, el, "rotate")}
@@ -915,6 +984,49 @@ export default function CanvasSlideView({
           </div>
         );
       })}
+
+      {selectionBox ? (
+        <div
+          aria-label={`${selectedElementIds.length} elementos selecionados`}
+          style={{
+            position: "absolute",
+            left: selectionBox.x,
+            top: selectionBox.y,
+            width: selectionBox.w,
+            height: selectionBox.h,
+            boxSizing: "border-box",
+            border: "3px dashed #D9266F",
+            boxShadow: "0 0 0 2px #ffffff",
+            pointerEvents: "none",
+            zIndex: 950,
+          }}
+        >
+          <span style={{
+            position: "absolute", left: 6, top: 6,
+            background: "#D9266F", color: "white", borderRadius: 6,
+            fontWeight: 700, padding: "5px 10px",
+            fontSize: Math.min(52, Math.max(16, 12 / (scale || 1))),
+            whiteSpace: "nowrap",
+          }}>{selectedElementIds.length} selecionados</span>
+          <button type="button" title="Redimensionar elementos proporcionalmente"
+            aria-label="Redimensionar seleção proporcionalmente"
+            onPointerDown={startGroupResize}
+            onPointerMove={moveGroupResize}
+            onPointerUp={endGroupResize}
+            onPointerCancel={endGroupResize}
+            style={{
+              position: "absolute", right: 0, bottom: 0,
+              transform: "translate(50%, 50%)",
+              width: Math.max(28, Math.round(44 / (scale || 1))),
+              height: Math.max(28, Math.round(44 / (scale || 1))),
+              borderRadius: 999, background: "#D9266F",
+              border: "3px solid white", cursor: "nwse-resize",
+              boxShadow: "0 2px 8px rgba(0,0,0,.3)",
+              touchAction: "none", pointerEvents: "auto",
+            }}
+          />
+        </div>
+      ) : null}
 
       {guidesVisible ? (
         <div
