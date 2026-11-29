@@ -457,6 +457,8 @@ export default function ReelStudio({
   onUndo,
   generateUrl,
   socialMode,
+  detailedMode = false,
+  onDetailedModeChange,
 }: {
   slug: string;
   reel: ReelDoc | null;
@@ -475,8 +477,12 @@ export default function ReelStudio({
   generateUrl?: string;
   /** Hides portfolio-only controls and defaults to 9:16 vertical Reels. */
   socialMode?: boolean;
+  /** Controls social Reel editing mode from outside the studio workspace. */
+  detailedMode?: boolean;
+  onDetailedModeChange?: (detailed: boolean) => void;
 }) {
-  const [mode, setMode] = useState<"simple" | "advanced">("simple");
+  const [caseMode, setCaseMode] = useState<"simple" | "advanced">("simple");
+  const mode = socialMode ? (detailedMode ? "advanced" : "simple") : caseMode;
   const [generating, setGenerating] = useState(false);
   const [asking, setAsking] = useState(false);
   const [tracks, setTracks] = useState(initialTracks);
@@ -521,17 +527,21 @@ export default function ReelStudio({
       setUploading(false);
     }
   };
-  // The same ReelDoc powers both modes. The social editor and case editor
-  // remember their UI preferences independently; neither rewrites the project.
-  const modeStorageKey = socialMode ? "admin.social.reel.mode" : MODE_KEY;
+  // A single ReelDoc underpins both modes. Social Reels use the button below
+  // the optional Concat tools; Cases retain their existing per-browser preference.
   useEffect(() => {
+    if (socialMode) return;
     try {
-      setMode(localStorage.getItem(modeStorageKey) === "advanced" ? "advanced" : "simple");
-    } catch { setMode("simple"); }
-  }, [modeStorageKey]);
+      setCaseMode(localStorage.getItem(MODE_KEY) === "advanced" ? "advanced" : "simple");
+    } catch { setCaseMode("simple"); }
+  }, [socialMode]);
   const switchMode = (next: "simple" | "advanced") => {
-    setMode(next);
-    try { localStorage.setItem(modeStorageKey, next); } catch { /* fine */ }
+    if (socialMode) {
+      onDetailedModeChange?.(next === "advanced");
+      return;
+    }
+    setCaseMode(next);
+    try { localStorage.setItem(MODE_KEY, next); } catch { /* fine */ }
   };
 
   const generate = async (params: ReelParams) => {
@@ -634,28 +644,19 @@ export default function ReelStudio({
     );
   }
 
-  const modeSwitcher = (
-    <div className={s.modeBar} role="group" aria-label="Tipo de edição de vídeo">
-      <div className={s.modeChoices}>
-        <button type="button" aria-pressed={mode === "simple"}
-          onClick={() => switchMode("simple")}>Edição rápida</button>
-        <button type="button" aria-pressed={mode === "advanced"}
-          onClick={() => switchMode("advanced")}>Edição detalhada</button>
-      </div>
-      {mode === "advanced" ? (
-        <span className={styles.hint}>
-          Ajuste batidas, câmeras, transições e tempos sem sair do Comas.
-          A integração com o motor Rust do Concat continua em desenvolvimento.
-        </span>
-      ) : null}
-    </div>
-  );
-
   if (mode === "advanced") {
     return (
       <div className={styles.page} style={{ gap: 12 }}>
         {aiBar}
-        {modeSwitcher}
+        <div className={s.detailedHeader}>
+          <button type="button" className={`${styles.button} ${styles.small}`}
+            onClick={() => switchMode("simple")}>
+            ← Voltar ao editor normal
+          </button>
+          <span className={styles.hint}>
+            Edição detalhada de cenas, câmeras, transições e batidas.
+          </span>
+        </div>
         <ReelEditor
           key={proposal && viewing === "proposal" ? proposal.at : "current"}
           reel={showing!} onChange={edit} accent={accent} company={company}
@@ -669,7 +670,14 @@ export default function ReelStudio({
   return (
     <>
       {aiBar}
-      {modeSwitcher}
+      {!socialMode ? (
+        <div className={s.detailedHeader}>
+          <button type="button" className={`${styles.button} ${styles.small}`}
+            onClick={() => switchMode("advanced")}>
+            Edição detalhada
+          </button>
+        </div>
+      ) : null}
       <Studio key={proposal && viewing === "proposal" ? proposal.at : "current"} reel={showing!} tracks={tracks} socialMode={socialMode} onChange={edit} onGenerate={() => setAsking(true)} onUpload={uploadTrack} onLibrary={openLibrary} />
       {busy}
     </>
