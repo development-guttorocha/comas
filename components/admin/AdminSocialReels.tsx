@@ -330,14 +330,14 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
                 />
                 <details className={styles.panel} style={{ padding: "12px 16px", marginTop: 14 }}>
                   <summary style={{ cursor: "pointer", fontWeight: 600 }}>
-                    Editor avançado (Concat) · Transferir uma cópia
+                    Exportação técnica para o Concat (opcional)
                   </summary>
                   <div style={{ display: "grid", gap: 12, paddingTop: 12 }}>
                     <p className={styles.hint} style={{ margin: 0, maxWidth: 740 }}>
-                      Você continua editando aqui no modo rápido. Para abrir o projeto no Concat,
-                      baixe um pacote com as cenas e mídias, transfira ao computador e siga o arquivo
-                      COMO-IMPORTAR.txt. O editor avançado é um programa separado nesta fase;
-                      animações e efeitos podem precisar de ajustes.
+                      Para editar com mais precisão sem sair do Comas, use a aba Edição detalhada acima.
+                      Este recurso de transferência é opcional e voltado a quem já usa o programa
+                      Concat no computador. O ZIP exige importação manual e não é necessário
+                      para usar o editor do Comas.
                     </p>
                     <div>
                       <button type="button" className={`${styles.button} ${styles.primary}`}

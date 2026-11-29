@@ -520,15 +520,17 @@ export default function ReelStudio({
       setUploading(false);
     }
   };
+  // The same ReelDoc powers both modes. The social editor and case editor
+  // remember their UI preferences independently; neither rewrites the project.
+  const modeStorageKey = socialMode ? "admin.social.reel.mode" : MODE_KEY;
   useEffect(() => {
-    if (socialMode) return;
     try {
-      if (localStorage.getItem(MODE_KEY) === "advanced") setMode("advanced");
-    } catch { /* storage off: simple */ }
-  }, [socialMode]);
+      setMode(localStorage.getItem(modeStorageKey) === "advanced" ? "advanced" : "simple");
+    } catch { setMode("simple"); }
+  }, [modeStorageKey]);
   const switchMode = (next: "simple" | "advanced") => {
     setMode(next);
-    try { localStorage.setItem(MODE_KEY, next); } catch { /* fine */ }
+    try { localStorage.setItem(modeStorageKey, next); } catch { /* fine */ }
   };
 
   const generate = async (params: ReelParams) => {
@@ -631,15 +633,34 @@ export default function ReelStudio({
     );
   }
 
-  if (!socialMode && mode === "advanced") {
+  const modeSwitcher = (
+    <div className={s.modeBar} role="group" aria-label="Tipo de edição de vídeo">
+      <div className={s.modeChoices}>
+        <button type="button" aria-pressed={mode === "simple"}
+          onClick={() => switchMode("simple")}>Edição rápida</button>
+        <button type="button" aria-pressed={mode === "advanced"}
+          onClick={() => switchMode("advanced")}>Edição detalhada</button>
+      </div>
+      {mode === "advanced" ? (
+        <span className={styles.hint}>
+          Ajuste batidas, câmeras, transições e tempos sem sair do Comas.
+          A integração com o motor Rust do Concat continua em desenvolvimento.
+        </span>
+      ) : null}
+    </div>
+  );
+
+  if (mode === "advanced") {
     return (
       <div className={styles.page} style={{ gap: 12 }}>
         {aiBar}
-        <div className={s.modeBar}>
-          <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => switchMode("simple")}>← Editor simples</button>
-          <span className={styles.hint}>Modo avançado: batidas, câmeras e tempos de cada elemento.</span>
-        </div>
-        <ReelEditor key={proposal && viewing === "proposal" ? proposal.at : "current"} reel={showing!} onChange={edit} accent={accent} company={company} tracks={tracks} />
+        {modeSwitcher}
+        <ReelEditor
+          key={proposal && viewing === "proposal" ? proposal.at : "current"}
+          reel={showing!} onChange={edit} accent={accent} company={company}
+          tracks={tracks} socialMode={socialMode}
+        />
+        {busy}
       </div>
     );
   }
@@ -647,7 +668,8 @@ export default function ReelStudio({
   return (
     <>
       {aiBar}
-      <Studio key={proposal && viewing === "proposal" ? proposal.at : "current"} reel={showing!} tracks={tracks} socialMode={socialMode} onChange={edit} onGenerate={() => setAsking(true)} onAdvanced={() => switchMode("advanced")} onUpload={uploadTrack} onLibrary={openLibrary} />
+      {modeSwitcher}
+      <Studio key={proposal && viewing === "proposal" ? proposal.at : "current"} reel={showing!} tracks={tracks} socialMode={socialMode} onChange={edit} onGenerate={() => setAsking(true)} onUpload={uploadTrack} onLibrary={openLibrary} />
       {busy}
     </>
   );
@@ -712,7 +734,7 @@ function TransitionPicker({ scene, left, onChange, onPlay, onClose }: { scene: R
   );
 }
 
-function Studio({ reel, tracks, socialMode, onChange, onGenerate, onAdvanced, onUpload, onLibrary }: { reel: ReelDoc; tracks: ReelTrack[]; socialMode?: boolean; onChange: (reel: ReelDoc | null) => void; onGenerate: () => void; onAdvanced: () => void; onUpload: (file: File) => Promise<ReelTrack | null>; onLibrary: () => Promise<ReelTrack | null> }) {
+function Studio({ reel, tracks, socialMode, onChange, onGenerate, onUpload, onLibrary }: { reel: ReelDoc; tracks: ReelTrack[]; socialMode?: boolean; onChange: (reel: ReelDoc | null) => void; onGenerate: () => void; onUpload: (file: File) => Promise<ReelTrack | null>; onLibrary: () => Promise<ReelTrack | null> }) {
   const track = tracks.find((t) => t.id === reel.track) ?? tracks[0];
   const aspect: ReelAspect = reel.aspect ?? (socialMode ? "9:16" : "16:9");
   const { w: stageW, h: stageH } = STAGE_SIZE[aspect];
@@ -998,7 +1020,6 @@ function Studio({ reel, tracks, socialMode, onChange, onGenerate, onAdvanced, on
                 }}
               />
             </label>
-            <button type="button" className={`${styles.button} ${styles.ghost} ${styles.small}`} onClick={onAdvanced}>Modo avançado</button>
           </>
         ) : null}
       </div>
