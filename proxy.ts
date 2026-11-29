@@ -4,7 +4,7 @@ import { adminNotFound, translationAdminRequestAvailable } from "@/lib/translati
 
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const isComasAdminApi = pathname === "/api/admin/keys" || pathname.startsWith("/api/admin/keys/");
+  const isComasAdminApi = ["/api/admin/keys", "/api/admin/documents"].some(path => pathname === path || pathname.startsWith(`${path}/`));
   const legacyLocalOnly =
     !isComasAdminApi &&
     (pathname.startsWith("/api/admin/") ||
