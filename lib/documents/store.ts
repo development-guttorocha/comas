@@ -1,7 +1,10 @@
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
 import { DOCUMENTS_PER_PAGE, type DocumentSummary, type DocumentWrite, type SavedDocument } from "./model";
 
-type DocumentRow = { id: string; title: string; updated_at: string; revision: string; blocks: SavedDocument["blocks"] };
+type DocumentRow = { id: string; title: string; updated_at: string; revision: string; blocks: SavedDocument["blocks"]; deleted_at: string | null };
+const active = { deleted_at: "is.null" };
+const retentionHours = 720;
+const restoreCutoff = () => new Date(Date.now() - retentionHours * 60 * 60 * 1000).toISOString();
 
 async function requestRows<T>(query: Record<string, string>, method = "GET", body?: object): Promise<T[]> {
   const config = getSupabaseConfig();
@@ -27,6 +30,7 @@ const summary = (row: Pick<DocumentRow, "id" | "title" | "updated_at">): Documen
 
 export async function listDocuments(page: number) {
   const rows = await requestRows<DocumentRow>({
+    ...active,
     select: "id,title,updated_at",
     order: "updated_at.desc,id.desc",
     offset: String((page - 1) * DOCUMENTS_PER_PAGE),
@@ -36,20 +40,49 @@ export async function listDocuments(page: number) {
 }
 
 export async function getDocument(id: string): Promise<SavedDocument | null> {
-  const [row] = await requestRows<DocumentRow>({ id: `eq.${id}`, select: "id,title,updated_at,revision,blocks" });
+  const [row] = await requestRows<DocumentRow>({ id: `eq.${id}`, ...active, select: "id,title,updated_at,revision,blocks" });
   return row ? { ...summary(row), revision: row.revision, blocks: row.blocks } : null;
 }
 
-export async function writeDocument(id: string, write: DocumentWrite): Promise<"saved" | "missing" | "conflict"> {
+export async function writeDocument(id: string, write: DocumentWrite): Promise<"saved" | "missing" | "conflict" | "trashed"> {
   const { baseRevision, revision, title, blocks } = write;
   const values = { title, blocks, revision, updated_at: new Date().toISOString() };
   const rows = baseRevision === null
     ? await requestRows<{ revision: string }>({ select: "revision", on_conflict: "id" }, "POST", { id, ...values })
-    : await requestRows<{ revision: string }>({ select: "revision", id: `eq.${id}`, revision: `eq.${baseRevision}` }, "PATCH", values);
+    : await requestRows<{ revision: string }>({ select: "revision", id: `eq.${id}`, revision: `eq.${baseRevision}`, ...active }, "PATCH", values);
 
   if (rows.length) return "saved";
   // A retry after a lost response can confirm its own write without replacing a newer one.
-  const [current] = await requestRows<{ revision: string }>({ id: `eq.${id}`, select: "revision" });
+  const [current] = await requestRows<{ revision: string; deleted_at: string | null }>({ id: `eq.${id}`, select: "revision,deleted_at" });
+  if (current?.deleted_at) return "trashed";
   if (current?.revision === revision) return "saved";
   return current ? "conflict" : "missing";
+}
+
+export type TrashedDocument = DocumentSummary & { deletedAt: string; remainingDays: number };
+
+export async function listTrashedDocuments(page: number): Promise<{ documents: TrashedDocument[]; hasNextPage: boolean }> {
+  const rows = await requestRows<DocumentRow>({
+    select: "id,title,updated_at,deleted_at",
+    deleted_at: `gt.${restoreCutoff()}`,
+    order: "deleted_at.desc,id.desc",
+    offset: String((page - 1) * DOCUMENTS_PER_PAGE),
+    limit: String(DOCUMENTS_PER_PAGE + 1),
+  });
+  const now = Date.now();
+  return { documents: rows.slice(0, DOCUMENTS_PER_PAGE).map(row => ({
+    ...summary(row),
+    deletedAt: row.deleted_at!,
+    remainingDays: Math.max(1, Math.ceil((new Date(row.deleted_at!).getTime() + retentionHours * 60 * 60 * 1000 - now) / (24 * 60 * 60 * 1000))),
+  })), hasNextPage: rows.length > DOCUMENTS_PER_PAGE };
+}
+
+export async function trashDocument(id: string): Promise<"trashed" | "missing"> {
+  const rows = await requestRows<{ id: string }>({ id: `eq.${id}`, ...active, select: "id" }, "PATCH", { deleted_at: new Date().toISOString() });
+  return rows.length ? "trashed" : "missing";
+}
+
+export async function restoreDocument(id: string): Promise<"restored" | "missing"> {
+  const rows = await requestRows<{ id: string }>({ id: `eq.${id}`, deleted_at: `gt.${restoreCutoff()}`, select: "id" }, "PATCH", { deleted_at: null });
+  return rows.length ? "restored" : "missing";
 }

@@ -43,6 +43,22 @@
 }
 .row:hover { background: var(--panel-hover); }
 .row time { color: var(--muted); font-size: 13px; font-weight: 400; }
+.documentRow, .trashRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding-right: 16px;
+}
+.documentRow .row { flex: 1; min-width: 0; }
+.trashAction { display: inline-grid; gap: 4px; justify-items: end; min-width: 0; }
+.trashAction .error { max-width: 220px; font-size: 12px; }
+.trashRow { padding: 16px 24px; }
+.trashRow + .trashRow { border-top: 1px solid var(--line); }
+.trashDetails { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.trashDetails strong { font-size: 16px; }
+.trashDetails small { color: var(--muted); font-size: 13px; }
 .empty { margin: 0; padding: 24px; color: var(--muted); }
 .empty p { margin: 0 0 12px; }
 .loading { padding: 12px 24px; color: var(--muted); }
@@ -130,6 +146,9 @@
 
 @media (max-width: 600px) {
   .row { padding-inline: 16px; }
+  .documentRow, .trashRow { align-items: flex-start; flex-direction: column; padding: 14px 16px; }
+  .documentRow .row { width: 100%; padding: 0; }
+  .trashAction { justify-items: start; }
   .writing :global(.bn-editor) { padding-inline: 30px 10px; }
   .actions button, .newDocument button { min-height: 44px; }
   .formatBar { top: 0; min-height: 52px; padding-inline: 8px; }
