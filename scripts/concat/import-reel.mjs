@@ -3,14 +3,17 @@
  * Experimental Comas Reel -> Concat editable project via external MCP process.
  * Requires an installed, trusted, unmodified Concat binary. No Concat source is bundled.
  *
- * Run: node --import tsx scripts/concat/import-reel.mjs --reel content/cases/plenno/reel.json
- *      --out "$HOME/Documents/Comas-Avancado" --concat-bin /path/to/Concat.app/Contents/MacOS/concat
+ * Run: npm run video:concat:import -- --bundle ~/Downloads/comas-reel-concat.zip
+ *      --out "$HOME/Documents/Comas - Concat" --concat-bin /path/to/Concat.app/Contents/MacOS/concat
+ * Or import local project data with --reel path/to/reel.json --root path/to/package.
  */
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { existsSync, readFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import JSZip from "jszip";
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { buildConcatTransferPlan } from "../../lib/reel/concatBridge.ts";
 
 function argsOf(argv) {
@@ -18,13 +21,14 @@ function argsOf(argv) {
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i];
     if (key === "--dry-run") { parsed.dryRun = true; continue; }
-    if (!["--reel", "--out", "--concat-bin", "--root", "--name"].includes(key)) {
+    if (!["--reel", "--bundle", "--out", "--concat-bin", "--root", "--name"].includes(key)) {
       throw new Error(`Argumento desconhecido: ${key}`);
     }
     if (!argv[i + 1] || argv[i + 1].startsWith("--")) throw new Error(`Falta valor para ${key}`);
     parsed[key.slice(2).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = argv[++i];
   }
-  if (!parsed.reel) throw new Error("Informe --reel arquivo.json");
+  if (!parsed.reel && !parsed.bundle) throw new Error("Informe --reel arquivo.json ou --bundle pacote.zip");
+  if (parsed.reel && parsed.bundle) throw new Error("Use --reel ou --bundle, não os dois.");
   return parsed;
 }
 
@@ -111,6 +115,60 @@ class ConcatMcp {
     this.proc.stdin.end();
     this.proc.kill("SIGTERM");
   }
+}
+
+const BUNDLE_MEDIA_NAME = /^public\/media\/[0-9]{3}\.(png|jpg|jpeg|webp|gif|mp3|m4a|wav|mp4|webm|mov)$/;
+const BUNDLE_KNOWN = new Set([
+  "reel.json", "manifest.json", "concat-plan.json", "content/reel-tracks.json", "COMO-IMPORTAR.txt",
+]);
+
+/**
+ * Extract only data files produced by the Comas bundle builder.
+ * This directory must remain available: Concat stores paths to its media files.
+ */
+async function prepareBundle(parsed) {
+  if (!parsed.bundle) return parsed;
+  if (parsed.dryRun) throw new Error("Para inspecionar sem criar arquivos, use --reel arquivo.json --dry-run.");
+  const input = resolve(parsed.bundle);
+  if (!existsSync(input) || !input.toLowerCase().endsWith(".zip")) throw new Error("Pacote .zip não encontrado.");
+  const archive = readFileSync(input);
+  if (archive.byteLength > 145 * 1024 * 1024) throw new Error("Pacote comprimido excede 145 MB.");
+  const zip = await JSZip.loadAsync(archive);
+  const paths = Object.keys(zip.files).filter(name => !zip.files[name].dir);
+  if (paths.length > 135 || !paths.includes("reel.json") || !paths.includes("content/reel-tracks.json") || !paths.includes("manifest.json")) {
+    throw new Error("Este ZIP não é um pacote Comas válido.");
+  }
+  if (paths.some(name => !BUNDLE_KNOWN.has(name) && !BUNDLE_MEDIA_NAME.test(name))) {
+    throw new Error("O pacote contém um caminho de arquivo não permitido.");
+  }
+  const manifest = JSON.parse(await zip.file("manifest.json").async("string"));
+  if (manifest.format !== "comas-concat-bundle" || manifest.version !== 1) {
+    throw new Error("Formato do pacote não suportado.");
+  }
+  const out = resolve(parsed.out || join(homedir(), "Documents", "Comas - Concat"));
+  const packageName = safeName(basename(input, extname(input)));
+  const root = join(out, ".comas-bundles", packageName + "-" + randomUUID().slice(0, 10));
+  mkdirSync(root, { recursive: true });
+  let total = 0;
+  try {
+    for (const name of paths) {
+      const data = await zip.file(name).async("uint8array");
+      if (data.byteLength > 32 * 1024 * 1024) throw new Error("Uma mídia do pacote excede 32 MB.");
+      total += data.byteLength;
+      if (total > 130 * 1024 * 1024) throw new Error("O pacote descompactado excede 130 MB.");
+      const file = join(root, name);
+      mkdirSync(resolve(file, ".."), { recursive: true });
+      writeFileSync(file, data);
+    }
+  } catch (cause) {
+    rmSync(root, { recursive: true, force: true });
+    throw cause;
+  }
+  console.log("Pacote importado para:", root);
+  if (Array.isArray(manifest.missing) && manifest.missing.length) {
+    console.warn("ATENÇÃO: pacote parcial, mídias ausentes:", manifest.missing.length);
+  }
+  return { ...parsed, root, reel: join(root, "reel.json") };
 }
 
 function loadPlan(parsed) {
@@ -208,7 +266,7 @@ async function execute({ root, plan }, parsed) {
 }
 
 async function main() {
-  const parsed = argsOf(process.argv.slice(2));
+  const parsed = await prepareBundle(argsOf(process.argv.slice(2)));
   const input = loadPlan(parsed);
   if (parsed.dryRun) {
     console.log(JSON.stringify(input.plan, null, 2));
