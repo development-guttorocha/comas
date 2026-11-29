@@ -31,7 +31,6 @@ export default function WritingEditor({ blocks, onChange }: {
 }) {
   const [imageError, setImageError] = useState("");
   const imageInput = useRef<HTMLInputElement>(null);
-  const history = useRef({ edits: 0, redos: 0, action: "" });
   const [selection, setSelection] = useState({ type: "paragraph", level: 1, bold: false, italic: false, link: false, hasText: false, canUndo: false, canRedo: false });
   const editor = useCreateBlockNote({
     schema: documentSchema,
@@ -56,6 +55,11 @@ export default function WritingEditor({ blocks, onChange }: {
   function refreshSelection() {
     const block = editor.getTextCursorPosition().block;
     const styles = editor.getActiveStyles();
+    // BlockNote's history commands support a read-only check when no dispatch is passed.
+    const history = editor.extensions.get("history") as unknown as {
+      undoCommand: (state: typeof editor._tiptapEditor.state) => boolean;
+      redoCommand: (state: typeof editor._tiptapEditor.state) => boolean;
+    } | undefined;
     setSelection({
       type: block.type,
       level: block.type === "heading" ? block.props.level : 1,
@@ -63,8 +67,8 @@ export default function WritingEditor({ blocks, onChange }: {
       italic: !!styles.italic,
       link: !!editor.getSelectedLinkUrl(),
       hasText: !!editor.getSelectedText(),
-      canUndo: history.current.edits > 0,
-      canRedo: history.current.redos > 0,
+      canUndo: history?.undoCommand(editor._tiptapEditor.state) ?? false,
+      canRedo: history?.redoCommand(editor._tiptapEditor.state) ?? false,
     });
   }
 
@@ -104,13 +108,8 @@ export default function WritingEditor({ blocks, onChange }: {
   }
 
   function travel(action: "undo" | "redo") {
-    history.current.action = action;
-    const changed = action === "undo" ? editor.undo() : editor.redo();
-    history.current.action = "";
-    if (!changed) {
-      if (action === "undo") history.current.edits = 0;
-      else history.current.redos = 0;
-    }
+    if (action === "undo") editor.undo();
+    else editor.redo();
     refreshSelection();
   }
 
@@ -162,14 +161,7 @@ export default function WritingEditor({ blocks, onChange }: {
       </div>
       {imageError && <p className={styles.error} role="alert">{imageError}</p>}
       <BlockNoteView editor={editor} theme="light" slashMenu={false} formattingToolbar={false}
-        onSelectionChange={refreshSelection} onChange={() => {
-          const state = history.current;
-          if (state.action === "undo") { state.edits = Math.max(0, state.edits - 1); state.redos++; }
-          else if (state.action === "redo") { state.edits++; state.redos = Math.max(0, state.redos - 1); }
-          else { state.edits++; state.redos = 0; }
-          onChange(editor.document);
-          refreshSelection();
-        }}>
+        onSelectionChange={refreshSelection} onChange={() => { onChange(editor.document); refreshSelection(); }}>
         <SuggestionMenuController triggerCharacter="/" getItems={async query => {
           const fold = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
           const search = fold(query.trim());
