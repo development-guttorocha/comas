@@ -101,6 +101,8 @@ export type CanvasShapeEl = ElBase & {
 export type CanvasImageEl = ElBase & {
   type: "image";
   src: string;
+  /** Original image source when a local background cutout has been applied. */
+  backgroundOriginalSrc?: string;
   fit?: "contain";
   radius?: number;
   overlay?: number;

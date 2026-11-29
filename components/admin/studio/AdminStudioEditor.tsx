@@ -44,6 +44,7 @@ import {
   type TextVariant,
 } from "@/lib/social/canvas";
 import { compileDocToSlides, compileSlidesToReel } from "@/lib/social/compileDoc";
+import { applyBackgroundCutout, restoreBackgroundOriginal } from "@/lib/social/backgroundCutout";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import {
@@ -68,6 +69,7 @@ import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
 import StudioResourceLibrary from "./StudioResourceLibrary";
+import EditorBackgroundRemoval from "./EditorBackgroundRemoval";
 
 const SocialDocEditor = dynamic(() => import("./SocialDocEditor"), {
   ssr: false,
@@ -338,6 +340,7 @@ function StudioInner({
   const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [muapiTarget, setMuapiTarget] = useState<{ mode: "element"; elementId: string } | { mode: "new" } | null>(null);
+  const [cutoutTarget, setCutoutTarget] = useState<{ elementId: string; source: string; slideId: string } | null>(null);
   const [customAiPrompt, setCustomAiPrompt] = useState("");
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
@@ -682,12 +685,12 @@ function StudioInner({
     if (selectedElement?.type === "image") {
       updateSlideAt(safeIdx, s => ({
         ...s,
-        elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "image" ? { ...el, src: url } : el)),
+        elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
       }));
     } else if (existingImg && !existingImg.src) {
       updateSlideAt(safeIdx, s => ({
         ...s,
-        elements: s.elements.map(el => (el.id === existingImg.id && el.type === "image" ? { ...el, src: url } : el)),
+        elements: s.elements.map(el => (el.id === existingImg.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
       }));
     } else {
       const imgPreset = ELEMENT_PRESETS.find(p => p.id === "imagem")!;
@@ -742,12 +745,35 @@ function StudioInner({
     }
   }
 
+  function openBackgroundCutout() {
+    if (!selectedElement || selectedElement.type !== "image" || !selectedElement.src) return;
+    setCutoutTarget({ elementId: selectedElement.id, source: selectedElement.src, slideId: activeSlide.id });
+  }
+
+  function applySelectedCutout(url: string): boolean {
+    if (!cutoutTarget || activeSlide.id !== cutoutTarget.slideId) return false;
+    const next = applyBackgroundCutout(activeSlide, cutoutTarget.elementId, cutoutTarget.source, url);
+    if (!next) return false;
+    updateSlideAt(safeIdx, () => next);
+    loadPhotos();
+    show("Fundo removido e aplicado. É possível desfazer ou restaurar o original.", "good");
+    return true;
+  }
+
+  function restoreSelectedImageOriginal() {
+    if (!selectedElement || selectedElement.type !== "image") return;
+    const restored = restoreBackgroundOriginal(activeSlide, selectedElement.id);
+    if (!restored) return;
+    updateSlideAt(safeIdx, () => restored);
+    show("Foto original restaurada. Você pode desfazer esta ação.", "good");
+  }
+
   async function handlePickElementImage(elementId: string, currentSrc: string) {
     const url = await pickMedia(currentSrc);
     if (url === null) return;
     updateSlideAt(safeIdx, s => ({
       ...s,
-      elements: s.elements.map(el => (el.id === elementId && el.type === "image" ? { ...el, src: url } : el)),
+      elements: s.elements.map(el => (el.id === elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
     }));
   }
 
@@ -1339,6 +1365,19 @@ function StudioInner({
                         >
                           Trocar foto
                         </button>
+                        <button
+                          type="button"
+                          className={st.softChip}
+                          disabled={!selectedElement.src || saving || Boolean(busyLabel)}
+                          onClick={openBackgroundCutout}
+                        >
+                          Remover fundo
+                        </button>
+                        {selectedElement.backgroundOriginalSrc ? (
+                          <button type="button" className={st.softChip} onClick={restoreSelectedImageOriginal}>
+                            Restaurar original
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           className={st.softChip}
@@ -1968,6 +2007,21 @@ function StudioInner({
                     {selectedElement.type === "text" ? "Editar texto" : "Propriedades"}
                   </button>
                 ) : null}
+                {selectedElement?.type === "image" && selectedElement.src ? (
+                  <button
+                    type="button"
+                    className={styles.button}
+                    disabled={saving || Boolean(busyLabel)}
+                    onClick={openBackgroundCutout}
+                  >
+                    Remover fundo
+                  </button>
+                ) : null}
+                {selectedElement?.type === "image" && selectedElement.backgroundOriginalSrc ? (
+                  <button type="button" className={styles.button} onClick={restoreSelectedImageOriginal}>
+                    Restaurar original
+                  </button>
+                ) : null}
                 {selectedElement ? (
                   <button
                     type="button"
@@ -2186,6 +2240,16 @@ function StudioInner({
         ))}
       </div>
 
+      {cutoutTarget ? (
+        <EditorBackgroundRemoval
+          key={cutoutTarget.elementId + cutoutTarget.source}
+          src={cutoutTarget.source}
+          postId={post.id}
+          onApply={applySelectedCutout}
+          onClose={() => setCutoutTarget(null)}
+        />
+      ) : null}
+
       <MuapiGeneratorDialog
         open={muapiTarget !== null}
         kindFilter="image"
@@ -2196,7 +2260,7 @@ function StudioInner({
           if (muapiTarget?.mode === "element") {
             updateSlideAt(safeIdx, s => ({
               ...s,
-              elements: s.elements.map(el => (el.id === muapiTarget.elementId && el.type === "image" ? { ...el, src: url } : el)),
+              elements: s.elements.map(el => (el.id === muapiTarget.elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
             }));
           } else {
             insertImageOnSlide(url);
