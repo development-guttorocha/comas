@@ -15,7 +15,7 @@ import { REEL_DISPLAYS, type ReelAspect, type ReelDisplay, type ReelDoc, type Re
 import BusyOverlay from "./BusyOverlay";
 import { api } from "./client";
 import { Fields } from "./Fields";
-import { CopyIcon, PlusIcon, SparkIcon, TrashIcon } from "./icons";
+import { ClockIcon, CloseIcon, CopyIcon, GearIcon, GridIcon, PlusIcon, SparkIcon, TrashIcon } from "./icons";
 import ReelEditor from "./ReelEditor";
 import { useReelPlayback } from "./useReelPlayback";
 import styles from "./admin.module.css";
@@ -38,6 +38,7 @@ const fmt = (t: number) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.flo
 const thumb = (src: string) => `/_next/image?url=${encodeURIComponent(src)}&w=384&q=75`;
 const MODE_KEY = "admin.reel.mode";
 const PARAMS_KEY = "admin.reel.params";
+type VideoTool = "scenes" | "audio" | "settings" | null;
 const UPLOAD_VALUE = "__upload__";
 const LIBRARY_VALUE = "__library__";
 
@@ -742,6 +743,13 @@ function Studio({ reel, tracks, socialMode, onChange, onGenerate, onUpload, onLi
   const scenes = sorted.scenes;
   const lengths = useMemo(() => sceneLengths(sorted), [sorted]);
   const [selectedId, setSelectedId] = useState<string | null>(scenes[0]?.id ?? null);
+  // A shared creation vocabulary with the post studio: tools open contextually
+  // while the canvas (video preview) stays the main focal point.
+  const [videoTool, setVideoTool] = useState<VideoTool>(null);
+  const [timelineOpen, setTimelineOpen] = useState(true);
+  const activeTool = socialMode ? videoTool : null;
+  const selectVideoTool = (tool: Exclude<VideoTool, null>) =>
+    setVideoTool(current => current === tool ? null : tool);
   // a new draft (from the AI) has other scenes: open its first one
   const firstId = scenes[0]?.id ?? null;
   const hasSelected = scenes.some((x) => x.id === selectedId);
@@ -796,6 +804,7 @@ function Studio({ reel, tracks, socialMode, onChange, onGenerate, onUpload, onLi
 
   const selectScene = (id: string) => {
     setSelectedId(id);
+    if (socialMode) setVideoTool("scenes");
     const i = scenes.findIndex((x) => x.id === id);
     if (i < 0) return;
     if (playing && loop) play(sceneRange(i)[0], sceneRange(i));
@@ -824,6 +833,17 @@ function Studio({ reel, tracks, socialMode, onChange, onGenerate, onUpload, onLi
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  useEffect(() => {
+    if (!socialMode) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented ||
+        (event.target as HTMLElement).closest("dialog[open]")) return;
+      setVideoTool(null);
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [socialMode]);
 
   // ── edits (timing always re-laid on the music) ──
   const update = (i: number, scene: ReelScene) => onChange({ ...sorted, scenes: scenes.map((x, j) => (j === i ? { ...scene, at: x.at } : x)) });
@@ -929,8 +949,56 @@ function Studio({ reel, tracks, socialMode, onChange, onGenerate, onUpload, onLi
   const screensManual = selected?.kind === "screens" && selected.shots?.length > 0;
 
   return (
-    <div className={s.studio}>
-      <div className={s.toolbar}>
+    <div className={`${s.studio}${socialMode ? " " + s.socialStudio : ""}`}
+      data-tool={socialMode ? activeTool ?? "none" : undefined}
+      data-timeline={socialMode ? (timelineOpen ? "open" : "closed") : undefined}
+      onKeyDown={event => {
+        if (socialMode && event.key === "Escape" && activeTool &&
+          !(event.target as HTMLElement).closest("dialog[open]")) {
+          setVideoTool(null);
+        }
+      }}
+    >
+      {socialMode ? (
+        <nav className={s.socialDock} aria-label="Ferramentas do Estúdio de vídeo">
+          <button type="button" className={s.socialDockButton}
+            aria-controls="video-scene-panel" aria-expanded={activeTool === "scenes"}
+            onClick={() => selectVideoTool("scenes")}>
+            <GridIcon /><span>Cenas</span>
+          </button>
+          <button type="button" className={s.socialDockButton}
+            aria-controls="video-tool-panel" aria-expanded={activeTool === "audio"}
+            onClick={() => selectVideoTool("audio")}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 18V5l10-2v13M10 8l10-2" /><ellipse cx="7" cy="19" rx="3" ry="2" /><ellipse cx="17" cy="17" rx="3" ry="2" /></svg>
+            <span>Música</span>
+          </button>
+          <button type="button" className={s.socialDockButton}
+            aria-controls="video-tool-panel" aria-expanded={activeTool === "settings"}
+            onClick={() => selectVideoTool("settings")}>
+            <GearIcon /><span>Ajustes</span>
+          </button>
+          <button type="button" className={s.socialDockButton}
+            aria-label="Gerar ou ajustar roteiro com inteligência artificial"
+            onClick={onGenerate}>
+            <SparkIcon /><span>IA</span>
+          </button>
+          <button type="button" className={s.socialDockButton}
+            aria-pressed={timelineOpen} aria-controls="video-timeline"
+            onClick={() => setTimelineOpen(open => !open)}>
+            <ClockIcon /><span>Timeline</span>
+          </button>
+        </nav>
+      ) : null}
+      <div id={socialMode ? "video-tool-panel" : undefined} className={s.toolbar}
+        hidden={Boolean(socialMode && activeTool !== "audio" && activeTool !== "settings")}
+        aria-label={socialMode ? (activeTool === "audio" ? "Música do vídeo" : "Ajustes do vídeo") : undefined}>
+        {socialMode ? (
+          <div className={s.socialPanelHeading}>
+            <h2>{activeTool === "audio" ? "Música" : "Ajustes do vídeo"}</h2>
+            <button type="button" className={s.socialClose}
+              aria-label="Fechar painel de ferramentas" onClick={() => setVideoTool(null)}><CloseIcon /></button>
+          </div>
+        ) : null}
         <button type="button" className={`${styles.button} ${styles.small}`} onClick={onGenerate}>
           <SparkIcon />
           {socialMode ? "Gerar roteiro IA" : "Gerar de novo com IA"}
@@ -958,7 +1026,14 @@ function Studio({ reel, tracks, socialMode, onChange, onGenerate, onUpload, onLi
           </div>
         </div>
 
-        <TrackSelect tracks={tracks} value={reel.track} onChange={(id) => onChange({ ...reel, track: id })} onUpload={onUpload} onLibrary={onLibrary} socialMode={socialMode} />
+        {socialMode ? (
+          <div className={s.socialAudioTool}>
+            <TrackSelect tracks={tracks} value={reel.track} onChange={(id) => onChange({ ...reel, track: id })} onUpload={onUpload} onLibrary={onLibrary} socialMode />
+            <p className={styles.hint}>A linha do tempo usa esta música para sincronizar cenas e transições.</p>
+          </div>
+        ) : (
+          <TrackSelect tracks={tracks} value={reel.track} onChange={(id) => onChange({ ...reel, track: id })} onUpload={onUpload} onLibrary={onLibrary} />
+        )}
 
         <label className={s.toolField}>
           <span>Movimento</span>
@@ -1050,8 +1125,16 @@ function Studio({ reel, tracks, socialMode, onChange, onGenerate, onUpload, onLi
           </div>
         </div>
 
-        <div className={s.inspectorSlot}>
+        <div id={socialMode ? "video-scene-panel" : undefined} className={s.inspectorSlot}
+          hidden={Boolean(socialMode && activeTool !== "scenes")}>
         <aside className={`${styles.panel} ${s.inspector}`} aria-label="Cena aberta">
+          {socialMode ? (
+            <div className={s.socialPanelHeading}>
+              <h2>Editar cena</h2>
+              <button type="button" className={s.socialClose} aria-label="Fechar painel da cena"
+                onClick={() => setVideoTool(null)}><CloseIcon /></button>
+            </div>
+          ) : null}
           {selected ? (
             <>
               <div className={s.inspectorHead}>
@@ -1089,7 +1172,8 @@ function Studio({ reel, tracks, socialMode, onChange, onGenerate, onUpload, onLi
         </div>
       </div>
 
-      <div className={`${styles.panel} ${s.timeline}`}>
+      <div id={socialMode ? "video-timeline" : undefined} className={`${styles.panel} ${s.timeline}`}
+        hidden={Boolean(socialMode && !timelineOpen)}>
         <div className={s.laneLabels} aria-hidden>
           <span />
           <span>Cenas</span>
@@ -1224,7 +1308,7 @@ function Studio({ reel, tracks, socialMode, onChange, onGenerate, onUpload, onLi
           </div>
         </div>
       </div>
-      <p className={styles.hint} style={{ margin: 0 }}>
+      <p className={`${styles.hint}${socialMode ? " " + s.socialHelp : ""}`} style={{ margin: 0 }}>
         {over ? <strong style={{ color: "var(--warn)" }}>O vídeo passou do fim da música: encurte ou remova uma cena. </strong> : null}
         Arraste as cenas para mudar a ordem e puxe a borda direita para mudar a duração; o tempo se encaixa na música sozinho. Cenas que começam num <em>Drop</em> ganham mais força.
         Espaço toca e pausa.

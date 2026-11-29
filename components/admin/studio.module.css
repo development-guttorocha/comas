@@ -288,3 +288,328 @@
 .aiView button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; transition: color .15s, background-color .15s; cursor: pointer; }
 .aiView button:hover { color: var(--ink); }
 .aiView button[aria-pressed="true"] { background: #ffffff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgb(24 25 38 / 10%); }
+
+/* ============================================================
+   COMAS — Estúdio de Vídeo, mesma arquitetura do Estúdio de Posts
+   Somente Reels sociais. O editor de cases mantém seu layout legado.
+   Ferramentas → painel contextual → prévia → timeline.
+   ============================================================ */
+.socialStudio {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  grid-template-rows: minmax(460px, auto) auto auto;
+  gap: 12px 14px;
+  padding: 12px;
+  min-width: 0;
+  border-radius: 18px;
+  color: #181926;
+  background: #f5f6fa;
+  isolation: isolate;
+}
+.socialDock {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1 / 4;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  min-width: 0;
+}
+.socialDockButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 80px;
+  min-height: 64px;
+  gap: 5px;
+  padding: 7px 5px;
+  border: 1px solid #e6e8f1;
+  border-radius: 14px;
+  background: #fff;
+  color: #4a4e68;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: center;
+}
+.socialDockButton svg { width: 23px; height: 23px; flex-shrink: 0; }
+.socialDockButton[aria-expanded="true"], .socialDockButton[aria-pressed="true"] {
+  border-color: #6e58d1;
+  color: #5440bb;
+  background: #f4f0ff;
+  font-weight: 650;
+}
+.socialDockButton:hover { border-color: #c8cde0; color: #181926; }
+.socialDockButton:focus-visible, .socialClose:focus-visible {
+  outline: 3px solid #5b46e5;
+  outline-offset: 2px;
+}
+.socialStudio .main,
+.socialStudio .main[data-aspect="9:16"] {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-height: 460px;
+  align-items: stretch;
+}
+.socialStudio[data-tool="scenes"] .main,
+.socialStudio[data-tool="settings"] .main,
+.socialStudio[data-tool="audio"] .main,
+.socialStudio[data-tool="scenes"] .main[data-aspect="9:16"],
+.socialStudio[data-tool="settings"] .main[data-aspect="9:16"],
+.socialStudio[data-tool="audio"] .main[data-aspect="9:16"] {
+  grid-template-columns: minmax(270px, 312px) minmax(0, 1fr);
+}
+.socialStudio .stageCol {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  height: 58dvh;
+  min-height: 0;
+  padding: 12px 10px;
+  gap: 8px;
+  border-radius: 20px;
+  background: #f0f1f7;
+}
+.socialStudio:not([data-tool="none"]) .stageCol { grid-column: 2; }
+.socialStudio .stage { width: min(100%, 980px, calc((58dvh - 96px) * 1.777777)); }
+.socialStudio .main[data-aspect="9:16"] .stage {
+  width: min(100%, 372px, calc((58dvh - 96px) * .5625));
+  border-radius: 20px;
+}
+.socialStudio[data-timeline="closed"] .stageCol { height: 70dvh; }
+.socialStudio[data-timeline="closed"] .stage {
+  width: min(100%, 980px, calc((70dvh - 96px) * 1.777777));
+}
+.socialStudio[data-timeline="closed"] .main[data-aspect="9:16"] .stage {
+  width: min(100%, 420px, calc((70dvh - 96px) * .5625));
+}
+.socialStudio .inspectorSlot,
+.socialStudio .main[data-aspect="9:16"] .inspectorSlot {
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 0;
+}
+.socialStudio .inspectorSlot[hidden],
+.socialStudio .toolbar[hidden],
+.socialStudio .timeline[hidden] { display: none; }
+.socialStudio .inspector {
+  border: 1px solid #ebedf5;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 34px rgb(20 22 46 / 6%);
+}
+.socialStudio .toolbar {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  z-index: 2;
+  justify-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  width: 312px;
+  height: 100%;
+  max-height: 750px;
+  min-width: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid #ebedf5;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 34px rgb(20 22 46 / 6%);
+}
+.socialStudio .toolbar > .toolField,
+.socialStudio .toolbar > .socialAudioTool {
+  width: 100%;
+  min-width: 0;
+  flex: none !important;
+}
+.socialStudio .toolbar .aspectToggle { width: max-content; max-width: 100%; }
+.socialStudio .toolbar .aspectToggle button { padding-inline: 9px; }
+.socialStudio .socialAudioTool > .toolField { min-width: 0; width: 100%; }
+.socialStudio .socialAudioTool .toolField select { width: 100%; min-width: 0; }
+.socialStudio[data-tool="audio"] .toolbar > :not(.socialAudioTool):not(.socialPanelHeading) { display: none; }
+.socialStudio[data-tool="settings"] .socialAudioTool { display: none; }
+.socialPanelHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #edf0f6;
+}
+.socialPanelHeading h2 {
+  margin: 0;
+  font-size: 16px;
+  color: #181926;
+  font-weight: 700;
+}
+.socialClose {
+  display: grid;
+  flex: 0 0 36px;
+  place-items: center;
+  height: 36px;
+  border: 1px solid #e6e8f1;
+  border-radius: 10px;
+  background: #fff;
+  color: #525773;
+  cursor: pointer;
+}
+.socialClose svg { width: 19px; height: 19px; }
+.socialStudio .timeline {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  margin: 0;
+  border-radius: 18px;
+  background: #fff;
+}
+.socialStudio .socialHelp {
+  grid-column: 2;
+  grid-row: 3;
+  padding: 2px 8px 4px;
+  font-size: 12px;
+}
+@media (max-width: 1020px) {
+  .socialStudio {
+    grid-template-columns: 72px minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 8px;
+  }
+  .socialDockButton { width: 64px; min-height: 62px; }
+  .socialStudio[data-tool="scenes"] .main,
+  .socialStudio[data-tool="settings"] .main,
+  .socialStudio[data-tool="audio"] .main,
+  .socialStudio[data-tool="scenes"] .main[data-aspect="9:16"],
+  .socialStudio[data-tool="settings"] .main[data-aspect="9:16"],
+  .socialStudio[data-tool="audio"] .main[data-aspect="9:16"] {
+    grid-template-columns: minmax(240px, 274px) minmax(0, 1fr);
+  }
+  .socialStudio .toolbar { width: 274px; }
+}
+@media (max-width: 780px) {
+  .socialStudio {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border-radius: 14px;
+  }
+  .socialStudio .main,
+  .socialStudio .main[data-aspect],
+  .socialStudio[data-tool] .main,
+  .socialStudio[data-tool] .main[data-aspect="9:16"] {
+    display: block;
+    order: 1;
+    min-height: 0;
+    width: 100%;
+    padding: 0;
+  }
+  .socialStudio .stageCol {
+    display: flex;
+    align-items: center;
+    min-height: 0;
+    height: auto;
+    width: 100%;
+    padding: 12px 8px 10px;
+    border: 0;
+    border-radius: 12px;
+    background: #f0f1f7;
+  }
+  .socialStudio .main[data-aspect="9:16"] .stage,
+  .socialStudio[data-timeline="closed"] .main[data-aspect="9:16"] .stage {
+    width: min(100%, 330px, calc(52dvh * .5625));
+    border-radius: 18px;
+  }
+  .socialStudio .main[data-aspect="16:9"] .stage,
+  .socialStudio[data-timeline="closed"] .main[data-aspect="16:9"] .stage {
+    width: min(100%, 610px);
+  }
+  .socialStudio[data-timeline="closed"] .stageCol { height: auto; }
+  .socialStudio .controls { max-width: 100%; padding: 4px 8px; }
+  .socialStudio .now { white-space: normal; }
+  .socialStudio .timeline {
+    order: 2;
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 50px minmax(0, 1fr);
+    padding: 8px 8px 8px 0;
+    border-radius: 0;
+    border-inline: 0;
+  }
+  .socialStudio .timeline[hidden] { display: none; }
+  .socialStudio .laneLabels { padding-left: 6px; font-size: 10px; }
+  .socialStudio .lanesWrap { min-width: 0; }
+  .socialStudio .socialHelp { display: none; }
+  .socialDock {
+    position: sticky;
+    bottom: 0;
+    z-index: 15;
+    order: 3;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    align-items: stretch;
+    width: 100%;
+    padding: 5px max(4px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+    border-top: 1px solid #e6e8f1;
+    background: #fff;
+  }
+  .socialDockButton {
+    width: 100%;
+    min-width: 0;
+    min-height: 54px;
+    padding: 4px 0;
+    gap: 3px;
+    border-radius: 10px;
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .socialDockButton svg { width: 19px; height: 19px; }
+  .socialStudio .toolbar,
+  .socialStudio .inspectorSlot {
+    position: fixed;
+    z-index: 40;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    width: auto;
+    height: auto;
+    max-height: min(58dvh, 550px);
+    border: 1px solid #e1e3ed;
+    border-radius: 20px 20px 12px 12px;
+    background: #fff;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    box-shadow: 0 -6px 36px rgb(25 20 55 / 22%);
+  }
+  .socialStudio .inspectorSlot[hidden], .socialStudio .toolbar[hidden] { display: none; }
+  .socialStudio .inspector { position: static; border: 0; box-shadow: none; min-height: 0; }
+  .socialStudio .inspector .fields { max-height: 34dvh; overflow-y: auto; }
+  .socialStudio .inspectorActions { position: sticky; bottom: 0; z-index: 2; }
+  .socialStudio .toolbar { padding: 12px 16px; }
+  .socialPanelHeading { position: sticky; top: 0; z-index: 2; background: #fff; }
+}
+@media (max-width: 390px) {
+  .socialStudio .now { display: none; }
+  .socialStudio .laneLabels { font-size: 9px; }
+  .socialStudio .timeline { grid-template-columns: 45px minmax(0, 1fr); }
+}
+
+@media (min-width: 781px) and (max-height: 850px) {
+  .socialStudio .socialHelp { display: none; }
+}
