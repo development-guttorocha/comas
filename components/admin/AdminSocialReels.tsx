@@ -17,6 +17,7 @@ import MuapiGeneratorDialog from "./MuapiGeneratorDialog";
 import Skeleton from "./Skeleton";
 import { ImageIcon, PlayIcon, TrashIcon } from "./icons";
 import styles from "./admin.module.css";
+import layout from "./videoFullscreen.module.css";
 
 const ReelStudio = dynamic(() => import("./ReelStudio"), {
   ssr: false,
@@ -253,42 +254,37 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
   }
 
   return (
-    <AdminShell
-      crumbs={[
-        { label: "Vídeos", href: "/admin/reels" },
-        { label: current?.title || "Editor de vídeo" },
-      ]}
-      actions={
-        current ? (
-          <>
-            <span className={styles.saveState} data-dirty={dirty ? "true" : undefined} data-saving={saving || undefined}>
-              {saving ? "Salvando…" : dirty ? "Alterações não salvas" : "Salvo"}
-            </span>
-            <button type="button" className={styles.button} onClick={() => setMuapiKind("image")}>
-              <ImageIcon />Imagem IA
-            </button>
-            <button type="button" className={styles.button} onClick={() => setMuapiKind("video")}>
-              <PlayIcon />Clipe IA
-            </button>
-            <button type="button" className={`${styles.button} ${styles.ghost} ${styles.danger}`} onClick={() => void removeReel()}>
-              <TrashIcon />Mover vídeo para a lixeira
-            </button>
-            <button
-              type="button"
-              className={`${styles.button} ${styles.primary}`}
-              disabled={saving || advancedUploading}
-              onClick={() => void save()}
-            >
-              Salvar
-            </button>
-          </>
-        ) : null
-      }
-    >
+    <AdminShell crumbs={[]} immersive>
       <CropProvider>
         <MediaProvider folder="reels" slug="texto-em-ciclo" source="social">
-          <div className={styles.sheet}>
-            <div className={styles.page} data-wide>
+          <div className={layout.frame}>
+            <header className={layout.header}>
+              <div className={layout.identity}>
+                <Link href="/admin/reels" className={layout.back}>← Vídeos</Link>
+                <strong className={layout.title}>{current?.title || "Editor de vídeo"}</strong>
+              </div>
+              {current ? (
+                <div className={layout.actions}>
+                  <span className={styles.saveState} data-dirty={dirty ? "true" : undefined} data-saving={saving || undefined}>
+                    {saving ? "Salvando…" : dirty ? "Alterações não salvas" : "Salvo"}
+                  </span>
+                  <button type="button" className={styles.button} onClick={() => setMuapiKind("image")}>
+                    <ImageIcon />Imagem IA
+                  </button>
+                  <button type="button" className={styles.button} onClick={() => setMuapiKind("video")}>
+                    <PlayIcon />Clipe IA
+                  </button>
+                  <button type="button" className={`${styles.button} ${styles.ghost} ${styles.danger}`} onClick={() => void removeReel()}>
+                    <TrashIcon />Mover vídeo para a lixeira
+                  </button>
+                  <button type="button" className={`${styles.button} ${styles.primary}`}
+                    disabled={saving || advancedUploading} onClick={() => void save()}>
+                    Salvar
+                  </button>
+                </div>
+              ) : null}
+            </header>
+            <div className={layout.body}>
               {lastMuapiVideo ? (
                 <div className={styles.panel} style={{ padding: 12, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, background: "var(--raised)" }}>
                   <span style={{ fontSize: 13 }}>
@@ -316,7 +312,7 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
                 </div>
               ) : (
                 <>
-                <div id="video-editor">
+                <div id="video-editor" className={layout.editor} data-detailed={detailedMode || undefined}>
                 <ReelStudio
                   detailedMode={detailedMode}
                   onDetailedModeChange={setDetailedMode}
@@ -333,9 +329,15 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
                   onUndo={setUndo}
                   generateUrl="/api/social/generate"
                   socialMode
+                  fullScreen
                 />
                 </div>
-                <details className={styles.panel} style={{ padding: "12px 16px", marginTop: 14 }}>
+                <div className={layout.footer}>
+                {current.reel && !detailedMode ? (
+                  <button type="button" className={`${styles.button} ${styles.primary}`}
+                    onClick={() => setDetailedMode(true)}>Edição detalhada</button>
+                ) : null}
+                <details className={layout.exportPanel}>
                   <summary style={{ cursor: "pointer", fontWeight: 600 }}>
                     Exportação técnica para o Concat (opcional)
                   </summary>
@@ -344,7 +346,7 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
                       Este recurso de transferência é opcional e voltado a quem já usa o programa
                       Concat no computador. O ZIP exige importação manual e não é necessário
                       para usar o editor do Comas. Para ajustar cenas e movimentos sem sair do
-                      navegador, use o botão Edição detalhada abaixo.
+                      navegador, use Edição detalhada.
                     </p>
                     <div>
                       <button type="button" className={`${styles.button} ${styles.primary}`}
@@ -384,27 +386,7 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
                     </div>
                   </div>
                 </details>
-                {current.reel && !detailedMode ? (
-                  <div style={{ display: "grid", justifyItems: "start", gap: 5, marginTop: 12 }}>
-                    <button
-                      type="button"
-                      className={`${styles.button} ${styles.primary}`}
-                      onClick={() => {
-                        setDetailedMode(true);
-                        window.requestAnimationFrame(() => {
-                          document.getElementById("video-editor")?.scrollIntoView({
-                            behavior: "smooth", block: "start",
-                          });
-                        });
-                      }}
-                    >
-                      Edição detalhada
-                    </button>
-                    <span className={styles.hint}>
-                      Ajuste individualmente tempos, movimentos, cenas e transições no Comas.
-                    </span>
-                  </div>
-                ) : null}
+                </div>
                 </>
               )}
             </div>

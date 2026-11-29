@@ -1,0 +1,104 @@
+.frame {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  background: #f5f6fa;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #e6e8f1;
+  background: #fff;
+}
+
+.identity, .actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.back {
+  flex: none;
+  color: #5440bb;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.back:hover { text-decoration: underline; }
+
+.title {
+  overflow: hidden;
+  color: #181926;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions { flex: none; }
+.actions > span { white-space: nowrap; }
+
+.body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.editor[data-detailed] { overflow: auto; padding: 12px; }
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 8px 16px;
+  border-top: 1px solid #e6e8f1;
+  background: #fff;
+}
+
+.exportPanel { position: relative; font-size: 13px; }
+.exportPanel > summary { color: #5440bb; }
+.exportPanel > div {
+  position: absolute;
+  z-index: 30;
+  bottom: calc(100% + 16px);
+  left: 0;
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(65dvh, 520px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #e6e8f1;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgb(20 22 46 / 18%);
+}
+
+@media (max-width: 900px) {
+  .header { flex-wrap: wrap; gap: 8px; }
+  .identity { width: 100%; }
+  .actions { width: 100%; overflow-x: auto; padding-bottom: 2px; }
+}
+
+@media (max-width: 780px) {
+  .header { padding: 8px 10px; }
+  .body { min-height: 0; }
+  .editor { overflow: auto; }
+  .footer { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .exportPanel > div { left: auto; right: -4px; }
+}
