@@ -12,6 +12,7 @@
     "site:translate": "tsx scripts/translate-site.ts",
     "site:translations-check": "tsx scripts/translate-site.ts --check",
     "test": "node --import tsx --test \"lib/**/*.test.ts\"",
+    "video:concat:import": "node --import tsx scripts/concat/import-reel.mjs",
     "check:types": "tsc --noEmit -p .",
     "check:admin": "node scripts/check-admin.mjs",
     "check": "npm run check:types && npm test && npm run check:admin"
