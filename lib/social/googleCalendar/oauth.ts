@@ -1,0 +1,122 @@
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+
+export const GOOGLE_STATE_COOKIE = "comas_google_calendar_oauth";
+export const CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
+const STATE_LIFETIME_MS = 10 * 60 * 1000;
+
+export type GoogleConfig = {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  tokenKey: Buffer;
+};
+
+export function getGoogleConfig(): GoogleConfig | null {
+  const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() ?? "";
+  const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() ?? "";
+  const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI?.trim() ?? "";
+  const rawKey = process.env.GOOGLE_CALENDAR_TOKEN_KEY?.trim() ?? "";
+  let url: URL;
+  try { url = new URL(redirectUri); } catch { return null; }
+  const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+  if (!clientId || !clientSecret || !/^[A-Za-z0-9_-]{43}$/.test(rawKey) || !(url.protocol === "https:" || local)
+    || url.pathname !== "/api/social/google/callback" || url.search || url.hash) return null;
+  const tokenKey = Buffer.from(rawKey, "base64url");
+  if (tokenKey.length !== 32) return null;
+  return { clientId, clientSecret, redirectUri: url.toString(), tokenKey };
+}
+
+function sign(value: string, email: string, key: Buffer): string {
+  return createHmac("sha256", key).update(`comas-google-calendar:${email}:${value}`).digest("base64url");
+}
+
+export function createOAuthState(email: string, key: Buffer, now = Date.now()) {
+  const nonce = randomBytes(24).toString("base64url");
+  const value = `${nonce}.${now + STATE_LIFETIME_MS}`;
+  return { state: nonce, cookie: `${value}.${sign(value, email, key)}` };
+}
+
+export function verifyOAuthState(state: string | null, cookie: string | undefined, email: string, key: Buffer, now = Date.now()): boolean {
+  if (!state || !cookie || !/^[A-Za-z0-9_-]{32}\.\d{13}\.[A-Za-z0-9_-]{43}$/.test(cookie)) return false;
+  const [nonce, expires, signature] = cookie.split(".");
+  if (state !== nonce || Number(expires) <= now || Number(expires) > now + STATE_LIFETIME_MS) return false;
+  const expected = Buffer.from(sign(`${nonce}.${expires}`, email, key));
+  const received = Buffer.from(signature);
+  return expected.length === received.length && timingSafeEqual(expected, received);
+}
+
+export function authorizationUrl(config: GoogleConfig, state: string): string {
+  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  url.search = new URLSearchParams({
+    client_id: config.clientId,
+    redirect_uri: config.redirectUri,
+    response_type: "code",
+    scope: CALENDAR_LIST_SCOPE,
+    access_type: "offline",
+    prompt: "consent",
+    state,
+  }).toString();
+  return url.toString();
+}
+
+export function encryptRefreshToken(token: string, owner: string, key: Buffer): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(Buffer.from(owner));
+  const body = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
+  return `${iv.toString("base64url")}.${cipher.getAuthTag().toString("base64url")}.${body.toString("base64url")}`;
+}
+
+export function decryptRefreshToken(encrypted: string, owner: string, key: Buffer): string {
+  const [iv, tag, body] = encrypted.split(".");
+  if (!iv || !tag || !body) throw new Error("Credencial Google inválida.");
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
+  decipher.setAAD(Buffer.from(owner));
+  decipher.setAuthTag(Buffer.from(tag, "base64url"));
+  return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
+}
+
+type TokenPayload = { access_token?: unknown; refresh_token?: unknown; scope?: unknown };
+
+export class GoogleTokenError extends Error {
+  constructor(readonly kind: "invalid" | "unavailable") {
+    super(kind === "invalid" ? "Conexão Google expirada. Conecte novamente." : "Google temporariamente indisponível.");
+  }
+}
+
+async function tokenRequest(config: GoogleConfig, fields: Record<string, string>): Promise<TokenPayload> {
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, ...fields }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => { throw new GoogleTokenError("unavailable"); });
+  if (!response.ok) throw new GoogleTokenError(response.status >= 500 ? "unavailable" : "invalid");
+  return await response.json() as TokenPayload;
+}
+
+export async function exchangeCode(config: GoogleConfig, code: string) {
+  const result = await tokenRequest(config, { code, redirect_uri: config.redirectUri, grant_type: "authorization_code" });
+  if (typeof result.access_token !== "string" || typeof result.refresh_token !== "string" || !result.refresh_token
+    || typeof result.scope !== "string" || !result.scope.split(" ").includes(CALENDAR_LIST_SCOPE)) {
+    throw new Error("A autorização não incluiu o acesso necessário ao calendário.");
+  }
+  return { accessToken: result.access_token, refreshToken: result.refresh_token };
+}
+
+export async function refreshAccessToken(config: GoogleConfig, refreshToken: string): Promise<string> {
+  const result = await tokenRequest(config, { refresh_token: refreshToken, grant_type: "refresh_token" });
+  if (typeof result.access_token !== "string" || !result.access_token) throw new GoogleTokenError("invalid");
+  return result.access_token;
+}
+
+export async function revokeRefreshToken(token: string): Promise<boolean> {
+  try {
+    const response = await fetch("https://oauth2.googleapis.com/revoke", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token }), signal: AbortSignal.timeout(8_000), cache: "no-store",
+    });
+    return response.ok;
+  } catch { return false; }
+}
