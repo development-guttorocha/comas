@@ -468,8 +468,19 @@
   font-size: 12px;
 }
 /* The social editor fills the immersive admin frame. Its panels scroll internally. */
-.socialStudio[data-fullscreen="true"] {
+.fullscreenStack {
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
+}
+.fullscreenStack > .aiBar { flex: none; }
+.fullscreenStack > .socialStudio {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.socialStudio[data-fullscreen="true"] {
+  height: auto;
   grid-template-rows: minmax(0, 1fr) auto;
   border-radius: 0;
 }

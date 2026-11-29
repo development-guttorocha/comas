@@ -669,7 +669,7 @@ export default function ReelStudio({
     );
   }
 
-  return (
+  const content = (
     <>
       {aiBar}
       {!socialMode ? (
@@ -684,6 +684,7 @@ export default function ReelStudio({
       {busy}
     </>
   );
+  return fullScreen ? <div className={s.fullscreenStack}>{content}</div> : content;
 }
 
 const TRANSITION_GLYPH: Partial<Record<NonNullable<ReelScene["enter"]>, string>> = {
