@@ -29,7 +29,7 @@ import CanvasSlideView from "@/components/social/CanvasSlideView";
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
-import { CopyIcon, PlusIcon, SearchIcon, SparkIcon, TrashIcon } from "../icons";
+import { CopyIcon, ImageIcon, LinkIcon, MicIcon, PlusIcon, SearchIcon, SparkIcon, TrashIcon } from "../icons";
 import Skeleton from "../Skeleton";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
@@ -416,6 +416,22 @@ export default function AdminStudioList() {
     }
   }
 
+  const heroShowcase = useMemo(() => {
+    const primary = STARTER_TEMPLATES[0];
+    const secondary = STARTER_TEMPLATES[1] ?? STARTER_TEMPLATES[0];
+    return [primary, secondary].filter((t): t is StarterTemplate => Boolean(t)).map(template => ({
+      id: template.id,
+      paletteId: template.paletteId,
+      canvas: canvasFromCompiled(
+        compileDocToSlides(template.blocks),
+        "carousel",
+        template.paletteId,
+        0,
+        template.family,
+      ),
+    }));
+  }, []);
+
   return (
     <AdminShell
       crumbs={[{ label: "Meus posts" }]}
@@ -434,132 +450,177 @@ export default function AdminStudioList() {
     >
       <div className={`${styles.sheet} ${st.studioList}`}>
         <div className={styles.page} data-wide>
-          {/* CAIXA SIMPLES DE CRIAÇÃO */}
+          {/* HERO DE ENTRADA: COMPOSER + VITRINE REAL DO ESTÚDIO */}
           <section className={st.homeHero} aria-label="Criar novo post">
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-              <div>
-                <h1 className={styles.title} style={{ fontSize: 22, fontWeight: 700 }}>
-                  O que vamos publicar hoje?
-                </h1>
-                <p className={styles.subtitle} style={{ marginTop: 4 }}>
-                  Conte sua ideia escrevendo, gravando um áudio ou enviando foto de uma redação.
-                </p>
-              </div>
-              {!aiProvider ? (
-                <Link href="/admin/chaves" className={styles.chip} data-tone="warn">
-                  Conectar IA em Conexões →
-                </Link>
-              ) : null}
-            </div>
-            <div className={st.formatCardsRow}>
-              <button type="button" className={styles.button} onClick={() => void createPost(false)}>
-                <PlusIcon />Começar em branco
-              </button>
-            </div>
-
-            <div className={st.seedBox}>
-              <textarea
-                ref={seedInputRef}
-                className={st.seedTextarea}
-                rows={3}
-                value={idea}
-                onChange={e => setIdea(e.target.value)}
-                placeholder="Ex.: Quero explicar como usar O Bem-Amado e o conceito de Homem Cordial na prova da UERJ…"
-                aria-label="Ideia para o post"
-              />
-
-              {urlOpen ? (
-                <div className={st.seedLink}>
-                  <input
-                    className={styles.input}
-                    value={newsUrl}
-                    onChange={e => setNewsUrl(e.target.value)}
-                    placeholder="Cole aqui o link da notícia (https://...)"
-                    aria-label="Link da notícia"
-                    type="url"
-                  />
-                  <button type="button" className={styles.button} onClick={handleFetchUrl}>
-                    Ler link
-                  </button>
-                </div>
-              ) : null}
-
-              <div className={st.seedActionsBar}>
-                <div className={st.formatCardsRow}>
-                  <button type="button" className={st.softChip} aria-pressed={recording} onClick={toggleVoiceSeed}>
-                    {recording ? (
-                      <>
-                        <span className={st.recDot} /> Parar ({recSeconds}s)
-                      </>
-                    ) : (
-                      "🎙 Falar ideia"
-                    )}
-                  </button>
-                  <button type="button" className={st.softChip} onClick={() => photoInputRef.current?.click()}>
-                    📷 Foto de redação
-                  </button>
-                  <input
-                    ref={photoInputRef}
-                    type="file"
-                    accept="image/*"
-                    hidden
-                    onChange={e => {
-                      void handleEssayPhoto(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                  <button type="button" className={st.softChip} aria-pressed={urlOpen} onClick={() => setUrlOpen(v => !v)}>
-                    🔗 Link de notícia
-                  </button>
+            <div className={st.heroGrid}>
+              <div className={st.heroCopy}>
+                <div className={st.heroHeadRow}>
+                  <div>
+                    <h1 className={st.heroHeading}>Estúdio de posts para o @textoemciclo</h1>
+                    <p className={st.heroLead}>
+                      Transforme uma ideia, áudio, foto de redação ou link em carrossel 4:5, imagem única ou stories pronto para editar.
+                    </p>
+                  </div>
+                  {!aiProvider ? (
+                    <Link href="/admin/chaves" className={styles.chip} data-tone="warn">
+                      Conectar IA em Conexões →
+                    </Link>
+                  ) : null}
                 </div>
 
-                <div className={st.formatCardsRow}>
-                  <select
-                    className={`${styles.select} ${st.seedPreset}`}
-                    value={preset}
-                    onChange={e => setPreset(e.target.value as TemplatePreset)}
-                    aria-label="Tipo de aula"
-                  >
-                    {PRESET_FRIENDLY.map(p => (
-                      <option key={p.value} value={p.value}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
+                <ul className={st.heroFacts} aria-label="Resumo do estúdio">
+                  <li>3 formatos (Carrossel 4:5, Único, Stories)</li>
+                  <li>{STARTER_TEMPLATES.length} roteiros prontos</li>
+                  <li>{docs ? `${docs.length} ${docs.length === 1 ? "post salvo" : "posts salvos"}` : "Carregando galeria"}</li>
+                </ul>
 
-                  {(["carousel", "single", "story"] as StudioOutputKind[]).map(out => {
-                    const active = outputs.includes(out);
-                    return (
-                      <button
-                        key={out}
-                        type="button"
-                        className={st.softChip}
-                        style={{ borderRadius: 999 }}
-                        aria-pressed={active}
-                        onClick={() => toggleOutput(out)}
-                      >
-                        {OUTPUT_LABELS[out]}
+                <div className={st.seedBox}>
+                  <textarea
+                    ref={seedInputRef}
+                    className={st.seedTextarea}
+                    rows={3}
+                    value={idea}
+                    onChange={e => setIdea(e.target.value)}
+                    placeholder="Ex.: Quero explicar como usar O Bem-Amado e o conceito de Homem Cordial na prova da UERJ…"
+                    aria-label="Ideia para o post"
+                  />
+
+                  {urlOpen ? (
+                    <div className={st.seedLink}>
+                      <input
+                        className={styles.input}
+                        value={newsUrl}
+                        onChange={e => setNewsUrl(e.target.value)}
+                        placeholder="Cole aqui o link da notícia (https://...)"
+                        aria-label="Link da notícia"
+                        type="url"
+                      />
+                      <button type="button" className={styles.button} onClick={handleFetchUrl}>
+                        Ler link
                       </button>
+                    </div>
+                  ) : null}
+
+                  <div className={st.seedActionsBar}>
+                    <div className={st.formatCardsRow}>
+                      <button type="button" className={st.softChip} aria-pressed={recording} onClick={toggleVoiceSeed}>
+                        {recording ? (
+                          <>
+                            <span className={st.recDot} /> Parar ({recSeconds}s)
+                          </>
+                        ) : (
+                          <>
+                            <MicIcon /> Falar ideia
+                          </>
+                        )}
+                      </button>
+                      <button type="button" className={st.softChip} onClick={() => photoInputRef.current?.click()}>
+                        <ImageIcon /> Foto de redação
+                      </button>
+                      <input
+                        ref={photoInputRef}
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        onChange={e => {
+                          void handleEssayPhoto(e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                      />
+                      <button type="button" className={st.softChip} aria-pressed={urlOpen} onClick={() => setUrlOpen(v => !v)}>
+                        <LinkIcon /> Link de notícia
+                      </button>
+                    </div>
+
+                    <div className={st.formatCardsRow}>
+                      <select
+                        className={`${styles.select} ${st.seedPreset}`}
+                        value={preset}
+                        onChange={e => setPreset(e.target.value as TemplatePreset)}
+                        aria-label="Tipo de aula"
+                      >
+                        {PRESET_FRIENDLY.map(p => (
+                          <option key={p.value} value={p.value}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      {(["carousel", "single", "story"] as StudioOutputKind[]).map(out => {
+                        const active = outputs.includes(out);
+                        return (
+                          <button
+                            key={out}
+                            type="button"
+                            className={st.softChip}
+                            style={{ borderRadius: 999 }}
+                            aria-pressed={active}
+                            onClick={() => toggleOutput(out)}
+                          >
+                            {OUTPUT_LABELS[out]}
+                          </button>
+                        );
+                      })}
+
+                      <button
+                        type="button"
+                        className={`${styles.button} ${styles.primary}`}
+                        disabled={!aiProvider}
+                        onClick={handleGenerate}
+                      >
+                        <SparkIcon />Criar post
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className={st.heroVisual} aria-hidden="true">
+                <div className={st.heroStage}>
+                  {heroShowcase.map((item, idx) => {
+                    const slideW = idx === 0 ? 196 : 164;
+                    const scale = slideW / CANVAS_SIZE.carousel.width;
+                    const slideH = Math.round(CANVAS_SIZE.carousel.height * scale);
+                    const slide = item.canvas.slides[0];
+                    if (!slide) return null;
+                    return (
+                      <div
+                        key={item.id}
+                        className={idx === 0 ? st.heroSlideFront : st.heroSlideBack}
+                        style={{ width: slideW, height: slideH }}
+                      >
+                        <div
+                          style={{
+                            width: CANVAS_SIZE.carousel.width,
+                            height: CANVAS_SIZE.carousel.height,
+                            transformOrigin: "top left",
+                            transform: `scale(${scale})`,
+                          }}
+                        >
+                          <CanvasSlideView
+                            slide={slide}
+                            index={0}
+                            total={item.canvas.slides.length}
+                            handle={theme.handle}
+                            palette={paletteById(item.paletteId)}
+                            aspect="carousel"
+                          />
+                        </div>
+                      </div>
                     );
                   })}
-
-                  <button
-                    type="button"
-                    className={`${styles.button} ${styles.primary}`}
-                    disabled={!aiProvider}
-                    onClick={handleGenerate}
-                  >
-                    <SparkIcon />Criar post
-                  </button>
                 </div>
               </div>
             </div>
           </section>
 
           <section className={st.templatesSection} aria-labelledby="starter-templates-title">
-            <div>
-              <h2 id="starter-templates-title">Comece por um modelo</h2>
-              <p>Escolha um roteiro visual e troque os textos pelos seus.</p>
+            <div className={st.sectionHeadRow}>
+              <div>
+                <h2 id="starter-templates-title">Comece por um modelo</h2>
+                <p>Escolha um roteiro estruturado e substitua os textos pelos seus.</p>
+              </div>
+              <span className={st.sectionCount}>{STARTER_TEMPLATES.length} modelos</span>
             </div>
             <div className={st.templatesGrid}>
               {STARTER_TEMPLATES.map(template => {
@@ -571,7 +632,7 @@ export default function AdminStudioList() {
                 return (
                   <article key={template.id} className={st.templateCard}>
                     <div className={st.templatePreview} aria-hidden="true">
-                      <div style={{ width, height: Math.round(CANVAS_SIZE.carousel.height * scale), overflow: "hidden" }}>
+                      <div className={st.templatePreviewZoom} style={{ width, height: Math.round(CANVAS_SIZE.carousel.height * scale), overflow: "hidden" }}>
                         <div style={{ width: CANVAS_SIZE.carousel.width, height: CANVAS_SIZE.carousel.height, transformOrigin: "top left", transform: `scale(${scale})` }}>
                           <CanvasSlideView
                             slide={preview.slides[0]!}
@@ -683,10 +744,12 @@ export default function AdminStudioList() {
           ) : null}
 
           {/* GALERIA VISUAL DE POSTS SALVOS */}
-          <section style={{ display: "grid", gap: 14 }} aria-label="Posts salvos">
+          <section className={st.postsSection} aria-labelledby="recent-posts-title">
             <div className={styles.toolbar}>
-              <strong style={{ fontSize: 17 }}>Posts recentes</strong>
-              {(docs?.length ?? 0) > 3 ? (
+              <h2 id="recent-posts-title" className={st.sectionHeading}>
+                Posts recentes {docs ? <span className={st.sectionCountInline}>({docs.length})</span> : null}
+              </h2>
+              {(docs?.length ?? 0) > 2 ? (
                 <label className={styles.search}>
                   <SearchIcon />
                   <input
@@ -729,6 +792,7 @@ export default function AdminStudioList() {
                       <Link href={href} className={st.postCardPreview} aria-label={`Abrir editor de ${doc.title}`}>
                         {cover ? (
                           <div
+                            className={st.postCardPreviewZoom}
                             style={{
                               width: cardW,
                               height: Math.round(H * cardScale),

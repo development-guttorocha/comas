@@ -70,3 +70,5 @@ export const MailIcon = () => <Icon><rect x="3.5" y="5.5" width="17" height="13"
 export const MessageIcon = () => <Icon><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6A2.5 2.5 0 0 1 16.5 15H10l-4.2 3.4A.5.5 0 0 1 5 18v-11.5Z" /><path d="M8.5 8.5h7M8.5 11.5h4.5" /></Icon>;
 export const UndoIcon = () => <Icon><path d="M9 7 5 11l4 4" /><path d="M5 11h9a5 5 0 0 1 0 10" /></Icon>;
 export const RedoIcon = () => <Icon><path d="m15 7 4 4-4 4" /><path d="M19 11h-9a5 5 0 0 0 0 10" /></Icon>;
+export const MicIcon = () => <Icon><rect x="9" y="3.5" width="6" height="11" rx="3" /><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5v3.5M9 21h6" /></Icon>;
+export const LinkIcon = () => <Icon><path d="M10 13a4.5 4.5 0 0 0 6.4 0l2.1-2.1a4.5 4.5 0 0 0-6.4-6.4L10.8 5.8M14 11a4.5 4.5 0 0 0-6.4 0l-2.1 2.1a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3" /></Icon>;

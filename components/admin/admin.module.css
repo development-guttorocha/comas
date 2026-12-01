@@ -155,9 +155,12 @@
 .sheet > .page > .headerRow + *, .sheet > .page > .screenHead + * { margin-top: 24px; }
 
 /* Buttons: soft secondary pills/rounded buttons, and one clear berry-pink primary CTA. */
-.button { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease), opacity var(--fast) var(--ease); }
+.button { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease), opacity var(--fast) var(--ease), transform var(--fast) var(--ease); }
+@media (hover: hover) and (pointer: fine) {
+  .button:hover:not(:disabled) { background: var(--raised); border-color: var(--line-strong); transform: translateY(-1px); }
+}
 .button:hover:not(:disabled) { background: var(--raised); border-color: var(--line-strong); }
-.button:active:not(:disabled) { background: var(--pressed); }
+.button:active:not(:disabled) { background: var(--pressed); transform: translateY(1px) scale(0.985); }
 .button:disabled { opacity: .45; }
 .button svg { width: 17px; height: 17px; flex-shrink: 0; }
 .primary { background: var(--accent) !important; border-color: var(--accent) !important; color: #ffffff !important; font-weight: 600; box-shadow: 0 4px 14px rgb(217 38 111 / 22%); }

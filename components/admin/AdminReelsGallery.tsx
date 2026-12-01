@@ -89,10 +89,16 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
   const router = useRouter();
   const [reels, setReels] = useState<SocialPost[] | null>(null);
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
+  const [selectedTrackId, setSelectedTrackId] = useState<string>(tracks[0]?.id ?? "bull");
   const [query, setQuery] = useState("");
   const [idea, setIdea] = useState("");
   const [busyLabel, setBusyLabel] = useState("");
   const { toast, show, clear } = useToast();
+
+  const selectedTrack = useMemo(
+    () => tracks.find(t => t.id === selectedTrackId) ?? tracks[0],
+    [tracks, selectedTrackId],
+  );
 
   useEffect(() => {
     fetch("/api/social/posts", { cache: "no-store" })
@@ -118,7 +124,7 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
             status: "in_review",
             slides: [],
             reel: {
-              ...newReel(data.theme?.palette?.accent ?? "#3E2A8D", "Clareza na escrita", tracks[0]?.id ?? "bull"),
+              ...newReel(data.theme?.palette?.accent ?? "#d9266f", "Clareza na escrita", tracks[0]?.id ?? "bull"),
               aspect: "9:16",
             },
             caption: "Escrever bem é facilitar o caminho de quem lê.\n\n#textoemciclo #escrita #reels",
@@ -154,7 +160,7 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
       const now = new Date().toISOString();
       const title = idea.trim() ? idea.trim().slice(0, 64) : "Novo vídeo · Texto em Ciclo";
       const doc: ReelDoc = {
-        ...newReel(theme.palette.accent || "#3E2A8D", title, tracks[0]?.id ?? "bull", theme.handle || "@textoemciclo"),
+        ...newReel(theme.palette.accent || "#d9266f", title, selectedTrack?.id ?? "bull", theme.handle || "@textoemciclo"),
         aspect: "9:16",
       };
       const post: SocialPost = {
@@ -189,7 +195,7 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           seconds: 30,
-          track: tracks[0]?.id ?? "bull",
+          track: selectedTrack?.id ?? "bull",
           personality: "energetic",
           notes: idea.trim() || "Dica prática de redação e escrita para o Instagram @textoemciclo",
         }),
@@ -271,6 +277,12 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
     }
   }
 
+  const featuredReel = reels?.[0];
+  const featuredCover = firstSceneCover(featuredReel?.reel);
+  const featuredAccent = featuredReel?.reel?.accent || theme.palette.accent || "#d9266f";
+  const featuredAspect = featuredReel?.reel?.aspect ?? "9:16";
+  const featuredHref = featuredReel ? `/admin/reels/${encodeURIComponent(featuredReel.id)}` : null;
+
   return (
     <AdminShell
       crumbs={[{ label: "Vídeos (Reels)" }]}
@@ -285,48 +297,154 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
     >
       <div className={styles.sheet}>
         <div className={styles.page}>
-          {/* CRIAÇÃO RÁPIDA DE NOVO VÍDEO */}
+          {/* HERO DE ENTRADA: COMPOSER + PALCO 9:16 */}
           <section className={g.heroCard} aria-label="Criar novo vídeo">
-            <div className={g.heroHeader}>
-              <div>
-                <h1 className={g.heroTitle}>Qual vídeo vamos criar hoje?</h1>
-                <p className={g.heroSub}>
-                  Escreva um tema para a IA montar um Reel vertical (9:16) pronto para editar, ou comece um vídeo em branco.
-                </p>
+            <div className={g.heroGrid}>
+              <div className={g.heroCopy}>
+                <div>
+                  <h1 className={g.heroTitle}>Vídeos verticais 9:16 com roteiro e trilha</h1>
+                  <p className={g.heroSub}>
+                    Descreva um tema para montar cenas sincronizadas com a batida da trilha, ou comece um vídeo em branco no editor.
+                  </p>
+                </div>
+
+                <ul className={g.heroFacts} aria-label="Resumo do estúdio de vídeo">
+                  <li>Formatos 9:16 e 16:9</li>
+                  <li>{tracks.length} {tracks.length === 1 ? "trilha sincronizada" : "trilhas sincronizadas"}</li>
+                  <li>{reels ? `${reels.length} ${reels.length === 1 ? "vídeo salvo" : "vídeos salvos"}` : "Carregando galeria"}</li>
+                </ul>
+
+                <div className={g.composerBox}>
+                  <textarea
+                    className={g.heroInput}
+                    value={idea}
+                    onChange={e => setIdea(e.target.value)}
+                    placeholder="Ex.: 3 erros comuns na introdução da redação do ENEM e como corrigir na hora…"
+                    aria-label="Tema ou ideia do vídeo"
+                  />
+
+                  <div className={g.composerBar}>
+                    {selectedTrack ? (
+                      <span className={g.selectedTrackPill}>
+                        Trilha: <strong>{selectedTrack.title}</strong> · {Math.round(selectedTrack.bpm)} BPM
+                      </span>
+                    ) : null}
+
+                    <div className={g.heroActions}>
+                      <button type="button" className={styles.button} onClick={() => void createBlankReel()}>
+                        <PlusIcon />Começar em branco
+                      </button>
+                      <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => void createWithAI()}>
+                        <SparkIcon />Criar roteiro com IA
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <textarea
-              className={g.heroInput}
-              value={idea}
-              onChange={e => setIdea(e.target.value)}
-              placeholder="Ex.: 3 erros comuns na introdução da redação do ENEM e como corrigir na hora..."
-              aria-label="Tema ou ideia do vídeo"
-            />
-
-            <div className={g.heroActions}>
-              <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => void createWithAI()}>
-                <SparkIcon />Criar roteiro com IA
-              </button>
-              <button type="button" className={styles.button} onClick={() => void createBlankReel()}>
-                <PlusIcon />Começar vídeo em branco
-              </button>
+              <div className={g.heroVisual}>
+                {featuredHref ? (
+                  <Link href={featuredHref} className={g.heroStage} aria-label={`Abrir vídeo ${featuredReel?.title ?? ""}`}>
+                    <div className={g.heroPhone} data-aspect={featuredAspect}>
+                      {featuredCover.image ? <img src={featuredCover.image} alt="" className={g.thumbImg} /> : null}
+                      <div
+                        className={g.thumbGlow}
+                        style={{
+                          background: `radial-gradient(circle at 20% 15%, ${featuredAccent}66 0%, transparent 65%), linear-gradient(180deg, rgb(12 13 22 / 22%) 0%, rgb(12 13 22 / 82%) 100%)`,
+                        }}
+                      />
+                      <div className={g.thumbTop}>
+                        <span className={g.aspectBadge}>{featuredAspect}</span>
+                      </div>
+                      <p className={g.heroPhoneHeadline}>{featuredCover.headline}</p>
+                      <div className={g.thumbBottom}>
+                        <span className={g.thumbAccentDot} style={{ background: featuredAccent }} />
+                        <span className={g.thumbPlay} aria-hidden>
+                          <svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                ) : (
+                  <div className={g.heroStage} aria-hidden="true">
+                    <div className={g.heroPhone} data-aspect="9:16">
+                      <div
+                        className={g.thumbGlow}
+                        style={{
+                          background: `radial-gradient(circle at 20% 15%, #d9266f55 0%, transparent 65%), linear-gradient(180deg, rgb(12 13 22 / 22%) 0%, rgb(12 13 22 / 82%) 100%)`,
+                        }}
+                      />
+                      <div className={g.thumbTop}>
+                        <span className={g.aspectBadge}>9:16</span>
+                      </div>
+                      <p className={g.heroPhoneHeadline}>Clareza na escrita</p>
+                      <div className={g.thumbBottom}>
+                        <span className={g.thumbAccentDot} style={{ background: "#d9266f" }} />
+                        <span className={g.thumbPlay} aria-hidden>
+                          <svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </section>
 
+          {/* TRILHAS SINCRONIZADAS */}
+          {tracks.length > 0 ? (
+            <section className={g.tracksSection} aria-labelledby="tracks-section-title">
+              <div className={g.sectionHeadRow}>
+                <div>
+                  <h2 id="tracks-section-title" className={g.sectionHeading}>Trilhas prontas para o ritmo</h2>
+                  <p className={g.sectionSub}>Escolha a música base para o próximo vídeo; as cenas acompanham as batidas automaticamente.</p>
+                </div>
+                <span className={g.sectionCount}>{tracks.length} {tracks.length === 1 ? "trilha" : "trilhas"}</span>
+              </div>
+
+              <div className={g.tracksGrid}>
+                {tracks.map(track => {
+                  const active = track.id === selectedTrack?.id;
+                  const sectionLabels = Array.from(new Set(track.sections.map(s => s.label))).slice(0, 3);
+                  return (
+                    <button
+                      key={track.id}
+                      type="button"
+                      className={g.trackCard}
+                      aria-pressed={active}
+                      onClick={() => setSelectedTrackId(track.id)}
+                    >
+                      <div className={g.trackTop}>
+                        <strong className={g.trackTitle}>{track.title}</strong>
+                        <span className={g.trackBpm}>{Math.round(track.bpm)} BPM</span>
+                      </div>
+                      <span className={g.trackArtist}>
+                        {track.artist} · {Math.round(track.length)}s
+                      </span>
+                      {sectionLabels.length > 0 ? (
+                        <span className={g.trackStructure}>{sectionLabels.join(" → ")}</span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
           {/* GALERIA DE VÍDEOS SALVOS */}
-          <section style={{ display: "grid", gap: 14 }} aria-label="Vídeos salvos">
+          <section className={g.gallerySection} aria-labelledby="recent-reels-title">
             <div className={styles.toolbar}>
-              <strong style={{ fontSize: 17 }}>
-                Vídeos recentes {reels ? `(${reels.length})` : ""}
-              </strong>
-              {(reels?.length ?? 0) > 3 ? (
+              <h2 id="recent-reels-title" className={g.sectionHeading}>
+                Vídeos recentes {reels ? <span className={g.sectionCountInline}>({reels.length})</span> : null}
+              </h2>
+              {(reels?.length ?? 0) > 2 ? (
                 <label className={styles.search}>
                   <SearchIcon />
                   <input
                     value={query}
                     onChange={e => setQuery(e.target.value)}
                     placeholder="Buscar um vídeo…"
+                    aria-label="Buscar um vídeo"
                   />
                 </label>
               ) : null}
@@ -346,7 +464,7 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
                 {visible.map(item => {
                   const reel = item.reel;
                   const aspect = reel?.aspect ?? "9:16";
-                  const accent = reel?.accent || theme.palette.accent || "#3E2A8D";
+                  const accent = reel?.accent || theme.palette.accent || "#d9266f";
                   const cover = firstSceneCover(reel);
                   const scenesCount = reel?.scenes?.length ?? 0;
                   const dur = durationLabel(reel, tracks);
