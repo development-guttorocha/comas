@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { calendarWeek, shiftCalendarDate, type CalendarPost } from "@/lib/social/calendar";
+import { calendarMonth, calendarWeek, isCalendarDate, shiftCalendarDate, shiftCalendarMonth, type CalendarPost } from "@/lib/social/calendar";
 import AdminShell from "../AdminShell";
 import { api, Toast, useToast } from "../client";
 import styles from "../admin.module.css";
@@ -13,6 +13,8 @@ const dayLabel = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "UTC", weekday: "long", day: "numeric", month: "long",
 });
 const weekLabel = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", dateStyle: "medium" });
+const monthLabel = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", month: "long", year: "numeric" });
+const weekdayLabel = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "short" });
 
 const postFormats = {
   studio_doc: { label: "Estúdio", path: "/admin/estudio" },
@@ -23,6 +25,8 @@ const postFormats = {
 
 type CalendarState = { posts: CalendarPost[]; today: string };
 type CalendarLoad = CalendarState | "error" | null;
+type View = "month" | "week";
+const queryParam = (name: string) => typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(name);
 
 function CalendarPostRow({ post, pending, onSave }: {
   post: CalendarPost;
@@ -71,12 +75,48 @@ function CalendarPostRow({ post, pending, onSave }: {
   );
 }
 
+function CalendarChip({ post, pending, onSave }: {
+  post: CalendarPost;
+  pending: boolean;
+  onSave: (id: string, date: string | null) => void;
+}) {
+  const title = post.title || "Post sem título";
+  const format = postFormats[post.format];
+  return <li className={calendar.chip}>
+    <Link href={`${format.path}/${encodeURIComponent(post.id)}`} title={`${title} · ${format.label}`}>{title}</Link>
+    <details className={calendar.chipMenu}>
+      <summary aria-label={`Remarcar ${title}`}>⋯</summary>
+      <div className={calendar.chipMenuContent}>
+        <span>{format.label}</span>
+        <form onSubmit={event => {
+          event.preventDefault();
+          const date = new FormData(event.currentTarget).get("plannedDate");
+          if (typeof date === "string" && date && date !== post.plannedDate) onSave(post.id, date);
+        }}>
+          <label>Remarcar
+            <input type="date" name="plannedDate" defaultValue={post.plannedDate ?? ""}
+              key={post.plannedDate ?? ""} aria-label={`Nova data de ${title}`} required disabled={pending} />
+          </label>
+          <button type="submit" disabled={pending}>Salvar</button>
+          <button type="button" disabled={pending} onClick={() => onSave(post.id, null)}>Remover data</button>
+        </form>
+      </div>
+    </details>
+  </li>;
+}
+
 export default function AdminEditorialCalendar() {
   const [data, setData] = useState<CalendarLoad>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [anchor, setAnchor] = useState<string | null>(null);
+  const [anchor, setAnchor] = useState<string | null>(() => {
+    const date = queryParam("data");
+    return isCalendarDate(date) ? date : null;
+  });
+  const [view, setView] = useState<View>(() => queryParam("visao") === "semana" ? "week" : "month");
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [candidate, setCandidate] = useState("");
   const [pending, setPending] = useState(false);
-  const weekHeading = useRef<HTMLHeadingElement>(null);
+  const periodHeading = useRef<HTMLHeadingElement>(null);
   const unscheduledHeading = useRef<HTMLHeadingElement>(null);
   const { toast, show, clear } = useToast();
 
@@ -101,7 +141,7 @@ export default function AdminEditorialCalendar() {
         : current);
       if (post.plannedDate) {
         setAnchor(post.plannedDate);
-        weekHeading.current?.focus();
+        periodHeading.current?.focus();
       } else {
         unscheduledHeading.current?.focus();
       }
@@ -114,14 +154,42 @@ export default function AdminEditorialCalendar() {
   }
 
   const selectedDate = anchor ?? (data && data !== "error" ? data.today : null);
-  const days = selectedDate ? calendarWeek(selectedDate) : [];
+  useEffect(() => {
+    if (!selectedDate) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("data", selectedDate);
+    url.searchParams.set("visao", view === "week" ? "semana" : "mes");
+    window.history.replaceState(window.history.state, "", url);
+  }, [selectedDate, view]);
+
+  const days = selectedDate ? (view === "month" ? calendarMonth(selectedDate) : calendarWeek(selectedDate)) : [];
   const posts = data && data !== "error" ? data.posts : [];
   const unscheduled = posts.filter(post => post.plannedDate === null);
+  const visiblePosts = posts.filter(post => post.plannedDate && (view === "month"
+    ? post.plannedDate.slice(0, 7) === selectedDate?.slice(0, 7)
+    : days.includes(post.plannedDate)));
+  const agendaDays = days.filter(day => posts.some(post => post.plannedDate === day) || day === (data && data !== "error" ? data.today : "") || day === selectedDay);
+  const period = selectedDate && days.length
+    ? view === "month" ? monthLabel.format(new Date(`${selectedDate.slice(0, 7)}-01`))
+      : weekLabel.formatRange(new Date(days[0]), new Date(days[6]))
+    : "";
+
+  function openDay(day: string) {
+    setAnchor(day);
+    setSelectedDay(day);
+    setCandidate("");
+  }
+
+  function navigate(offset: number) {
+    if (!selectedDate) return;
+    setAnchor(view === "month" ? shiftCalendarMonth(selectedDate, offset) : shiftCalendarDate(days[0], offset * 7));
+    setSelectedDay(null);
+  }
 
   return (
     <AdminShell crumbs={[{ label: "Calendário" }]}>
       <div className={styles.sheet}>
-        <div className={styles.page}>
+        <div className={styles.page} data-wide>
           <h1 className={styles.title}>Calendário editorial</h1>
           {data === "error" ? (
             <div className={calendar.empty}>
@@ -135,52 +203,81 @@ export default function AdminEditorialCalendar() {
             <p className={calendar.empty} role="status">Carregando calendário…</p>
           ) : (
             <div className={calendar.content} aria-busy={pending}>
-              <section className={calendar.week} aria-labelledby="calendar-week-title">
-                <div className={calendar.weekTop}>
-                  <h2 id="calendar-week-title" ref={weekHeading} tabIndex={-1}>
-                    {weekLabel.formatRange(new Date(days[0]), new Date(days[6]))}
-                  </h2>
-                  <div className={calendar.weekControls}>
-                    <button type="button" className={`${styles.button} ${styles.small}`}
-                      onClick={() => setAnchor(shiftCalendarDate(days[0], -7))}>Semana anterior</button>
-                    <button type="button" className={`${styles.button} ${styles.small}`}
-                      onClick={() => setAnchor(data.today)}>Esta semana</button>
-                    <button type="button" className={`${styles.button} ${styles.small}`}
-                      onClick={() => setAnchor(shiftCalendarDate(days[0], 7))}>Próxima semana</button>
-                  </div>
+              <header className={calendar.top}>
+                <div className={calendar.periodControls}>
+                  <button type="button" className={calendar.navButton} aria-label="Período anterior" onClick={() => navigate(-1)}>‹</button>
+                  <button type="button" className={calendar.navButton} aria-label="Próximo período" onClick={() => navigate(1)}>›</button>
+                  <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => { setAnchor(data.today); setSelectedDay(null); }}>Hoje</button>
+                  <h2 ref={periodHeading} tabIndex={-1}>{period}</h2>
                 </div>
-                {days.map(day => {
-                  const items = posts.filter(post => post.plannedDate === day);
-                  return (
-                    <section key={day} className={calendar.day}>
-                      <h3>
-                        <time dateTime={day} aria-current={day === data.today ? "date" : undefined}>
-                          {dayLabel.format(new Date(day))}
-                        </time>
-                        {day === data.today ? <span>Hoje</span> : null}
-                      </h3>
-                      {items.length ? (
-                        <ul className={calendar.list}>
-                          {items.map(post => <CalendarPostRow key={post.id} post={post} pending={pending} onSave={saveDate} />)}
-                        </ul>
-                      ) : <p className={calendar.empty}>Sem posts</p>}
-                    </section>
-                  );
-                })}
-              </section>
-              <section className={calendar.week} aria-labelledby="unscheduled-title">
-                <h2 id="unscheduled-title" ref={unscheduledHeading} tabIndex={-1}>Sem data</h2>
-                {unscheduled.length ? (
-                  <ul className={calendar.list}>
-                    {unscheduled.map(post => <CalendarPostRow key={post.id} post={post} pending={pending} onSave={saveDate} />)}
-                  </ul>
-                ) : (
-                  <p className={calendar.empty}>
-                    {posts.length ? "Todos os posts têm data." : "Você ainda não tem posts."}{" "}
-                    <Link href="/admin/estudio">Ver meus posts</Link>
-                  </p>
-                )}
-              </section>
+                <div className={calendar.viewSwitch} role="group" aria-label="Visualização do calendário">
+                  <button type="button" aria-pressed={view === "month"} onClick={() => setView("month")}>Mês</button>
+                  <button type="button" aria-pressed={view === "week"} onClick={() => setView("week")}>Semana</button>
+                </div>
+                <Link href="/admin/integracoes/google" className={`${styles.button} ${styles.small}`}>Google Calendar</Link>
+              </header>
+              <div className={calendar.layout}>
+                <div className={calendar.calendarArea}>
+                  <div className={`${calendar.grid} ${view === "week" ? calendar.weekGrid : ""}`}>
+                    {calendarWeek("2026-11-23").map(day => <span className={calendar.weekday} key={day}>
+                      {weekdayLabel.format(new Date(day))}
+                    </span>)}
+                    {days.map(day => {
+                      const items = posts.filter(post => post.plannedDate === day);
+                      return <section key={day} className={calendar.day}
+                        data-outside={view === "month" && day.slice(0, 7) !== selectedDate?.slice(0, 7) || undefined}
+                        data-today={day === data.today || undefined}>
+                        <button type="button" className={calendar.dayButton} aria-label={`Planejar post para ${dayLabel.format(new Date(day))}`}
+                          aria-current={day === data.today ? "date" : undefined} onClick={() => openDay(day)}>
+                          <time dateTime={day}>{Number(day.slice(8))}</time><span aria-hidden="true">＋</span>
+                        </button>
+                        {items.length ? <ul className={calendar.chips}>
+                          {items.map(post => <CalendarChip key={post.id} post={post} pending={pending} onSave={saveDate} />)}
+                        </ul> : null}
+                      </section>;
+                    })}
+                  </div>
+                  <div className={calendar.agenda}>
+                    <label className={calendar.agendaPicker}>Escolher dia
+                      <input type="date" value={selectedDay ?? selectedDate ?? ""} onChange={event => {
+                        if (isCalendarDate(event.target.value)) openDay(event.target.value);
+                      }} />
+                    </label>
+                    {agendaDays.length ? agendaDays.map(day => <section key={day} className={calendar.agendaDay}>
+                      <button type="button" onClick={() => openDay(day)}>{dayLabel.format(new Date(day))} <span>＋</span></button>
+                      {posts.some(post => post.plannedDate === day) && <ul className={calendar.chips}>
+                        {posts.filter(post => post.plannedDate === day).map(post => <CalendarChip key={post.id} post={post} pending={pending} onSave={saveDate} />)}
+                      </ul>}
+                    </section>) : <p className={calendar.empty}>Nenhum post neste período. Escolha um dia para planejar.</p>}
+                  </div>
+                  {!visiblePosts.length && <p className={calendar.periodEmpty}>Nenhum post planejado neste período. Escolha um dia para começar.</p>}
+                </div>
+                <aside className={calendar.sidebar}>
+                  {selectedDay && <section className={calendar.planPanel} aria-label={`Planejar ${dayLabel.format(new Date(selectedDay))}`}>
+                    <div className={calendar.panelHead}>
+                      <h3>Planejar {dayLabel.format(new Date(selectedDay))}</h3>
+                      <button type="button" onClick={() => setSelectedDay(null)} aria-label="Fechar planejamento">×</button>
+                    </div>
+                    <label>Escolher post existente
+                      <select value={candidate} onChange={event => setCandidate(event.target.value)} disabled={pending}>
+                        <option value="">Selecione um post</option>
+                        {posts.map(post => <option key={post.id} value={post.id}>
+                          {post.title || "Post sem título"}{post.plannedDate ? ` · ${post.plannedDate}` : " · sem data"}
+                        </option>)}
+                      </select>
+                    </label>
+                    <button type="button" className={`${styles.button} ${styles.primary}`} disabled={!candidate || pending}
+                      onClick={() => void saveDate(candidate, selectedDay)}>Associar à data</button>
+                    {!posts.length && <p className={calendar.empty}>Crie um post no <Link href="/admin/estudio">Estúdio</Link> para planejar.</p>}
+                  </section>}
+                  <section className={calendar.inbox} aria-labelledby="unscheduled-title">
+                    <h2 id="unscheduled-title" ref={unscheduledHeading} tabIndex={-1}>Sem data <span>{unscheduled.length}</span></h2>
+                    {unscheduled.length ? <ul className={calendar.list}>
+                      {unscheduled.map(post => <CalendarPostRow key={post.id} post={post} pending={pending} onSave={saveDate} />)}
+                    </ul> : <p className={calendar.empty}>{posts.length ? "Todos os posts têm data." : "Você ainda não tem posts."} <Link href="/admin/estudio">Ver meus posts</Link></p>}
+                  </section>
+                </aside>
+              </div>
             </div>
           )}
         </div>

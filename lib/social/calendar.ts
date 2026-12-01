@@ -32,3 +32,21 @@ export function calendarWeek(value: string): string[] {
   const daysSinceMonday = (weekday + 6) % 7;
   return Array.from({ length: 7 }, (_, index) => shiftCalendarDate(value, index - daysSinceMonday));
 }
+
+/** Monday-first month grid, including the adjacent dates needed to complete each week. */
+export function calendarMonth(value: string): string[] {
+  const first = `${value.slice(0, 7)}-01`;
+  const end = new Date(first);
+  end.setUTCMonth(end.getUTCMonth() + 1);
+  end.setUTCDate(0);
+  const daysInMonth = end.getUTCDate();
+  const leading = (new Date(first).getUTCDay() + 6) % 7;
+  const count = Math.max(35, Math.ceil((leading + daysInMonth) / 7) * 7);
+  return Array.from({ length: count }, (_, index) => shiftCalendarDate(first, index - leading));
+}
+
+export function shiftCalendarMonth(value: string, months: number): string {
+  const date = new Date(`${value.slice(0, 7)}-01`);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return date.toISOString().slice(0, 10);
+}

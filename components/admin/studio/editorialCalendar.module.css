@@ -104,3 +104,104 @@
   width: auto;
   min-width: 0;
 }
+
+/* Month and week share the same calendar surface. */
+.content { gap: 18px; }
+.top, .periodControls, .viewSwitch { display: flex; align-items: center; gap: 10px; }
+.top { justify-content: space-between; flex-wrap: wrap; }
+.periodControls { flex-wrap: wrap; }
+.periodControls h2 { margin: 0 0 0 6px; font-size: clamp(18px, 2vw, 24px); font-weight: 650; text-transform: capitalize; }
+.navButton {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--panel);
+  color: var(--ink); font: inherit; font-size: 28px; line-height: 1; cursor: pointer;
+}
+.navButton:hover { background: var(--panel-hover); }
+.viewSwitch { gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+.viewSwitch button {
+  min-width: 64px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
+}
+.viewSwitch button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 4px rgb(0 0 0 / 10%); font-weight: 650; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); align-items: start; gap: 18px; min-width: 0; }
+.calendarArea { min-width: 0; }
+.grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--line); border-left: 1px solid var(--line);
+  border-radius: 12px; background: var(--panel);
+}
+.weekday {
+  min-width: 0; padding: 10px 4px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  color: var(--muted); font-size: 12px; font-weight: 650; text-align: center; text-transform: capitalize;
+}
+.day {
+  display: block; position: relative; min-width: 0; min-height: 132px; padding: 5px;
+  border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  border-radius: 0; background: var(--panel);
+}
+.day[data-outside="true"] { background: var(--raised); }
+.day[data-outside="true"] .dayButton { color: var(--muted); }
+.day[data-today="true"] .dayButton time { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--select-ink); color: #fff; }
+.weekGrid .day { min-height: 280px; }
+.dayButton {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 30px;
+  padding: 0 5px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--ink); font: inherit; font-size: 13px; cursor: pointer;
+}
+.dayButton:hover, .dayButton:focus-visible { background: var(--panel-hover); }
+.dayButton span { opacity: .55; color: var(--select-ink); font-size: 17px; }
+.dayButton:hover span, .dayButton:focus-visible span { opacity: 1; }
+.chips { display: grid; gap: 3px; margin: 4px 0 0; padding: 0; list-style: none; }
+.chip {
+  display: flex; align-items: center; gap: 2px; min-width: 0; padding: 2px 3px 2px 6px;
+  border-radius: 5px; background: #ede8fb; color: #3f2b92; font-size: 11px;
+}
+.chip > a { flex: 1; min-width: 0; overflow: hidden; color: inherit; font-weight: 650; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.chip > a:hover { text-decoration: underline; }
+.chipMenu { position: relative; flex: none; }
+.chipMenu > summary { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; cursor: pointer; list-style: none; font-size: 18px; line-height: 1; }
+.chipMenu > summary::-webkit-details-marker { display: none; }
+.chipMenu > summary:hover, .chipMenu[open] > summary { background: rgb(63 43 146 / 12%); }
+.chipMenuContent {
+  position: absolute; z-index: 20; top: calc(100% + 4px); right: 0;
+  display: grid; gap: 10px; width: min(240px, calc(100vw - 32px)); padding: 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink);
+  box-shadow: 0 12px 32px rgb(24 25 38 / 18%); font-size: 12px;
+}
+.chipMenuContent > span { color: var(--muted); }
+.chipMenuContent form, .chipMenuContent label { display: grid; gap: 6px; }
+.chipMenuContent input { width: 100%; min-height: 36px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+.chipMenuContent button { min-height: 34px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--ink); font: inherit; cursor: pointer; }
+.periodEmpty { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.sidebar { display: grid; gap: 16px; min-width: 0; }
+.inbox, .planPanel { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.inbox { max-height: 70dvh; overflow-y: auto; }
+.inbox h2, .planPanel h3 { margin: 0; font-size: 16px; }
+.inbox h2 span { color: var(--muted); font-size: 13px; }
+.panelHead { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+.panelHead button { border: 0; background: transparent; color: var(--muted); font-size: 22px; cursor: pointer; }
+.planPanel label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; }
+.planPanel select { width: 100%; min-height: 38px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); }
+.inbox .post { display: grid; padding: 10px; }
+.inbox .form { display: grid; }
+.inbox .form input { width: 100%; }
+.agenda { display: none; }
+
+@media (max-width: 820px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .grid { display: none; }
+  .agenda { display: grid; gap: 8px; }
+  .agendaPicker { display: grid; gap: 5px; font-size: 12px; font-weight: 650; }
+  .agendaPicker input { min-height: 44px; max-width: 220px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); }
+  .agendaDay { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .agendaDay > button { display: flex; justify-content: space-between; width: 100%; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 650; text-align: left; text-transform: capitalize; cursor: pointer; }
+  .agendaDay > button span { color: var(--select-ink); }
+  .agendaDay .chips { margin-top: 10px; }
+  .chip { min-height: 36px; font-size: 13px; }
+  .chipMenu > summary { min-width: 36px; min-height: 36px; }
+  .inbox { max-height: none; }
+}
+@media (max-width: 500px) {
+  .top { align-items: stretch; }
+  .periodControls h2 { flex-basis: 100%; margin: 0; }
+}

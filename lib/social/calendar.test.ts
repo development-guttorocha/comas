@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calendarToday, calendarWeek, isCalendarDate, shiftCalendarDate } from "./calendar";
+import { calendarMonth, calendarToday, calendarWeek, isCalendarDate, shiftCalendarDate, shiftCalendarMonth } from "./calendar";
 
 test("accepts only real civil dates in ISO format", () => {
   assert.equal(isCalendarDate("2028-02-29"), true);
@@ -19,4 +19,14 @@ test("a week starts on Monday and preserves dates across the month boundary", ()
 test("the current editorial day follows São Paulo at midnight", () => {
   assert.equal(calendarToday(new Date("2026-11-28T02:59:59Z")), "2026-11-27");
   assert.equal(calendarToday(new Date("2026-11-28T03:00:00Z")), "2026-11-28");
+});
+
+test("a month grid keeps Monday-first weeks and adjacent dates across years", () => {
+  const november = calendarMonth("2026-11-29");
+  assert.equal(november.length, 42);
+  assert.equal(november[0], "2026-10-26");
+  assert.equal(november.at(-1), "2026-12-06");
+  assert.equal(shiftCalendarMonth("2026-12-31", 1), "2027-01-01");
+  assert.equal(shiftCalendarMonth("2027-01-31", -1), "2026-12-01");
+  assert.equal(calendarMonth("2028-02-15").includes("2028-02-29"), true);
 });
