@@ -85,6 +85,7 @@ export default function AdminStudioList() {
   const templatesSectionRef = useRef<HTMLElement>(null);
   const seedInputRef = useRef<HTMLTextAreaElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
@@ -358,6 +359,25 @@ export default function AdminStudioList() {
       if (!res.ok) throw new Error(data.error || "Não foi possível ler a foto");
       setIdea(String(data.seed ?? ""));
       show("Foto lida e salva em Fotos! Clique em Criar post.", "good");
+    } catch (err) {
+      show(err);
+    } finally {
+      setBusyLabel("");
+    }
+  }
+
+  async function handleRepertoireFile(file: File | undefined) {
+    if (!file) return;
+    setBusyLabel(`Lendo ${file.name}…`);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/social/extract", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Não foi possível extrair texto do arquivo.");
+      const extracted = String(data.text ?? "").trim();
+      setIdea(prev => (prev ? `${prev}\n\n${extracted}` : extracted));
+      show(`Texto extraído de ${file.name}! Agora clique em Criar post.`, "good");
     } catch (err) {
       show(err);
     } finally {
@@ -1023,6 +1043,19 @@ export default function AdminStudioList() {
                 <button type="button" className={st.softChip} aria-pressed={urlOpen} onClick={() => setUrlOpen(v => !v)}>
                   <LinkIcon /> Link
                 </button>
+                <button type="button" className={st.softChip} onClick={() => docInputRef.current?.click()}>
+                  📄 DOCX / PPTX
+                </button>
+                <input
+                  ref={docInputRef}
+                  type="file"
+                  accept=".docx,.pptx,.txt,.md,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown"
+                  hidden
+                  onChange={e => {
+                    void handleRepertoireFile(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
               </div>
             </div>
           </div>

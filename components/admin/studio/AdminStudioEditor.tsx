@@ -60,6 +60,8 @@ import {
   type StudioBlockJson,
   type StudioDocumentData,
 } from "@/lib/social/studioTypes";
+import { reviewStudioCanvas } from "@/lib/social/studioReview";
+import type { PostVersionSnapshot } from "@/lib/social/versions";
 import type { SocialPost, SocialStatus, SocialTheme } from "@/lib/social/types";
 import CanvasSlideView, { type TextSelectionRange } from "@/components/social/CanvasSlideView";
 import AdminShell from "../AdminShell";
@@ -373,6 +375,9 @@ function StudioInner({
   const [openMenu, setOpenMenu] = useState<EditorMenu | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [zernioOpen, setZernioOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [versions, setVersions] = useState<PostVersionSnapshot[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
 
   // Canvas selection & zoom
   const [selectedSlideIdx, setSelectedSlideIdx] = useState(0);
@@ -1249,6 +1254,67 @@ function StudioInner({
     }));
   }, [activeSlide, aspect, candidateLayouts]);
 
+  const reviewIssues = useMemo(
+    () => reviewStudioCanvas(canvas, palette, aspect, post.caption || ""),
+    [canvas, palette, aspect, post.caption],
+  );
+
+  async function openVersionHistory() {
+    setOpenMenu(null);
+    setVersionsOpen(true);
+    setVersionsLoading(true);
+    try {
+      const res = await fetch(`/api/social/versions?postId=${encodeURIComponent(post.id)}`, { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as { versions?: PostVersionSnapshot[] };
+        setVersions(Array.isArray(data.versions) ? data.versions : []);
+      }
+    } catch {
+      show("Não foi possível carregar o histórico agora.");
+    } finally {
+      setVersionsLoading(false);
+    }
+  }
+
+  async function saveVersionSnapshot() {
+    setVersionsLoading(true);
+    try {
+      const res = await fetch("/api/social/versions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postId: post.id, snapshot: post }),
+      });
+      if (!res.ok) throw new Error("Não foi possível salvar esta versão.");
+      const data = (await res.json()) as { versions?: PostVersionSnapshot[] };
+      if (Array.isArray(data.versions)) setVersions(data.versions);
+      show("Ponto salvo no histórico de versões!", "good");
+    } catch (err) {
+      show(err);
+    } finally {
+      setVersionsLoading(false);
+    }
+  }
+
+  function restoreVersion(entry: PostVersionSnapshot) {
+    if (!confirm(`Restaurar "${entry.label}"? Você pode desfazer ou salvar o estado atual antes.`)) return;
+    const restoredCanvas = ensureCanvas(entry.snapshot.studioDoc ?? STARTER_STUDIO_DOC);
+    setPost(prev => (prev ? {
+      ...prev,
+      title: entry.snapshot.title,
+      caption: entry.snapshot.caption,
+      studioDoc: {
+        ...(entry.snapshot.studioDoc ?? STARTER_STUDIO_DOC),
+        canvas: restoredCanvas,
+      },
+    } : prev));
+    setSelectedSlideIdx(0);
+    setSelectedElementId(null);
+    setEditingElementId(null);
+    setDirty(true);
+    setVersionsOpen(false);
+    show(`Versão "${entry.label}" restaurada!`, "good");
+  }
+
   const modelThumbW = 116;
   const modelThumbScale = modelThumbW / W;
   const stripThumbW = aspect === "story" ? 44 : 58;
@@ -1375,6 +1441,9 @@ function StudioInner({
               </button>
               <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => void duplicateAsOtherAspect()}>
                 {aspect === "carousel" ? "Criar versão Story (9:16)" : "Criar versão Carrossel (4:5)"}
+              </button>
+              <button type="button" className={st.downloadItem} onClick={() => void openVersionHistory()}>
+                Histórico de versões
               </button>
               <button type="button" className={st.downloadItem} onClick={() => {
                 setOpenMenu(null);
@@ -2484,6 +2553,42 @@ function StudioInner({
                         <SparkIcon />Pedir para a IA
                       </button>
                     </form>
+
+                    <div style={{ display: "grid", gap: 8, marginTop: 8, paddingTop: 12, borderTop: "1px solid #e8e3de" }}>
+                      <span className={st.sectionLabel} style={{ margin: 0 }}>
+                        Revisão automática ({reviewIssues.length === 0 ? "Tudo ótimo ✓" : `${reviewIssues.length} ${reviewIssues.length === 1 ? "ponto" : "pontos"}`})
+                      </span>
+                      {reviewIssues.length === 0 ? (
+                        <p className={styles.hint} style={{ margin: 0, color: "var(--good)" }}>
+                          Contraste WCAG AA, densidade de leitura, margens e legenda estão redondinhos!
+                        </p>
+                      ) : (
+                        reviewIssues.map(issue => (
+                          <button
+                            key={issue.id}
+                            type="button"
+                            className={st.actionCard}
+                            style={{
+                              borderColor: issue.severity === "warn" ? "#f0d7ad" : "#e8e3de",
+                              background: issue.severity === "warn" ? "#fdf6ea" : "#faf8f6",
+                            }}
+                            onClick={() => {
+                              if (typeof issue.slideIndex === "number") {
+                                goToPage(issue.slideIndex);
+                              } else {
+                                setRoteiroTab("legenda");
+                                setActiveTool("roteiro");
+                              }
+                            }}
+                          >
+                            <div>
+                              <strong>{issue.severity === "warn" ? "⚠ " : "💡 "}{issue.title}</strong>
+                              <span>{issue.detail}</span>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
                   </div>
                 ) : null}
               </div> : null}
@@ -2957,6 +3062,71 @@ function StudioInner({
         }}
         onClose={() => setZernioOpen(false)}
       />
+      {versionsOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="studio-versions-title"
+          onClick={() => setVersionsOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 85,
+            display: "grid",
+            placeItems: "center",
+            padding: 16,
+            background: "rgb(25 7 1 / 46%)",
+            backdropFilter: "blur(5px)",
+          }}
+        >
+          <div
+            className={styles.panel}
+            onClick={e => e.stopPropagation()}
+            style={{ width: "min(500px, 100%)", maxHeight: "86dvh", overflow: "auto", padding: 0, boxShadow: "0 20px 56px rgb(25 7 1 / 24%)" }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 18px", borderBottom: "1px solid var(--line)", background: "var(--panel-hover)" }}>
+              <h2 id="studio-versions-title" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Histórico de versões</h2>
+              <button type="button" className={`${styles.button} ${styles.ghost} ${styles.iconButton}`} aria-label="Fechar" onClick={() => setVersionsOpen(false)}>
+                <CloseIcon />
+              </button>
+            </div>
+            <div style={{ padding: "16px 18px 20px", display: "grid", gap: 12 }}>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.primary}`}
+                disabled={versionsLoading}
+                onClick={() => void saveVersionSnapshot()}
+              >
+                {versionsLoading ? "Salvando…" : "+ Salvar ponto atual no histórico"}
+              </button>
+              {versionsLoading && versions.length === 0 ? (
+                <p className={styles.hint} style={{ margin: 0 }}>Carregando versões…</p>
+              ) : versions.length === 0 ? (
+                <p className={styles.hint} style={{ margin: 0 }}>
+                  Nenhuma versão salva ainda. Salve um ponto antes de testar mudanças grandes para poder voltar atrás com 1 clique.
+                </p>
+              ) : (
+                <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+                  {versions.map(v => (
+                    <li
+                      key={v.id}
+                      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--bg)" }}
+                    >
+                      <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                        <strong style={{ fontSize: 13.5 }}>{v.label}</strong>
+                        <span className={styles.hint}>{v.slideCount} {v.slideCount === 1 ? "página" : "páginas"}</span>
+                      </div>
+                      <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => restoreVersion(v)}>
+                        Restaurar
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
       <div className={st.studioToast}><Toast toast={toast} onClose={clear} /></div>
     </>
   );
