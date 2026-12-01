@@ -11,7 +11,7 @@
   border: 1px solid #e2e4f0;
   border-radius: 18px;
   background: #ffffff;
-  color: #181926;
+  color: #190701;
   box-shadow: 0 32px 72px -24px rgb(18 19 36 / 34%);
 }
 
@@ -38,7 +38,7 @@
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #181926;
+  color: #190701;
 }
 
 .subtitle {
@@ -61,8 +61,8 @@
   flex-shrink: 0;
 }
 .closeBtn:hover {
-  background: #f4f5fa;
-  color: #181926;
+  background: #f4f1ee;
+  color: #190701;
 }
 
 .section {
@@ -124,7 +124,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 12px;
-  border: 1.5px solid #e4e6f0;
+  border: 1.5px solid #e6e0da;
   border-radius: 999px;
   background: #ffffff;
   color: #464b65;
@@ -135,12 +135,12 @@
 }
 .chip:hover {
   background: #f6f7fc;
-  color: #181926;
+  color: #190701;
 }
 .chip[aria-pressed="true"] {
-  border-color: #d9266f;
-  background: #fff5f9;
-  color: #b81d5c;
+  border-color: #190701;
+  background: #f5efec;
+  color: #190701;
   font-weight: 600;
 }
 
@@ -150,8 +150,8 @@
   padding: 12px 14px;
   border: 1.5px solid #dfe2ee;
   border-radius: 12px;
-  background: #f8f9fd;
-  color: #181926;
+  background: #faf8f6;
+  color: #190701;
   font: inherit;
   font-size: 14px;
   line-height: 1.5;
@@ -159,9 +159,9 @@
 }
 .textarea:focus {
   outline: none;
-  border-color: #5b46e5;
+  border-color: #190701;
   background: #ffffff;
-  box-shadow: 0 0 0 3px rgb(91 70 229 / 12%);
+  box-shadow: 0 0 0 3px rgb(25 7 1 / 12%);
 }
 
 .error {
@@ -231,7 +231,7 @@
   display: grid;
   gap: 4px;
   padding: 10px 12px;
-  border: 1px solid #eceef6;
+  border: 1px solid #ede9e5;
   border-radius: 10px;
   background: #ffffff;
   font-size: 12.5px;
@@ -248,7 +248,7 @@
 
 .historyMsg {
   margin: 0;
-  color: #181926;
+  color: #190701;
   line-height: 1.45;
   white-space: pre-wrap;
 }

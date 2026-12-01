@@ -110,7 +110,7 @@ function AdminFrame({ crumbs, actions, immersive, children }: Parameters<typeof 
   const closeNavigation = () => navigationRef.current?.close();
   const navigation = (
     <>
-          <Link href="/admin/estudio" className={styles.brand} onNavigate={closeNavigation}><span className={styles.logo}><LogoMark /></span>Comas</Link>
+          <Link href="/admin/estudio" className={styles.brand} onNavigate={closeNavigation}><span className={styles.logo}><LogoMark /></span><span className={styles.navLabel}>Dot Comas</span></Link>
           {NAV.map(item => (
             <Link key={item.href} href={item.href} className={styles.railButton} onNavigate={closeNavigation} aria-current={current === item.href ? "page" : undefined}>
               {item.icon}<span className={styles.navLabel}>{item.label}</span>

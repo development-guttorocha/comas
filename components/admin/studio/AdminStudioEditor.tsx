@@ -65,7 +65,25 @@ import { api, Toast, useToast } from "../client";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider } from "../CropDialog";
 import { move } from "../Fields";
-import { ArrowIcon, CloseIcon, CopyIcon, DownIcon, MoreIcon, PlusIcon, RedoIcon, SparkIcon, TrashIcon, UndoIcon, UpIcon, UploadIcon } from "../icons";
+import {
+  ArrowIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  CopyIcon,
+  DownIcon,
+  MessageIcon,
+  MoreIcon,
+  PlusIcon,
+  RedoIcon,
+  SparkIcon,
+  TrashIcon,
+  UndoIcon,
+  UpIcon,
+  UploadIcon,
+} from "../icons";
 import { MediaProvider, useMediaPicker } from "../MediaPicker";
 import MuapiGeneratorDialog from "../MuapiGeneratorDialog";
 import Skeleton from "../Skeleton";
@@ -1125,7 +1143,8 @@ function StudioInner({
         <header className={st.veedTop}>
           <div className={st.veedTopLeft}>
             <Link href="/admin/estudio" className={st.backBtn} aria-label="Voltar para Meus posts">
-              <ArrowIcon /><span>Meus posts</span>
+              <ArrowLeftIcon />
+              <span>Meus posts</span>
             </Link>
             <input
               className={st.projectTitle}
@@ -2454,7 +2473,7 @@ function StudioInner({
                 setEditingElementId(null);
               }}
             >
-              ‹
+              <ChevronLeftIcon />
             </button>
 
             <div className={st.slidesStrip}>
@@ -2515,7 +2534,7 @@ function StudioInner({
                 setEditingElementId(null);
               }}
             >
-              ›
+              <ChevronRightIcon />
             </button>
           </div>
         </footer>

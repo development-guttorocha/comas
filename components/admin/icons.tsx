@@ -57,9 +57,14 @@ export const CheckIcon =() => <Icon><path d="m5 12 5 5 9-10" /></Icon>;
 
 export function LogoMark() {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M12.5 4.5a4 4 0 1 0 0 8c.4 0 .7-.05.9-.1-.3 2.1-1.7 3.8-4 5l1.2 2.2c3.6-1.8 5.9-5.2 5.9-10V8.5a4 4 0 0 0-4-4Z" />
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element -- static brand mark
+    <img
+      src="/brand/dot-comas-icon.png"
+      alt=""
+      width={30}
+      height={30}
+      style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+    />
   );
 }
 export const StarIcon = ({ filled }: { filled?: boolean }) => <Icon fill={filled ? "currentColor" : "none"}><path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.3l-4.8 2.6.9-5.4-3.9-3.8 5.4-.8Z" /></Icon>;
@@ -68,5 +73,9 @@ export const ArchiveIcon = () => <Icon><rect x="4" y="5" width="16" height="4" r
 export const BarChartIcon = () => <Icon><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" /></Icon>;
 export const MailIcon = () => <Icon><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4.5 7 7.5 5.5L19.5 7" /></Icon>;
 export const MessageIcon = () => <Icon><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6A2.5 2.5 0 0 1 16.5 15H10l-4.2 3.4A.5.5 0 0 1 5 18v-11.5Z" /><path d="M8.5 8.5h7M8.5 11.5h4.5" /></Icon>;
-export const UndoIcon = () => <Icon><path d="M9 7 5 11l4 4" /><path d="M5 11h9a5 5 0 0 1 0 10" /></Icon>;
-export const RedoIcon = () => <Icon><path d="m15 7 4 4-4 4" /><path d="M19 11h-9a5 5 0 0 0 0 10" /></Icon>;
+export const UndoIcon = () => <Icon><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></Icon>;
+export const RedoIcon = () => <Icon><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></Icon>;
+export const ArrowLeftIcon = () => <Icon><path d="M19 12H5M11 6l-6 6 6 6" /></Icon>;
+export const ArrowRightIcon = () => <Icon><path d="M5 12h14M13 6l6 6-6 6" /></Icon>;
+export const ChevronLeftIcon = () => <Icon><path d="m15 6-6 6 6 6" /></Icon>;
+export const ChevronRightIcon = () => <Icon><path d="m9 6 6 6-6 6" /></Icon>;
