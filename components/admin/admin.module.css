@@ -70,7 +70,7 @@
 /* Side nav: clean, welcoming rail with clear icons and simple names. */
 .rail { grid-row: 1 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-y: auto; padding: 14px 12px; }
 .brand { display: flex; flex-shrink: 0; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 8px 4px; color: var(--ink); font-weight: 700; text-decoration: none; letter-spacing: -0.02em; }
-.logo { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9px; overflow: hidden; background: #190701; color: #ffffff; }
+.logo { display: grid; flex: none; place-items: center; width: 32px; height: 32px; background: transparent; color: var(--ink); }
 .logo svg { width: 18px; height: 18px; }
 .railButton { position: relative; display: flex; flex-shrink: 0; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 500; text-align: left; text-decoration: none; white-space: nowrap; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .railButton:hover { background: var(--panel); color: var(--ink); }
@@ -435,7 +435,7 @@
 .lock[data-locked="true"] { background: rgb(245 246 250 / 82%); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); opacity: 1; pointer-events: auto; }
 .lockCard { display: grid; justify-items: center; gap: 10px; text-align: center; animation: floatIn var(--base) var(--ease); }
 .lockCard strong { font-size: 18px; font-weight: 600; }
-.lockBadge { position: relative; display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 6px; border-radius: 50%; background: #ffffff; border: 1px solid var(--line); box-shadow: var(--shadow); color: #3e2a8d; }
+.lockBadge { position: relative; display: grid; place-items: center; width: 72px; height: 72px; padding: 16px; margin-bottom: 6px; border-radius: 50%; background: #ffffff; border: 1px solid var(--line); box-shadow: var(--shadow); color: #190701; }
 .lockBadge svg { width: 28px; height: 28px; }
 .lockHold { position: relative; height: 38px; margin-top: 8px; padding: 0 18px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); font-size: 13px; user-select: none; }
 .lockHold::before { content: ""; position: absolute; inset: 0; background: var(--ink); transform: scaleX(0); transform-origin: left; }
