@@ -165,6 +165,90 @@ export function compileDocToSlides(blocks: StudioBlockJson[]): CompiledSlide[] {
           return;
         }
 
+        if (name === "CaseChart") {
+          const chartItems: string[] = [];
+          const bars = Array.isArray(data.bars) ? data.bars : Array.isArray(data.points) ? data.points : Array.isArray(data.series) ? data.series : [];
+          for (const entry of bars) {
+            if (entry && typeof entry === "object") {
+              const rec = entry as Record<string, unknown>;
+              const lbl = str(rec.label || rec.name || rec.x);
+              const val = str(rec.value ?? rec.y ?? rec.percent);
+              const unit = str(rec.unit || data.unit);
+              const line = [lbl, val ? `${val}${unit}` : ""].filter(Boolean).join(": ");
+              if (line) chartItems.push(line);
+            }
+          }
+          slides.push({
+            id,
+            kind: "checklist",
+            eyebrow: str(data.sectionLabel, "DADOS & GRÁFICO"),
+            title: str(data.heading || data.title, "Comparativo em números"),
+            items: chartItems.length ? chartItems : [str(data.caption || data.body, "Adicione os pontos de dado aqui.")],
+            footerNote: str(data.caption || data.source) || undefined,
+          });
+          return;
+        }
+
+        if (name === "CaseComparison") {
+          const cols = Array.isArray(data.columns) ? data.columns : [];
+          const colA = (cols[0] ?? data.left ?? {}) as Record<string, unknown>;
+          const colB = (cols[1] ?? data.right ?? {}) as Record<string, unknown>;
+          const rows = Array.isArray(data.rows) ? data.rows : [];
+          const leftLines = rows
+            .map(r => (r && typeof r === "object" ? str((r as Record<string, unknown>).left || (r as Record<string, unknown>).a) : ""))
+            .filter(Boolean);
+          const rightLines = rows
+            .map(r => (r && typeof r === "object" ? str((r as Record<string, unknown>).right || (r as Record<string, unknown>).b) : ""))
+            .filter(Boolean);
+          slides.push({
+            id,
+            kind: "before_after",
+            eyebrow: str(data.sectionLabel, "COMPARATIVO"),
+            title: str(data.heading || data.title, "Lado a lado"),
+            wrongLabel: str(colA.title || colA.label, "Modelo A"),
+            wrongText: str(colA.body) || leftLines.join("\n") || "Ponto de comparação A",
+            rightLabel: str(colB.title || colB.label, "Modelo B"),
+            rightText: str(colB.body) || rightLines.join("\n") || "Ponto de comparação B",
+            note: str(data.caption || data.note) || undefined,
+          });
+          return;
+        }
+
+        if (name === "CaseFlowDiagram") {
+          const stages = Array.isArray(data.stages) ? data.stages : Array.isArray(data.steps) ? data.steps : Array.isArray(data.nodes) ? data.nodes : [];
+          const flowItems = stages
+            .map((entry, sIdx) => {
+              if (!entry || typeof entry !== "object") return typeof entry === "string" ? entry : "";
+              const rec = entry as Record<string, unknown>;
+              const head = str(rec.title || rec.label || rec.name);
+              const desc = str(rec.body || rec.detail || rec.description);
+              return `${String(sIdx + 1).padStart(2, "0")}. ${[head, desc].filter(Boolean).join(" — ")}`;
+            })
+            .filter(Boolean);
+          slides.push({
+            id,
+            kind: "checklist",
+            eyebrow: str(data.sectionLabel, "FLUXO PASSO A PASSO"),
+            title: str(data.heading || data.title, "Jornada em etapas"),
+            items: flowItems.length ? flowItems : ["Etapa 01 — Defina o ponto de partida"],
+            footerNote: str(data.caption) || undefined,
+          });
+          return;
+        }
+
+        if (name === "CasePanel") {
+          slides.push({
+            id,
+            kind: "step",
+            stepNumber: str(data.badge || data.number, "✦"),
+            eyebrow: str(data.sectionLabel || data.eyebrow, "DESTAQUE"),
+            title: str(data.heading || data.title, "Painel editorial"),
+            body: str(data.body || data.lead || data.intro),
+            tip: str(data.callout || data.foot || data.caption) || undefined,
+          });
+          return;
+        }
+
         const listItems: string[] = [];
         for (const key of ["items", "stats", "steps", "rows", "nodes"]) {
           const arr = data[key];

@@ -2,7 +2,7 @@ export const OBJECT_ID = /^[a-f0-9]{24}$/i;
 export const OPERATION_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export const MIN_LEAD_MS = 10 * 60_000;
 export const RETRY_WINDOW_MS = 23 * 60 * 60_000;
-export const MAX_FORM_BYTES = 4 * 1024 * 1024;
+export const MAX_FORM_BYTES = 25 * 1024 * 1024;
 export const POST_STATUSES = [
   "draft", "pending_approval", "scheduled", "publishing", "published", "partial", "failed", "cancelled",
 ] as const;

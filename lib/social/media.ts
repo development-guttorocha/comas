@@ -4,8 +4,16 @@ import { del, list, put } from "@vercel/blob";
 import sharp from "sharp";
 import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
-import { listSocialState } from "./store";
+import { listSocialPostsIncludingTrash } from "./store";
 import type { SocialPost } from "./types";
+
+export class MediaInUseError extends Error {
+  inUseUrls: string[];
+  constructor(message: string, inUseUrls: string[]) {
+    super(message);
+    this.inUseUrls = inUseUrls;
+  }
+}
 
 export type SocialMediaItem = {
   url: string;
@@ -37,6 +45,8 @@ const LOCAL_INDEX_FILE = path.join(process.cwd(), ".social-studio", "media.json"
 const SUPABASE_BUCKET = "social-media";
 const SETTINGS_ID = "media_library";
 const TIMEOUT_MS = 10_000;
+const DOCUMENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_CATALOG_RECORDS = 1000;
 
 const isVideoName = (name: string) => /\.(mp4|webm|mov)(\?|$)/i.test(name);
 
@@ -53,7 +63,7 @@ function cleanFileName(raw: string): string {
   return `${base}${ext}`;
 }
 
-function collectPostImageUrls(posts: SocialPost[]): Map<string, string[]> {
+function collectPostImageUrls(posts: SocialPost[]): Map<string, Set<string>> {
   const usage = new Map<string, Set<string>>();
   const add = (url: unknown, title: string) => {
     if (typeof url !== "string") return;
@@ -90,6 +100,60 @@ function collectPostImageUrls(posts: SocialPost[]): Map<string, string[]> {
     }
   }
 
+  return usage;
+}
+
+function collectBlockUrls(node: unknown, label: string, usage: Map<string, Set<string>>) {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (const item of node) collectBlockUrls(item, label, usage);
+    return;
+  }
+  const rec = node as Record<string, unknown>;
+  const props = rec.props && typeof rec.props === "object" ? (rec.props as Record<string, unknown>) : null;
+  for (const candidate of [rec.url, rec.src, props?.url, props?.src, props?.imageUrl]) {
+    if (typeof candidate === "string") {
+      const trimmed = candidate.trim();
+      if (trimmed && (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("/social-media/") || trimmed.startsWith("data:"))) {
+        const set = usage.get(trimmed) ?? new Set<string>();
+        set.add(label);
+        usage.set(trimmed, set);
+      }
+    }
+  }
+  if (Array.isArray(rec.children)) collectBlockUrls(rec.children, label, usage);
+  if (Array.isArray(rec.content)) collectBlockUrls(rec.content, label, usage);
+}
+
+async function collectDocumentImageUrls(usage: Map<string, Set<string>>): Promise<void> {
+  const sb = getSupabaseConfig();
+  if (!sb) return;
+  try {
+    const cutoff = new Date(Date.now() - DOCUMENT_RETENTION_MS).toISOString();
+    const query = new URLSearchParams({
+      select: "title,blocks",
+      or: `(deleted_at.is.null,deleted_at.gt.${cutoff})`,
+    });
+    const res = await fetch(`${sb.url}/rest/v1/comas_documents?${query}`, {
+      headers: supabaseHeaders(sb.key),
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!res.ok) return;
+    const rows = (await res.json()) as Array<{ title?: string; blocks?: unknown }>;
+    for (const row of rows) {
+      const label = `Doc: ${row.title?.trim() || "Sem título"}`;
+      collectBlockUrls(row.blocks, label, usage);
+    }
+  } catch {
+    // Documents table may not be configured yet
+  }
+}
+
+async function collectAllMediaUsage(): Promise<Map<string, string[]>> {
+  const posts = await listSocialPostsIncludingTrash().catch(() => [] as SocialPost[]);
+  const usage = collectPostImageUrls(posts);
+  await collectDocumentImageUrls(usage);
   const out = new Map<string, string[]>();
   for (const [url, titles] of usage) out.set(url, [...titles]);
   return out;
@@ -175,31 +239,35 @@ async function tryUploadSupabaseBucket(
   }
 }
 
-/** Lists all social media files across Blob, Supabase/local catalog, and post references. */
+/** Lists all social media files across Blob (paginated), Supabase/local catalog, and post/document references. */
 export async function listSocialMedia(): Promise<SocialMediaItem[]> {
   await hydrateRuntimeKeys();
-  const state = await listSocialState().catch(() => ({ posts: [] as SocialPost[] }));
-  const usage = collectPostImageUrls(state.posts);
+  const usage = await collectAllMediaUsage();
 
   const byUrl = new Map<string, SocialMediaItem>();
 
-  // 1. Vercel Blob (social-media/ + muapi/)
+  // 1. Vercel Blob (social-media/ + muapi/) — paginated across all pages
   if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
     for (const prefix of ["social-media/", "muapi/"]) {
       try {
-        const listed = await list({ prefix, limit: 250 });
-        for (const blob of listed.blobs) {
-          const name = path.basename(blob.pathname);
-          byUrl.set(blob.url, {
-            url: blob.url,
-            name,
-            size: blob.size,
-            kind: isVideoName(name) ? "video" : "image",
-            folder: prefix.startsWith("muapi") ? "ia-muapi" : blob.pathname.split("/")[1] || "geral",
-            modified: blob.uploadedAt.toISOString(),
-            source: "blob",
-            usedIn: usage.get(blob.url) ?? [],
-          });
+        let cursor: string | undefined;
+        for (let page = 0; page < 20; page++) {
+          const listed = await list({ prefix, limit: 250, cursor });
+          for (const blob of listed.blobs) {
+            const name = path.basename(blob.pathname);
+            byUrl.set(blob.url, {
+              url: blob.url,
+              name,
+              size: blob.size,
+              kind: isVideoName(name) ? "video" : "image",
+              folder: prefix.startsWith("muapi") ? "ia-muapi" : blob.pathname.split("/")[1] || "geral",
+              modified: blob.uploadedAt.toISOString(),
+              source: "blob",
+              usedIn: usage.get(blob.url) ?? [],
+            });
+          }
+          if (!listed.hasMore || !listed.cursor) break;
+          cursor = listed.cursor;
         }
       } catch { /* ignore */ }
     }
@@ -246,7 +314,7 @@ export async function listSocialMedia(): Promise<SocialMediaItem[]> {
     }
   } catch { /* directory may not exist yet */ }
 
-  // 4. External/inline media referenced inside posts (e.g. MuAPI or pasted images)
+  // 4. External/inline media referenced inside posts or documents (e.g. MuAPI or pasted images)
   for (const [url, titles] of usage) {
     if (byUrl.has(url)) continue;
     const isData = url.startsWith("data:");
@@ -346,7 +414,7 @@ export async function uploadSocialMedia(file: File, folder = "estudio"): Promise
       modified: now,
       storagePath,
     };
-    await writeSupabaseCatalog([record, ...existing.filter(i => i.url !== url)].slice(0, 200));
+    await writeSupabaseCatalog([record, ...existing.filter(i => i.url !== url)].slice(0, MAX_CATALOG_RECORDS));
     return { ...record, source: "supabase", usedIn: [] };
   }
 
@@ -383,7 +451,7 @@ export async function registerGeneratedMedia(url: string, name = "arte-ia.webp",
   };
   if (getSupabaseConfig()) {
     const existing = (await readSupabaseCatalog()) ?? [];
-    await writeSupabaseCatalog([record, ...existing.filter(i => i.url !== url)].slice(0, 200));
+    await writeSupabaseCatalog([record, ...existing.filter(i => i.url !== url)].slice(0, MAX_CATALOG_RECORDS));
   } else {
     const existing = await readLocalCatalog();
     await writeLocalCatalog([record, ...existing.filter(i => i.url !== url)]);
@@ -391,10 +459,31 @@ export async function registerGeneratedMedia(url: string, name = "arte-ia.webp",
 }
 
 /** Removes media files from Blob, Supabase catalog/bucket, and local public folder. */
-export async function deleteSocialMedia(urls: string[]): Promise<number> {
+export async function deleteSocialMedia(urls: string[], opts?: { force?: boolean }): Promise<number> {
   await hydrateRuntimeKeys();
   const target = new Set(urls.filter(Boolean));
   if (!target.size) return 0;
+
+  if (!opts?.force) {
+    const usage = await collectAllMediaUsage();
+    const inUseUrls: string[] = [];
+    const referencedBy = new Set<string>();
+    for (const url of target) {
+      const titles = usage.get(url);
+      if (titles?.length) {
+        inUseUrls.push(url);
+        for (const t of titles) referencedBy.add(t);
+      }
+    }
+    if (inUseUrls.length) {
+      const sample = [...referencedBy].slice(0, 3).join(", ");
+      const more = referencedBy.size > 3 ? ` e mais ${referencedBy.size - 3}` : "";
+      throw new MediaInUseError(
+        `Este arquivo ainda está em uso em ${sample}${more}. Remova-o do post ou documento antes de apagar.`,
+        inUseUrls,
+      );
+    }
+  }
 
   if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
     const blobUrls = [...target].filter(u => /^https?:\/\/.*blob\.vercel-storage\.com/i.test(u));

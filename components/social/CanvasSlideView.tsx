@@ -13,15 +13,17 @@ import {
   resolveColor,
   stripMarks,
   type CanvasElement,
+  type CanvasIconEl,
   type CanvasImageEl,
   type CanvasShadow,
   type CanvasShapeEl,
   type CanvasSlide,
   type CanvasTextEl,
 } from "@/lib/social/canvas";
+import { cropFromText } from "@/lib/mediaCrop";
 import type { StudioAspect } from "@/lib/social/studioTypes";
 import { moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
-import type { SocialPalette } from "@/lib/social/types";
+import type { SocialPalette, SocialTheme } from "@/lib/social/types";
 
 type HandleKind = "move" | "rotate" | "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
@@ -321,6 +323,47 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   );
 }
 
+function IconArtwork({ el, palette, slideBg }: { el: CanvasIconEl; palette: SocialPalette; slideBg: string }) {
+  const mainColor = resolveColor(el.color, palette, slideBg);
+  const secondaryColor = el.accentColor
+    ? resolveColor(el.accentColor, palette, slideBg)
+    : resolveColor("accent", palette, slideBg);
+  const isFill = el.fillMode === "fill";
+  const sw = el.strokeWidth ?? 1.9;
+
+  return (
+    <svg
+      viewBox={el.viewBox || "0 0 24 24"}
+      width="100%"
+      height="100%"
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ display: "block", opacity: el.opacity ?? 1 }}
+      aria-hidden
+    >
+      {el.paths.map((d, idx) => (
+        <path
+          key={idx}
+          d={d}
+          fill={isFill ? mainColor : "none"}
+          stroke={isFill ? "none" : mainColor}
+          strokeWidth={isFill ? 0 : sw}
+        />
+      ))}
+      {el.accentPaths?.map((d, idx) => (
+        <path
+          key={`a_${idx}`}
+          d={d}
+          fill={isFill ? secondaryColor : `${secondaryColor}26`}
+          stroke={isFill ? "none" : secondaryColor}
+          strokeWidth={isFill ? 0 : sw}
+        />
+      ))}
+    </svg>
+  );
+}
+
 export type TextSelectionRange = { elementId: string; start: number; end: number };
 
 export default function CanvasSlideView({
@@ -330,6 +373,7 @@ export default function CanvasSlideView({
   handle,
   palette,
   aspect,
+  theme,
   scale = 1,
   interactive = false,
   selectedElementId = null,
@@ -351,6 +395,7 @@ export default function CanvasSlideView({
   handle: string;
   palette: SocialPalette;
   aspect: StudioAspect;
+  theme?: Pick<SocialTheme, "displayFont" | "showSlideNumbers" | "showFooterHandle"> | null;
   scale?: number;
   interactive?: boolean;
   selectedElementId?: string | null;
@@ -543,6 +588,10 @@ export default function CanvasSlideView({
   }
 
   function renderTextElement(el: CanvasTextEl, zIdx: number) {
+    if (el.role === "chrome") {
+      if (el.text.includes("{{handle}}") && theme?.showFooterHandle === false) return null;
+      if (el.text.includes("{{counter}}") && theme?.showSlideNumbers === false) return null;
+    }
     const resolved = fillPlaceholders(el.text, { handle, index, total });
     if (!interactive && el.role === "chrome" && !resolved.trim()) return null;
 
@@ -557,9 +606,11 @@ export default function CanvasSlideView({
     const markBg = onYellow ? "#120E1A" : "#F5C836";
     const markInk = onYellow ? "#FFFFFF" : "#120E1A";
 
-    const fontSize = autoFitFontSize(el, resolved || el.text);
+    const resolvedFont =
+      el.font === "serif" && theme?.displayFont === "sans" && el.role !== "free" ? "sans" : el.font;
+    const fontSize = autoFitFontSize({ ...el, font: resolvedFont }, resolved || el.text);
     const isEditing = interactive && editingElementId === el.id;
-    const isDisplay = el.font === "display";
+    const isDisplay = resolvedFont === "display";
     // Archivo Black only ships weight 400; never apply synthetic bold smearing.
     const fontWeight = isDisplay ? 400 : el.weight;
 
@@ -572,7 +623,7 @@ export default function CanvasSlideView({
             ? "-0.015em"
             : el.upper
               ? "0.05em"
-              : el.font === "serif"
+              : resolvedFont === "serif"
                 ? "-0.024em"
                 : isDisplay
                   ? "-0.02em"
@@ -625,7 +676,7 @@ export default function CanvasSlideView({
                 : {};
 
     const typographyStyle: CSSProperties = {
-      fontFamily: FONT_STACK[el.font],
+      fontFamily: FONT_STACK[resolvedFont],
       fontSize: `${fontSize}px`,
       fontWeight,
       fontStyle: el.italic ? "italic" : "normal",
@@ -826,6 +877,21 @@ export default function CanvasSlideView({
       );
     }
 
+    const crop = el.crop ? cropFromText(el.crop) : null;
+    const isRemote = /^https?:\/\//i.test(el.src);
+    const imgStyle: CSSProperties = crop
+      ? {
+          position: "absolute",
+          width: `${(10000 / Math.max(1, crop.w)).toFixed(3)}%`,
+          height: `${(10000 / Math.max(1, crop.h)).toFixed(3)}%`,
+          left: `${(-crop.x * 100 / Math.max(1, crop.w)).toFixed(3)}%`,
+          top: `${(-crop.y * 100 / Math.max(1, crop.h)).toFixed(3)}%`,
+          objectFit: "fill",
+          display: "block",
+          maxWidth: "none",
+        }
+      : { width: "100%", height: "100%", objectFit: el.fit ?? "cover", display: "block" };
+
     return (
       <div
         style={{
@@ -841,7 +907,8 @@ export default function CanvasSlideView({
           src={el.src}
           alt=""
           draggable={false}
-          style={{ width: "100%", height: "100%", objectFit: el.fit ?? "cover", display: "block" }}
+          crossOrigin={isRemote ? "anonymous" : undefined}
+          style={imgStyle}
         />
         {el.overlay ? (
           <div
@@ -915,12 +982,14 @@ export default function CanvasSlideView({
               cursor: !interactive ? "default" : isEditing ? "text" : isFullBleedImg ? "pointer" : "grab",
               touchAction: interactive && !isEditing ? "none" : undefined,
               outline: isSelected ? "3px dashed #FFFFFF" : undefined,
-              boxShadow: isSelected ? "0 0 0 3px #D9266F" : undefined,
+              boxShadow: isSelected ? "0 0 0 3px #190701" : undefined,
               borderRadius: isSelected ? 6 : undefined,
             }}
           >
             {el.type === "shape" ? (
               <ShapeArtwork el={el} palette={palette} slideBg={slideBg} />
+            ) : el.type === "icon" ? (
+              <IconArtwork el={el} palette={palette} slideBg={slideBg} />
             ) : el.type === "image" ? (
               renderImageElement(el)
             ) : (
@@ -943,8 +1012,8 @@ export default function CanvasSlideView({
                     height: 36,
                     borderRadius: 999,
                     background: "#FFFFFF",
-                    border: "3px solid #D9266F",
-                    color: "#D9266F",
+                    border: "3px solid #190701",
+                    color: "#190701",
                     display: "grid",
                     placeItems: "center",
                     fontSize: 20,
@@ -971,7 +1040,7 @@ export default function CanvasSlideView({
                       width: 22,
                       height: 22,
                       borderRadius: 999,
-                      background: "#D9266F",
+                      background: "#190701",
                       border: "3px solid #FFFFFF",
                       cursor: h.cursor,
                       touchAction: "none",
@@ -995,7 +1064,7 @@ export default function CanvasSlideView({
             width: selectionBox.w,
             height: selectionBox.h,
             boxSizing: "border-box",
-            border: "3px dashed #D9266F",
+            border: "3px dashed #190701",
             boxShadow: "0 0 0 2px #ffffff",
             pointerEvents: "none",
             zIndex: 950,
@@ -1003,7 +1072,7 @@ export default function CanvasSlideView({
         >
           <span style={{
             position: "absolute", left: 6, top: 6,
-            background: "#D9266F", color: "white", borderRadius: 6,
+            background: "#190701", color: "white", borderRadius: 6,
             fontWeight: 700, padding: "5px 10px",
             fontSize: Math.min(52, Math.max(16, 12 / (scale || 1))),
             whiteSpace: "nowrap",
@@ -1019,7 +1088,7 @@ export default function CanvasSlideView({
               transform: "translate(50%, 50%)",
               width: Math.max(28, Math.round(44 / (scale || 1))),
               height: Math.max(28, Math.round(44 / (scale || 1))),
-              borderRadius: 999, background: "#D9266F",
+              borderRadius: 999, background: "#190701",
               border: "3px solid white", cursor: "nwse-resize",
               boxShadow: "0 2px 8px rgba(0,0,0,.3)",
               touchAction: "none", pointerEvents: "auto",

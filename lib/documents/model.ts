@@ -27,6 +27,9 @@ function parseUrl(value: string, base?: string): URL | null {
 
 export function isDocumentImage(value: unknown): value is string {
   if (typeof value !== "string") return false;
+  if (/^\/(?:uploads|api|media|brand|social-media)\/[^\s<>"]{1,2048}$/i.test(value)) {
+    return true;
+  }
   if (/^https?:\/\//i.test(value) && value.length <= 4096) {
     return Boolean(parseUrl(value)?.hostname);
   }

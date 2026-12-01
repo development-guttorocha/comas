@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { AccessEmailRow, KeyRow } from "@/lib/admin/apiKeys";
 import { REASONING_LEVELS } from "@/lib/admin/reasoningLevels";
 import AdminShell from "./AdminShell";
 import { api, Toast, useToast } from "./client";
-import { ExternalIcon, PlusIcon, TrashIcon } from "./icons";
+import { CalendarIcon, ExternalIcon, PlusIcon, SparkIcon, TrashIcon } from "./icons";
 import styles from "./admin.module.css";
 
 type Draft = { value: string; expires: string; notes: string; model: string; reasoning: string };
@@ -142,6 +143,56 @@ export default function AdminKeys({
     >
       <div className={styles.sheet}>
         <div className={styles.page}>
+          {/* ==================== INTEGRAÇÕES ATIVAS (GOOGLE CALENDAR + INSTAGRAM ZERNIO) ==================== */}
+          <section
+            style={{
+              padding: "18px 20px",
+              borderRadius: 16,
+              border: "1px solid var(--line)",
+              background: "var(--bg)",
+              display: "grid",
+              gap: 12,
+            }}
+            aria-label="Integrações externas"
+          >
+            <div>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--ink)" }}>
+                Integrações do Estúdio
+              </h2>
+              <p className={styles.subtitle} style={{ marginTop: 4 }}>
+                Conecte sua agenda do Google e sua conta profissional do Instagram para sincronizar e agendar posts sem sair do Dot Comas.
+              </p>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 10 }}>
+              <Link
+                href="/admin/integracoes/zernio"
+                className={styles.panel}
+                style={{ padding: 14, display: "grid", gap: 6, textDecoration: "none", color: "inherit" }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14.5 }}>
+                    <SparkIcon /> Instagram via Zernio
+                  </strong>
+                  <span className={`${styles.button} ${styles.small}`}>Configurar →</span>
+                </div>
+                <span className={styles.hint}>Agende carrosséis e posts únicos direto do editor e acompanhe o status no Calendário.</span>
+              </Link>
+              <Link
+                href="/admin/integracoes/google"
+                className={styles.panel}
+                style={{ padding: 14, display: "grid", gap: 6, textDecoration: "none", color: "inherit" }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14.5 }}>
+                    <CalendarIcon /> Google Calendar
+                  </strong>
+                  <span className={`${styles.button} ${styles.small}`}>Configurar →</span>
+                </div>
+                <span className={styles.hint}>Sincronize suas datas editoriais com o Google Calendar e visualize compromissos externos.</span>
+              </Link>
+            </div>
+          </section>
+
           {/* ==================== PESSOAS COM ACESSO AO PAINEL ==================== */}
           <section
             style={{

@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { getSocialSession } from "@/lib/social/auth";
 import { readForm, UploadError } from "@/lib/admin/form";
 import { MAX_STUDIO_LAYOUT_BYTES, screenLayoutToStudio } from "@/lib/screenDesign/studioImport";
-import { blocksFromCanvas } from "@/lib/social/canvas";
+import { extractSeedFromImage, generateStudioDocument } from "@/lib/social/ai";
+import { getSocialSession } from "@/lib/social/auth";
+import { blocksFromCanvas, canvasFromCompiled, DEFAULT_PALETTE_ID } from "@/lib/social/canvas";
+import { compileDocToSlides } from "@/lib/social/compileDoc";
 import { saveSocialPost } from "@/lib/social/store";
 import type { SocialPost } from "@/lib/social/types";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 function error(message: string, status: number) {
@@ -21,16 +24,55 @@ export async function POST(request: NextRequest) {
 
   let form: FormData;
   try {
-    form = await readForm(request, { maxMb: 3 });
+    form = await readForm(request, { maxMb: 12 });
   } catch (cause) {
-    return error("Envio inválido ou arquivo maior que 2 MB.", cause instanceof UploadError ? cause.status : 400);
+    return error("Envio inválido ou arquivo grande demais (máx. 12 MB).", cause instanceof UploadError ? cause.status : 400);
   }
 
   const file = form.get("layout");
   const aspect = form.get("aspect");
-  if (!(file instanceof File) || !file.size || file.size > MAX_STUDIO_LAYOUT_BYTES ||
-      (aspect !== "carousel" && aspect !== "story")) {
-    return error("Envie layout-figma.json de até 2 MB e selecione o formato.", 400);
+  if (!(file instanceof File) || !file.size || (aspect !== "carousel" && aspect !== "story")) {
+    return error("Envie um print/imagem (PNG/JPG/WebP) ou layout-figma.json e selecione o formato.", 400);
+  }
+
+  const isImage = file.type.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(file.name);
+
+  if (isImage) {
+    try {
+      const seed = await extractSeedFromImage(file);
+      const generated = await generateStudioDocument({
+        idea: `Reconstrua em páginas editáveis mantendo a estrutura visual e os textos lidos deste print:\n\n${seed}`,
+        preset: "repertorio_banca",
+        output: aspect === "story" ? "story" : "carousel",
+      });
+      const genBlocks = generated.studioDoc?.blocks ?? [];
+      const compiled = compileDocToSlides(genBlocks);
+      const canvas = generated.studioDoc?.canvas ?? canvasFromCompiled(compiled, aspect, DEFAULT_PALETTE_ID);
+      const now = new Date().toISOString();
+      const post: SocialPost = {
+        ...generated,
+        id: `studio_${randomUUID()}`,
+        title: generated.title || file.name.replace(/\.[^.]+$/, "") || "Arte importada do print",
+        format: "studio_doc",
+        status: "in_review",
+        createdAt: now,
+        updatedAt: now,
+        studioDoc: {
+          artDirection: "editorial",
+          aspect,
+          canvas,
+          blocks: genBlocks,
+        },
+      };
+      const saved = await saveSocialPost(post);
+      return NextResponse.json({ id: saved.post.id, count: canvas.slides.length }, { status: 201, headers: NO_STORE });
+    } catch (cause) {
+      return error(cause instanceof Error ? cause.message : "Não foi possível ler o print com IA.", 422);
+    }
+  }
+
+  if (file.size > MAX_STUDIO_LAYOUT_BYTES) {
+    return error("Envie layout-figma.json de até 2 MB.", 400);
   }
 
   let imported: ReturnType<typeof screenLayoutToStudio>;

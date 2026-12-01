@@ -30,15 +30,21 @@ const studioHand = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "Comas · Admin",
-  description: "Estúdio de automação editorial e redes sociais Comas.",
+  title: "Dot Comas · Estúdio",
+  description: "Estúdio editorial de criação de posts, vídeos, documentos e calendário.",
   robots: { index: false, follow: false },
+  appleWebApp: {
+    capable: true,
+    title: "Dot Comas",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f5f3ef",
+  viewportFit: "cover",
+  themeColor: "#f7f5f3",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

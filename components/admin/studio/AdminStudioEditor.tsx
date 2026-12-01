@@ -13,6 +13,7 @@ import {
   applyLayout,
   blankSlide,
   blocksFromCanvas,
+  BRAND_PALETTE_ID,
   buildSlide,
   CANVAS_PALETTES,
   CANVAS_SIZE,
@@ -21,6 +22,7 @@ import {
   contrastRatio,
   DEFAULT_PALETTE_ID,
   ELEMENT_PRESETS,
+  iconEl,
   imageEl,
   layoutById,
   layoutsFor,
@@ -51,19 +53,22 @@ import {
 } from "@/lib/social/multiSelection";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
+import type { VectorAsset } from "@/lib/social/vectorCatalog";
 import {
   STARTER_STUDIO_DOC,
   type StudioAspect,
   type StudioBlockJson,
   type StudioDocumentData,
 } from "@/lib/social/studioTypes";
+import { reviewStudioCanvas } from "@/lib/social/studioReview";
+import type { PostVersionSnapshot } from "@/lib/social/versions";
 import type { SocialPost, SocialStatus, SocialTheme } from "@/lib/social/types";
 import CanvasSlideView, { type TextSelectionRange } from "@/components/social/CanvasSlideView";
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
-import { CropProvider } from "../CropDialog";
+import { CropProvider, useCropper } from "../CropDialog";
 import { move } from "../Fields";
 import {
   ArrowIcon,
@@ -87,6 +92,7 @@ import {
 import { MediaProvider, useMediaPicker } from "../MediaPicker";
 import MuapiGeneratorDialog from "../MuapiGeneratorDialog";
 import Skeleton from "../Skeleton";
+import ZernioScheduleDialog from "./ZernioScheduleDialog";
 import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
@@ -327,6 +333,7 @@ function StudioInner({
 }) {
   const router = useRouter();
   const pickMedia = useMediaPicker();
+  const cropImage = useCropper();
   const { toast, show, clear } = useToast();
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -344,12 +351,26 @@ function StudioInner({
   const inspectorTextChanged = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const gestureRef = useRef<{
+    startX: number;
+    startY: number;
+    pinchDist: number | null;
+    pinchStartZoom: number;
+  }>({ startX: 0, startY: 0, pinchDist: null, pinchStartZoom: 1 });
 
+  const editVersionRef = useRef(0);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [exportMounted, setExportMounted] = useState(false);
   const [postUnavailable, setPostUnavailable] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
   const [savedSnapshot, setSavedSnapshot] = useState<SocialPost>(post);
+  const markDirty = useCallback(() => {
+    editVersionRef.current += 1;
+    setSaveError("");
+    setDirty(true);
+  }, []);
 
   // Active tool & panels
   const [activeTool, setActiveTool] = useState<StudioPanel>("modelos");
@@ -361,6 +382,10 @@ function StudioInner({
   const [pendingBlocks, setPendingBlocks] = useState<StudioBlockJson[] | null>(null);
   const [openMenu, setOpenMenu] = useState<EditorMenu | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [zernioOpen, setZernioOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [versions, setVersions] = useState<PostVersionSnapshot[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
 
   // Canvas selection & zoom
   const [selectedSlideIdx, setSelectedSlideIdx] = useState(0);
@@ -415,7 +440,7 @@ function StudioInner({
   );
   const aspect: StudioAspect = studioDoc.aspect || "carousel";
   const canvas: StudioCanvas = useMemo(() => ensureCanvas(studioDoc), [studioDoc]);
-  const palette = useMemo(() => paletteById(canvas.paletteId), [canvas.paletteId]);
+  const palette = useMemo(() => paletteById(canvas.paletteId, theme), [canvas.paletteId, theme]);
   const slides = canvas.slides;
   const safeIdx = Math.min(selectedSlideIdx, Math.max(0, slides.length - 1));
   const activeSlide = slides[safeIdx] ?? slides[0]!;
@@ -505,9 +530,9 @@ function StudioInner({
           },
         };
       });
-      setDirty(true);
+      markDirty();
     },
-    [canvas, setPost],
+    [canvas, markDirty, setPost],
   );
 
   const updateSlideAt = useCallback(
@@ -585,6 +610,7 @@ function StudioInner({
   const save = useCallback(
     async (override?: SocialPost, silent = false): Promise<boolean> => {
       const target = override ?? post;
+      const versionAtStart = editVersionRef.current;
       const currentCanvas = ensureCanvas(target.studioDoc ?? STARTER_STUDIO_DOC);
       const syncedCanvas: StudioCanvas = {
         ...currentCanvas,
@@ -600,21 +626,27 @@ function StudioInner({
         },
       };
       setSaving(true);
+      setSaveError("");
       try {
         const data = await api<{ post: SocialPost }>("/api/social/posts", {
           method: "POST",
           body: { action: "update_post", post: payload },
         });
         const saved = data.post;
-        setPost(saved);
         setSavedSnapshot(saved);
         setSavedRevision(saved.updatedAt);
-        setDirty(false);
+        // Only apply server copy and clear dirty if the user did not make newer edits while saving
+        if (editVersionRef.current === versionAtStart) {
+          setPost(saved);
+          setDirty(false);
+        }
         if (!silent) show("Alterações salvas!", "good");
         return true;
       } catch (err) {
         const unavailable = (err as { status?: number }).status === 409;
         if (unavailable) setPostUnavailable(true);
+        const message = err instanceof Error ? err.message : "Não foi possível salvar as alterações.";
+        setSaveError(message);
         if (!silent || unavailable) show(err);
         return false;
       } finally {
@@ -624,14 +656,14 @@ function StudioInner({
     [pendingBlocks, post, setPost, setSavedRevision, show],
   );
 
-  // Quiet auto-save after 1.6s of inactivity so Renata never worries about clicking Save
+  // Quiet auto-save after 1.6s of inactivity; pauses on error until the user edits or retries
   useEffect(() => {
-    if (!dirty || saving || editingElementId || inspectorEditing || postUnavailable || busyLabel) return;
+    if (!dirty || saving || saveError || editingElementId || inspectorEditing || postUnavailable || busyLabel) return;
     const timer = window.setTimeout(() => {
       void save(undefined, true);
     }, 1600);
     return () => window.clearTimeout(timer);
-  }, [busyLabel, dirty, editingElementId, inspectorEditing, post, postUnavailable, save, saving]);
+  }, [busyLabel, dirty, editingElementId, inspectorEditing, post, postUnavailable, save, saveError, saving]);
 
   const leaveGuard = useLeaveGuard<SocialPost>({
     id: `studio:${post.id}`,
@@ -642,11 +674,12 @@ function StudioInner({
     onRestore: restored => {
       setPost(restored);
       setRoteiroRevision(r => r + 1);
-      setDirty(true);
+      markDirty();
     },
     onDiscard: () => {
       setPost(savedSnapshot);
       setRoteiroRevision(r => r + 1);
+      setSaveError("");
       setDirty(false);
     },
     onSave: () => save(),
@@ -711,7 +744,7 @@ function StudioInner({
           }
         : prev,
     );
-    setDirty(true);
+    markDirty();
   }
 
   function handleHighlight() {
@@ -802,6 +835,115 @@ function StudioInner({
     setEditingElementId(null);
     closeCompactPanel();
     show(`${asset.label} · adicionado à arte.`, "good");
+  }
+
+  function insertVector(asset: VectorAsset) {
+    const parts = asset.viewBox.split(/\s+/).map(Number);
+    const vbW = parts[2] || 24;
+    const vbH = parts[3] || 24;
+    const targetMax = asset.kind === "illustration" ? 360 : asset.kind === "graphic" ? 300 : 168;
+    const scaleFactor = targetMax / Math.max(vbW, vbH);
+    const w = Math.max(64, Math.round(vbW * scaleFactor));
+    const h = Math.max(64, Math.round(vbH * scaleFactor));
+    const element = iconEl(
+      "free",
+      asset.id,
+      asset.paths,
+      { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2), w, h },
+      {
+        label: asset.label,
+        viewBox: asset.viewBox,
+        accentPaths: asset.accentPaths,
+        color: asset.kind === "graphic" ? "accent" : "contrast",
+        accentColor: "accent",
+        strokeWidth: asset.strokeWidth,
+        fillMode: asset.fillMode,
+      },
+    );
+    updateSlideAt(safeIdx, slide => ({ ...slide, elements: [...slide.elements, element] }));
+    setSelectedElementId(element.id);
+    setEditingElementId(null);
+    closeCompactPanel();
+    show(`${asset.label} · adicionado! Você pode trocar a cor no painel.`, "good");
+  }
+
+  function insertStockPhoto(url: string, label: string) {
+    insertImageOnSlide(url);
+    loadPhotos();
+    show(`Foto "${label.slice(0, 36)}" salva em Fotos e aplicada na arte!`, "good");
+  }
+
+  async function cropSelectedImage() {
+    if (!selectedElement || selectedElement.type !== "image" || !selectedElement.src) return;
+    const nextCrop = await cropImage(selectedElement.src, selectedElement.crop ?? "");
+    if (nextCrop === null) return;
+    updateSlideAt(safeIdx, slide => ({
+      ...slide,
+      elements: slide.elements.map(el =>
+        el.id === selectedElement.id && el.type === "image"
+          ? { ...el, crop: nextCrop || undefined }
+          : el,
+      ),
+    }));
+    show(nextCrop ? "Recorte aplicado à foto!" : "Recorte removido.", "good");
+  }
+
+  async function saveAsCustomTemplate() {
+    setOpenMenu(null);
+    const suggested = post.title.trim() || "Meu modelo";
+    const name = window.prompt("Nome para salvar em Meus Modelos:", suggested)?.trim();
+    if (!name) return;
+    setBusyLabel("Salvando em Meus Modelos…");
+    try {
+      const syncedCanvas: StudioCanvas = { ...canvas, slides: canvas.slides.map(syncContent) };
+      await api("/api/social/templates", {
+        method: "POST",
+        body: {
+          name,
+          aspect,
+          canvas: syncedCanvas,
+          blocks: blocksFromCanvas(syncedCanvas),
+        },
+      });
+      show(`Modelo "${name}" salvo! Já aparece em Meus Modelos.`, "good");
+    } catch (err) {
+      show(err);
+    } finally {
+      setBusyLabel("");
+    }
+  }
+
+  async function duplicateAsOtherAspect() {
+    setOpenMenu(null);
+    const nextAspect: StudioAspect = aspect === "carousel" ? "story" : "carousel";
+    const label = nextAspect === "story" ? "Story 9:16" : "Carrossel 4:5";
+    setBusyLabel(`Criando versão ${label}…`);
+    try {
+      const now = new Date().toISOString();
+      const syncedCanvas: StudioCanvas = { ...canvas, slides: canvas.slides.map(syncContent) };
+      const adaptedCanvas = reflowCanvas(syncedCanvas, aspect, nextAspect);
+      const copy: SocialPost = {
+        ...structuredClone(post),
+        id: `studio_${Date.parse(now).toString(36)}`,
+        title: `${post.title} (${label})`,
+        studioDoc: {
+          ...studioDoc,
+          aspect: nextAspect,
+          canvas: adaptedCanvas,
+          blocks: blocksFromCanvas(adaptedCanvas),
+        },
+        createdAt: now,
+        updatedAt: now,
+      };
+      const res = await api<{ post: SocialPost }>("/api/social/posts", {
+        method: "POST",
+        body: { post: copy },
+      });
+      router.push(`/admin/estudio/${encodeURIComponent(res.post?.id || copy.id)}`);
+    } catch (err) {
+      show(err);
+      setBusyLabel("");
+    }
   }
 
   async function handleDirectPhotoUpload(files: FileList | null) {
@@ -953,7 +1095,7 @@ function StudioInner({
       });
       const now = new Date().toISOString();
       const reelPost: SocialPost = {
-        id: `reel_from_${post.id}`,
+        id: `reel_from_${post.id}_${Date.now().toString(36)}`,
         title: `${post.title} (Vídeo)`,
         format: "reel",
         status: "in_review",
@@ -976,21 +1118,65 @@ function StudioInner({
     }
   }
 
+  async function waitForExportAssets(node: HTMLElement) {
+    if ("fonts" in document) {
+      await document.fonts.ready.catch(() => {});
+    }
+    const imgs = Array.from(node.querySelectorAll("img"));
+    await Promise.all(
+      imgs.map(img =>
+        typeof img.decode === "function"
+          ? img.decode().catch(() => {})
+          : Promise.resolve(),
+      ),
+    );
+  }
+
+  async function ensureExportStageReady() {
+    setExportMounted(true);
+    await new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  }
+
+  async function renderSlideToBlob(idx: number): Promise<Blob | null> {
+    const node = exportRefs.current[idx];
+    if (!node) return null;
+    await waitForExportAssets(node);
+    const dataUrl = await domToPng(node, { width: W, height: H, scale: 1 });
+    return await (await fetch(dataUrl)).blob();
+  }
+
+  async function exportSlideBlobs(): Promise<Blob[]> {
+    setEditingElementId(null);
+    await ensureExportStageReady();
+    try {
+      const blobs: Blob[] = [];
+      for (let i = 0; i < slides.length; i++) {
+        const blob = await renderSlideToBlob(i);
+        if (blob) blobs.push(blob);
+      }
+      return blobs;
+    } finally {
+      setExportMounted(false);
+    }
+  }
+
   async function exportSingle(idx = safeIdx) {
     setOpenMenu(null);
     downloadButtonRef.current?.focus();
-    const node = exportRefs.current[idx];
-    if (!node) return;
     setEditingElementId(null);
     setBusyLabel("Preparando sua imagem em alta qualidade…");
     try {
-      const dataUrl = await domToPng(node, { width: W, height: H, scale: 1 });
-      const blob = await (await fetch(dataUrl)).blob();
+      await ensureExportStageReady();
+      const blob = await renderSlideToBlob(idx);
+      if (!blob) throw new Error("Não foi possível renderizar esta página.");
       downloadBlob(blob, `${slugify(post.title)}-pagina-${String(idx + 1).padStart(2, "0")}.png`);
       show(`Página ${idx + 1} baixada!`, "good");
     } catch (err) {
       show(err);
     } finally {
+      setExportMounted(false);
       setBusyLabel("");
     }
   }
@@ -1000,13 +1186,16 @@ function StudioInner({
     downloadButtonRef.current?.focus();
     if (!slides.length) return;
     setEditingElementId(null);
-    setBusyLabel(`Preparando suas ${slides.length} páginas para baixar…`);
+    setBusyLabel(`Preparando 1/${slides.length} páginas…`);
     try {
+      await ensureExportStageReady();
       const zip = new JSZip();
       const slug = slugify(post.title);
       for (let i = 0; i < slides.length; i++) {
+        setBusyLabel(`Exportando página ${i + 1} de ${slides.length}…`);
         const node = exportRefs.current[i];
         if (!node) continue;
+        await waitForExportAssets(node);
         const dataUrl = await domToPng(node, { width: W, height: H, scale: 1 });
         zip.file(`${String(i + 1).padStart(2, "0")}-${slug}.png`, dataUrl.split(",")[1] ?? "", {
           base64: true,
@@ -1020,6 +1209,7 @@ function StudioInner({
     } catch (err) {
       show(err);
     } finally {
+      setExportMounted(false);
       setBusyLabel("");
     }
   }
@@ -1094,6 +1284,67 @@ function StudioInner({
     }));
   }, [activeSlide, aspect, candidateLayouts]);
 
+  const reviewIssues = useMemo(
+    () => reviewStudioCanvas(canvas, palette, aspect, post.caption || ""),
+    [canvas, palette, aspect, post.caption],
+  );
+
+  async function openVersionHistory() {
+    setOpenMenu(null);
+    setVersionsOpen(true);
+    setVersionsLoading(true);
+    try {
+      const res = await fetch(`/api/social/versions?postId=${encodeURIComponent(post.id)}`, { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as { versions?: PostVersionSnapshot[] };
+        setVersions(Array.isArray(data.versions) ? data.versions : []);
+      }
+    } catch {
+      show("Não foi possível carregar o histórico agora.");
+    } finally {
+      setVersionsLoading(false);
+    }
+  }
+
+  async function saveVersionSnapshot() {
+    setVersionsLoading(true);
+    try {
+      const res = await fetch("/api/social/versions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postId: post.id, snapshot: post }),
+      });
+      if (!res.ok) throw new Error("Não foi possível salvar esta versão.");
+      const data = (await res.json()) as { versions?: PostVersionSnapshot[] };
+      if (Array.isArray(data.versions)) setVersions(data.versions);
+      show("Ponto salvo no histórico de versões!", "good");
+    } catch (err) {
+      show(err);
+    } finally {
+      setVersionsLoading(false);
+    }
+  }
+
+  function restoreVersion(entry: PostVersionSnapshot) {
+    if (!confirm(`Restaurar "${entry.label}"? Você pode desfazer ou salvar o estado atual antes.`)) return;
+    const restoredCanvas = ensureCanvas(entry.snapshot.studioDoc ?? STARTER_STUDIO_DOC);
+    setPost(prev => (prev ? {
+      ...prev,
+      title: entry.snapshot.title,
+      caption: entry.snapshot.caption,
+      studioDoc: {
+        ...(entry.snapshot.studioDoc ?? STARTER_STUDIO_DOC),
+        canvas: restoredCanvas,
+      },
+    } : prev));
+    setSelectedSlideIdx(0);
+    setSelectedElementId(null);
+    setEditingElementId(null);
+    markDirty();
+    setVersionsOpen(false);
+    show(`Versão "${entry.label}" restaurada!`, "good");
+  }
+
   const modelThumbW = 116;
   const modelThumbScale = modelThumbW / W;
   const stripThumbW = aspect === "story" ? 44 : 58;
@@ -1152,14 +1403,26 @@ function StudioInner({
               onChange={e => {
                 const val = e.target.value;
                 setPost(p => (p ? { ...p, title: val } : p));
-                setDirty(true);
+                markDirty();
               }}
               placeholder="Nome do seu post"
               aria-label="Nome do post"
             />
-            <span className={st.savePill} role="status">
-              {postUnavailable ? "Indisponível" : saving ? "Salvando…" : dirty ? "A salvar" : "✓ Salvo"}
-            </span>
+            {saveError && !postUnavailable ? (
+              <button
+                type="button"
+                className={st.savePill}
+                onClick={() => void save()}
+                title={saveError}
+                style={{ cursor: "pointer", borderColor: "var(--bad)", color: "var(--bad)", background: "color-mix(in srgb, var(--bad) 10%, var(--panel))" }}
+              >
+                Falha ao salvar · Tentar novamente
+              </button>
+            ) : (
+              <span className={st.savePill} role="status">
+                {postUnavailable ? "Indisponível" : saving ? "Salvando…" : dirty ? "A salvar" : "✓ Salvo"}
+              </span>
+            )}
           </div>
 
           <div ref={postActionsRef} className={st.veedTopRight}>
@@ -1215,6 +1478,15 @@ function StudioInner({
                 optionsButtonRef.current?.focus();
                 void save();
               }}>Salvar agora</button>
+              <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => void saveAsCustomTemplate()}>
+                Salvar como Meu Modelo
+              </button>
+              <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => void duplicateAsOtherAspect()}>
+                {aspect === "carousel" ? "Criar versão Story (9:16)" : "Criar versão Carrossel (4:5)"}
+              </button>
+              <button type="button" className={st.downloadItem} onClick={() => void openVersionHistory()}>
+                Histórico de versões
+              </button>
               <button type="button" className={st.downloadItem} onClick={() => {
                 setOpenMenu(null);
                 optionsButtonRef.current?.focus();
@@ -1238,6 +1510,17 @@ function StudioInner({
               </button>
 
                 <div id="studio-export-options" className={st.postMenu} hidden={openMenu !== "download"}>
+                  <button
+                    type="button"
+                    className={st.downloadItem}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      setZernioOpen(true);
+                    }}
+                  >
+                    <strong>Agendar no Instagram (Zernio)</strong>
+                    <span>Envia todas as páginas e publica no horário escolhido</span>
+                  </button>
                   <button type="button" className={st.downloadItem} onClick={exportZip}>
                     <strong>Baixar post completo ({slides.length} {slides.length === 1 ? "página" : "páginas"})</strong>
                     <span>Pacote .zip com todas as imagens + legenda</span>
@@ -1349,7 +1632,9 @@ function StudioInner({
                           ? "Texto selecionado"
                           : selectedElement.type === "image"
                             ? "Foto selecionada"
-                            : "Elemento selecionado"}
+                            : selectedElement.type === "icon"
+                              ? selectedElement.label || "Ícone / Ilustração"
+                              : "Elemento selecionado"}
                       </strong>
                       <button
                         type="button"
@@ -1534,6 +1819,14 @@ function StudioInner({
                           type="button"
                           className={st.softChip}
                           disabled={!selectedElement.src || saving || Boolean(busyLabel)}
+                          onClick={() => void cropSelectedImage()}
+                        >
+                          {selectedElement.crop ? "Ajustar recorte" : "Recortar foto"}
+                        </button>
+                        <button
+                          type="button"
+                          className={st.softChip}
+                          disabled={!selectedElement.src || saving || Boolean(busyLabel)}
                           onClick={openBackgroundCutout}
                         >
                           Remover fundo
@@ -1551,6 +1844,59 @@ function StudioInner({
                           <SparkIcon />Criar com IA
                         </button>
                       </div>
+                    ) : null}
+
+                    {selectedElement.type === "icon" ? (
+                      <>
+                        <div>
+                          <span className={st.sectionLabel}>Cor do ícone / traço</span>
+                          <div className={st.pillGrid}>
+                            {TEXT_COLORS.map(c => (
+                              <button
+                                key={c.id}
+                                type="button"
+                                className={st.softChip}
+                                aria-pressed={selectedElement.color === c.id}
+                                onClick={() =>
+                                  updateSlideAt(safeIdx, s => ({
+                                    ...s,
+                                    elements: s.elements.map(el =>
+                                      el.id === selectedElement.id && el.type === "icon" ? { ...el, color: c.id } : el,
+                                    ),
+                                  }))
+                                }
+                              >
+                                {c.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        {selectedElement.accentPaths?.length ? (
+                          <div>
+                            <span className={st.sectionLabel}>Cor de detalhe</span>
+                            <div className={st.pillGrid}>
+                              {TEXT_COLORS.map(c => (
+                                <button
+                                  key={`acc_${c.id}`}
+                                  type="button"
+                                  className={st.softChip}
+                                  aria-pressed={(selectedElement.accentColor ?? "accent") === c.id}
+                                  onClick={() =>
+                                    updateSlideAt(safeIdx, s => ({
+                                      ...s,
+                                      elements: s.elements.map(el =>
+                                        el.id === selectedElement.id && el.type === "icon" ? { ...el, accentColor: c.id } : el,
+                                      ),
+                                    }))
+                                  }
+                                >
+                                  {c.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
+                      </>
                     ) : null}
                   </div>
                 ) : null}
@@ -1588,15 +1934,20 @@ function StudioInner({
                     <div className={st.layersList} role="group" aria-label="Camadas em ordem de frente para trás">
                       {[...selectableElements].reverse().map((el, index) => {
                         const active = activeSelectionIds.includes(el.id);
-                        const label = el.type === "text" ? stripMarks(el.text).trim().slice(0, 52) || "Texto sem conteúdo"
-                          : el.type === "image" ? "Imagem" : "Forma";
+                        const label = el.type === "text"
+                          ? stripMarks(el.text).trim().slice(0, 52) || "Texto sem conteúdo"
+                          : el.type === "image"
+                            ? "Imagem"
+                            : el.type === "icon"
+                              ? el.label || "Ícone"
+                              : "Forma";
                         return (
                           <button type="button" key={el.id}
                             className={st.layerRow} aria-pressed={active}
                             onClick={event => toggleLayerSelection(el.id, multiSelectMode || event.shiftKey || event.metaKey || event.ctrlKey)}>
                             <span className={st.layerCheck} aria-hidden>{active ? "✓" : ""}</span>
                             <span className={st.layerSymbol} aria-hidden>
-                              {el.type === "image" ? "▧" : el.type === "text" ? "T" : "◇"}
+                              {el.type === "image" ? "▧" : el.type === "text" ? "T" : el.type === "icon" ? "✦" : "◇"}
                             </span>
                             <span className={st.layerName}>{label}</span>
                             <span className={st.layerOrder} aria-label={index === 0 ? "Na frente" : undefined}>{index === 0 ? "Topo" : ""}</span>
@@ -1725,6 +2076,7 @@ function StudioInner({
                                   handle={theme.handle}
                                   palette={palette}
                                   aspect={aspect}
+                                  theme={theme}
                                 />
                               </div>
                             </div>
@@ -1974,7 +2326,13 @@ function StudioInner({
                   </>
                 ) : null}
 
-                {activeTool === "recursos" ? <StudioResourceLibrary onInsert={insertResource} /> : null}
+                {activeTool === "recursos" ? (
+                  <StudioResourceLibrary
+                    onInsert={insertResource}
+                    onInsertVector={insertVector}
+                    onInsertStockUrl={insertStockPhoto}
+                  />
+                ) : null}
 
                 {/* 5. ABA CORES */}
                 {activeTool === "cores" ? (
@@ -1982,6 +2340,19 @@ function StudioInner({
                     <div>
                       <span className={st.sectionLabel}>Combinação de cores do post inteiro</span>
                       <div className={st.paletteList}>
+                        <button
+                          type="button"
+                          className={st.paletteCard}
+                          aria-pressed={canvas.paletteId === BRAND_PALETTE_ID}
+                          onClick={() => commitCanvas({ ...canvas, paletteId: BRAND_PALETTE_ID }, { syncBlocks: false })}
+                        >
+                          <span style={{ fontSize: 13, fontWeight: 700, color: "#190701" }}>★ Minha Marca (Identidade)</span>
+                          <span className={st.swatches}>
+                            <i className={st.swatchDot} style={{ background: theme.palette.background }} />
+                            <i className={st.swatchDot} style={{ background: theme.palette.primary }} />
+                            <i className={st.swatchDot} style={{ background: theme.palette.accent }} />
+                          </span>
+                        </button>
                         {CANVAS_PALETTES.map(p => (
                           <button
                             key={p.id}
@@ -1990,7 +2361,7 @@ function StudioInner({
                             aria-pressed={canvas.paletteId === p.id}
                             onClick={() => commitCanvas({ ...canvas, paletteId: p.id }, { syncBlocks: false })}
                           >
-                            <span style={{ fontSize: 13, fontWeight: 600, color: "#181926" }}>{p.label}</span>
+                            <span style={{ fontSize: 13, fontWeight: 600, color: "#190701" }}>{p.label}</span>
                             <span className={st.swatches}>
                               <i className={st.swatchDot} style={{ background: p.palette.background }} />
                               <i className={st.swatchDot} style={{ background: p.palette.primary }} />
@@ -2142,7 +2513,7 @@ function StudioInner({
                           onChange={e => {
                             const val = e.target.value;
                             setPost(p => (p ? { ...p, caption: val } : p));
-                            setDirty(true);
+                            markDirty();
                           }}
                         />
                       </div>
@@ -2165,7 +2536,7 @@ function StudioInner({
                           initialBlocks={studioDoc.blocks}
                           onChange={blocks => {
                             setPendingBlocks(blocks);
-                            setDirty(true);
+                            markDirty();
                           }}
                         />
                       </div>
@@ -2224,6 +2595,42 @@ function StudioInner({
                         <SparkIcon />Pedir para a IA
                       </button>
                     </form>
+
+                    <div style={{ display: "grid", gap: 8, marginTop: 8, paddingTop: 12, borderTop: "1px solid #e8e3de" }}>
+                      <span className={st.sectionLabel} style={{ margin: 0 }}>
+                        Revisão automática ({reviewIssues.length === 0 ? "Tudo ótimo ✓" : `${reviewIssues.length} ${reviewIssues.length === 1 ? "ponto" : "pontos"}`})
+                      </span>
+                      {reviewIssues.length === 0 ? (
+                        <p className={styles.hint} style={{ margin: 0, color: "var(--good)" }}>
+                          Contraste WCAG AA, densidade de leitura, margens e legenda estão redondinhos!
+                        </p>
+                      ) : (
+                        reviewIssues.map(issue => (
+                          <button
+                            key={issue.id}
+                            type="button"
+                            className={st.actionCard}
+                            style={{
+                              borderColor: issue.severity === "warn" ? "#f0d7ad" : "#e8e3de",
+                              background: issue.severity === "warn" ? "#fdf6ea" : "#faf8f6",
+                            }}
+                            onClick={() => {
+                              if (typeof issue.slideIndex === "number") {
+                                goToPage(issue.slideIndex);
+                              } else {
+                                setRoteiroTab("legenda");
+                                setActiveTool("roteiro");
+                              }
+                            }}
+                          >
+                            <div>
+                              <strong>{issue.severity === "warn" ? "⚠ " : "💡 "}{issue.title}</strong>
+                              <span>{issue.detail}</span>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
                   </div>
                 ) : null}
               </div> : null}
@@ -2237,6 +2644,43 @@ function StudioInner({
               if (e.target === stageRef.current) {
                 setEditingElementId(null);
                 setSelectedElementId(null);
+              }
+            }}
+            onTouchStart={e => {
+              if (e.touches.length === 2) {
+                const dx = e.touches[0]!.clientX - e.touches[1]!.clientX;
+                const dy = e.touches[0]!.clientY - e.touches[1]!.clientY;
+                gestureRef.current.pinchDist = Math.hypot(dx, dy);
+                gestureRef.current.pinchStartZoom = zoom;
+              } else if (e.touches.length === 1) {
+                gestureRef.current.pinchDist = null;
+                gestureRef.current.startX = e.touches[0]!.clientX;
+                gestureRef.current.startY = e.touches[0]!.clientY;
+              }
+            }}
+            onTouchMove={e => {
+              if (e.touches.length === 2 && gestureRef.current.pinchDist) {
+                const dx = e.touches[0]!.clientX - e.touches[1]!.clientX;
+                const dy = e.touches[0]!.clientY - e.touches[1]!.clientY;
+                const dist = Math.hypot(dx, dy);
+                const ratio = dist / Math.max(10, gestureRef.current.pinchDist);
+                const nextZoom = Math.min(1.35, Math.max(0.75, Math.round(gestureRef.current.pinchStartZoom * ratio * 20) / 20));
+                setZoom(nextZoom);
+              }
+            }}
+            onTouchEnd={e => {
+              if (gestureRef.current.pinchDist !== null) {
+                if (e.touches.length < 2) gestureRef.current.pinchDist = null;
+                return;
+              }
+              if (editingElementId || selectedCount > 0 || slides.length < 2) return;
+              const touch = e.changedTouches[0];
+              if (!touch) return;
+              const dx = touch.clientX - gestureRef.current.startX;
+              const dy = touch.clientY - gestureRef.current.startY;
+              if (Math.abs(dx) > 64 && Math.abs(dy) < 48) {
+                if (dx < 0 && safeIdx < slides.length - 1) goToPage(safeIdx + 1);
+                else if (dx > 0 && safeIdx > 0) goToPage(safeIdx - 1);
               }
             }}
           >
@@ -2321,6 +2765,7 @@ function StudioInner({
                     handle={theme.handle}
                     palette={palette}
                     aspect={aspect}
+                    theme={theme}
                     scale={scale}
                     interactive
                     selectedElementId={selectedElementId}
@@ -2370,13 +2815,64 @@ function StudioInner({
             </div>
           </div>
           {selectedCount > 0 || multiSelectMode ? (
-            <div className={`${st.mobileOnly} ${st.mobileSelection}`} role="group" aria-label="Ações da seleção">
-              <span role="status">{multiSelectMode || selectedCount > 1 ? `${selectedCount} selecionados` : selectionName}</span>
-              {selectedCount === 1 && !multiSelectMode ? (
-                <button type="button" className={styles.button} aria-controls="studio-tool-panel"
-                  aria-expanded={panelOpen && activeTool === "propriedades"} onClick={event => selectTool("propriedades", event.currentTarget)}>
-                  {selectedElement?.type === "text" ? "Editar texto" : selectedElement?.type === "image" ? "Editar imagem" : "Propriedades"}
-                </button>
+            <div className={`${st.mobileOnly} ${st.mobileSelection}`} role="group" aria-label="Ações rápidas da seleção">
+              <span role="status">{multiSelectMode || selectedCount > 1 ? `${selectedCount} sel.` : selectionName}</span>
+              {selectedCount === 1 && !multiSelectMode && selectedElement ? (
+                <>
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.primary}`}
+                    aria-controls="studio-tool-panel"
+                    aria-expanded={panelOpen && activeTool === "propriedades"}
+                    onClick={event => selectTool("propriedades", event.currentTarget)}
+                  >
+                    {selectedElement.type === "text" ? "Editar" : selectedElement.type === "image" ? "Ajustar" : "Cor"}
+                  </button>
+                  {selectedElement.type === "text" ? (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.button}
+                        aria-label="Diminuir fonte"
+                        onClick={() => updateSlideAt(safeIdx, s => ({
+                          ...s,
+                          elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.max(16, el.size - 4) } : el)),
+                        }))}
+                      >
+                        A−
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.button}
+                        aria-label="Aumentar fonte"
+                        onClick={() => updateSlideAt(safeIdx, s => ({
+                          ...s,
+                          elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.min(180, el.size + 4) } : el)),
+                        }))}
+                      >
+                        A+
+                      </button>
+                    </>
+                  ) : null}
+                  {selectedElement.type === "image" && selectedElement.src ? (
+                    <>
+                      <button type="button" className={styles.button} onClick={() => void cropSelectedImage()}>
+                        Recortar
+                      </button>
+                      <button type="button" className={styles.button} onClick={openBackgroundCutout}>
+                        Tirar fundo
+                      </button>
+                    </>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.danger}`}
+                    aria-label="Excluir elemento"
+                    onClick={removeSelectedElement}
+                  >
+                    <TrashIcon />
+                  </button>
+                </>
               ) : (
                 <button type="button" className={styles.button} aria-controls="studio-tool-panel"
                   aria-expanded={panelOpen && activeTool === "camadas"} onClick={event => selectTool("camadas", event.currentTarget)}>
@@ -2503,6 +2999,7 @@ function StudioInner({
                           handle={theme.handle}
                           palette={palette}
                           aspect={aspect}
+                          theme={theme}
                         />
                       </div>
 
@@ -2540,26 +3037,29 @@ function StudioInner({
         </footer>
       </div>
 
-      {/* Palco invisível em resolução real (1080×1350 / 1080×1920) para exportar PNG / ZIP */}
-      <div style={{ position: "fixed", left: -99999, top: 0, pointerEvents: "none" }} aria-hidden>
-        {slides.map((sl, i) => (
-          <div
-            key={`${sl.id}-exp-${i}`}
-            ref={el => {
-              exportRefs.current[i] = el;
-            }}
-          >
-            <CanvasSlideView
-              slide={sl}
-              index={i}
-              total={slides.length}
-              handle={theme.handle}
-              palette={palette}
-              aspect={aspect}
-            />
-          </div>
-        ))}
-      </div>
+      {/* Palco invisível em resolução real (1080×1350 / 1080×1920) montado sob demanda para exportar PNG / ZIP */}
+      {exportMounted ? (
+        <div style={{ position: "fixed", left: -99999, top: 0, pointerEvents: "none" }} aria-hidden>
+          {slides.map((sl, i) => (
+            <div
+              key={`${sl.id}-exp-${i}`}
+              ref={el => {
+                exportRefs.current[i] = el;
+              }}
+            >
+              <CanvasSlideView
+                slide={sl}
+                index={i}
+                total={slides.length}
+                handle={theme.handle}
+                palette={palette}
+                aspect={aspect}
+                theme={theme}
+              />
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {cutoutTarget ? (
         <EditorBackgroundRemoval
@@ -2595,6 +3095,82 @@ function StudioInner({
       {leaveGuard.dialog}
       <BusyOverlay label={busyLabel} />
       <CreatorFeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+      <ZernioScheduleDialog
+        open={zernioOpen}
+        postId={post.id}
+        initialCaption={post.caption || ""}
+        slideCount={slides.length}
+        onExportBlobs={exportSlideBlobs}
+        onScheduled={plannedDate => {
+          show(`Post agendado no Instagram para ${plannedDate}!`, "good");
+        }}
+        onClose={() => setZernioOpen(false)}
+      />
+      {versionsOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="studio-versions-title"
+          onClick={() => setVersionsOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 85,
+            display: "grid",
+            placeItems: "center",
+            padding: 16,
+            background: "rgb(25 7 1 / 46%)",
+            backdropFilter: "blur(5px)",
+          }}
+        >
+          <div
+            className={styles.panel}
+            onClick={e => e.stopPropagation()}
+            style={{ width: "min(500px, 100%)", maxHeight: "86dvh", overflow: "auto", padding: 0, boxShadow: "0 20px 56px rgb(25 7 1 / 24%)" }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 18px", borderBottom: "1px solid var(--line)", background: "var(--panel-hover)" }}>
+              <h2 id="studio-versions-title" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Histórico de versões</h2>
+              <button type="button" className={`${styles.button} ${styles.ghost} ${styles.iconButton}`} aria-label="Fechar" onClick={() => setVersionsOpen(false)}>
+                <CloseIcon />
+              </button>
+            </div>
+            <div style={{ padding: "16px 18px 20px", display: "grid", gap: 12 }}>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.primary}`}
+                disabled={versionsLoading}
+                onClick={() => void saveVersionSnapshot()}
+              >
+                {versionsLoading ? "Salvando…" : "+ Salvar ponto atual no histórico"}
+              </button>
+              {versionsLoading && versions.length === 0 ? (
+                <p className={styles.hint} style={{ margin: 0 }}>Carregando versões…</p>
+              ) : versions.length === 0 ? (
+                <p className={styles.hint} style={{ margin: 0 }}>
+                  Nenhuma versão salva ainda. Salve um ponto antes de testar mudanças grandes para poder voltar atrás com 1 clique.
+                </p>
+              ) : (
+                <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+                  {versions.map(v => (
+                    <li
+                      key={v.id}
+                      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--bg)" }}
+                    >
+                      <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                        <strong style={{ fontSize: 13.5 }}>{v.label}</strong>
+                        <span className={styles.hint}>{v.slideCount} {v.slideCount === 1 ? "página" : "páginas"}</span>
+                      </div>
+                      <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => restoreVersion(v)}>
+                        Restaurar
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
       <div className={st.studioToast}><Toast toast={toast} onClose={clear} /></div>
     </>
   );
@@ -2603,19 +3179,33 @@ function StudioInner({
 export default function AdminStudioEditor({ id }: { id: string }) {
   const router = useRouter();
   const [post, setPost] = useState<SocialPost | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
   const [savedRevision, setSavedRevision] = useState("");
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
 
   useEffect(() => {
-    fetch("/api/social/posts", { cache: "no-store" })
-      .then(r => r.json())
-      .then(data => {
-        const list = Array.isArray(data.posts) ? (data.posts as SocialPost[]) : [];
-        const found = list.find(p => p.id === id);
-        if (!found) {
-          router.replace("/admin/estudio");
-          return;
+    let cancelled = false;
+    setLoadError("");
+    fetch(`/api/social/posts?id=${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then(async r => {
+        if (r.status === 401) {
+          window.location.replace(`/admin/login?next=${encodeURIComponent(`/admin/estudio/${id}`)}`);
+          return null;
         }
+        if (r.status === 404) {
+          router.replace("/admin/estudio");
+          return null;
+        }
+        const data = (await r.json().catch(() => null)) as { post?: SocialPost; theme?: SocialTheme; error?: string } | null;
+        if (!r.ok || !data?.post) {
+          throw new Error(data?.error || "Não foi possível abrir o post agora.");
+        }
+        return data;
+      })
+      .then(data => {
+        if (cancelled || !data?.post) return;
+        const found = data.post;
         const baseDoc = found.studioDoc ?? STARTER_STUDIO_DOC;
         const normalized: SocialPost = {
           ...found,
@@ -2627,15 +3217,42 @@ export default function AdminStudioEditor({ id }: { id: string }) {
         };
         setPost(normalized);
         setSavedRevision(normalized.updatedAt);
-        if (data.theme) setTheme(data.theme as SocialTheme);
+        if (data.theme) setTheme(data.theme);
       })
-      .catch(() => router.replace("/admin/estudio"));
-  }, [id, router]);
+      .catch(err => {
+        if (cancelled) return;
+        setLoadError(err instanceof Error ? err.message : "Erro ao carregar o post.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, reloadTick, router]);
+
+  if (loadError) {
+    return (
+      <AdminShell crumbs={[]} immersive>
+        <div style={{ display: "grid", placeItems: "center", height: "100dvh", background: "var(--bg)", padding: 20 }}>
+          <div className={styles.panel} style={{ padding: 24, maxWidth: 420, display: "grid", gap: 12, textAlign: "center" }}>
+            <strong style={{ fontSize: 16 }}>Não foi possível abrir este post</strong>
+            <p className={styles.hint} style={{ margin: 0 }}>{loadError}</p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+              <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => setReloadTick(t => t + 1)}>
+                Tentar novamente
+              </button>
+              <Link href="/admin/estudio" className={styles.button}>
+                Voltar para Meus posts
+              </Link>
+            </div>
+          </div>
+        </div>
+      </AdminShell>
+    );
+  }
 
   if (!post) {
     return (
       <AdminShell crumbs={[]} immersive>
-        <div style={{ display: "grid", placeItems: "center", height: "100dvh", background: "#f5f6fa" }}>
+        <div style={{ display: "grid", placeItems: "center", height: "100dvh", background: "var(--bg)" }}>
           <Skeleton kind="text" label="Abrindo seu post…" />
         </div>
       </AdminShell>

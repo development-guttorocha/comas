@@ -11,6 +11,8 @@ import {
   submitMuapiJob,
 } from "@/lib/social/muapi";
 
+export const maxDuration = 60;
+
 async function authorize(request: NextRequest): Promise<boolean> {
   if (hasValidWebhookToken(request)) return true;
   return isSocialAuthenticated();

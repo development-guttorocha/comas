@@ -1,3 +1,5 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
 
 export type GoogleConnection = {
@@ -8,6 +10,17 @@ export type GoogleConnection = {
   calendar_name: string | null;
   updated_at: string;
 };
+
+export type GoogleEventLink = {
+  postId: string;
+  eventId: string;
+  calendarId: string;
+  date: string;
+  syncedAt: string;
+};
+
+const LINKS_SETTINGS_ID = "google_event_links";
+const LOCAL_LINKS_FILE = path.join(process.cwd(), ".social-studio", "google-event-links.json");
 
 async function rows<T>(query: Record<string, string>, method = "GET", body?: object): Promise<T[]> {
   const config = getSupabaseConfig();
@@ -46,4 +59,75 @@ export async function selectGoogleCalendar(owner: string, id: string, name: stri
 
 export async function deleteGoogleConnection(owner: string): Promise<void> {
   await rows<GoogleConnection>({ owner_email: `eq.${owner}`, select: "owner_email" }, "DELETE");
+}
+
+/* ==================== G02: Post <-> Google Event ID links ==================== */
+
+async function readLocalLinks(): Promise<Record<string, GoogleEventLink>> {
+  try {
+    const raw = await fs.readFile(LOCAL_LINKS_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, GoogleEventLink>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeLocalLinks(map: Record<string, GoogleEventLink>): Promise<void> {
+  await fs.mkdir(path.dirname(LOCAL_LINKS_FILE), { recursive: true });
+  await fs.writeFile(LOCAL_LINKS_FILE, `${JSON.stringify(map, null, 2)}\n`, "utf8");
+}
+
+export async function listGoogleEventLinks(): Promise<Record<string, GoogleEventLink>> {
+  const sb = getSupabaseConfig();
+  if (sb) {
+    try {
+      const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${LINKS_SETTINGS_ID}&select=theme`, {
+        headers: supabaseHeaders(sb.key),
+        cache: "no-store",
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (res.ok) {
+        const list = (await res.json()) as Array<{ theme?: { links?: Record<string, GoogleEventLink> } }>;
+        if (list[0]?.theme?.links && typeof list[0].theme.links === "object") {
+          return list[0].theme.links;
+        }
+        return {};
+      }
+    } catch {
+      // fall through to local
+    }
+  }
+  return readLocalLinks();
+}
+
+async function persistGoogleEventLinks(links: Record<string, GoogleEventLink>): Promise<void> {
+  const sb = getSupabaseConfig();
+  if (sb) {
+    try {
+      const res = await fetch(`${sb.url}/rest/v1/social_settings`, {
+        method: "POST",
+        headers: supabaseHeaders(sb.key, { Prefer: "resolution=merge-duplicates,return=minimal" }),
+        body: JSON.stringify({ id: LINKS_SETTINGS_ID, theme: { links }, updated_at: new Date().toISOString() }),
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (res.ok) return;
+    } catch {
+      // fallback local
+    }
+  }
+  await writeLocalLinks(links);
+}
+
+export async function setGoogleEventLink(link: GoogleEventLink): Promise<void> {
+  const links = await listGoogleEventLinks();
+  links[link.postId] = link;
+  await persistGoogleEventLinks(links);
+}
+
+export async function deleteGoogleEventLink(postId: string): Promise<void> {
+  const links = await listGoogleEventLinks();
+  if (!(postId in links)) return;
+  delete links[postId];
+  await persistGoogleEventLinks(links);
 }

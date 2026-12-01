@@ -118,6 +118,19 @@ async function writeLocalTheme(theme: SocialTheme): Promise<void> {
   await fs.writeFile(THEME_FILE, `${JSON.stringify(theme, null, 2)}\n`, "utf8");
 }
 
+function isMissingTableResponse(status: number, bodyText = ""): boolean {
+  return status === 404 || bodyText.includes("does not exist") || bodyText.includes("PGRST205");
+}
+
+function parseSupabaseTheme(themeRows: Array<{ theme?: Partial<SocialTheme> }>): SocialTheme {
+  if (!themeRows[0]?.theme) return DEFAULT_SOCIAL_THEME;
+  return {
+    ...DEFAULT_SOCIAL_THEME,
+    ...themeRows[0].theme,
+    palette: { ...DEFAULT_SOCIAL_THEME.palette, ...themeRows[0].theme.palette },
+  };
+}
+
 export async function listSocialState(): Promise<{
   posts: SocialPost[];
   theme: SocialTheme;
@@ -129,52 +142,122 @@ export async function listSocialState(): Promise<{
     return { posts, theme, storage: "local" };
   }
 
-  try {
-    const [postsRes, themeRes] = await Promise.all([
-      fetch(`${sb.url}/rest/v1/social_posts?select=*&deleted_at=is.null&order=updated_at.desc`, {
-        headers: supabaseHeaders(sb.key),
-        cache: "no-store",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }),
-      fetch(`${sb.url}/rest/v1/social_settings?id=eq.default&select=theme`, {
-        headers: supabaseHeaders(sb.key),
-        cache: "no-store",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }),
-    ]);
+  const [postsRes, themeRes] = await Promise.all([
+    fetch(`${sb.url}/rest/v1/social_posts?select=*&deleted_at=is.null&order=updated_at.desc`, {
+      headers: supabaseHeaders(sb.key),
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }),
+    fetch(`${sb.url}/rest/v1/social_settings?id=eq.default&select=theme`, {
+      headers: supabaseHeaders(sb.key),
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }),
+  ]);
 
-    if (postsRes.status === 404 || themeRes.status === 404) {
+  if (!postsRes.ok) {
+    const text = await postsRes.text().catch(() => "");
+    if (isMissingTableResponse(postsRes.status, text)) {
       return { posts: STARTER_POSTS, theme: DEFAULT_SOCIAL_THEME, storage: "supabase_missing_table" };
     }
-
-    if (!postsRes.ok) {
-      const text = await postsRes.text().catch(() => "");
-      if (text.includes("does not exist") || text.includes("PGRST205")) {
-        return { posts: STARTER_POSTS, theme: DEFAULT_SOCIAL_THEME, storage: "supabase_missing_table" };
-      }
-      throw new Error(`Supabase error ${postsRes.status}: ${text}`);
-    }
-
-    const rows = (await postsRes.json()) as SupabasePostRow[];
-    const posts = rows.map(fromRow);
-
-    let theme = DEFAULT_SOCIAL_THEME;
-    if (themeRes.ok) {
-      const themeRows = (await themeRes.json()) as Array<{ theme?: Partial<SocialTheme> }>;
-      if (themeRows[0]?.theme) {
-        theme = {
-          ...DEFAULT_SOCIAL_THEME,
-          ...themeRows[0].theme,
-          palette: { ...DEFAULT_SOCIAL_THEME.palette, ...themeRows[0].theme.palette },
-        };
-      }
-    }
-
-    return { posts, theme, storage: "supabase" };
-  } catch {
-    const [posts, theme] = await Promise.all([listActiveLocalPosts(), readLocalTheme()]);
-    return { posts, theme, storage: "supabase_missing_table" };
+    throw new Error(`Supabase indisponível (${postsRes.status}): ${text.slice(0, 180)}`);
   }
+
+  if (themeRes.status === 404) {
+    return { posts: STARTER_POSTS, theme: DEFAULT_SOCIAL_THEME, storage: "supabase_missing_table" };
+  }
+
+  const rows = (await postsRes.json()) as SupabasePostRow[];
+  const posts = rows.map(fromRow);
+
+  let theme = DEFAULT_SOCIAL_THEME;
+  if (themeRes.ok) {
+    const themeRows = (await themeRes.json()) as Array<{ theme?: Partial<SocialTheme> }>;
+    theme = parseSupabaseTheme(themeRows);
+  }
+
+  return { posts, theme, storage: "supabase" };
+}
+
+/** Loads a single active social post by id without downloading the full post catalog. */
+export async function getSocialPostById(id: string): Promise<{
+  post: SocialPost | null;
+  theme: SocialTheme;
+  storage: StorageStatus;
+}> {
+  const cleanId = id.trim();
+  const sb = getSupabaseConfig();
+  if (!sb) {
+    const [posts, theme] = await Promise.all([listActiveLocalPosts(), readLocalTheme()]);
+    return { post: posts.find(p => p.id === cleanId) ?? null, theme, storage: "local" };
+  }
+
+  const query = new URLSearchParams({
+    select: "*",
+    id: `eq.${cleanId}`,
+    deleted_at: "is.null",
+    limit: "1",
+  });
+  const [postRes, themeRes] = await Promise.all([
+    fetch(`${sb.url}/rest/v1/social_posts?${query}`, {
+      headers: supabaseHeaders(sb.key),
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }),
+    fetch(`${sb.url}/rest/v1/social_settings?id=eq.default&select=theme`, {
+      headers: supabaseHeaders(sb.key),
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }),
+  ]);
+
+  if (!postRes.ok) {
+    const text = await postRes.text().catch(() => "");
+    if (isMissingTableResponse(postRes.status, text)) {
+      return {
+        post: STARTER_POSTS.find(p => p.id === cleanId) ?? null,
+        theme: DEFAULT_SOCIAL_THEME,
+        storage: "supabase_missing_table",
+      };
+    }
+    throw new Error(`Supabase indisponível (${postRes.status}): ${text.slice(0, 180)}`);
+  }
+
+  const rows = (await postRes.json()) as SupabasePostRow[];
+  let theme = DEFAULT_SOCIAL_THEME;
+  if (themeRes.ok) {
+    const themeRows = (await themeRes.json()) as Array<{ theme?: Partial<SocialTheme> }>;
+    theme = parseSupabaseTheme(themeRows);
+  }
+
+  return { post: rows[0] ? fromRow(rows[0]) : null, theme, storage: "supabase" };
+}
+
+/** Lists both active posts and restorable trashed posts (within 30d retention) for media usage safety. */
+export async function listSocialPostsIncludingTrash(): Promise<SocialPost[]> {
+  const sb = getSupabaseConfig();
+  if (!sb) {
+    return withLocalPosts(posts => ({ result: posts }));
+  }
+
+  const cutoff = new Date(Date.now() - TRASH_RETENTION_MS).toISOString();
+  const query = new URLSearchParams({
+    select: "*",
+    or: `(deleted_at.is.null,deleted_at.gt.${cutoff})`,
+    order: "updated_at.desc",
+  });
+  const res = await fetch(`${sb.url}/rest/v1/social_posts?${query}`, {
+    headers: supabaseHeaders(sb.key),
+    cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    if (isMissingTableResponse(res.status, text)) return STARTER_POSTS;
+    throw new Error(`Supabase indisponível (${res.status}): ${text.slice(0, 180)}`);
+  }
+  const rows = (await res.json()) as SupabasePostRow[];
+  return rows.map(fromRow);
 }
 
 export async function saveSocialPost(post: SocialPost, updateOnly = false): Promise<{ post: SocialPost; storage: StorageStatus }> {

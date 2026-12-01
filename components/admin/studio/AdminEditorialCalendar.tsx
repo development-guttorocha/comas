@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { calendarMonth, calendarWeek, isCalendarDate, shiftCalendarDate, shiftCalendarMonth, type CalendarPost } from "@/lib/social/calendar";
+import { blankSlide, DEFAULT_PALETTE_ID } from "@/lib/social/canvas";
+import type { GoogleCalendarEvent } from "@/lib/social/googleCalendar/client";
+import type { SocialPost } from "@/lib/social/types";
 import AdminShell from "../AdminShell";
 import { api, Toast, useToast } from "../client";
 import styles from "../admin.module.css";
@@ -22,6 +26,24 @@ const postFormats = {
   carousel: { label: "Carrossel", path: "/admin/carrosseis" },
   single_card: { label: "Imagem", path: "/admin/carrosseis" },
 } satisfies Record<CalendarPost["format"], { label: string; path: string }>;
+
+const ZERNIO_STATUS_LABELS: Record<string, string> = {
+  scheduled: "IG Agendado",
+  publishing: "IG Publicando",
+  published: "IG Publicado",
+  failed: "IG Falhou",
+  cancelled: "IG Cancelado",
+  partial: "IG Parcial",
+  pending_approval: "IG Pendente",
+  draft: "IG Rascunho",
+};
+
+type ZernioScheduleItem = {
+  id: string;
+  studioPostId?: string;
+  scheduledFor: string;
+  status: string;
+};
 
 type CalendarState = { posts: CalendarPost[]; today: string };
 type CalendarLoad = CalendarState | "error" | null;
@@ -75,37 +97,97 @@ function CalendarPostRow({ post, pending, onSave }: {
   );
 }
 
-function CalendarChip({ post, pending, onSave }: {
+function CalendarChip({
+  post,
+  pending,
+  syncedGoogle,
+  zernioSchedule,
+  onSave,
+  onRefreshZernio,
+}: {
   post: CalendarPost;
   pending: boolean;
+  syncedGoogle: boolean;
+  zernioSchedule?: ZernioScheduleItem;
   onSave: (id: string, date: string | null) => void;
+  onRefreshZernio: (scheduleId: string) => void;
 }) {
   const title = post.title || "Post sem título";
   const format = postFormats[post.format];
-  return <li className={calendar.chip}>
-    <Link href={`${format.path}/${encodeURIComponent(post.id)}`} title={`${title} · ${format.label}`}>{title}</Link>
-    <details className={calendar.chipMenu}>
-      <summary aria-label={`Remarcar ${title}`}>⋯</summary>
-      <div className={calendar.chipMenuContent}>
-        <span>{format.label}</span>
-        <form onSubmit={event => {
-          event.preventDefault();
-          const date = new FormData(event.currentTarget).get("plannedDate");
-          if (typeof date === "string" && date && date !== post.plannedDate) onSave(post.id, date);
-        }}>
-          <label>Remarcar
-            <input type="date" name="plannedDate" defaultValue={post.plannedDate ?? ""}
-              key={post.plannedDate ?? ""} aria-label={`Nova data de ${title}`} required disabled={pending} />
-          </label>
-          <button type="submit" disabled={pending}>Salvar</button>
-          <button type="button" disabled={pending} onClick={() => onSave(post.id, null)}>Remover data</button>
-        </form>
-      </div>
-    </details>
-  </li>;
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const igLabel = zernioSchedule ? (ZERNIO_STATUS_LABELS[zernioSchedule.status] ?? zernioSchedule.status) : null;
+
+  return (
+    <li className={calendar.chip}>
+      <Link href={`${format.path}/${encodeURIComponent(post.id)}`} title={`${title} · ${format.label}${syncedGoogle ? " · Sincronizado no Google" : ""}`}>
+        {syncedGoogle ? "✓ " : ""}{title}
+      </Link>
+      {igLabel ? (
+        <span style={{ fontSize: 9.5, fontWeight: 700, padding: "1px 5px", borderRadius: 999, background: "#190701", color: "#fff", flex: "none" }} title="Status Instagram (Zernio)">
+          IG
+        </span>
+      ) : null}
+      <details ref={detailsRef} className={calendar.chipMenu}>
+        <summary aria-label={`Remarcar ${title}`}>⋯</summary>
+        <div className={calendar.chipMenuContent}>
+          <span>
+            {format.label}
+            {syncedGoogle ? " · Google ✓" : ""}
+            {igLabel ? ` · ${igLabel}` : ""}
+          </span>
+          <form onSubmit={event => {
+            event.preventDefault();
+            const date = new FormData(event.currentTarget).get("plannedDate");
+            if (typeof date === "string" && date && date !== post.plannedDate) {
+              if (detailsRef.current) detailsRef.current.open = false;
+              onSave(post.id, date);
+            }
+          }}>
+            <label>Remarcar
+              <input type="date" name="plannedDate" defaultValue={post.plannedDate ?? ""}
+                key={post.plannedDate ?? ""} aria-label={`Nova data de ${title}`} required disabled={pending} />
+            </label>
+            <button type="submit" disabled={pending}>Salvar</button>
+            <button type="button" disabled={pending} onClick={() => {
+              if (detailsRef.current) detailsRef.current.open = false;
+              onSave(post.id, null);
+            }}>Remover data</button>
+            {zernioSchedule ? (
+              <button type="button" disabled={pending} onClick={() => {
+                if (detailsRef.current) detailsRef.current.open = false;
+                onRefreshZernio(zernioSchedule.id);
+              }}>Atualizar status Instagram</button>
+            ) : null}
+          </form>
+        </div>
+      </details>
+    </li>
+  );
+}
+
+function ExternalGoogleChip({ event }: { event: GoogleCalendarEvent }) {
+  return (
+    <li
+      className={calendar.chip}
+      style={{ background: "#f7f5f3", borderColor: "#e8e3de", color: "#635249" }}
+      title={`Google Calendar: ${event.summary}`}
+    >
+      <span style={{ fontSize: 9.5, fontWeight: 700, padding: "0 4px", borderRadius: 4, background: "#e8e3de", color: "#3b2820", flex: "none" }}>
+        G
+      </span>
+      {event.htmlLink ? (
+        <a href={event.htmlLink} target="_blank" rel="noreferrer" style={{ fontWeight: 500 }}>
+          {event.summary}
+        </a>
+      ) : (
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.summary}</span>
+      )}
+    </li>
+  );
 }
 
 export default function AdminEditorialCalendar() {
+  const router = useRouter();
   const [data, setData] = useState<CalendarLoad>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [anchor, setAnchor] = useState<string | null>(() => {
@@ -114,8 +196,21 @@ export default function AdminEditorialCalendar() {
   });
   const [view, setView] = useState<View>(() => queryParam("visao") === "semana" ? "week" : "month");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [miniMonthOpen, setMiniMonthOpen] = useState(false);
   const [candidate, setCandidate] = useState("");
+  const [newPostTitle, setNewPostTitle] = useState("");
   const [pending, setPending] = useState(false);
+
+  // G02 + G03 Google Calendar state
+  const [googleConnected, setGoogleConnected] = useState(false);
+  const [googleNeedsReconnect, setGoogleNeedsReconnect] = useState(false);
+  const [googleCalendarName, setGoogleCalendarName] = useState("");
+  const [googleEvents, setGoogleEvents] = useState<GoogleCalendarEvent[]>([]);
+  const [syncedPostIds, setSyncedPostIds] = useState<Set<string>>(new Set());
+
+  // Zernio schedules state
+  const [zernioSchedules, setZernioSchedules] = useState<ZernioScheduleItem[]>([]);
+
   const periodHeading = useRef<HTMLHeadingElement>(null);
   const unscheduledHeading = useRef<HTMLHeadingElement>(null);
   const { toast, show, clear } = useToast();
@@ -127,6 +222,85 @@ export default function AdminEditorialCalendar() {
       .catch(() => { if (active) setData("error"); });
     return () => { active = false; };
   }, [loadAttempt]);
+
+  const selectedDate = anchor ?? (data && data !== "error" ? data.today : null);
+  useEffect(() => {
+    if (!selectedDate) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("data", selectedDate);
+    url.searchParams.set("visao", view === "week" ? "semana" : "mes");
+    window.history.replaceState(window.history.state, "", url);
+  }, [selectedDate, view]);
+
+  const days = useMemo(
+    () => (selectedDate ? (view === "month" ? calendarMonth(selectedDate) : calendarWeek(selectedDate)) : []),
+    [selectedDate, view],
+  );
+  const rangeFrom = days[0] ?? "";
+  const rangeUntil = days[days.length - 1] ?? "";
+
+  const loadExternalCalendars = useCallback(() => {
+    if (!rangeFrom || !rangeUntil) return;
+    // G03 Google Calendar external events + synced IDs
+    fetch(`/api/social/google/events?from=${encodeURIComponent(rangeFrom)}&until=${encodeURIComponent(rangeUntil)}`, { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(res => {
+        if (!res) return;
+        setGoogleConnected(Boolean(res.connected));
+        setGoogleNeedsReconnect(Boolean(res.needsReconnect));
+        setGoogleCalendarName(typeof res.calendarName === "string" ? res.calendarName : "");
+        setGoogleEvents(Array.isArray(res.events) ? (res.events as GoogleCalendarEvent[]) : []);
+        setSyncedPostIds(new Set(Array.isArray(res.syncedPostIds) ? (res.syncedPostIds as string[]) : []));
+      })
+      .catch(() => {});
+
+    // Zernio Instagram schedules in visible period
+    const fromIso = `${rangeFrom}T00:00:00Z`;
+    const untilIso = `${rangeUntil}T23:59:59Z`;
+    fetch(`/api/social/zernio/schedules?from=${encodeURIComponent(fromIso)}&until=${encodeURIComponent(untilIso)}`, { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(res => {
+        if (res && Array.isArray(res.schedules)) {
+          setZernioSchedules(res.schedules as ZernioScheduleItem[]);
+        }
+      })
+      .catch(() => {});
+  }, [rangeFrom, rangeUntil]);
+
+  useEffect(() => {
+    loadExternalCalendars();
+  }, [loadExternalCalendars]);
+
+  async function syncPostToGoogle(post: CalendarPost) {
+    if (!googleConnected || googleNeedsReconnect) return;
+    try {
+      const res = await fetch("/api/social/google/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          postId: post.id,
+          title: post.title || "Post editorial",
+          plannedDate: post.plannedDate,
+          formatLabel: postFormats[post.format]?.label,
+        }),
+      });
+      const result = await res.json().catch(() => null);
+      if (result?.needsReconnect) {
+        setGoogleNeedsReconnect(true);
+        return;
+      }
+      if (result?.synced) {
+        setSyncedPostIds(prev => {
+          const next = new Set(prev);
+          if (post.plannedDate) next.add(post.id);
+          else next.delete(post.id);
+          return next;
+        });
+      }
+    } catch {
+      // Non-blocking: Dot Comas calendar already persisted the date.
+    }
+  }
 
   async function saveDate(id: string, plannedDate: string | null) {
     setPending(true);
@@ -145,7 +319,13 @@ export default function AdminEditorialCalendar() {
       } else {
         unscheduledHeading.current?.focus();
       }
-      show(post.plannedDate ? "Data salva no calendário." : "Post movido para Sem data.");
+      void syncPostToGoogle(post);
+      show(
+        post.plannedDate
+          ? (googleConnected && !googleNeedsReconnect ? "Data salva e sincronizada com Google Calendar!" : "Data salva no calendário.")
+          : "Post movido para Sem data.",
+        "good",
+      );
     } catch (error) {
       show(error);
     } finally {
@@ -153,26 +333,96 @@ export default function AdminEditorialCalendar() {
     }
   }
 
-  const selectedDate = anchor ?? (data && data !== "error" ? data.today : null);
-  useEffect(() => {
-    if (!selectedDate) return;
-    const url = new URL(window.location.href);
-    url.searchParams.set("data", selectedDate);
-    url.searchParams.set("visao", view === "week" ? "semana" : "mes");
-    window.history.replaceState(window.history.state, "", url);
-  }, [selectedDate, view]);
+  async function createPostOnSelectedDay(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedDay || !newPostTitle.trim() || pending) return;
+    setPending(true);
+    clear();
+    try {
+      const now = new Date().toISOString();
+      const title = newPostTitle.trim();
+      const slide = blankSlide("carousel");
+      const newPost: SocialPost = {
+        id: `studio_${Date.parse(now).toString(36)}`,
+        title,
+        format: "studio_doc",
+        status: "draft_ai",
+        slides: [],
+        studioDoc: {
+          artDirection: "editorial",
+          aspect: "carousel",
+          blocks: [{ type: "socialCover", props: { eyebrow: "NOVO POST", title, subtitle: "", cta: "" } }],
+          canvas: {
+            version: 1,
+            paletteId: DEFAULT_PALETTE_ID,
+            slides: [{ ...slide, content: { kind: "free", title }, elements: [] }],
+          },
+        },
+        caption: "",
+        createdAt: now,
+        updatedAt: now,
+      };
+      const createRes = await fetch("/api/social/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ post: newPost }),
+      });
+      if (!createRes.ok) throw new Error("Não foi possível criar o post.");
 
-  const days = selectedDate ? (view === "month" ? calendarMonth(selectedDate) : calendarWeek(selectedDate)) : [];
+      const { post: planned } = await api<{ post: CalendarPost }>(endpoint, {
+        method: "PATCH",
+        body: { id: newPost.id, plannedDate: selectedDay },
+      });
+      await syncPostToGoogle(planned);
+      setNewPostTitle("");
+      router.push(`/admin/estudio/${encodeURIComponent(newPost.id)}`);
+    } catch (error) {
+      show(error);
+      setPending(false);
+    }
+  }
+
+  async function refreshZernioSchedule(scheduleId: string) {
+    setPending(true);
+    try {
+      const res = await fetch(`/api/social/zernio/schedules/${encodeURIComponent(scheduleId)}/refresh`, {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error("Não foi possível atualizar o status no Instagram.");
+      loadExternalCalendars();
+      show("Status do Instagram atualizado!", "good");
+    } catch (err) {
+      show(err);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const mobileWeekDays = selectedDate ? calendarWeek(selectedDay ?? selectedDate) : [];
+  const mobileMonthDays = selectedDate ? calendarMonth(selectedDay ?? selectedDate) : [];
   const posts = data && data !== "error" ? data.posts : [];
   const unscheduled = posts.filter(post => post.plannedDate === null);
   const visiblePosts = posts.filter(post => post.plannedDate && (view === "month"
     ? post.plannedDate.slice(0, 7) === selectedDate?.slice(0, 7)
     : days.includes(post.plannedDate)));
-  const agendaDays = days.filter(day => posts.some(post => post.plannedDate === day) || day === (data && data !== "error" ? data.today : "") || day === selectedDay);
+  const agendaDays = days.filter(day =>
+    posts.some(post => post.plannedDate === day)
+    || googleEvents.some(ev => ev.date === day)
+    || day === (data && data !== "error" ? data.today : "")
+    || day === selectedDay,
+  );
   const period = selectedDate && days.length
     ? view === "month" ? monthLabel.format(new Date(`${selectedDate.slice(0, 7)}-01`))
       : weekLabel.formatRange(new Date(days[0]), new Date(days[6]))
     : "";
+
+  const scheduleByPostId = useMemo(() => {
+    const map = new Map<string, ZernioScheduleItem>();
+    for (const sch of zernioSchedules) {
+      if (sch.studioPostId) map.set(sch.studioPostId, sch);
+    }
+    return map;
+  }, [zernioSchedules]);
 
   function openDay(day: string) {
     setAnchor(day);
@@ -187,10 +437,32 @@ export default function AdminEditorialCalendar() {
   }
 
   return (
-    <AdminShell crumbs={[{ label: "Calendário" }]}>
+    <AdminShell
+      crumbs={[{ label: "Calendário" }]}
+      actions={
+        <>
+          <Link href="/admin/integracoes/zernio" className={styles.button}>Instagram (Zernio)</Link>
+          <Link href="/admin/integracoes/google" className={styles.button}>
+            {googleConnected ? `Google: ${googleCalendarName || "Conectado"}` : "Google Calendar"}
+          </Link>
+        </>
+      }
+    >
       <div className={styles.sheet}>
         <div className={styles.page} data-wide>
           <h1 className={styles.title}>Calendário editorial</h1>
+
+          {googleNeedsReconnect ? (
+            <div className={styles.panel} style={{ padding: "10px 14px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, background: "#fdf6ea", borderColor: "#f0d7ad" }}>
+              <span style={{ fontSize: 13 }}>
+                Reconecte o Google Calendar para ativar a leitura de compromissos externos e a sincronização automática dos posts.
+              </span>
+              <Link href="/admin/integracoes/google" className={`${styles.button} ${styles.small} ${styles.primary}`}>
+                Reconectar Google →
+              </Link>
+            </div>
+          ) : null}
+
           {data === "error" ? (
             <div className={calendar.empty}>
               <p role="alert">Não foi possível carregar o calendário.</p>
@@ -214,8 +486,8 @@ export default function AdminEditorialCalendar() {
                   <button type="button" aria-pressed={view === "month"} onClick={() => setView("month")}>Mês</button>
                   <button type="button" aria-pressed={view === "week"} onClick={() => setView("week")}>Semana</button>
                 </div>
-                <Link href="/admin/integracoes/google" className={`${styles.button} ${styles.small}`}>Google Calendar</Link>
               </header>
+
               <div className={calendar.layout}>
                 <div className={calendar.calendarArea}>
                   <div className={`${calendar.grid} ${view === "week" ? calendar.weekGrid : ""}`}>
@@ -224,52 +496,162 @@ export default function AdminEditorialCalendar() {
                     </span>)}
                     {days.map(day => {
                       const items = posts.filter(post => post.plannedDate === day);
-                      return <section key={day} className={calendar.day}
-                        data-outside={view === "month" && day.slice(0, 7) !== selectedDate?.slice(0, 7) || undefined}
-                        data-today={day === data.today || undefined}>
-                        <button type="button" className={calendar.dayButton} aria-label={`Planejar post para ${dayLabel.format(new Date(day))}`}
-                          aria-current={day === data.today ? "date" : undefined} onClick={() => openDay(day)}>
-                          <time dateTime={day}>{Number(day.slice(8))}</time><span aria-hidden="true">＋</span>
-                        </button>
-                        {items.length ? <ul className={calendar.chips}>
-                          {items.map(post => <CalendarChip key={post.id} post={post} pending={pending} onSave={saveDate} />)}
-                        </ul> : null}
-                      </section>;
+                      const extEvents = googleEvents.filter(ev => ev.date === day);
+                      return (
+                        <section key={day} className={calendar.day}
+                          data-outside={view === "month" && day.slice(0, 7) !== selectedDate?.slice(0, 7) || undefined}
+                          data-today={day === data.today || undefined}>
+                          <button type="button" className={calendar.dayButton} aria-label={`Planejar post para ${dayLabel.format(new Date(day))}`}
+                            aria-current={day === data.today ? "date" : undefined} onClick={() => openDay(day)}>
+                            <time dateTime={day}>{Number(day.slice(8))}</time><span aria-hidden="true">＋</span>
+                          </button>
+                          {(items.length > 0 || extEvents.length > 0) ? (
+                            <ul className={calendar.chips}>
+                              {items.map(post => (
+                                <CalendarChip
+                                  key={post.id}
+                                  post={post}
+                                  pending={pending}
+                                  syncedGoogle={syncedPostIds.has(post.id)}
+                                  zernioSchedule={scheduleByPostId.get(post.id)}
+                                  onSave={saveDate}
+                                  onRefreshZernio={refreshZernioSchedule}
+                                />
+                              ))}
+                              {extEvents.map(ev => <ExternalGoogleChip key={ev.id} event={ev} />)}
+                            </ul>
+                          ) : null}
+                        </section>
+                      );
                     })}
                   </div>
+
+                  {/* MOBILE APP-FIRST WEEK STRIP + EXPANDABLE MINI-MONTH */}
                   <div className={calendar.agenda}>
-                    <label className={calendar.agendaPicker}>Escolher dia
-                      <input type="date" value={selectedDay ?? selectedDate ?? ""} onChange={event => {
-                        if (isCalendarDate(event.target.value)) openDay(event.target.value);
-                      }} />
-                    </label>
-                    {agendaDays.length ? agendaDays.map(day => <section key={day} className={calendar.agendaDay}>
-                      <button type="button" onClick={() => openDay(day)}>{dayLabel.format(new Date(day))} <span>＋</span></button>
-                      {posts.some(post => post.plannedDate === day) && <ul className={calendar.chips}>
-                        {posts.filter(post => post.plannedDate === day).map(post => <CalendarChip key={post.id} post={post} pending={pending} onSave={saveDate} />)}
-                      </ul>}
-                    </section>) : <p className={calendar.empty}>Nenhum post neste período. Escolha um dia para planejar.</p>}
-                  </div>
-                  {!visiblePosts.length && <p className={calendar.periodEmpty}>Nenhum post planejado neste período. Escolha um dia para começar.</p>}
-                </div>
-                <aside className={calendar.sidebar}>
-                  {selectedDay && <section className={calendar.planPanel} aria-label={`Planejar ${dayLabel.format(new Date(selectedDay))}`}>
-                    <div className={calendar.panelHead}>
-                      <h3>Planejar {dayLabel.format(new Date(selectedDay))}</h3>
-                      <button type="button" onClick={() => setSelectedDay(null)} aria-label="Fechar planejamento">×</button>
+                    <div className={calendar.mobileCalendarHeader}>
+                      <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--muted)" }}>
+                        {miniMonthOpen ? "Mês completo" : "Esta semana"}
+                      </span>
+                      <button
+                        type="button"
+                        className={`${styles.button} ${styles.small}`}
+                        aria-expanded={miniMonthOpen}
+                        onClick={() => setMiniMonthOpen(v => !v)}
+                      >
+                        {miniMonthOpen ? "Ver só semana" : "Ver mini-mês"}
+                      </button>
                     </div>
-                    <label>Escolher post existente
-                      <select value={candidate} onChange={event => setCandidate(event.target.value)} disabled={pending}>
-                        <option value="">Selecione um post</option>
-                        {posts.map(post => <option key={post.id} value={post.id}>
-                          {post.title || "Post sem título"}{post.plannedDate ? ` · ${post.plannedDate}` : " · sem data"}
-                        </option>)}
-                      </select>
-                    </label>
-                    <button type="button" className={`${styles.button} ${styles.primary}`} disabled={!candidate || pending}
-                      onClick={() => void saveDate(candidate, selectedDay)}>Associar à data</button>
-                    {!posts.length && <p className={calendar.empty}>Crie um post no <Link href="/admin/estudio">Estúdio</Link> para planejar.</p>}
-                  </section>}
+                    {miniMonthOpen ? (
+                      <div className={calendar.miniMonthGrid} role="group" aria-label="Dias do mês">
+                        {mobileMonthDays.map(day => {
+                          const hasItems = posts.some(post => post.plannedDate === day) || googleEvents.some(ev => ev.date === day);
+                          const isSelected = day === (selectedDay ?? selectedDate);
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              className={calendar.mobileDayPill}
+                              data-today={day === data.today || undefined}
+                              data-outside={day.slice(0, 7) !== (selectedDay ?? selectedDate ?? "").slice(0, 7) || undefined}
+                              aria-pressed={isSelected}
+                              onClick={() => openDay(day)}
+                            >
+                              <strong>{Number(day.slice(8))}</strong>
+                              {hasItems ? <span className={calendar.mobileDot} aria-hidden /> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className={calendar.mobileWeekStrip} role="group" aria-label="Dias da semana">
+                        {mobileWeekDays.map(day => {
+                          const hasItems = posts.some(post => post.plannedDate === day) || googleEvents.some(ev => ev.date === day);
+                          const isSelected = day === (selectedDay ?? selectedDate);
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              className={calendar.mobileDayPill}
+                              data-today={day === data.today || undefined}
+                              aria-pressed={isSelected}
+                              onClick={() => openDay(day)}
+                            >
+                              <small>{weekdayLabel.format(new Date(day)).replace(".", "").slice(0, 3)}</small>
+                              <strong>{Number(day.slice(8))}</strong>
+                              {hasItems ? <span className={calendar.mobileDot} aria-hidden /> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {agendaDays.length ? agendaDays.map(day => {
+                      const dayItems = posts.filter(post => post.plannedDate === day);
+                      const dayGoogle = googleEvents.filter(ev => ev.date === day);
+                      return (
+                        <section key={day} className={calendar.agendaDay}>
+                          <button type="button" onClick={() => openDay(day)}>{dayLabel.format(new Date(day))} <span>＋</span></button>
+                          {(dayItems.length > 0 || dayGoogle.length > 0) ? (
+                            <ul className={calendar.chips}>
+                              {dayItems.map(post => (
+                                <CalendarChip
+                                  key={post.id}
+                                  post={post}
+                                  pending={pending}
+                                  syncedGoogle={syncedPostIds.has(post.id)}
+                                  zernioSchedule={scheduleByPostId.get(post.id)}
+                                  onSave={saveDate}
+                                  onRefreshZernio={refreshZernioSchedule}
+                                />
+                              ))}
+                              {dayGoogle.map(ev => <ExternalGoogleChip key={ev.id} event={ev} />)}
+                            </ul>
+                          ) : null}
+                        </section>
+                      );
+                    }) : <p className={calendar.empty}>Nenhum post neste período. Toque em um dia acima para planejar.</p>}
+                  </div>
+                  {!visiblePosts.length && !googleEvents.length && (
+                    <p className={calendar.periodEmpty}>Nenhum post planejado neste período. Escolha um dia para começar.</p>
+                  )}
+                </div>
+
+                <aside className={calendar.sidebar}>
+                  {selectedDay ? (
+                    <section className={calendar.planPanel} aria-label={`Planejar ${dayLabel.format(new Date(selectedDay))}`}>
+                      <div className={calendar.panelHead}>
+                        <h3>Planejar {dayLabel.format(new Date(selectedDay))}</h3>
+                        <button type="button" onClick={() => setSelectedDay(null)} aria-label="Fechar planejamento">×</button>
+                      </div>
+
+                      <form onSubmit={createPostOnSelectedDay} style={{ display: "grid", gap: 8, paddingBottom: 12, borderBottom: "1px solid var(--line)" }}>
+                        <label>
+                          Criar novo post já nesta data
+                          <input
+                            className={styles.input}
+                            value={newPostTitle}
+                            onChange={e => setNewPostTitle(e.target.value)}
+                            placeholder="Tema ou título do novo post…"
+                            disabled={pending}
+                          />
+                        </label>
+                        <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={!newPostTitle.trim() || pending}>
+                          ＋ Criar e abrir no Estúdio
+                        </button>
+                      </form>
+
+                      <label>Escolher post existente
+                        <select value={candidate} onChange={event => setCandidate(event.target.value)} disabled={pending}>
+                          <option value="">Selecione um post</option>
+                          {posts.map(post => <option key={post.id} value={post.id}>
+                            {post.title || "Post sem título"}{post.plannedDate ? ` · ${post.plannedDate}` : " · sem data"}
+                          </option>)}
+                        </select>
+                      </label>
+                      <button type="button" className={styles.button} disabled={!candidate || pending}
+                        onClick={() => void saveDate(candidate, selectedDay)}>Associar à data</button>
+                    </section>
+                  ) : null}
+
                   <section className={calendar.inbox} aria-labelledby="unscheduled-title">
                     <h2 id="unscheduled-title" ref={unscheduledHeading} tabIndex={-1}>Sem data <span>{unscheduled.length}</span></h2>
                     {unscheduled.length ? <ul className={calendar.list}>

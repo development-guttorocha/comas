@@ -241,7 +241,7 @@ async function callAnthropic(systemPrompt: string, prompt: string): Promise<stri
   const model =
     process.env.ANTHROPIC_MODEL?.trim() ||
     process.env.SOCIAL_ANTHROPIC_MODEL?.trim() ||
-    "claude-3-5-sonnet-latest";
+    "claude-sonnet-4-20250514";
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -327,10 +327,14 @@ export async function generateSocialDraft(input: {
   };
 }
 
+const VALID_REEL_MOTIONS = new Set(["energetic", "premium", "corporate", "playful"]);
+
 export async function generateSocialReelDraft(input: {
   idea: string;
   trackId: string;
   accent?: string;
+  seconds?: number;
+  personality?: "energetic" | "premium" | "corporate" | "playful";
 }): Promise<{ reel: NonNullable<SocialPost["reel"]>; tokens: number }> {
   await hydrateRuntimeKeys();
   const provider = getConfiguredAiProvider();
@@ -338,8 +342,28 @@ export async function generateSocialReelDraft(input: {
     throw new Error("Nenhuma chave de IA configurada em /admin/chaves (OpenAI, Gemini, Anthropic ou DeepSeek).");
   }
 
+  const targetSeconds =
+    typeof input.seconds === "number" && Number.isFinite(input.seconds)
+      ? Math.min(90, Math.max(12, Math.round(input.seconds)))
+      : 32;
+  const motion: NonNullable<NonNullable<SocialPost["reel"]>["motion"]> =
+    input.personality && VALID_REEL_MOTIONS.has(input.personality) ? input.personality : "premium";
+  const totalBeats = Math.max(32, Math.round((targetSeconds * 2) / 4) * 4);
+  const flowAt = Math.max(8, Math.round((totalBeats * 0.25) / 2) * 2);
+  const quoteAt = Math.max(flowAt + 8, Math.round((totalBeats * 0.56) / 2) * 2);
+  const endAt = Math.max(quoteAt + 8, Math.round((totalBeats * 0.81) / 2) * 2);
+  const fadeStart = Math.max(endAt, totalBeats - 8);
+
+  const motionTone: Record<typeof motion, string> = {
+    energetic: "ritmo dinâmico e frases bem curtas de impacto",
+    premium: "tom editorial elegante e cadenciado",
+    corporate: "clareza objetiva e estruturada",
+    playful: "tom leve, acolhedor e próximo de sala de aula",
+  };
+
   const reelSystemPrompt = `Você é a assistente editorial da professora Renata Romero (@textoemciclo).\n\n${getSocialKnowledgeBase().compact}`;
   const prompt = `Crie um roteiro curto de vídeo tipográfico animado (Reels) para o perfil @textoemciclo, voltado a vestibulandos (ENEM, Fuvest, Vunesp, Unicamp, UERJ).
+Duração alvo: cerca de ${targetSeconds} segundos. Estilo de movimento/ritmo: ${motionTone[motion]}.
 Retorne APENAS um JSON válido com esta estrutura exata:
 {
   "title": "Título curto da capa (máx 45 caracteres)",
@@ -384,11 +408,11 @@ ${input.idea.trim() || "Por que dominar os eixos temáticos e a leitura de colet
   const reel: NonNullable<SocialPost["reel"]> = {
     aspect: "9:16",
     track: input.trackId || "chillax-jay-someday",
-    end: 64,
-    fadeOut: [56, 64],
-    accent: input.accent || "#3E2A8D",
+    end: totalBeats,
+    fadeOut: [fadeStart, totalBeats],
+    accent: input.accent || "#190701",
     title: clip(parsed.title, 48) ?? "Texto em Ciclo",
-    motion: "editorial" in ({} as Record<string, unknown>) ? "premium" : "premium",
+    motion,
     scenes: [
       {
         id: "title-1",
@@ -400,7 +424,7 @@ ${input.idea.trim() || "Por que dominar os eixos temáticos e a leitura de colet
       {
         id: "flow-1",
         kind: "flow",
-        at: 16,
+        at: flowAt,
         enter: "fade",
         eyebrow: "NA PRÁTICA",
         heading: clip(parsed.stepsHeading, 48) ?? "Projeto de texto",
@@ -409,7 +433,7 @@ ${input.idea.trim() || "Por que dominar os eixos temáticos e a leitura de colet
       {
         id: "quote-1",
         kind: "quote",
-        at: 36,
+        at: quoteAt,
         enter: "fade",
         quote: clip(parsed.quote, 140) ?? "Tanto faz o tema se você domina estrutura e os eixos temáticos.",
         author: "Renata · @textoemciclo",
@@ -417,7 +441,7 @@ ${input.idea.trim() || "Por que dominar os eixos temáticos e a leitura de colet
       {
         id: "end-1",
         kind: "end",
-        at: 52,
+        at: endAt,
         enter: "fade",
         lines: [clip(parsed.endLine, 48) ?? "Vamos juntos? Salve esta dica :)"],
         signature: "@textoemciclo",
@@ -765,23 +789,94 @@ export async function extractSeedFromImage(file: File): Promise<string> {
   throw new Error("Configure OpenAI, Gemini ou Anthropic em /admin/chaves para ler fotos de redação.");
 }
 
-/** Fetches a public news/article URL and summarizes its headline and key facts into a seed string. */
-export async function extractSeedFromUrl(rawUrl: string): Promise<string> {
+/** Validates that a user-supplied URL points to a public http(s) host (blocks loopback, private LAN, and cloud metadata IPs). */
+export function isSafePublicHttpUrl(rawUrl: string): boolean {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl.trim());
   } catch {
-    throw new Error("Informe um endereço http:// ou https:// válido.");
+    return false;
   }
-  if (!/^https?:$/i.test(parsed.protocol)) {
-    throw new Error("Use um endereço http:// ou https://.");
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  if (parsed.username || parsed.password) return false;
+
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host) return false;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".home.arpa") ||
+    host === "metadata"
+  ) {
+    return false;
   }
 
-  const res = await fetch(parsed.toString(), {
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; TextoEmCicloStudio/1.0)" },
-    signal: AbortSignal.timeout(12_000),
-  });
-  if (!res.ok) throw new Error(`Não foi possível ler a notícia (HTTP ${res.status}).`);
+  // IPv6 literals
+  if (host.includes(":")) {
+    if (
+      host === "::1" ||
+      host === "::" ||
+      /^0*:0*:0*:0*:0*:0*:0*:0*1?$/.test(host) ||
+      host.startsWith("::ffff:") ||
+      /^f[cd][0-9a-f]{2}:/i.test(host) ||
+      /^fe[89ab][0-9a-f]:/i.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  // Block bare numeric/hex IP encodings (e.g. 2130706433, 0x7f000001) and single-label internal hostnames
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(host) || !host.includes(".")) {
+    return false;
+  }
+
+  // Dotted IPv4 literal check
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const [a, b, c, d] = ipv4.slice(1).map(Number);
+    if ([a, b, c, d].some(n => Number.isNaN(n) || n < 0 || n > 255)) return false;
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+    if (a === 198 && (b === 18 || b === 19)) return false;
+  }
+
+  return true;
+}
+
+/** Fetches a public news/article URL and summarizes its headline and key facts into a seed string. */
+export async function extractSeedFromUrl(rawUrl: string): Promise<string> {
+  if (!isSafePublicHttpUrl(rawUrl)) {
+    throw new Error("Informe um endereço público http:// ou https:// válido.");
+  }
+
+  let currentUrl = new URL(rawUrl.trim()).toString();
+  let res: Response | null = null;
+  for (let hop = 0; hop < 4; hop++) {
+    res = await fetch(currentUrl, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; TextoEmCicloStudio/1.0)" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      if (!location) break;
+      const nextUrl = new URL(location, currentUrl).toString();
+      if (!isSafePublicHttpUrl(nextUrl)) {
+        throw new Error("Redirecionamento para endereço não permitido.");
+      }
+      currentUrl = nextUrl;
+      continue;
+    }
+    break;
+  }
+
+  if (!res || !res.ok) throw new Error(`Não foi possível ler a notícia (HTTP ${res?.status ?? 0}).`);
   const html = (await res.text()).slice(0, 180_000);
 
   const clean = (s: string) =>

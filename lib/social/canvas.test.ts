@@ -198,9 +198,9 @@ test("parseMarks and resolveColor handle highlights and all @textoemciclo palett
   assert.notEqual(remixed, "manchete");
 });
 
-test("LAYOUTS covers all 3 graphic style families (editorial, minimal, pop) with at least 5 layouts each", () => {
-  const families: StyleFamily[] = ["editorial", "minimal", "pop"];
-  assert.ok(LAYOUTS.length >= 15);
+test("LAYOUTS covers all 4 graphic style families (editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
+  const families: StyleFamily[] = ["editorial", "minimal", "pop", "jornal"];
+  assert.ok(LAYOUTS.length >= 24, `expected >= 24 layouts, got ${LAYOUTS.length}`);
   assert.deepEqual(
     STYLE_FAMILIES.map(f => f.id),
     families,
@@ -211,7 +211,7 @@ test("LAYOUTS covers all 3 graphic style families (editorial, minimal, pop) with
   }
 });
 
-test("every non-decorative text element across all 15 layouts and 5 palettes meets WCAG AA contrast (>= 4.5:1)", () => {
+test("every non-decorative text element across all 24 layouts and 10 palettes meets WCAG AA contrast (>= 4.5:1)", () => {
   for (const layout of LAYOUTS) {
     const slide = buildSlide(
       {

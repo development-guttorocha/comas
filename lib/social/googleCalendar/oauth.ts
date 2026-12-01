@@ -2,6 +2,8 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEq
 
 export const GOOGLE_STATE_COOKIE = "comas_google_calendar_oauth";
 export const CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
+export const CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+export const CALENDAR_SCOPES = `${CALENDAR_LIST_SCOPE} ${CALENDAR_EVENTS_SCOPE}`;
 const STATE_LIFETIME_MS = 10 * 60 * 1000;
 
 export type GoogleConfig = {
@@ -51,7 +53,7 @@ export function authorizationUrl(config: GoogleConfig, state: string): string {
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     response_type: "code",
-    scope: CALENDAR_LIST_SCOPE,
+    scope: CALENDAR_SCOPES,
     access_type: "offline",
     prompt: "consent",
     state,

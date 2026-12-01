@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     const body = await boundedBody(request, MAX_FORM_BYTES);
     const form = await readForm(new Request(request.url, {
       method: "POST", headers: request.headers, body: new Uint8Array(body),
-    }), { maxMb: 4 });
+    }), { maxMb: 25 });
     const input = parseSchedule(form);
     const status = await schedulePost(input, createProvider(config), createStore(config.profileId), config.accountId);
     return json(status);
