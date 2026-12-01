@@ -79,3 +79,5 @@ export const ArrowLeftIcon = () => <Icon><path d="M19 12H5M11 6l-6 6 6 6" /></Ic
 export const ArrowRightIcon = () => <Icon><path d="M5 12h14M13 6l6 6-6 6" /></Icon>;
 export const ChevronLeftIcon = () => <Icon><path d="m15 6-6 6 6 6" /></Icon>;
 export const ChevronRightIcon = () => <Icon><path d="m9 6 6 6-6 6" /></Icon>;
+export const MicIcon = () => <Icon><rect x="9" y="3.5" width="6" height="11" rx="3" /><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5v3.5M9 21h6" /></Icon>;
+export const LinkIcon = () => <Icon><path d="M10 13a4.5 4.5 0 0 0 6.4 0l2.1-2.1a4.5 4.5 0 0 0-6.4-6.4L10.8 5.8M14 11a4.5 4.5 0 0 0-6.4 0l-2.1 2.1a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3" /></Icon>;

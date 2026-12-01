@@ -1,64 +1,337 @@
-/* Video Gallery (/admin/reels): clean light grid matching the Studio gallery aesthetic. */
+/* Video Gallery (/admin/reels): in-product landing page + clean light grid. */
+
+@keyframes heroRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 
 .heroCard {
   display: grid;
-  gap: 14px;
-  padding: 22px 24px;
+  padding: 28px;
   border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--panel, #ffffff);
+  border-radius: 20px;
+  background: var(--field, #f7f5f3);
   box-shadow: 0 4px 20px -10px rgb(25 7 1 / 8%);
 }
 
-.heroHeader {
-  display: flex;
-  flex-wrap: wrap;
+.heroGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 28px;
+}
+
+.heroCopy {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  animation: heroRise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .heroTitle {
   margin: 0;
-  font-size: 20px;
+  font-size: clamp(24px, 2.4vw, 31px);
   font-weight: 700;
-  letter-spacing: -0.02em;
+  line-height: 1.15;
+  letter-spacing: -0.028em;
   color: var(--ink);
 }
 
 .heroSub {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 13.5px;
+  margin: 8px 0 0;
+  max-width: 58ch;
+  color: #4f546d;
+  font-size: 15px;
   line-height: 1.5;
+}
+
+.heroFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #4f546d;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.heroFacts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heroFacts li + li::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #b7bccf;
+}
+
+.composerBox {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid #d9dce8;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 4px 18px rgb(20 22 46 / 4%);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.composerBox:focus-within {
+  border-color: #d9266f;
+  box-shadow: 0 0 0 3px rgb(217 38 111 / 12%);
 }
 
 .heroInput {
   width: 100%;
   min-height: 76px;
-  padding: 12px 14px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--field, #f7f5f3);
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   resize: vertical;
-  transition: border-color .15s, background-color .15s, box-shadow .15s;
-}
-.heroInput:focus {
   outline: none;
-  border-color: #190701;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgb(25 7 1 / 12%);
+}
+
+.heroInput::placeholder {
+  color: var(--muted);
+}
+
+.composerBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.selectedTrackPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--field, #f7f5f3);
+  color: var(--soft);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.selectedTrackPill strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .heroActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.heroVisual {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  animation: heroRise 640ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.heroStage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 292px;
+  padding: 22px 16px;
+  border-radius: 16px;
+  background: #eceff6;
+  border: 1px solid #dfe3ee;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+a.heroStage:hover {
+  border-color: #c8cde0;
+}
+
+.heroPhone {
+  position: relative;
+  width: 146px;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #10111a;
+  box-shadow: 0 18px 34px -12px rgb(16 17 26 / 42%), 0 0 0 3px #ffffff, 0 0 0 4px rgb(24 25 38 / 10%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 12px;
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.heroPhone[data-aspect="16:9"] {
+  width: 240px;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+}
+
+a.heroStage:hover .heroPhone {
+  transform: translateY(-2px);
+}
+
+.heroPhoneHeadline {
+  position: relative;
+  z-index: 1;
+  margin: auto 0;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+}
+
+/* Tracks section */
+.tracksSection {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fafbfd;
+}
+
+.sectionHeadRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: 10px;
+}
+
+.sectionHeading {
+  margin: 0;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.sectionSub {
+  margin: 4px 0 0;
+  color: #60657e;
+  font-size: 13.5px;
+}
+
+.sectionCount {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eef0f6;
+  color: #4f546d;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sectionCountInline {
+  color: #60657e;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.tracksGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+
+.trackCard {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid #e2e5ef;
+  border-radius: 14px;
+  background: #ffffff;
+  text-align: left;
+  color: inherit;
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.trackCard:hover {
+  transform: translateY(-2px);
+  border-color: #c8cde0;
+  box-shadow: 0 10px 22px -12px rgb(20 22 46 / 14%);
+}
+
+.trackCard[aria-pressed="true"] {
+  border-color: #d9266f;
+  background: #fff7fa;
+  box-shadow: 0 0 0 1px #d9266f;
+}
+
+.trackTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.trackTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #181926;
+}
+
+.trackBpm {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4f546d;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.trackCard[aria-pressed="true"] .trackBpm {
+  color: #b51758;
+}
+
+.trackArtist {
+  font-size: 12px;
+  color: #60657e;
+  font-variant-numeric: tabular-nums;
+}
+
+.trackStructure {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: #6f748f;
+}
+
+.gallerySection {
+  display: grid;
+  gap: 14px;
+  padding-top: 4px;
 }
 
 .reelsGrid {
@@ -75,7 +348,7 @@
   border-radius: 16px;
   background: #ffffff;
   box-shadow: 0 2px 10px -6px rgb(25 7 1 / 8%);
-  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 160ms ease, border-color 160ms ease;
 }
 
 .reelCard:hover {
@@ -88,7 +361,7 @@
   display: grid;
   place-items: center;
   padding: 18px 16px;
-  background: linear-gradient(180deg, #f4f1ee 0%, #eae5e0 100%);
+  background: var(--field, #f7f5f3);
   border-bottom: 1px solid var(--line);
   text-decoration: none;
   color: inherit;
@@ -124,6 +397,12 @@
   object-fit: cover;
   opacity: 0.45;
   pointer-events: none;
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.reelCard:hover .thumbImg,
+a.heroStage:hover .thumbImg {
+  transform: scale(1.03);
 }
 
 .thumbGlow {
@@ -241,4 +520,43 @@
 .reelActions a {
   flex: 1;
   justify-content: center;
+}
+
+@media (max-width: 1024px) {
+  .heroGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .heroStage {
+    min-height: 240px;
+  }
+}
+
+@media (max-width: 760px) {
+  .heroCard {
+    padding: 16px;
+  }
+
+  .composerBox {
+    padding: 12px;
+  }
+
+  .tracksSection {
+    padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroCopy,
+  .heroVisual {
+    animation: none;
+  }
+
+  .reelCard,
+  .trackCard,
+  .heroPhone,
+  .thumbImg {
+    transition: none;
+  }
 }
