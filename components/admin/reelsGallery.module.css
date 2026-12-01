@@ -14,9 +14,10 @@
 .heroCard {
   display: grid;
   padding: 28px;
-  border: 1px solid #e4e6ef;
+  border: 1px solid var(--line);
   border-radius: 20px;
-  background: #f7f8fb;
+  background: var(--field, #f7f5f3);
+  box-shadow: 0 4px 20px -10px rgb(25 7 1 / 8%);
 }
 
 .heroGrid {
@@ -108,7 +109,7 @@
 }
 
 .heroInput::placeholder {
-  color: #5e637d;
+  color: var(--muted);
 }
 
 .composerBar {
@@ -118,7 +119,7 @@
   justify-content: space-between;
   gap: 10px;
   padding-top: 10px;
-  border-top: 1px solid #eff1f8;
+  border-top: 1px solid var(--line);
 }
 
 .selectedTrackPill {
@@ -127,14 +128,14 @@
   gap: 6px;
   padding: 5px 10px;
   border-radius: 999px;
-  background: #f1f2f7;
-  color: #4f546d;
+  background: var(--field, #f7f5f3);
+  color: var(--soft);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 
 .selectedTrackPill strong {
-  color: #181926;
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -346,21 +347,21 @@ a.heroStage:hover .heroPhone {
   border: 1px solid var(--line);
   border-radius: 16px;
   background: #ffffff;
-  box-shadow: 0 2px 10px -6px rgb(24 25 38 / 8%);
+  box-shadow: 0 2px 10px -6px rgb(25 7 1 / 8%);
   transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 160ms ease, border-color 160ms ease;
 }
 
 .reelCard:hover {
   transform: translateY(-2px);
-  border-color: #c8cde0;
-  box-shadow: 0 14px 32px -14px rgb(24 25 38 / 16%);
+  border-color: #cbbeb5;
+  box-shadow: 0 14px 32px -14px rgb(25 7 1 / 18%);
 }
 
 .reelPreviewLink {
   display: grid;
   place-items: center;
   padding: 18px 16px;
-  background: #f4f5fa;
+  background: var(--field, #f7f5f3);
   border-bottom: 1px solid var(--line);
   text-decoration: none;
   color: inherit;
@@ -374,7 +375,7 @@ a.heroStage:hover .heroPhone {
   overflow: hidden;
   border-radius: 16px;
   background: #10111a;
-  box-shadow: 0 14px 28px -12px rgb(16 17 26 / 45%), 0 0 0 3px #ffffff, 0 0 0 4px rgb(24 25 38 / 10%);
+  box-shadow: 0 14px 28px -12px rgb(16 17 26 / 45%), 0 0 0 3px #ffffff, 0 0 0 4px rgb(25 7 1 / 10%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -467,7 +468,7 @@ a.heroStage:hover .thumbImg {
   place-items: center;
   border-radius: 999px;
   background: rgb(255 255 255 / 92%);
-  color: #181926;
+  color: #190701;
   box-shadow: 0 4px 10px rgb(0 0 0 / 28%);
 }
 
@@ -498,7 +499,7 @@ a.heroStage:hover .thumbImg {
   overflow: hidden;
 }
 .reelTitleLink:hover {
-  color: #d9266f;
+  color: #190701;
 }
 
 .reelMeta {

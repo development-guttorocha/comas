@@ -191,16 +191,14 @@ export function AdminLoginScreen({
           role="dialog"
           aria-label="Entrar no Admin"
         >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span className={styles.logo}><LogoMark /></span>
-              <div>
-                <strong style={{ display: "block", fontSize: 15, fontWeight: 500 }}>
-                  Comas · Admin
-                </strong>
-                <span className={styles.hint}>Acesso protegido por código de 6 dígitos</span>
-              </div>
-            </div>
+          <div style={{ display: "grid", gap: 6 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- static brand lockup */}
+            <img
+              src="/brand/dot-comas-logo.png"
+              alt="Dot Comas"
+              style={{ height: 34, width: "auto", objectFit: "contain", display: "block" }}
+            />
+            <span className={styles.hint}>Acesso protegido por código de 6 dígitos</span>
           </div>
 
           {!session ? (
