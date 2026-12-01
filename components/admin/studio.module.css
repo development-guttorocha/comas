@@ -325,9 +325,9 @@
 }
 .socialDockButton svg { width: 23px; height: 23px; flex-shrink: 0; }
 .socialDockButton[aria-expanded="true"], .socialDockButton[aria-pressed="true"] {
-  border-color: #6e58d1;
-  color: #5440bb;
-  background: #f4f0ff;
+  border-color: #190701;
+  color: #190701;
+  background: #f3ece9;
   font-weight: 650;
 }
 .socialDockButton:hover { border-color: #cbbeb5; color: #190701; }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { StudioOutputKind } from "@/lib/social/ai";
 import {
@@ -17,8 +17,8 @@ import {
   type StudioCanvas,
 } from "@/lib/social/canvas";
 import { compileDocToSlides } from "@/lib/social/compileDoc";
+import type { CustomStudioTemplate } from "@/lib/social/customTemplates";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
-import { STARTER_STUDIO_DOC } from "@/lib/social/studioTypes";
 import {
   STARTER_TEMPLATES,
   TEMPLATE_CATEGORY_LABELS,
@@ -26,7 +26,7 @@ import {
   type TemplateCategory,
   type TemplateFormatKind,
 } from "@/lib/social/starterTemplates";
-import type { CustomStudioTemplate } from "@/lib/social/customTemplates";
+import { STARTER_STUDIO_DOC } from "@/lib/social/studioTypes";
 import {
   type SocialPost,
   type SocialTheme,
@@ -36,7 +36,7 @@ import CanvasSlideView from "@/components/social/CanvasSlideView";
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
-import { CopyIcon, ImageIcon, LinkIcon, MicIcon, PlusIcon, SearchIcon, SparkIcon, TrashIcon } from "../icons";
+import { CloseIcon, CopyIcon, ImageIcon, LinkIcon, MicIcon, PlusIcon, SearchIcon, SparkIcon, TrashIcon } from "../icons";
 import Skeleton from "../Skeleton";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
@@ -80,6 +80,9 @@ function ensurePostCanvas(post: SocialPost): StudioCanvas {
 
 export default function AdminStudioList() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const aiDialogRef = useRef<HTMLDialogElement>(null);
+  const templatesSectionRef = useRef<HTMLElement>(null);
   const seedInputRef = useRef<HTMLTextAreaElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -87,6 +90,7 @@ export default function AdminStudioList() {
 
   const [docs, setDocs] = useState<SocialPost[] | null>(null);
   const [customTemplates, setCustomTemplates] = useState<CustomStudioTemplate[]>([]);
+  const [postAspectFilter, setPostAspectFilter] = useState<"all" | "carousel" | "story">("all");
   const [templateFormat, setTemplateFormat] = useState<"all" | TemplateFormatKind>("all");
   const [templateCategory, setTemplateCategory] = useState<"all" | TemplateCategory>("all");
   const [showAllTemplates, setShowAllTemplates] = useState(false);
@@ -95,7 +99,7 @@ export default function AdminStudioList() {
   const [query, setQuery] = useState("");
   const [busyLabel, setBusyLabel] = useState("");
 
-  // Simple creation state
+  // AI composer modal state
   const [idea, setIdea] = useState("");
   const [urlOpen, setUrlOpen] = useState(false);
   const [newsUrl, setNewsUrl] = useState("");
@@ -107,6 +111,25 @@ export default function AdminStudioList() {
   const [recSeconds, setRecSeconds] = useState(0);
 
   const { toast, show, clear } = useToast();
+
+  const openAiModal = () => {
+    aiDialogRef.current?.showModal();
+    window.setTimeout(() => seedInputRef.current?.focus(), 60);
+  };
+
+  const closeAiModal = () => {
+    aiDialogRef.current?.close();
+  };
+
+  useEffect(() => {
+    const mode = searchParams?.get("criar");
+    if (mode === "ia") {
+      openAiModal();
+    } else if (mode === "modelos") {
+      setShowAllTemplates(true);
+      window.setTimeout(() => templatesSectionRef.current?.scrollIntoView({ behavior: "smooth" }), 80);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     api<{ posts: SocialPost[]; theme: SocialTheme; aiProvider: string | null }>("/api/social/posts")
@@ -138,8 +161,14 @@ export default function AdminStudioList() {
   const visible = useMemo(() => {
     const list = docs ?? [];
     const q = query.trim().toLowerCase();
-    return list.filter(d => !q || `${d.title} ${d.caption}`.toLowerCase().includes(q));
-  }, [docs, query]);
+    return list.filter(d => {
+      if (postAspectFilter !== "all") {
+        const aspect = d.studioDoc?.aspect || "carousel";
+        if (aspect !== postAspectFilter) return false;
+      }
+      return !q || `${d.title} ${d.caption}`.toLowerCase().includes(q);
+    });
+  }, [docs, query, postAspectFilter]);
 
   const filteredTemplates = useMemo(() => {
     return STARTER_TEMPLATES.filter(t => {
@@ -365,9 +394,8 @@ export default function AdminStudioList() {
       return;
     }
 
-    // Se escolheu só 1 formato, cria e já abre direto no editor sem etapas extras!
     if (outputs.length === 1) {
-      setBusyLabel("Montando seu post com as cores e o jeito do @textoemciclo…");
+      setBusyLabel("Montando seu post com as cores e o jeito da sua marca…");
       try {
         const res = await fetch("/api/social/generate", {
           method: "POST",
@@ -382,6 +410,7 @@ export default function AdminStudioList() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Erro ao criar post");
+        closeAiModal();
         router.push(String(data.editUrl || `/admin/estudio/${encodeURIComponent(data.post.id)}`));
       } catch (err) {
         show(err);
@@ -405,6 +434,7 @@ export default function AdminStudioList() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao criar opções");
       setVariations(Array.isArray(data.posts) ? (data.posts as SocialPost[]) : []);
+      closeAiModal();
     } catch (err) {
       show(err);
     } finally {
@@ -497,21 +527,8 @@ export default function AdminStudioList() {
     }
   }
 
-  const heroShowcase = useMemo(() => {
-    const primary = STARTER_TEMPLATES[0];
-    const secondary = STARTER_TEMPLATES[1] ?? STARTER_TEMPLATES[0];
-    return [primary, secondary].filter((t): t is StarterTemplate => Boolean(t)).map(template => ({
-      id: template.id,
-      paletteId: template.paletteId,
-      canvas: canvasFromCompiled(
-        compileDocToSlides(template.blocks),
-        "carousel",
-        template.paletteId,
-        0,
-        template.family,
-      ),
-    }));
-  }, []);
+  const showingExpandedTemplates = showAllTemplates || templateFormat !== "all" || templateCategory !== "all";
+  const displayedTemplates = showingExpandedTemplates ? filteredTemplates : filteredTemplates.slice(0, 8);
 
   return (
     <AdminShell
@@ -521,349 +538,40 @@ export default function AdminStudioList() {
           <Link href="/admin/estudio/importar-layout" className={styles.button}>Importar layout</Link>
           <Link href="/admin/estudio/lixeira" className={styles.button}><TrashIcon />Lixeira</Link>
           <button type="button" className={styles.button} onClick={() => void createPost(false)}>
-            <PlusIcon />Começar em branco
+            <PlusIcon />Em branco
           </button>
-          <button type="button" className={styles.button} onClick={() => void createPost(true)}>
-            Explorar exemplo
+          <button type="button" className={`${styles.button} ${styles.primary}`} onClick={openAiModal}>
+            <SparkIcon />Criar com IA
           </button>
         </>
       }
     >
       <div className={`${styles.sheet} ${st.studioList}`}>
         <div className={styles.page} data-wide>
-          {/* HERO DE ENTRADA: COMPOSER + VITRINE REAL DO ESTÚDIO */}
-          <section className={st.homeHero} aria-label="Criar novo post">
-            <div className={st.heroGrid}>
-              <div className={st.heroCopy}>
-                <div className={st.heroHeadRow}>
-                  <div>
-                    <h1 className={st.heroHeading}>Estúdio de posts para o @textoemciclo</h1>
-                    <p className={st.heroLead}>
-                      Transforme uma ideia, áudio, foto de redação ou link em carrossel 4:5, imagem única ou stories pronto para editar.
-                    </p>
-                  </div>
-                  {!aiProvider ? (
-                    <Link href="/admin/chaves" className={styles.chip} data-tone="warn">
-                      Conectar IA em Conexões →
-                    </Link>
-                  ) : null}
-                </div>
-
-                <ul className={st.heroFacts} aria-label="Resumo do estúdio">
-                  <li>3 formatos (Carrossel 4:5, Único, Stories)</li>
-                  <li>{STARTER_TEMPLATES.length} roteiros prontos</li>
-                  <li>{docs ? `${docs.length} ${docs.length === 1 ? "post salvo" : "posts salvos"}` : "Carregando galeria"}</li>
-                </ul>
-
-                <div className={st.seedBox}>
-                  <textarea
-                    ref={seedInputRef}
-                    className={st.seedTextarea}
-                    rows={3}
-                    value={idea}
-                    onChange={e => setIdea(e.target.value)}
-                    placeholder="Ex.: Quero explicar como usar O Bem-Amado e o conceito de Homem Cordial na prova da UERJ…"
-                    aria-label="Ideia para o post"
-                  />
-
-                  {urlOpen ? (
-                    <div className={st.seedLink}>
-                      <input
-                        className={styles.input}
-                        value={newsUrl}
-                        onChange={e => setNewsUrl(e.target.value)}
-                        placeholder="Cole aqui o link da notícia (https://...)"
-                        aria-label="Link da notícia"
-                        type="url"
-                      />
-                      <button type="button" className={styles.button} onClick={handleFetchUrl}>
-                        Ler link
-                      </button>
-                    </div>
-                  ) : null}
-
-                  <div className={st.seedActionsBar}>
-                    <div className={st.formatCardsRow}>
-                      <button type="button" className={st.softChip} aria-pressed={recording} onClick={toggleVoiceSeed}>
-                        {recording ? (
-                          <>
-                            <span className={st.recDot} /> Parar ({recSeconds}s)
-                          </>
-                        ) : (
-                          <>
-                            <MicIcon /> Falar ideia
-                          </>
-                        )}
-                      </button>
-                      <button type="button" className={st.softChip} onClick={() => photoInputRef.current?.click()}>
-                        <ImageIcon /> Foto de redação
-                      </button>
-                      <input
-                        ref={photoInputRef}
-                        type="file"
-                        accept="image/*"
-                        hidden
-                        onChange={e => {
-                          void handleEssayPhoto(e.target.files?.[0]);
-                          e.target.value = "";
-                        }}
-                      />
-                      <button type="button" className={st.softChip} aria-pressed={urlOpen} onClick={() => setUrlOpen(v => !v)}>
-                        <LinkIcon /> Link de notícia
-                      </button>
-                    </div>
-
-                    <div className={st.formatCardsRow}>
-                      <select
-                        className={`${styles.select} ${st.seedPreset}`}
-                        value={preset}
-                        onChange={e => setPreset(e.target.value as TemplatePreset)}
-                        aria-label="Tipo de aula"
-                      >
-                        {PRESET_FRIENDLY.map(p => (
-                          <option key={p.value} value={p.value}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </select>
-
-                      {(["carousel", "single", "story"] as StudioOutputKind[]).map(out => {
-                        const active = outputs.includes(out);
-                        return (
-                          <button
-                            key={out}
-                            type="button"
-                            className={st.softChip}
-                            style={{ borderRadius: 999 }}
-                            aria-pressed={active}
-                            onClick={() => toggleOutput(out)}
-                          >
-                            {OUTPUT_LABELS[out]}
-                          </button>
-                        );
-                      })}
-
-                      <button
-                        type="button"
-                        className={`${styles.button} ${styles.primary}`}
-                        disabled={!aiProvider}
-                        onClick={handleGenerate}
-                      >
-                        <SparkIcon />Criar post
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className={st.heroVisual} aria-hidden="true">
-                <div className={st.heroStage}>
-                  {heroShowcase.map((item, idx) => {
-                    const slideW = idx === 0 ? 196 : 164;
-                    const scale = slideW / CANVAS_SIZE.carousel.width;
-                    const slideH = Math.round(CANVAS_SIZE.carousel.height * scale);
-                    const slide = item.canvas.slides[0];
-                    if (!slide) return null;
-                    return (
-                      <div
-                        key={item.id}
-                        className={idx === 0 ? st.heroSlideFront : st.heroSlideBack}
-                        style={{ width: slideW, height: slideH }}
-                      >
-                        <div
-                          style={{
-                            width: CANVAS_SIZE.carousel.width,
-                            height: CANVAS_SIZE.carousel.height,
-                            transformOrigin: "top left",
-                            transform: `scale(${scale})`,
-                          }}
-                        >
-                          <CanvasSlideView
-                            slide={slide}
-                            index={0}
-                            total={item.canvas.slides.length}
-                            handle={theme.handle}
-                            palette={paletteById(item.paletteId, theme)}
-                            aspect="carousel"
-                            theme={theme}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+          {/* BARRA COMPACTA DO WORKSPACE (App-First: tarefas e posts logo no topo) */}
+          <header className={st.workspaceBar}>
+            <div className={st.workspaceTitleWrap}>
+              <h1 className={st.workspaceTitle}>Meus posts</h1>
+              {docs ? <span className={st.sectionCount}>{docs.length}</span> : null}
             </div>
-          </section>
-
-          {customTemplates.length > 0 ? (
-            <section className={st.templatesSection} aria-labelledby="custom-templates-title">
-              <div className={st.sectionHeadRow}>
-                <div>
-                  <h2 id="custom-templates-title">Meus modelos salvos</h2>
-                  <p>Estruturas que você salvou no editor para reaproveitar em 1 toque.</p>
-                </div>
-                <span className={st.sectionCount}>{customTemplates.length} {customTemplates.length === 1 ? "modelo" : "modelos"}</span>
-              </div>
-              <div className={st.templatesGrid}>
-                {customTemplates.map(template => {
-                  const aspect = template.aspect || "carousel";
-                  const { width: W, height: H } = CANVAS_SIZE[aspect];
-                  const width = aspect === "story" ? 104 : 140;
-                  const scale = width / W;
-                  const firstSlide = template.canvas.slides[0];
-                  return (
-                    <article key={template.id} className={st.templateCard}>
-                      <div className={st.templatePreview} aria-hidden="true">
-                        {firstSlide ? (
-                          <div className={st.templatePreviewZoom} style={{ width, height: Math.round(H * scale), overflow: "hidden" }}>
-                            <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${scale})` }}>
-                              <CanvasSlideView
-                                slide={firstSlide}
-                                index={0}
-                                total={template.canvas.slides.length}
-                                handle={theme.handle}
-                                palette={paletteById(template.paletteId, theme)}
-                                aspect={aspect}
-                                theme={theme}
-                              />
-                            </div>
-                          </div>
-                        ) : null}
-                      </div>
-                      <div className={st.templateCopy}>
-                        <h3>{template.name}</h3>
-                        <p>{template.description || "Modelo personalizado salvo no estúdio."}</p>
-                        <span>{template.canvas.slides.length} {template.canvas.slides.length === 1 ? "página" : "páginas"} · {aspect === "story" ? "Stories 9:16" : "Post 4:5"}</span>
-                        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                          <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => void createFromCustomTemplate(template)}>
-                            Usar modelo
-                          </button>
-                          <button
-                            type="button"
-                            className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.iconButton} ${styles.danger}`}
-                            aria-label={`Remover modelo ${template.name}`}
-                            title="Remover modelo"
-                            onClick={() => void deleteCustomTemplate(template)}
-                          >
-                            <TrashIcon />
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
-
-          <section className={st.templatesSection} aria-labelledby="starter-templates-title">
-            <div className={st.sectionHeadRow}>
-              <div>
-                <h2 id="starter-templates-title">Comece por um modelo</h2>
-                <p>Escolha entre carrosséis 4:5, posts únicos e stories 9:16 prontos para editar.</p>
-              </div>
-              <span className={st.sectionCount}>{filteredTemplates.length} de {STARTER_TEMPLATES.length} modelos</span>
-            </div>
-
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }} role="group" aria-label="Filtrar modelos por formato">
-              {([
-                ["all", "Todos"],
-                ["carousel", "Carrossel 4:5"],
-                ["single", "Post único"],
-                ["story", "Stories 9:16"],
-              ] as const).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={st.softChip}
-                  aria-pressed={templateFormat === key}
-                  onClick={() => setTemplateFormat(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }} role="group" aria-label="Filtrar modelos por categoria">
+            <div className={st.workspaceActions}>
+              <button type="button" className={`${styles.button} ${styles.primary}`} onClick={openAiModal}>
+                <SparkIcon />Criar com IA
+              </button>
+              <button type="button" className={styles.button} onClick={() => void createPost(false)}>
+                <PlusIcon />Em branco
+              </button>
               <button
                 type="button"
-                className={st.softChip}
-                aria-pressed={templateCategory === "all"}
-                onClick={() => setTemplateCategory("all")}
+                className={styles.button}
+                onClick={() => templatesSectionRef.current?.scrollIntoView({ behavior: "smooth" })}
               >
-                Todas as categorias
+                Modelos ({STARTER_TEMPLATES.length})
               </button>
-              {(Object.entries(TEMPLATE_CATEGORY_LABELS) as Array<[TemplateCategory, string]>).map(([cat, label]) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={st.softChip}
-                  aria-pressed={templateCategory === cat}
-                  onClick={() => setTemplateCategory(cat)}
-                >
-                  {label}
-                </button>
-              ))}
             </div>
+          </header>
 
-            <div className={st.templatesGrid}>
-              {(showAllTemplates || templateFormat !== "all" || templateCategory !== "all"
-                ? filteredTemplates
-                : filteredTemplates.slice(0, 8)
-              ).map(template => {
-                const aspect = template.aspect || "carousel";
-                const { width: W, height: H } = CANVAS_SIZE[aspect];
-                const preview = canvasFromCompiled(
-                  compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family,
-                );
-                const width = aspect === "story" ? 104 : 140;
-                const scale = width / W;
-                const formatBadge = template.format === "story" ? "Stories 9:16" : template.format === "single" ? "Post único" : "Carrossel 4:5";
-                return (
-                  <article key={template.id} className={st.templateCard}>
-                    <div className={st.templatePreview} aria-hidden="true">
-                      <div className={st.templatePreviewZoom} style={{ width, height: Math.round(H * scale), overflow: "hidden" }}>
-                        <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${scale})` }}>
-                          <CanvasSlideView
-                            slide={preview.slides[0]!}
-                            index={0}
-                            total={preview.slides.length}
-                            handle={theme.handle}
-                            palette={paletteById(template.paletteId, theme)}
-                            aspect={aspect}
-                            theme={theme}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                    <div className={st.templateCopy}>
-                      <h3>{template.name}</h3>
-                      <p>{template.description}</p>
-                      <span>{formatBadge} · {template.blocks.length} {template.blocks.length === 1 ? "página" : "páginas"} · {FAMILY_LABELS[template.family] ?? "Editorial"}</span>
-                      <button type="button" className={`${styles.button} ${styles.small}`} aria-label={`Usar modelo ${template.name}`} onClick={() => void createFromTemplate(template)}>
-                        Usar modelo
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-
-            {templateFormat === "all" && templateCategory === "all" && filteredTemplates.length > 8 ? (
-              <div style={{ display: "flex", justifyContent: "center", marginTop: 4 }}>
-                <button
-                  type="button"
-                  className={styles.button}
-                  onClick={() => setShowAllTemplates(v => !v)}
-                >
-                  {showAllTemplates ? "Mostrar menos modelos" : `Ver todos os ${filteredTemplates.length} modelos`}
-                </button>
-              </div>
-            ) : null}
-          </section>
-
-          {/* OPÇÕES GERADAS (quando marcou mais de um formato) */}
+          {/* OPÇÕES GERADAS (quando marcou mais de um formato na IA) */}
           {variations.length > 0 ? (
             <section style={{ display: "grid", gap: 12 }} aria-label="Opções criadas">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -880,7 +588,7 @@ export default function AdminStudioList() {
                   const canvas = ensurePostCanvas(v);
                   const palette = paletteById(canvas.paletteId, theme);
                   const { width: W, height: H } = CANVAS_SIZE[aspect];
-                  const tileW = canvas.slides.length === 1 ? 210 : aspect === "story" ? 108 : 132;
+                  const tileW = canvas.slides.length === 1 ? 180 : aspect === "story" ? 96 : 124;
                   const tileScale = tileW / W;
                   const formatTitle =
                     aspect === "story"
@@ -892,7 +600,6 @@ export default function AdminStudioList() {
                   return (
                     <article key={v.id} className={st.variationCard}>
                       <strong style={{ fontSize: 14 }}>{formatTitle}</strong>
-
                       <div className={st.variationStrip} style={{ justifyContent: canvas.slides.length === 1 ? "center" : "flex-start" }}>
                         {canvas.slides.map((sl, si) => (
                           <div
@@ -921,23 +628,12 @@ export default function AdminStudioList() {
                           </div>
                         ))}
                       </div>
-
                       <span style={{ fontSize: 13, color: "var(--soft)", fontWeight: 500 }}>{v.title}</span>
-
                       <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
-                        <button
-                          type="button"
-                          className={`${styles.button} ${styles.primary} ${styles.small}`}
-                          style={{ flex: 1 }}
-                          onClick={() => void openVariationInStudio(v)}
-                        >
+                        <button type="button" className={`${styles.button} ${styles.primary} ${styles.small}`} style={{ flex: 1 }} onClick={() => void openVariationInStudio(v)}>
                           Editar este post
                         </button>
-                        <button
-                          type="button"
-                          className={`${styles.button} ${styles.small}`}
-                          onClick={() => remixVariation(vIdx)}
-                        >
+                        <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => remixVariation(vIdx)}>
                           Trocar visual
                         </button>
                       </div>
@@ -948,13 +644,27 @@ export default function AdminStudioList() {
             </section>
           ) : null}
 
-          {/* GALERIA VISUAL DE POSTS SALVOS */}
+          {/* GALERIA VISUAL DE POSTS SALVOS — SEMPRE ACIMA DA DOBRA */}
           <section className={st.postsSection} aria-labelledby="recent-posts-title">
             <div className={styles.toolbar}>
-              <h2 id="recent-posts-title" className={st.sectionHeading}>
-                Posts recentes {docs ? <span className={st.sectionCountInline}>({docs.length})</span> : null}
-              </h2>
-              {(docs?.length ?? 0) > 2 ? (
+              <div className={st.chipScroller} role="group" aria-label="Filtrar posts por formato">
+                {([
+                  ["all", "Todos"],
+                  ["carousel", "Post 4:5"],
+                  ["story", "Stories 9:16"],
+                ] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={st.softChip}
+                    aria-pressed={postAspectFilter === key}
+                    onClick={() => setPostAspectFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {(docs?.length ?? 0) > 1 ? (
                 <label className={styles.search}>
                   <SearchIcon />
                   <input
@@ -967,16 +677,20 @@ export default function AdminStudioList() {
               ) : null}
             </div>
 
+            <h2 id="recent-posts-title" className={styles.visuallyHidden ?? undefined} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0,0,0,0)" }}>
+              Posts salvos
+            </h2>
+
             {!docs ? (
               <Skeleton kind="rows" count={3} label="Carregando seus posts" />
             ) : visible.length === 0 ? (
               <div className={styles.emptyBody}>
                 <p style={{ margin: 0 }}>Nenhum post encontrado.</p>
-                <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => void createPost(false)}>
-                  <PlusIcon />Começar um post em branco
+                <button type="button" className={`${styles.button} ${styles.primary}`} onClick={openAiModal}>
+                  <SparkIcon />Criar com IA
                 </button>
-                <button type="button" className={styles.button} onClick={() => void createPost(true)}>
-                  Abrir um exemplo editável
+                <button type="button" className={styles.button} onClick={() => void createPost(false)}>
+                  <PlusIcon />Começar em branco
                 </button>
               </div>
             ) : (
@@ -987,9 +701,8 @@ export default function AdminStudioList() {
                   const palette = paletteById(canvas.paletteId, theme);
                   const cover = canvas.slides[0];
                   const { width: W, height: H } = CANVAS_SIZE[aspect];
-                  const cardW = aspect === "story" ? 116 : 156;
+                  const cardW = aspect === "story" ? 96 : 132;
                   const cardScale = cardW / W;
-
                   const href = `/admin/estudio/${encodeURIComponent(doc.id)}`;
 
                   return (
@@ -1001,10 +714,10 @@ export default function AdminStudioList() {
                             style={{
                               width: cardW,
                               height: Math.round(H * cardScale),
-                              borderRadius: 10,
+                              borderRadius: 9,
                               overflow: "hidden",
                               pointerEvents: "none",
-                              boxShadow: "0 8px 22px rgb(20 22 46 / 14%)",
+                              boxShadow: "0 6px 18px rgb(25 7 1 / 14%)",
                             }}
                           >
                             <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${cardScale})` }}>
@@ -1024,8 +737,8 @@ export default function AdminStudioList() {
                       <div className={st.postCardBody}>
                         <Link href={href} className={st.postCardTitle}>{doc.title}</Link>
                         <span className={st.postCardMeta}>
-                          {canvas.slides.length} {canvas.slides.length === 1 ? "página" : "páginas"} ·{" "}
-                          {aspect === "story" ? "Stories" : "Post 4:5"} · {dayLabel(doc.updatedAt)}
+                          {canvas.slides.length} {canvas.slides.length === 1 ? "pág." : "págs."} ·{" "}
+                          {aspect === "story" ? "Stories" : "4:5"} · {dayLabel(doc.updatedAt)}
                         </span>
                         <div className={st.postCardActions}>
                           <Link href={href} className={`${styles.button} ${styles.small}`}>
@@ -1057,8 +770,317 @@ export default function AdminStudioList() {
               </div>
             )}
           </section>
+
+          {/* MEUS MODELOS SALVOS */}
+          {customTemplates.length > 0 ? (
+            <section className={st.templatesSection} aria-labelledby="custom-templates-title">
+              <div className={st.sectionHeadRow}>
+                <div>
+                  <h2 id="custom-templates-title">Meus modelos salvos</h2>
+                  <p>Estruturas que você salvou no editor para reaproveitar em 1 toque.</p>
+                </div>
+                <span className={st.sectionCount}>{customTemplates.length}</span>
+              </div>
+              <div className={`${st.templatesGrid} ${st.templatesRailMobile}`}>
+                {customTemplates.map(template => {
+                  const aspect = template.aspect || "carousel";
+                  const { width: W, height: H } = CANVAS_SIZE[aspect];
+                  const width = aspect === "story" ? 96 : 124;
+                  const scale = width / W;
+                  const firstSlide = template.canvas.slides[0];
+                  return (
+                    <article key={template.id} className={st.templateCard}>
+                      <div className={st.templatePreview} aria-hidden="true">
+                        {firstSlide ? (
+                          <div className={st.templatePreviewZoom} style={{ width, height: Math.round(H * scale), overflow: "hidden" }}>
+                            <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${scale})` }}>
+                              <CanvasSlideView
+                                slide={firstSlide}
+                                index={0}
+                                total={template.canvas.slides.length}
+                                handle={theme.handle}
+                                palette={paletteById(template.paletteId, theme)}
+                                aspect={aspect}
+                                theme={theme}
+                              />
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                      <div className={st.templateCopy}>
+                        <h3>{template.name}</h3>
+                        <p>{template.description || "Modelo personalizado salvo no estúdio."}</p>
+                        <span>{template.canvas.slides.length} {template.canvas.slides.length === 1 ? "página" : "páginas"} · {aspect === "story" ? "Stories 9:16" : "Post 4:5"}</span>
+                        <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: "auto" }}>
+                          <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => void createFromCustomTemplate(template)}>
+                            Usar modelo
+                          </button>
+                          <button
+                            type="button"
+                            className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.iconButton} ${styles.danger}`}
+                            aria-label={`Remover modelo ${template.name}`}
+                            title="Remover modelo"
+                            onClick={() => void deleteCustomTemplate(template)}
+                          >
+                            <TrashIcon />
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
+          {/* MODELOS PRONTOS (32+ com rail horizontal no mobile e filtros) */}
+          <section ref={templatesSectionRef} className={st.templatesSection} aria-labelledby="starter-templates-title">
+            <div className={st.sectionHeadRow}>
+              <div>
+                <h2 id="starter-templates-title">Comece por um modelo</h2>
+                <p>Carrosséis 4:5, posts únicos e stories 9:16 prontos para editar.</p>
+              </div>
+              <span className={st.sectionCount}>{filteredTemplates.length} de {STARTER_TEMPLATES.length}</span>
+            </div>
+
+            <div className={st.chipScroller} role="group" aria-label="Filtrar modelos por formato">
+              {([
+                ["all", "Todos"],
+                ["carousel", "Carrossel 4:5"],
+                ["single", "Post único"],
+                ["story", "Stories 9:16"],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={st.softChip}
+                  aria-pressed={templateFormat === key}
+                  onClick={() => setTemplateFormat(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className={st.chipScroller} role="group" aria-label="Filtrar modelos por categoria">
+              <button
+                type="button"
+                className={st.softChip}
+                aria-pressed={templateCategory === "all"}
+                onClick={() => setTemplateCategory("all")}
+              >
+                Todas as categorias
+              </button>
+              {(Object.entries(TEMPLATE_CATEGORY_LABELS) as Array<[TemplateCategory, string]>).map(([cat, label]) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={st.softChip}
+                  aria-pressed={templateCategory === cat}
+                  onClick={() => setTemplateCategory(cat)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className={`${st.templatesGrid} ${showingExpandedTemplates ? "" : st.templatesRailMobile}`}>
+              {displayedTemplates.map(template => {
+                const aspect = template.aspect || "carousel";
+                const { width: W, height: H } = CANVAS_SIZE[aspect];
+                const preview = canvasFromCompiled(
+                  compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family,
+                );
+                const width = aspect === "story" ? 96 : 124;
+                const scale = width / W;
+                const formatBadge = template.format === "story" ? "Stories 9:16" : template.format === "single" ? "Post único" : "Carrossel 4:5";
+                return (
+                  <article key={template.id} className={st.templateCard}>
+                    <div className={st.templatePreview} aria-hidden="true">
+                      <div className={st.templatePreviewZoom} style={{ width, height: Math.round(H * scale), overflow: "hidden" }}>
+                        <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${scale})` }}>
+                          <CanvasSlideView
+                            slide={preview.slides[0]!}
+                            index={0}
+                            total={preview.slides.length}
+                            handle={theme.handle}
+                            palette={paletteById(template.paletteId, theme)}
+                            aspect={aspect}
+                            theme={theme}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div className={st.templateCopy}>
+                      <h3>{template.name}</h3>
+                      <p>{template.description}</p>
+                      <span>{formatBadge} · {template.blocks.length} {template.blocks.length === 1 ? "pág." : "págs."} · {FAMILY_LABELS[template.family] ?? "Editorial"}</span>
+                      <button type="button" className={`${styles.button} ${styles.small}`} aria-label={`Usar modelo ${template.name}`} onClick={() => void createFromTemplate(template)}>
+                        Usar modelo
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {templateFormat === "all" && templateCategory === "all" && filteredTemplates.length > 8 ? (
+              <div style={{ display: "flex", justifyContent: "center" }}>
+                <button
+                  type="button"
+                  className={styles.button}
+                  onClick={() => setShowAllTemplates(v => !v)}
+                >
+                  {showAllTemplates ? "Mostrar menos modelos" : `Ver todos os ${filteredTemplates.length} modelos`}
+                </button>
+              </div>
+            ) : null}
+          </section>
         </div>
       </div>
+
+      {/* MODAL / SHEET FOCADO: CRIAR POST COM IA */}
+      <dialog
+        ref={aiDialogRef}
+        className={st.aiModalDialog}
+        aria-labelledby="ai-composer-title"
+        onClick={event => {
+          if (event.target === event.currentTarget) closeAiModal();
+        }}
+      >
+        <div className={st.aiModalHead}>
+          <h2 id="ai-composer-title">Criar post com IA</h2>
+          <button type="button" className={`${styles.button} ${styles.ghost} ${styles.iconButton}`} aria-label="Fechar" onClick={closeAiModal}>
+            <CloseIcon />
+          </button>
+        </div>
+        <div className={st.aiModalBody}>
+          {!aiProvider ? (
+            <div className={st.aiQuickBanner}>
+              <div className={st.aiQuickBannerText}>
+                <strong>IA ainda não conectada</strong>
+                <span>Conecte sua chave OpenAI, Anthropic ou Gemini em Conexões para gerar posts automaticamente.</span>
+              </div>
+              <Link href="/admin/chaves" className={`${styles.button} ${styles.primary} ${styles.small}`} onClick={closeAiModal}>
+                Ir para Conexões →
+              </Link>
+            </div>
+          ) : null}
+
+          <div className={st.seedBox}>
+            <textarea
+              ref={seedInputRef}
+              className={st.seedTextarea}
+              rows={4}
+              value={idea}
+              onChange={e => setIdea(e.target.value)}
+              placeholder="Ex.: Quero explicar como usar O Bem-Amado e o conceito de Homem Cordial na prova da UERJ…"
+              aria-label="Ideia para o post"
+            />
+
+            {urlOpen ? (
+              <div className={st.seedLink}>
+                <input
+                  className={styles.input}
+                  value={newsUrl}
+                  onChange={e => setNewsUrl(e.target.value)}
+                  placeholder="Cole aqui o link da notícia (https://...)"
+                  aria-label="Link da notícia"
+                  type="url"
+                />
+                <button type="button" className={styles.button} onClick={handleFetchUrl}>
+                  Ler link
+                </button>
+              </div>
+            ) : null}
+
+            <div className={st.seedActionsBar}>
+              <div className={st.formatCardsRow}>
+                <button type="button" className={st.softChip} aria-pressed={recording} onClick={toggleVoiceSeed}>
+                  {recording ? (
+                    <>
+                      <span className={st.recDot} /> Parar ({recSeconds}s)
+                    </>
+                  ) : (
+                    <>
+                      <MicIcon /> Voz
+                    </>
+                  )}
+                </button>
+                <button type="button" className={st.softChip} onClick={() => photoInputRef.current?.click()}>
+                  <ImageIcon /> Foto de redação
+                </button>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={e => {
+                    void handleEssayPhoto(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+                <button type="button" className={st.softChip} aria-pressed={urlOpen} onClick={() => setUrlOpen(v => !v)}>
+                  <LinkIcon /> Link
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gap: 10 }}>
+            <label className={styles.field}>
+              <span className={styles.label}>Tipo de aula / estrutura</span>
+              <select
+                className={styles.select}
+                value={preset}
+                onChange={e => setPreset(e.target.value as TemplatePreset)}
+                aria-label="Tipo de aula"
+              >
+                {PRESET_FRIENDLY.map(p => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className={styles.field}>
+              <span className={styles.label}>Formato(s) para gerar</span>
+              <div className={st.formatCardsRow}>
+                {(["carousel", "single", "story"] as StudioOutputKind[]).map(out => {
+                  const active = outputs.includes(out);
+                  return (
+                    <button
+                      key={out}
+                      type="button"
+                      className={st.softChip}
+                      style={{ borderRadius: 999 }}
+                      aria-pressed={active}
+                      onClick={() => toggleOutput(out)}
+                    >
+                      {OUTPUT_LABELS[out]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
+            <button type="button" className={styles.button} onClick={closeAiModal}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.primary}`}
+              disabled={!aiProvider}
+              onClick={handleGenerate}
+            >
+              <SparkIcon />Criar post
+            </button>
+          </div>
+        </div>
+      </dialog>
 
       <BusyOverlay label={busyLabel} />
       <Toast toast={toast} onClose={clear} />

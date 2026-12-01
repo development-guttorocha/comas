@@ -82,23 +82,30 @@ function CalendarChip({ post, pending, onSave }: {
 }) {
   const title = post.title || "Post sem título";
   const format = postFormats[post.format];
+  const detailsRef = useRef<HTMLDetailsElement>(null);
   return <li className={calendar.chip}>
     <Link href={`${format.path}/${encodeURIComponent(post.id)}`} title={`${title} · ${format.label}`}>{title}</Link>
-    <details className={calendar.chipMenu}>
+    <details ref={detailsRef} className={calendar.chipMenu}>
       <summary aria-label={`Remarcar ${title}`}>⋯</summary>
       <div className={calendar.chipMenuContent}>
         <span>{format.label}</span>
         <form onSubmit={event => {
           event.preventDefault();
           const date = new FormData(event.currentTarget).get("plannedDate");
-          if (typeof date === "string" && date && date !== post.plannedDate) onSave(post.id, date);
+          if (typeof date === "string" && date && date !== post.plannedDate) {
+            if (detailsRef.current) detailsRef.current.open = false;
+            onSave(post.id, date);
+          }
         }}>
           <label>Remarcar
             <input type="date" name="plannedDate" defaultValue={post.plannedDate ?? ""}
               key={post.plannedDate ?? ""} aria-label={`Nova data de ${title}`} required disabled={pending} />
           </label>
           <button type="submit" disabled={pending}>Salvar</button>
-          <button type="button" disabled={pending} onClick={() => onSave(post.id, null)}>Remover data</button>
+          <button type="button" disabled={pending} onClick={() => {
+            if (detailsRef.current) detailsRef.current.open = false;
+            onSave(post.id, null);
+          }}>Remover data</button>
         </form>
       </div>
     </details>
@@ -114,6 +121,7 @@ export default function AdminEditorialCalendar() {
   });
   const [view, setView] = useState<View>(() => queryParam("visao") === "semana" ? "week" : "month");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [miniMonthOpen, setMiniMonthOpen] = useState(false);
   const [candidate, setCandidate] = useState("");
   const [pending, setPending] = useState(false);
   const periodHeading = useRef<HTMLHeadingElement>(null);
@@ -163,6 +171,8 @@ export default function AdminEditorialCalendar() {
   }, [selectedDate, view]);
 
   const days = selectedDate ? (view === "month" ? calendarMonth(selectedDate) : calendarWeek(selectedDate)) : [];
+  const mobileWeekDays = selectedDate ? calendarWeek(selectedDay ?? selectedDate) : [];
+  const mobileMonthDays = selectedDate ? calendarMonth(selectedDay ?? selectedDate) : [];
   const posts = data && data !== "error" ? data.posts : [];
   const unscheduled = posts.filter(post => post.plannedDate === null);
   const visiblePosts = posts.filter(post => post.plannedDate && (view === "month"
@@ -238,17 +248,68 @@ export default function AdminEditorialCalendar() {
                     })}
                   </div>
                   <div className={calendar.agenda}>
-                    <label className={calendar.agendaPicker}>Escolher dia
-                      <input type="date" value={selectedDay ?? selectedDate ?? ""} onChange={event => {
-                        if (isCalendarDate(event.target.value)) openDay(event.target.value);
-                      }} />
-                    </label>
+                    <div className={calendar.mobileCalendarHeader}>
+                      <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--muted)" }}>
+                        {miniMonthOpen ? "Mês completo" : "Esta semana"}
+                      </span>
+                      <button
+                        type="button"
+                        className={`${styles.button} ${styles.small}`}
+                        aria-expanded={miniMonthOpen}
+                        onClick={() => setMiniMonthOpen(v => !v)}
+                      >
+                        {miniMonthOpen ? "Ver só semana" : "Ver mini-mês"}
+                      </button>
+                    </div>
+                    {miniMonthOpen ? (
+                      <div className={calendar.miniMonthGrid} role="group" aria-label="Dias do mês">
+                        {mobileMonthDays.map(day => {
+                          const hasItems = posts.some(post => post.plannedDate === day);
+                          const isSelected = day === (selectedDay ?? selectedDate);
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              className={calendar.mobileDayPill}
+                              data-today={day === data.today || undefined}
+                              data-outside={day.slice(0, 7) !== (selectedDay ?? selectedDate ?? "").slice(0, 7) || undefined}
+                              aria-pressed={isSelected}
+                              onClick={() => openDay(day)}
+                            >
+                              <strong>{Number(day.slice(8))}</strong>
+                              {hasItems ? <span className={calendar.mobileDot} aria-hidden /> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className={calendar.mobileWeekStrip} role="group" aria-label="Dias da semana">
+                        {mobileWeekDays.map(day => {
+                          const hasItems = posts.some(post => post.plannedDate === day);
+                          const isSelected = day === (selectedDay ?? selectedDate);
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              className={calendar.mobileDayPill}
+                              data-today={day === data.today || undefined}
+                              aria-pressed={isSelected}
+                              onClick={() => openDay(day)}
+                            >
+                              <small>{weekdayLabel.format(new Date(day)).replace(".", "").slice(0, 3)}</small>
+                              <strong>{Number(day.slice(8))}</strong>
+                              {hasItems ? <span className={calendar.mobileDot} aria-hidden /> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                     {agendaDays.length ? agendaDays.map(day => <section key={day} className={calendar.agendaDay}>
                       <button type="button" onClick={() => openDay(day)}>{dayLabel.format(new Date(day))} <span>＋</span></button>
                       {posts.some(post => post.plannedDate === day) && <ul className={calendar.chips}>
                         {posts.filter(post => post.plannedDate === day).map(post => <CalendarChip key={post.id} post={post} pending={pending} onSave={saveDate} />)}
                       </ul>}
-                    </section>) : <p className={calendar.empty}>Nenhum post neste período. Escolha um dia para planejar.</p>}
+                    </section>) : <p className={calendar.empty}>Nenhum post neste período. Toque em um dia acima para planejar.</p>}
                   </div>
                   {!visiblePosts.length && <p className={calendar.periodEmpty}>Nenhum post planejado neste período. Escolha um dia para começar.</p>}
                 </div>

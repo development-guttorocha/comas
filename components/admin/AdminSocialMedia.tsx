@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- media library thumbnails come from blob, supabase, data URLs or local public. */
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SocialMediaItem } from "@/lib/social/media";
 import AdminShell from "./AdminShell";
@@ -30,6 +31,7 @@ function MediaView({ item, controls, style }: { item: SocialMediaItem; controls?
 
 export default function AdminSocialMedia() {
   const [items, setItems] = useState<SocialMediaItem[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("recent");
   const [folder, setFolder] = useState("all");
@@ -42,9 +44,14 @@ export default function AdminSocialMedia() {
   const { toast, show, clear } = useToast();
 
   const load = useCallback(() => {
+    setLoadError(null);
     return api<{ items: SocialMediaItem[] }>("/api/social/media")
       .then(d => setItems(d.items))
-      .catch(e => show(e));
+      .catch(e => {
+        const msg = e instanceof Error ? e.message : "Não foi possível carregar suas fotos.";
+        setLoadError(msg);
+        show(e);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -77,6 +84,7 @@ export default function AdminSocialMedia() {
     return list.sort(by[sort]);
   }, [items, query, sort, folder, use]);
 
+  const deletableShown = useMemo(() => shown.filter(i => i.source !== "post"), [shown]);
   const total = shown.reduce((s, i) => s + i.size, 0);
 
   const toggle = (url: string) =>
@@ -127,8 +135,11 @@ export default function AdminSocialMedia() {
       crumbs={[{ label: "Fotos" }]}
       actions={
         <>
+          <Link href="/admin/midia/remover-fundo" className={styles.button}>
+            Remover fundo
+          </Link>
           <button type="button" className={styles.button} onClick={() => setMuapiOpen(true)}>
-            <SparkIcon />Criar imagem com IA
+            <SparkIcon />Criar com IA
           </button>
           <label className={`${styles.button} ${styles.primary}`} aria-disabled={!!busy}>
             <UploadIcon />Enviar foto
@@ -160,7 +171,7 @@ export default function AdminSocialMedia() {
           <div>
             <h1 className={styles.title}>Suas fotos e ilustrações</h1>
             <p className={styles.subtitle}>
-              Todas as fotos que você envia ou cria com IA ficam guardadas aqui para reutilizar em qualquer post.
+              Todas as fotos que você envia, recorta ou cria com IA ficam guardadas aqui para reutilizar em qualquer post.
             </p>
           </div>
         </div>
@@ -171,14 +182,14 @@ export default function AdminSocialMedia() {
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Buscar por nome, pasta ou post onde está em uso…"
+              placeholder="Buscar por nome, pasta ou post…"
               aria-label="Buscar"
             />
           </label>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 6, flexWrap: "nowrap", overflowX: "auto", maxWidth: "100%", paddingBottom: 2 }}>
             <select
               className={styles.select}
-              style={{ width: "auto" }}
+              style={{ width: "auto", flex: "0 0 auto" }}
               value={folder}
               onChange={e => setFolder(e.target.value)}
               aria-label="Pasta"
@@ -192,18 +203,18 @@ export default function AdminSocialMedia() {
             </select>
             <select
               className={styles.select}
-              style={{ width: "auto" }}
+              style={{ width: "auto", flex: "0 0 auto" }}
               value={use}
               onChange={e => setUse(e.target.value as Use)}
               aria-label="Uso"
             >
-              <option value="all">Usadas e sem uso</option>
-              <option value="used">Só em uso nos posts</option>
-              <option value="unused">Só sem uso</option>
+              <option value="all">Todas</option>
+              <option value="used">Em uso</option>
+              <option value="unused">Sem uso</option>
             </select>
             <select
               className={styles.select}
-              style={{ width: "auto" }}
+              style={{ width: "auto", flex: "0 0 auto" }}
               value={sort}
               onChange={e => setSort(e.target.value as Sort)}
               aria-label="Ordenar"
@@ -217,17 +228,17 @@ export default function AdminSocialMedia() {
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <span className={styles.rowMeta}>
-            {items ? `${shown.length} ${shown.length === 1 ? "arquivo" : "arquivos"} · ${kb(total)}` : "Carregando…"}
+            {items ? `${shown.length} ${shown.length === 1 ? "arquivo" : "arquivos"} · ${kb(total)}` : loadError ? "Erro ao carregar" : "Carregando…"}
           </span>
-          {shown.length ? (
+          {deletableShown.length ? (
             <button
               type="button"
               className={`${styles.button} ${styles.small}`}
-              onClick={() => setPicked(picked.size === shown.length ? new Set() : new Set(shown.map(i => i.url)))}
+              onClick={() => setPicked(picked.size === deletableShown.length ? new Set() : new Set(deletableShown.map(i => i.url)))}
             >
-              {picked.size === shown.length ? "Limpar seleção" : "Selecionar estes"}
+              {picked.size === deletableShown.length ? "Limpar seleção" : "Selecionar excluíveis"}
             </button>
           ) : null}
           {picked.size ? (
@@ -235,26 +246,23 @@ export default function AdminSocialMedia() {
               type="button"
               className={`${styles.button} ${styles.small}`}
               disabled={!!busy}
-              onClick={() => setConfirming((items ?? []).filter(i => picked.has(i.url)))}
+              onClick={() => setConfirming((items ?? []).filter(i => picked.has(i.url) && i.source !== "post"))}
             >
               <TrashIcon />Excluir {picked.size} {picked.size === 1 ? "selecionado" : "selecionados"}
             </button>
           ) : null}
         </div>
 
-        {!items ? (
-          <ul
-            aria-hidden
-            style={{
-              listStyle: "none",
-              margin: 0,
-              padding: 0,
-              display: "grid",
-              gap: 8,
-              gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
-            }}
-          >
-            {Array.from({ length: 8 }, (_, i) => (
+        {loadError && !items ? (
+          <div className={styles.panel} style={{ padding: 24, textAlign: "center", display: "grid", gap: 10, justifyItems: "center" }}>
+            <p className={styles.error} role="alert" style={{ margin: 0 }}>{loadError}</p>
+            <button type="button" className={styles.button} onClick={() => void load()}>
+              Tentar novamente
+            </button>
+          </div>
+        ) : !items ? (
+          <ul aria-hidden className={styles.cameraRollGrid}>
+            {Array.from({ length: 9 }, (_, i) => (
               <li key={i} className={styles.skeletonTile} />
             ))}
           </ul>
@@ -268,16 +276,7 @@ export default function AdminSocialMedia() {
             </p>
           </div>
         ) : (
-          <ul
-            style={{
-              listStyle: "none",
-              margin: 0,
-              padding: 0,
-              display: "grid",
-              gap: 8,
-              gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
-            }}
-          >
+          <ul className={styles.cameraRollGrid}>
             {shown.map(i => (
               <li
                 key={i.url}
@@ -296,21 +295,23 @@ export default function AdminSocialMedia() {
                     cursor: "zoom-in",
                     display: "block",
                     width: "100%",
-                    aspectRatio: "4 / 3",
+                    aspectRatio: "1 / 1",
                     background: "repeating-conic-gradient(rgb(127 127 127 / 12%) 0 25%, transparent 0 50%) 0 0 / 16px 16px",
                   }}
                   aria-label={`Ver ${i.name}`}
                 >
                   <MediaView item={i} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 </button>
-                <div style={{ padding: "8px 10px", display: "grid", gap: 4 }}>
+                <div className={styles.cameraRollMeta} style={{ padding: "8px 10px", display: "grid", gap: 4 }}>
                   <label style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0 }}>
-                    <input
-                      type="checkbox"
-                      checked={picked.has(i.url)}
-                      onChange={() => toggle(i.url)}
-                      aria-label={`Selecionar ${i.name}`}
-                    />
+                    {i.source !== "post" ? (
+                      <input
+                        type="checkbox"
+                        checked={picked.has(i.url)}
+                        onChange={() => toggle(i.url)}
+                        aria-label={`Selecionar ${i.name}`}
+                      />
+                    ) : null}
                     <span
                       className={styles.rowTitle}
                       style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12 }}

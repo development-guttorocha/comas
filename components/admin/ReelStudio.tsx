@@ -35,7 +35,8 @@ const ACCENT_SWATCHES = [
 // whole video; the advanced editor stays one click away.
 
 const fmt = (t: number) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, "0")}`;
-const thumb = (src: string) => `/_next/image?url=${encodeURIComponent(src)}&w=384&q=75`;
+const thumb = (src: string) =>
+  /^(https?:|data:|blob:)/i.test(src) ? src : `/_next/image?url=${encodeURIComponent(src)}&w=384&q=75`;
 const MODE_KEY = "admin.reel.mode";
 const PARAMS_KEY = "admin.reel.params";
 type VideoTool = "scenes" | "audio" | "settings" | null;
@@ -1172,6 +1173,8 @@ function Studio({ reel, tracks, socialMode, fullScreen, onChange, onGenerate, on
                 <Fields defs={simpleFields(selected.kind).filter((f) => !(screensManual && f.key === "boards"))} values={toForm(selected)} onChange={(v) => update(index, { ...fromForm(v), id: selected.id })} />
               </div>
               <div className={s.inspectorActions}>
+                <button type="button" className={`${styles.button} ${styles.small}`} disabled={index <= 0} aria-label="Mover cena para antes" title="Mover cena para antes" onClick={() => onChange(moveScene(sorted, index, index - 1))}>←</button>
+                <button type="button" className={`${styles.button} ${styles.small}`} disabled={index >= scenes.length - 1} aria-label="Mover cena para depois" title="Mover cena para depois" onClick={() => onChange(moveScene(sorted, index, index + 1))}>→</button>
                 <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setAdding((v) => !v)}><PlusIcon />Nova cena</button>
                 <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => duplicate(index)}><CopyIcon />Duplicar</button>
                 <button type="button" className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.danger}`} disabled={scenes.length <= 1} onClick={() => remove(index)}><TrashIcon />Remover</button>

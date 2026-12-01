@@ -127,9 +127,9 @@
   cursor: pointer;
 }
 .formatButton:hover { background: var(--panel-hover); }
-.formatButton[aria-pressed="true"] { border-color: #b9a8ef; background: #f2edff; color: #4b32a6; }
+.formatButton[aria-pressed="true"] { border-color: #190701; background: #190701; color: #ffffff; }
 .formatButton:disabled { color: var(--faint); cursor: not-allowed; }
-.formatButton:focus-visible, .formatSelectLabel select:focus-visible { outline: 2px solid #5b46e5; outline-offset: 2px; }
+.formatButton:focus-visible, .formatSelectLabel select:focus-visible { outline: 2px solid #190701; outline-offset: 2px; }
 .formatSeparator { flex: none; width: 1px; height: 24px; margin-inline: 4px; background: var(--line); }
 .formatSpacer { flex: 1 0 8px; }
 .visuallyHidden {

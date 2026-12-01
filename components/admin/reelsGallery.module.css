@@ -1,97 +1,89 @@
-/* Video Gallery (/admin/reels): in-product landing page + clean light grid. */
+/* Video Gallery (/admin/reels): App-First workspace in Dot Comas espresso/linen tokens. */
 
-@keyframes heroRise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.heroCard {
-  display: grid;
-  padding: 28px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: var(--field, #f7f5f3);
-  box-shadow: 0 4px 20px -10px rgb(25 7 1 / 8%);
-}
-
-.heroGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
+.workspaceBar {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 28px;
+  justify-content: space-between;
+  gap: 10px 14px;
 }
 
-.heroCopy {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  animation: heroRise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.workspaceTitleWrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
-.heroTitle {
+.workspaceTitle {
   margin: 0;
-  font-size: clamp(24px, 2.4vw, 31px);
+  font-size: clamp(20px, 2.2vw, 25px);
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.028em;
+  letter-spacing: -0.025em;
   color: var(--ink);
 }
 
-.heroSub {
-  margin: 8px 0 0;
-  max-width: 58ch;
-  color: #4f546d;
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.heroFacts {
+.workspaceActions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: #4f546d;
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.heroFacts li {
-  display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
-.heroFacts li + li::before {
-  content: "";
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #b7bccf;
+.modalDialog {
+  width: min(600px, 94vw);
+  max-height: 88dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 22px 60px rgb(25 7 1 / 22%);
+  overflow: auto;
+}
+
+.modalDialog::backdrop {
+  background: rgb(25 7 1 / 46%);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.modalHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-hover);
+}
+
+.modalHead h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.modalBody {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px 20px;
 }
 
 .composerBox {
   display: grid;
   gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid #d9dce8;
-  border-radius: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
   background: #ffffff;
-  box-shadow: 0 4px 18px rgb(20 22 46 / 4%);
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .composerBox:focus-within {
-  border-color: #d9266f;
-  box-shadow: 0 0 0 3px rgb(217 38 111 / 12%);
+  border-color: #190701;
+  box-shadow: 0 0 0 3px rgb(25 7 1 / 12%);
 }
 
 .heroInput {
@@ -102,7 +94,7 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
   resize: vertical;
   outline: none;
@@ -112,183 +104,83 @@
   color: var(--muted);
 }
 
-.composerBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-.selectedTrackPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--field, #f7f5f3);
-  color: var(--soft);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.selectedTrackPill strong {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.heroActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.heroVisual {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  animation: heroRise 640ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
-}
-
-.heroStage {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  min-height: 292px;
-  padding: 22px 16px;
-  border-radius: 16px;
-  background: #eceff6;
-  border: 1px solid #dfe3ee;
-  text-decoration: none;
-  color: inherit;
-  transition: border-color 160ms ease, background-color 160ms ease;
-}
-
-a.heroStage:hover {
-  border-color: #c8cde0;
-}
-
-.heroPhone {
-  position: relative;
-  width: 146px;
-  aspect-ratio: 9 / 16;
-  overflow: hidden;
-  border-radius: 18px;
-  background: #10111a;
-  box-shadow: 0 18px 34px -12px rgb(16 17 26 / 42%), 0 0 0 3px #ffffff, 0 0 0 4px rgb(24 25 38 / 10%);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 14px 12px;
-  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.heroPhone[data-aspect="16:9"] {
-  width: 240px;
-  aspect-ratio: 16 / 9;
-  border-radius: 14px;
-}
-
-a.heroStage:hover .heroPhone {
-  transform: translateY(-2px);
-}
-
-.heroPhoneHeadline {
-  position: relative;
-  z-index: 1;
-  margin: auto 0;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-shadow: 0 2px 10px rgb(0 0 0 / 45%);
-}
-
-/* Tracks section */
 .tracksSection {
   display: grid;
-  gap: 14px;
-  padding: 20px;
+  gap: 10px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 18px;
-  background: #fafbfd;
+  border-radius: 16px;
+  background: var(--bg);
 }
 
 .sectionHeadRow {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .sectionHeading {
   margin: 0;
   color: var(--ink);
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 .sectionSub {
-  margin: 4px 0 0;
-  color: #60657e;
-  font-size: 13.5px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .sectionCount {
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: 999px;
-  background: #eef0f6;
-  color: #4f546d;
+  background: var(--field);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .sectionCountInline {
-  color: #60657e;
+  color: var(--muted);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .tracksGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
-  gap: 10px;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .trackCard {
+  flex: 0 0 210px;
   display: grid;
-  gap: 5px;
-  padding: 12px 14px;
-  border: 1px solid #e2e5ef;
-  border-radius: 14px;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: #ffffff;
   text-align: left;
   color: inherit;
-  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
 
 .trackCard:hover {
-  transform: translateY(-2px);
-  border-color: #c8cde0;
-  box-shadow: 0 10px 22px -12px rgb(20 22 46 / 14%);
+  border-color: var(--line-strong);
 }
 
 .trackCard[aria-pressed="true"] {
-  border-color: #d9266f;
-  background: #fff7fa;
-  box-shadow: 0 0 0 1px #d9266f;
+  border-color: #190701;
+  background: #f3ece9;
+  box-shadow: 0 0 0 1px #190701;
 }
 
 .trackTop {
@@ -299,45 +191,43 @@ a.heroStage:hover .heroPhone {
 }
 
 .trackTitle {
-  font-size: 14px;
-  font-weight: 600;
-  color: #181926;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: #190701;
 }
 
 .trackBpm {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #4f546d;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .trackCard[aria-pressed="true"] .trackBpm {
-  color: #b51758;
+  color: #190701;
 }
 
 .trackArtist {
   font-size: 12px;
-  color: #60657e;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
 .trackStructure {
-  margin-top: 2px;
-  font-size: 11.5px;
-  color: #6f748f;
+  font-size: 11px;
+  color: var(--faint);
 }
 
 .gallerySection {
   display: grid;
-  gap: 14px;
-  padding-top: 4px;
+  gap: 12px;
 }
 
 .reelsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
 }
 
 .reelCard {
@@ -360,33 +250,31 @@ a.heroStage:hover .heroPhone {
 .reelPreviewLink {
   display: grid;
   place-items: center;
-  padding: 18px 16px;
-  background: var(--field, #f7f5f3);
+  padding: 14px 12px;
+  background: var(--field, #f2efec);
   border-bottom: 1px solid var(--line);
   text-decoration: none;
   color: inherit;
 }
 
-/* Vertical 9:16 phone preview inside the card */
 .phoneThumb {
   position: relative;
-  width: 122px;
+  width: 112px;
   aspect-ratio: 9 / 16;
   overflow: hidden;
-  border-radius: 16px;
-  background: #10111a;
-  box-shadow: 0 14px 28px -12px rgb(16 17 26 / 45%), 0 0 0 3px #ffffff, 0 0 0 4px rgb(25 7 1 / 10%);
+  border-radius: 14px;
+  background: #181311;
+  box-shadow: 0 12px 24px -10px rgb(25 7 1 / 42%), 0 0 0 2.5px #ffffff, 0 0 0 3.5px rgb(25 7 1 / 10%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 12px 10px;
+  padding: 10px 8px;
 }
 
-/* Horizontal 16:9 preview when a video uses landscape format */
 .phoneThumb[data-aspect="16:9"] {
-  width: 196px;
+  width: 180px;
   aspect-ratio: 16 / 9;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .thumbImg {
@@ -397,11 +285,10 @@ a.heroStage:hover .heroPhone {
   object-fit: cover;
   opacity: 0.45;
   pointer-events: none;
-  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.reelCard:hover .thumbImg,
-a.heroStage:hover .thumbImg {
+.reelCard:hover .thumbImg {
   transform: scale(1.03);
 }
 
@@ -436,7 +323,7 @@ a.heroStage:hover .thumbImg {
   z-index: 1;
   margin: auto 0;
   color: #ffffff;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -482,36 +369,33 @@ a.heroStage:hover .thumbImg {
 .reelBody {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px 14px;
+  gap: 6px;
+  padding: 10px 12px 12px;
   flex: 1;
 }
 
 .reelTitleLink {
   text-decoration: none;
   color: var(--ink);
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 1.35;
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.3;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.reelTitleLink:hover {
-  color: #190701;
-}
 
 .reelMeta {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
 
 .reelActions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   margin-top: auto;
   padding-top: 8px;
   border-top: 1px solid var(--line);
@@ -522,40 +406,44 @@ a.heroStage:hover .thumbImg {
   justify-content: center;
 }
 
-@media (max-width: 1024px) {
-  .heroGrid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+@media (max-width: 680px) {
+  .modalDialog {
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 90dvh;
+    border-radius: 22px 22px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
   }
 
-  .heroStage {
-    min-height: 240px;
-  }
-}
-
-@media (max-width: 760px) {
-  .heroCard {
-    padding: 16px;
+  .reelsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 
-  .composerBox {
-    padding: 12px;
+  .reelPreviewLink {
+    padding: 10px 8px;
   }
 
-  .tracksSection {
-    padding: 14px;
+  .phoneThumb {
+    width: 96px;
+    border-radius: 12px;
+    padding: 8px 7px;
+  }
+
+  .phoneThumb[data-aspect="16:9"] {
+    width: 100%;
+  }
+
+  .reelBody {
+    padding: 8px 10px 10px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .heroCopy,
-  .heroVisual {
-    animation: none;
-  }
-
   .reelCard,
   .trackCard,
-  .heroPhone,
   .thumbImg {
     transition: none;
   }

@@ -348,6 +348,12 @@ function StudioInner({
   const inspectorTextChanged = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const gestureRef = useRef<{
+    startX: number;
+    startY: number;
+    pinchDist: number | null;
+    pinchStartZoom: number;
+  }>({ startX: 0, startY: 0, pinchDist: null, pinchStartZoom: 1 });
 
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -2446,6 +2452,43 @@ function StudioInner({
                 setSelectedElementId(null);
               }
             }}
+            onTouchStart={e => {
+              if (e.touches.length === 2) {
+                const dx = e.touches[0]!.clientX - e.touches[1]!.clientX;
+                const dy = e.touches[0]!.clientY - e.touches[1]!.clientY;
+                gestureRef.current.pinchDist = Math.hypot(dx, dy);
+                gestureRef.current.pinchStartZoom = zoom;
+              } else if (e.touches.length === 1) {
+                gestureRef.current.pinchDist = null;
+                gestureRef.current.startX = e.touches[0]!.clientX;
+                gestureRef.current.startY = e.touches[0]!.clientY;
+              }
+            }}
+            onTouchMove={e => {
+              if (e.touches.length === 2 && gestureRef.current.pinchDist) {
+                const dx = e.touches[0]!.clientX - e.touches[1]!.clientX;
+                const dy = e.touches[0]!.clientY - e.touches[1]!.clientY;
+                const dist = Math.hypot(dx, dy);
+                const ratio = dist / Math.max(10, gestureRef.current.pinchDist);
+                const nextZoom = Math.min(1.35, Math.max(0.75, Math.round(gestureRef.current.pinchStartZoom * ratio * 20) / 20));
+                setZoom(nextZoom);
+              }
+            }}
+            onTouchEnd={e => {
+              if (gestureRef.current.pinchDist !== null) {
+                if (e.touches.length < 2) gestureRef.current.pinchDist = null;
+                return;
+              }
+              if (editingElementId || selectedCount > 0 || slides.length < 2) return;
+              const touch = e.changedTouches[0];
+              if (!touch) return;
+              const dx = touch.clientX - gestureRef.current.startX;
+              const dy = touch.clientY - gestureRef.current.startY;
+              if (Math.abs(dx) > 64 && Math.abs(dy) < 48) {
+                if (dx < 0 && safeIdx < slides.length - 1) goToPage(safeIdx + 1);
+                else if (dx > 0 && safeIdx > 0) goToPage(safeIdx - 1);
+              }
+            }}
           >
             <div className={st.stageWork}>
               <div className={st.stageActions}>
@@ -2578,13 +2621,64 @@ function StudioInner({
             </div>
           </div>
           {selectedCount > 0 || multiSelectMode ? (
-            <div className={`${st.mobileOnly} ${st.mobileSelection}`} role="group" aria-label="Ações da seleção">
-              <span role="status">{multiSelectMode || selectedCount > 1 ? `${selectedCount} selecionados` : selectionName}</span>
-              {selectedCount === 1 && !multiSelectMode ? (
-                <button type="button" className={styles.button} aria-controls="studio-tool-panel"
-                  aria-expanded={panelOpen && activeTool === "propriedades"} onClick={event => selectTool("propriedades", event.currentTarget)}>
-                  {selectedElement?.type === "text" ? "Editar texto" : selectedElement?.type === "image" ? "Editar imagem" : "Propriedades"}
-                </button>
+            <div className={`${st.mobileOnly} ${st.mobileSelection}`} role="group" aria-label="Ações rápidas da seleção">
+              <span role="status">{multiSelectMode || selectedCount > 1 ? `${selectedCount} sel.` : selectionName}</span>
+              {selectedCount === 1 && !multiSelectMode && selectedElement ? (
+                <>
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.primary}`}
+                    aria-controls="studio-tool-panel"
+                    aria-expanded={panelOpen && activeTool === "propriedades"}
+                    onClick={event => selectTool("propriedades", event.currentTarget)}
+                  >
+                    {selectedElement.type === "text" ? "Editar" : selectedElement.type === "image" ? "Ajustar" : "Cor"}
+                  </button>
+                  {selectedElement.type === "text" ? (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.button}
+                        aria-label="Diminuir fonte"
+                        onClick={() => updateSlideAt(safeIdx, s => ({
+                          ...s,
+                          elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.max(16, el.size - 4) } : el)),
+                        }))}
+                      >
+                        A−
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.button}
+                        aria-label="Aumentar fonte"
+                        onClick={() => updateSlideAt(safeIdx, s => ({
+                          ...s,
+                          elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.min(180, el.size + 4) } : el)),
+                        }))}
+                      >
+                        A+
+                      </button>
+                    </>
+                  ) : null}
+                  {selectedElement.type === "image" && selectedElement.src ? (
+                    <>
+                      <button type="button" className={styles.button} onClick={() => void cropSelectedImage()}>
+                        Recortar
+                      </button>
+                      <button type="button" className={styles.button} onClick={openBackgroundCutout}>
+                        Tirar fundo
+                      </button>
+                    </>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.danger}`}
+                    aria-label="Excluir elemento"
+                    onClick={removeSelectedElement}
+                  >
+                    <TrashIcon />
+                  </button>
+                </>
               ) : (
                 <button type="button" className={styles.button} aria-controls="studio-tool-panel"
                   aria-expanded={panelOpen && activeTool === "camadas"} onClick={event => selectTool("camadas", event.currentTarget)}>
