@@ -19,7 +19,14 @@ import {
 import { compileDocToSlides } from "@/lib/social/compileDoc";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { STARTER_STUDIO_DOC } from "@/lib/social/studioTypes";
-import { STARTER_TEMPLATES, type StarterTemplate } from "@/lib/social/starterTemplates";
+import {
+  STARTER_TEMPLATES,
+  TEMPLATE_CATEGORY_LABELS,
+  type StarterTemplate,
+  type TemplateCategory,
+  type TemplateFormatKind,
+} from "@/lib/social/starterTemplates";
+import type { CustomStudioTemplate } from "@/lib/social/customTemplates";
 import {
   type SocialPost,
   type SocialTheme,
@@ -48,6 +55,13 @@ const OUTPUT_LABELS: Record<StudioOutputKind, string> = {
   story: "Stories",
 };
 
+const FAMILY_LABELS: Record<string, string> = {
+  editorial: "Editorial",
+  minimal: "Minimalista",
+  pop: "Expressivo",
+  jornal: "Jornal",
+};
+
 const dayLabel = (iso: string) => {
   try {
     return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
@@ -72,6 +86,10 @@ export default function AdminStudioList() {
   const chunksRef = useRef<Blob[]>([]);
 
   const [docs, setDocs] = useState<SocialPost[] | null>(null);
+  const [customTemplates, setCustomTemplates] = useState<CustomStudioTemplate[]>([]);
+  const [templateFormat, setTemplateFormat] = useState<"all" | TemplateFormatKind>("all");
+  const [templateCategory, setTemplateCategory] = useState<"all" | TemplateCategory>("all");
+  const [showAllTemplates, setShowAllTemplates] = useState(false);
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const [aiProvider, setAiProvider] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -101,6 +119,14 @@ export default function AdminStudioList() {
         show(err);
         setDocs([]);
       });
+    fetch("/api/social/templates", { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (data && Array.isArray(data.templates)) {
+          setCustomTemplates(data.templates as CustomStudioTemplate[]);
+        }
+      })
+      .catch(() => {});
   }, [show]);
 
   useEffect(() => {
@@ -114,6 +140,14 @@ export default function AdminStudioList() {
     const q = query.trim().toLowerCase();
     return list.filter(d => !q || `${d.title} ${d.caption}`.toLowerCase().includes(q));
   }, [docs, query]);
+
+  const filteredTemplates = useMemo(() => {
+    return STARTER_TEMPLATES.filter(t => {
+      if (templateFormat !== "all" && t.format !== templateFormat) return false;
+      if (templateCategory !== "all" && t.category !== templateCategory) return false;
+      return true;
+    });
+  }, [templateFormat, templateCategory]);
 
   function toggleOutput(kind: StudioOutputKind) {
     setOutputs(prev => {
@@ -172,14 +206,15 @@ export default function AdminStudioList() {
     try {
       const now = new Date().toISOString();
       const blocks = structuredClone(template.blocks);
-      const canvas = canvasFromCompiled(compileDocToSlides(blocks), "carousel", template.paletteId, 0, template.family);
+      const aspect = template.aspect || "carousel";
+      const canvas = canvasFromCompiled(compileDocToSlides(blocks), aspect, template.paletteId, 0, template.family);
       const post: SocialPost = {
         id: `studio_${Date.parse(now).toString(36)}`,
         title: template.name,
         format: "studio_doc",
         status: "draft_ai",
         slides: [],
-        studioDoc: { artDirection: "editorial", aspect: "carousel", blocks, canvas },
+        studioDoc: { artDirection: "editorial", aspect, blocks, canvas },
         caption: "",
         createdAt: now,
         updatedAt: now,
@@ -194,6 +229,52 @@ export default function AdminStudioList() {
     } catch (err) {
       show(err);
       setBusyLabel("");
+    }
+  }
+
+  async function createFromCustomTemplate(template: CustomStudioTemplate) {
+    setBusyLabel(`Preparando ${template.name.toLowerCase()}…`);
+    try {
+      const now = new Date().toISOString();
+      const aspect = template.aspect || "carousel";
+      const post: SocialPost = {
+        id: `studio_${Date.parse(now).toString(36)}`,
+        title: template.name,
+        format: "studio_doc",
+        status: "draft_ai",
+        slides: [],
+        studioDoc: {
+          artDirection: "editorial",
+          aspect,
+          blocks: structuredClone(template.blocks),
+          canvas: structuredClone(template.canvas),
+        },
+        caption: "",
+        createdAt: now,
+        updatedAt: now,
+      };
+      const res = await fetch("/api/social/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ post }),
+      });
+      if (!res.ok) throw new Error("Não foi possível criar o post a partir do seu modelo.");
+      router.push(`/admin/estudio/${encodeURIComponent(post.id)}`);
+    } catch (err) {
+      show(err);
+      setBusyLabel("");
+    }
+  }
+
+  async function deleteCustomTemplate(template: CustomStudioTemplate) {
+    if (!confirm(`Remover o modelo "${template.name}" dos seus modelos salvos?`)) return;
+    try {
+      const res = await fetch(`/api/social/templates?id=${encodeURIComponent(template.id)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Não foi possível remover o modelo.");
+      setCustomTemplates(prev => prev.filter(item => item.id !== template.id));
+      show("Modelo removido.");
+    } catch (err) {
+      show(err);
     }
   }
 
@@ -602,8 +683,9 @@ export default function AdminStudioList() {
                             index={0}
                             total={item.canvas.slides.length}
                             handle={theme.handle}
-                            palette={paletteById(item.paletteId)}
+                            palette={paletteById(item.paletteId, theme)}
                             aspect="carousel"
+                            theme={theme}
                           />
                         </div>
                       </div>
@@ -614,33 +696,143 @@ export default function AdminStudioList() {
             </div>
           </section>
 
+          {customTemplates.length > 0 ? (
+            <section className={st.templatesSection} aria-labelledby="custom-templates-title">
+              <div className={st.sectionHeadRow}>
+                <div>
+                  <h2 id="custom-templates-title">Meus modelos salvos</h2>
+                  <p>Estruturas que você salvou no editor para reaproveitar em 1 toque.</p>
+                </div>
+                <span className={st.sectionCount}>{customTemplates.length} {customTemplates.length === 1 ? "modelo" : "modelos"}</span>
+              </div>
+              <div className={st.templatesGrid}>
+                {customTemplates.map(template => {
+                  const aspect = template.aspect || "carousel";
+                  const { width: W, height: H } = CANVAS_SIZE[aspect];
+                  const width = aspect === "story" ? 104 : 140;
+                  const scale = width / W;
+                  const firstSlide = template.canvas.slides[0];
+                  return (
+                    <article key={template.id} className={st.templateCard}>
+                      <div className={st.templatePreview} aria-hidden="true">
+                        {firstSlide ? (
+                          <div className={st.templatePreviewZoom} style={{ width, height: Math.round(H * scale), overflow: "hidden" }}>
+                            <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${scale})` }}>
+                              <CanvasSlideView
+                                slide={firstSlide}
+                                index={0}
+                                total={template.canvas.slides.length}
+                                handle={theme.handle}
+                                palette={paletteById(template.paletteId, theme)}
+                                aspect={aspect}
+                                theme={theme}
+                              />
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                      <div className={st.templateCopy}>
+                        <h3>{template.name}</h3>
+                        <p>{template.description || "Modelo personalizado salvo no estúdio."}</p>
+                        <span>{template.canvas.slides.length} {template.canvas.slides.length === 1 ? "página" : "páginas"} · {aspect === "story" ? "Stories 9:16" : "Post 4:5"}</span>
+                        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                          <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => void createFromCustomTemplate(template)}>
+                            Usar modelo
+                          </button>
+                          <button
+                            type="button"
+                            className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.iconButton} ${styles.danger}`}
+                            aria-label={`Remover modelo ${template.name}`}
+                            title="Remover modelo"
+                            onClick={() => void deleteCustomTemplate(template)}
+                          >
+                            <TrashIcon />
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
           <section className={st.templatesSection} aria-labelledby="starter-templates-title">
             <div className={st.sectionHeadRow}>
               <div>
                 <h2 id="starter-templates-title">Comece por um modelo</h2>
-                <p>Escolha um roteiro estruturado e substitua os textos pelos seus.</p>
+                <p>Escolha entre carrosséis 4:5, posts únicos e stories 9:16 prontos para editar.</p>
               </div>
-              <span className={st.sectionCount}>{STARTER_TEMPLATES.length} modelos</span>
+              <span className={st.sectionCount}>{filteredTemplates.length} de {STARTER_TEMPLATES.length} modelos</span>
             </div>
+
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }} role="group" aria-label="Filtrar modelos por formato">
+              {([
+                ["all", "Todos"],
+                ["carousel", "Carrossel 4:5"],
+                ["single", "Post único"],
+                ["story", "Stories 9:16"],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={st.softChip}
+                  aria-pressed={templateFormat === key}
+                  onClick={() => setTemplateFormat(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }} role="group" aria-label="Filtrar modelos por categoria">
+              <button
+                type="button"
+                className={st.softChip}
+                aria-pressed={templateCategory === "all"}
+                onClick={() => setTemplateCategory("all")}
+              >
+                Todas as categorias
+              </button>
+              {(Object.entries(TEMPLATE_CATEGORY_LABELS) as Array<[TemplateCategory, string]>).map(([cat, label]) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={st.softChip}
+                  aria-pressed={templateCategory === cat}
+                  onClick={() => setTemplateCategory(cat)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div className={st.templatesGrid}>
-              {STARTER_TEMPLATES.map(template => {
+              {(showAllTemplates || templateFormat !== "all" || templateCategory !== "all"
+                ? filteredTemplates
+                : filteredTemplates.slice(0, 8)
+              ).map(template => {
+                const aspect = template.aspect || "carousel";
+                const { width: W, height: H } = CANVAS_SIZE[aspect];
                 const preview = canvasFromCompiled(
-                  compileDocToSlides(template.blocks), "carousel", template.paletteId, 0, template.family,
+                  compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family,
                 );
-                const width = 140;
-                const scale = width / CANVAS_SIZE.carousel.width;
+                const width = aspect === "story" ? 104 : 140;
+                const scale = width / W;
+                const formatBadge = template.format === "story" ? "Stories 9:16" : template.format === "single" ? "Post único" : "Carrossel 4:5";
                 return (
                   <article key={template.id} className={st.templateCard}>
                     <div className={st.templatePreview} aria-hidden="true">
-                      <div className={st.templatePreviewZoom} style={{ width, height: Math.round(CANVAS_SIZE.carousel.height * scale), overflow: "hidden" }}>
-                        <div style={{ width: CANVAS_SIZE.carousel.width, height: CANVAS_SIZE.carousel.height, transformOrigin: "top left", transform: `scale(${scale})` }}>
+                      <div className={st.templatePreviewZoom} style={{ width, height: Math.round(H * scale), overflow: "hidden" }}>
+                        <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${scale})` }}>
                           <CanvasSlideView
                             slide={preview.slides[0]!}
                             index={0}
                             total={preview.slides.length}
                             handle={theme.handle}
-                            palette={paletteById(template.paletteId)}
-                            aspect="carousel"
+                            palette={paletteById(template.paletteId, theme)}
+                            aspect={aspect}
+                            theme={theme}
                           />
                         </div>
                       </div>
@@ -648,7 +840,7 @@ export default function AdminStudioList() {
                     <div className={st.templateCopy}>
                       <h3>{template.name}</h3>
                       <p>{template.description}</p>
-                      <span>{template.blocks.length} páginas · {template.family === "pop" ? "Expressivo" : template.family === "minimal" ? "Minimalista" : "Editorial"}</span>
+                      <span>{formatBadge} · {template.blocks.length} {template.blocks.length === 1 ? "página" : "páginas"} · {FAMILY_LABELS[template.family] ?? "Editorial"}</span>
                       <button type="button" className={`${styles.button} ${styles.small}`} aria-label={`Usar modelo ${template.name}`} onClick={() => void createFromTemplate(template)}>
                         Usar modelo
                       </button>
@@ -657,6 +849,18 @@ export default function AdminStudioList() {
                 );
               })}
             </div>
+
+            {templateFormat === "all" && templateCategory === "all" && filteredTemplates.length > 8 ? (
+              <div style={{ display: "flex", justifyContent: "center", marginTop: 4 }}>
+                <button
+                  type="button"
+                  className={styles.button}
+                  onClick={() => setShowAllTemplates(v => !v)}
+                >
+                  {showAllTemplates ? "Mostrar menos modelos" : `Ver todos os ${filteredTemplates.length} modelos`}
+                </button>
+              </div>
+            ) : null}
           </section>
 
           {/* OPÇÕES GERADAS (quando marcou mais de um formato) */}
@@ -674,7 +878,7 @@ export default function AdminStudioList() {
                   const doc = v.studioDoc ?? STARTER_STUDIO_DOC;
                   const aspect = doc.aspect || "carousel";
                   const canvas = ensurePostCanvas(v);
-                  const palette = paletteById(canvas.paletteId);
+                  const palette = paletteById(canvas.paletteId, theme);
                   const { width: W, height: H } = CANVAS_SIZE[aspect];
                   const tileW = canvas.slides.length === 1 ? 210 : aspect === "story" ? 108 : 132;
                   const tileScale = tileW / W;
@@ -711,6 +915,7 @@ export default function AdminStudioList() {
                                 handle={theme.handle}
                                 palette={palette}
                                 aspect={aspect}
+                                theme={theme}
                               />
                             </div>
                           </div>
@@ -779,7 +984,7 @@ export default function AdminStudioList() {
                 {visible.map(doc => {
                   const canvas = ensurePostCanvas(doc);
                   const aspect = doc.studioDoc?.aspect || "carousel";
-                  const palette = paletteById(canvas.paletteId);
+                  const palette = paletteById(canvas.paletteId, theme);
                   const cover = canvas.slides[0];
                   const { width: W, height: H } = CANVAS_SIZE[aspect];
                   const cardW = aspect === "story" ? 116 : 156;
@@ -810,6 +1015,7 @@ export default function AdminStudioList() {
                                 handle={theme.handle}
                                 palette={palette}
                                 aspect={aspect}
+                                theme={theme}
                               />
                             </div>
                           </div>

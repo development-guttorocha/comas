@@ -33,6 +33,8 @@ export const PRESET_PROVIDERS: KeyProvider[] = [
   { id: "muapi", label: "MuAPI (Imagens, Vídeos e Áudio)", env: "MUAPI_API_KEY", console: "https://muapi.ai/dashboard", test: "muapi", preset: true },
   { id: "higgsfield", label: "Higgsfield", env: "HIGGSFIELD_API_KEY", console: "https://cloud.higgsfield.ai/api-keys", preset: true },
   { id: "resend", label: "Resend (E-mail de login OTP)", env: "RESEND_API_KEY", console: "https://resend.com/api-keys", preset: true, kind: "service" },
+  { id: "unsplash", label: "Unsplash (Busca de fotos gratuitas)", env: "UNSPLASH_ACCESS_KEY", console: "https://unsplash.com/oauth/applications", preset: true, kind: "service" },
+  { id: "pexels", label: "Pexels (Busca de fotos gratuitas)", env: "PEXELS_API_KEY", console: "https://www.pexels.com/api/new/", preset: true, kind: "service" },
   { id: "supabase-url", label: "Supabase (URL do projeto)", env: "SUPABASE_URL", console: "https://supabase.com/dashboard/projects", preset: true, kind: "url" },
   { id: "supabase-key", label: "Supabase (Secret / Service Role Key)", env: "SUPABASE_SERVICE_ROLE_KEY", console: "https://supabase.com/dashboard/projects", test: "supabase", preset: true, kind: "service" },
 ];

@@ -13,6 +13,7 @@ import {
   applyLayout,
   blankSlide,
   blocksFromCanvas,
+  BRAND_PALETTE_ID,
   buildSlide,
   CANVAS_PALETTES,
   CANVAS_SIZE,
@@ -21,6 +22,7 @@ import {
   contrastRatio,
   DEFAULT_PALETTE_ID,
   ELEMENT_PRESETS,
+  iconEl,
   imageEl,
   layoutById,
   layoutsFor,
@@ -51,6 +53,7 @@ import {
 } from "@/lib/social/multiSelection";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
+import type { VectorAsset } from "@/lib/social/vectorCatalog";
 import {
   STARTER_STUDIO_DOC,
   type StudioAspect,
@@ -63,7 +66,7 @@ import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
-import { CropProvider } from "../CropDialog";
+import { CropProvider, useCropper } from "../CropDialog";
 import { move } from "../Fields";
 import {
   ArrowIcon,
@@ -327,6 +330,7 @@ function StudioInner({
 }) {
   const router = useRouter();
   const pickMedia = useMediaPicker();
+  const cropImage = useCropper();
   const { toast, show, clear } = useToast();
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -415,7 +419,7 @@ function StudioInner({
   );
   const aspect: StudioAspect = studioDoc.aspect || "carousel";
   const canvas: StudioCanvas = useMemo(() => ensureCanvas(studioDoc), [studioDoc]);
-  const palette = useMemo(() => paletteById(canvas.paletteId), [canvas.paletteId]);
+  const palette = useMemo(() => paletteById(canvas.paletteId, theme), [canvas.paletteId, theme]);
   const slides = canvas.slides;
   const safeIdx = Math.min(selectedSlideIdx, Math.max(0, slides.length - 1));
   const activeSlide = slides[safeIdx] ?? slides[0]!;
@@ -802,6 +806,115 @@ function StudioInner({
     setEditingElementId(null);
     closeCompactPanel();
     show(`${asset.label} · adicionado à arte.`, "good");
+  }
+
+  function insertVector(asset: VectorAsset) {
+    const parts = asset.viewBox.split(/\s+/).map(Number);
+    const vbW = parts[2] || 24;
+    const vbH = parts[3] || 24;
+    const targetMax = asset.kind === "illustration" ? 360 : asset.kind === "graphic" ? 300 : 168;
+    const scaleFactor = targetMax / Math.max(vbW, vbH);
+    const w = Math.max(64, Math.round(vbW * scaleFactor));
+    const h = Math.max(64, Math.round(vbH * scaleFactor));
+    const element = iconEl(
+      "free",
+      asset.id,
+      asset.paths,
+      { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2), w, h },
+      {
+        label: asset.label,
+        viewBox: asset.viewBox,
+        accentPaths: asset.accentPaths,
+        color: asset.kind === "graphic" ? "accent" : "contrast",
+        accentColor: "accent",
+        strokeWidth: asset.strokeWidth,
+        fillMode: asset.fillMode,
+      },
+    );
+    updateSlideAt(safeIdx, slide => ({ ...slide, elements: [...slide.elements, element] }));
+    setSelectedElementId(element.id);
+    setEditingElementId(null);
+    closeCompactPanel();
+    show(`${asset.label} · adicionado! Você pode trocar a cor no painel.`, "good");
+  }
+
+  function insertStockPhoto(url: string, label: string) {
+    insertImageOnSlide(url);
+    loadPhotos();
+    show(`Foto "${label.slice(0, 36)}" salva em Fotos e aplicada na arte!`, "good");
+  }
+
+  async function cropSelectedImage() {
+    if (!selectedElement || selectedElement.type !== "image" || !selectedElement.src) return;
+    const nextCrop = await cropImage(selectedElement.src, selectedElement.crop ?? "");
+    if (nextCrop === null) return;
+    updateSlideAt(safeIdx, slide => ({
+      ...slide,
+      elements: slide.elements.map(el =>
+        el.id === selectedElement.id && el.type === "image"
+          ? { ...el, crop: nextCrop || undefined }
+          : el,
+      ),
+    }));
+    show(nextCrop ? "Recorte aplicado à foto!" : "Recorte removido.", "good");
+  }
+
+  async function saveAsCustomTemplate() {
+    setOpenMenu(null);
+    const suggested = post.title.trim() || "Meu modelo";
+    const name = window.prompt("Nome para salvar em Meus Modelos:", suggested)?.trim();
+    if (!name) return;
+    setBusyLabel("Salvando em Meus Modelos…");
+    try {
+      const syncedCanvas: StudioCanvas = { ...canvas, slides: canvas.slides.map(syncContent) };
+      await api("/api/social/templates", {
+        method: "POST",
+        body: {
+          name,
+          aspect,
+          canvas: syncedCanvas,
+          blocks: blocksFromCanvas(syncedCanvas),
+        },
+      });
+      show(`Modelo "${name}" salvo! Já aparece em Meus Modelos.`, "good");
+    } catch (err) {
+      show(err);
+    } finally {
+      setBusyLabel("");
+    }
+  }
+
+  async function duplicateAsOtherAspect() {
+    setOpenMenu(null);
+    const nextAspect: StudioAspect = aspect === "carousel" ? "story" : "carousel";
+    const label = nextAspect === "story" ? "Story 9:16" : "Carrossel 4:5";
+    setBusyLabel(`Criando versão ${label}…`);
+    try {
+      const now = new Date().toISOString();
+      const syncedCanvas: StudioCanvas = { ...canvas, slides: canvas.slides.map(syncContent) };
+      const adaptedCanvas = reflowCanvas(syncedCanvas, aspect, nextAspect);
+      const copy: SocialPost = {
+        ...structuredClone(post),
+        id: `studio_${Date.parse(now).toString(36)}`,
+        title: `${post.title} (${label})`,
+        studioDoc: {
+          ...studioDoc,
+          aspect: nextAspect,
+          canvas: adaptedCanvas,
+          blocks: blocksFromCanvas(adaptedCanvas),
+        },
+        createdAt: now,
+        updatedAt: now,
+      };
+      const res = await api<{ post: SocialPost }>("/api/social/posts", {
+        method: "POST",
+        body: { post: copy },
+      });
+      router.push(`/admin/estudio/${encodeURIComponent(res.post?.id || copy.id)}`);
+    } catch (err) {
+      show(err);
+      setBusyLabel("");
+    }
   }
 
   async function handleDirectPhotoUpload(files: FileList | null) {
@@ -1215,6 +1328,12 @@ function StudioInner({
                 optionsButtonRef.current?.focus();
                 void save();
               }}>Salvar agora</button>
+              <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => void saveAsCustomTemplate()}>
+                Salvar como Meu Modelo
+              </button>
+              <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => void duplicateAsOtherAspect()}>
+                {aspect === "carousel" ? "Criar versão Story (9:16)" : "Criar versão Carrossel (4:5)"}
+              </button>
               <button type="button" className={st.downloadItem} onClick={() => {
                 setOpenMenu(null);
                 optionsButtonRef.current?.focus();
@@ -1349,7 +1468,9 @@ function StudioInner({
                           ? "Texto selecionado"
                           : selectedElement.type === "image"
                             ? "Foto selecionada"
-                            : "Elemento selecionado"}
+                            : selectedElement.type === "icon"
+                              ? selectedElement.label || "Ícone / Ilustração"
+                              : "Elemento selecionado"}
                       </strong>
                       <button
                         type="button"
@@ -1534,6 +1655,14 @@ function StudioInner({
                           type="button"
                           className={st.softChip}
                           disabled={!selectedElement.src || saving || Boolean(busyLabel)}
+                          onClick={() => void cropSelectedImage()}
+                        >
+                          {selectedElement.crop ? "Ajustar recorte" : "Recortar foto"}
+                        </button>
+                        <button
+                          type="button"
+                          className={st.softChip}
+                          disabled={!selectedElement.src || saving || Boolean(busyLabel)}
                           onClick={openBackgroundCutout}
                         >
                           Remover fundo
@@ -1551,6 +1680,59 @@ function StudioInner({
                           <SparkIcon />Criar com IA
                         </button>
                       </div>
+                    ) : null}
+
+                    {selectedElement.type === "icon" ? (
+                      <>
+                        <div>
+                          <span className={st.sectionLabel}>Cor do ícone / traço</span>
+                          <div className={st.pillGrid}>
+                            {TEXT_COLORS.map(c => (
+                              <button
+                                key={c.id}
+                                type="button"
+                                className={st.softChip}
+                                aria-pressed={selectedElement.color === c.id}
+                                onClick={() =>
+                                  updateSlideAt(safeIdx, s => ({
+                                    ...s,
+                                    elements: s.elements.map(el =>
+                                      el.id === selectedElement.id && el.type === "icon" ? { ...el, color: c.id } : el,
+                                    ),
+                                  }))
+                                }
+                              >
+                                {c.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        {selectedElement.accentPaths?.length ? (
+                          <div>
+                            <span className={st.sectionLabel}>Cor de detalhe</span>
+                            <div className={st.pillGrid}>
+                              {TEXT_COLORS.map(c => (
+                                <button
+                                  key={`acc_${c.id}`}
+                                  type="button"
+                                  className={st.softChip}
+                                  aria-pressed={(selectedElement.accentColor ?? "accent") === c.id}
+                                  onClick={() =>
+                                    updateSlideAt(safeIdx, s => ({
+                                      ...s,
+                                      elements: s.elements.map(el =>
+                                        el.id === selectedElement.id && el.type === "icon" ? { ...el, accentColor: c.id } : el,
+                                      ),
+                                    }))
+                                  }
+                                >
+                                  {c.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
+                      </>
                     ) : null}
                   </div>
                 ) : null}
@@ -1588,15 +1770,20 @@ function StudioInner({
                     <div className={st.layersList} role="group" aria-label="Camadas em ordem de frente para trás">
                       {[...selectableElements].reverse().map((el, index) => {
                         const active = activeSelectionIds.includes(el.id);
-                        const label = el.type === "text" ? stripMarks(el.text).trim().slice(0, 52) || "Texto sem conteúdo"
-                          : el.type === "image" ? "Imagem" : "Forma";
+                        const label = el.type === "text"
+                          ? stripMarks(el.text).trim().slice(0, 52) || "Texto sem conteúdo"
+                          : el.type === "image"
+                            ? "Imagem"
+                            : el.type === "icon"
+                              ? el.label || "Ícone"
+                              : "Forma";
                         return (
                           <button type="button" key={el.id}
                             className={st.layerRow} aria-pressed={active}
                             onClick={event => toggleLayerSelection(el.id, multiSelectMode || event.shiftKey || event.metaKey || event.ctrlKey)}>
                             <span className={st.layerCheck} aria-hidden>{active ? "✓" : ""}</span>
                             <span className={st.layerSymbol} aria-hidden>
-                              {el.type === "image" ? "▧" : el.type === "text" ? "T" : "◇"}
+                              {el.type === "image" ? "▧" : el.type === "text" ? "T" : el.type === "icon" ? "✦" : "◇"}
                             </span>
                             <span className={st.layerName}>{label}</span>
                             <span className={st.layerOrder} aria-label={index === 0 ? "Na frente" : undefined}>{index === 0 ? "Topo" : ""}</span>
@@ -1725,6 +1912,7 @@ function StudioInner({
                                   handle={theme.handle}
                                   palette={palette}
                                   aspect={aspect}
+                                  theme={theme}
                                 />
                               </div>
                             </div>
@@ -1974,7 +2162,13 @@ function StudioInner({
                   </>
                 ) : null}
 
-                {activeTool === "recursos" ? <StudioResourceLibrary onInsert={insertResource} /> : null}
+                {activeTool === "recursos" ? (
+                  <StudioResourceLibrary
+                    onInsert={insertResource}
+                    onInsertVector={insertVector}
+                    onInsertStockUrl={insertStockPhoto}
+                  />
+                ) : null}
 
                 {/* 5. ABA CORES */}
                 {activeTool === "cores" ? (
@@ -1982,6 +2176,19 @@ function StudioInner({
                     <div>
                       <span className={st.sectionLabel}>Combinação de cores do post inteiro</span>
                       <div className={st.paletteList}>
+                        <button
+                          type="button"
+                          className={st.paletteCard}
+                          aria-pressed={canvas.paletteId === BRAND_PALETTE_ID}
+                          onClick={() => commitCanvas({ ...canvas, paletteId: BRAND_PALETTE_ID }, { syncBlocks: false })}
+                        >
+                          <span style={{ fontSize: 13, fontWeight: 700, color: "#190701" }}>★ Minha Marca (Identidade)</span>
+                          <span className={st.swatches}>
+                            <i className={st.swatchDot} style={{ background: theme.palette.background }} />
+                            <i className={st.swatchDot} style={{ background: theme.palette.primary }} />
+                            <i className={st.swatchDot} style={{ background: theme.palette.accent }} />
+                          </span>
+                        </button>
                         {CANVAS_PALETTES.map(p => (
                           <button
                             key={p.id}
@@ -1990,7 +2197,7 @@ function StudioInner({
                             aria-pressed={canvas.paletteId === p.id}
                             onClick={() => commitCanvas({ ...canvas, paletteId: p.id }, { syncBlocks: false })}
                           >
-                            <span style={{ fontSize: 13, fontWeight: 600, color: "#181926" }}>{p.label}</span>
+                            <span style={{ fontSize: 13, fontWeight: 600, color: "#190701" }}>{p.label}</span>
                             <span className={st.swatches}>
                               <i className={st.swatchDot} style={{ background: p.palette.background }} />
                               <i className={st.swatchDot} style={{ background: p.palette.primary }} />
@@ -2321,6 +2528,7 @@ function StudioInner({
                     handle={theme.handle}
                     palette={palette}
                     aspect={aspect}
+                    theme={theme}
                     scale={scale}
                     interactive
                     selectedElementId={selectedElementId}
@@ -2503,6 +2711,7 @@ function StudioInner({
                           handle={theme.handle}
                           palette={palette}
                           aspect={aspect}
+                          theme={theme}
                         />
                       </div>
 
@@ -2556,6 +2765,7 @@ function StudioInner({
               handle={theme.handle}
               palette={palette}
               aspect={aspect}
+              theme={theme}
             />
           </div>
         ))}

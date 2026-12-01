@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { DEFAULT_SOCIAL_THEME, SOCIAL_PALETTE_PRESETS, STARTER_POSTS } from "@/lib/social/presets";
-import { SLIDE_HEIGHT, SLIDE_WIDTH, type SocialTheme } from "@/lib/social/types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { buildSlide, CANVAS_SIZE } from "@/lib/social/canvas";
+import { DEFAULT_SOCIAL_THEME, SOCIAL_PALETTE_PRESETS } from "@/lib/social/presets";
+import type { SocialTheme } from "@/lib/social/types";
 import type { FieldDef, Values } from "@/lib/admin/fields";
-import SlideCanvas from "@/components/social/SlideCanvas";
+import CanvasSlideView from "@/components/social/CanvasSlideView";
 import AdminShell from "./AdminShell";
 import { Toast, useToast } from "./client";
 import { Fields } from "./Fields";
+import { useLeaveGuard } from "./useLeaveGuard";
 import styles from "./admin.module.css";
 import c from "./caseEditor.module.css";
 
@@ -25,7 +27,7 @@ const BRAND_FIELDS: FieldDef[] = [
       { value: "sans", label: "Sans moderna (DM Sans)" },
     ],
   },
-  { key: "showSlideNumbers", label: "Mostrar numeração de slides (01 / 05)", type: "boolean" },
+  { key: "showSlideNumbers", label: "Mostrar numeração de slides (01/05 →)", type: "boolean" },
   { key: "showFooterHandle", label: "Mostrar @ no rodapé dos slides", type: "boolean" },
 ];
 
@@ -42,11 +44,12 @@ const PALETTE_FIELDS: FieldDef[] = [
 
 export default function AdminSocialBrand() {
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
+  const [savedTheme, setSavedTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const [previewWidth, setPreviewWidth] = useState(380);
-  const { toast, show } = useToast();
+  const { toast, show, clear } = useToast();
 
   useEffect(() => {
     fetch("/api/social/posts", { cache: "no-store" })
@@ -58,7 +61,11 @@ export default function AdminSocialBrand() {
         return r.json();
       })
       .then(data => {
-        if (data?.theme) setTheme(data.theme as SocialTheme);
+        if (data?.theme) {
+          const loaded = data.theme as SocialTheme;
+          setTheme(loaded);
+          setSavedTheme(loaded);
+        }
       })
       .catch(err => show(err));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,7 +81,7 @@ export default function AdminSocialBrand() {
     return () => ro.disconnect();
   }, []);
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setSaving(true);
     try {
       const res = await fetch("/api/social/posts", {
@@ -84,14 +91,34 @@ export default function AdminSocialBrand() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao salvar tema");
+      setSavedTheme(theme);
       setDirty(false);
-      show("Identidade visual salva!", "good");
+      show("Identidade visual salva! Já disponível como “Minha Marca” no Estúdio.", "good");
+      return true;
     } catch (err) {
       show(err);
+      return false;
     } finally {
       setSaving(false);
     }
   }
+
+  const leaveGuard = useLeaveGuard<SocialTheme>({
+    id: "comas:brand-theme",
+    dirty,
+    value: theme,
+    base: JSON.stringify(savedTheme),
+    restore: "offer",
+    onRestore: restored => {
+      setTheme(restored);
+      setDirty(true);
+    },
+    onDiscard: () => {
+      setTheme(savedTheme);
+      setDirty(false);
+    },
+    onSave: save,
+  });
 
   const brandValues: Values = {
     brandName: theme.brandName,
@@ -102,8 +129,24 @@ export default function AdminSocialBrand() {
     showFooterHandle: theme.showFooterHandle,
   };
 
-  const scale = previewWidth / SLIDE_WIDTH;
-  const sampleSlide = STARTER_POSTS[0]!.slides[3]!; // Comparison slide sample
+  const sampleSlide = useMemo(
+    () =>
+      buildSlide(
+        {
+          kind: "cover",
+          eyebrow: "MINHA IDENTIDADE",
+          title: "Como suas cores aparecem no Estúdio",
+          subtitle: theme.tagline || "Prévia fiel de tipografia, paleta e rodapé.",
+          cta: "deslize →",
+        },
+        "manchete",
+        "carousel",
+      ),
+    [theme.tagline],
+  );
+
+  const { width: W, height: H } = CANVAS_SIZE.carousel;
+  const scale = previewWidth / W;
 
   return (
     <AdminShell
@@ -123,12 +166,13 @@ export default function AdminSocialBrand() {
           >
             Restaurar padrão
           </button>
-          <button type="button" className={`${styles.button} ${styles.primary}`} disabled={saving} onClick={save}>
+          <button type="button" className={`${styles.button} ${styles.primary}`} disabled={saving} onClick={() => void save()}>
             Salvar
           </button>
         </>
       }
     >
+      {leaveGuard.ui}
       <div className={c.tool} data-side="preview">
         <section className={c.card} aria-label="Identidade visual">
           <div className={c.head}>
@@ -157,7 +201,7 @@ export default function AdminSocialBrand() {
               </div>
 
               <div className={c.group}>
-                <h2>Paletas reais do Instagram (@textoemciclo)</h2>
+                <h2>Paletas curadas ({SOCIAL_PALETTE_PRESETS.length})</h2>
                 <div style={{ display: "grid", gap: 8 }}>
                   {SOCIAL_PALETTE_PRESETS.map(p => {
                     const active =
@@ -177,9 +221,9 @@ export default function AdminSocialBrand() {
                           justifyContent: "space-between",
                           gap: 12,
                           padding: "10px 12px",
-                          borderRadius: 8,
-                          border: active ? "1.5px solid var(--accent, #3E2A8D)" : "1px solid var(--line)",
-                          background: active ? "var(--raised)" : "transparent",
+                          borderRadius: 10,
+                          border: active ? "1.5px solid var(--ink)" : "1px solid var(--line)",
+                          background: active ? "var(--select-soft)" : "transparent",
                           textAlign: "left",
                           cursor: "pointer",
                           color: "inherit",
@@ -210,7 +254,7 @@ export default function AdminSocialBrand() {
               </div>
 
               <div className={c.group}>
-                <h2>Ajuste fino (Brand Tokens)</h2>
+                <h2>Ajuste fino (Tokens da Marca)</h2>
                 <Fields
                   defs={PALETTE_FIELDS}
                   values={theme.palette as unknown as Values}
@@ -232,7 +276,7 @@ export default function AdminSocialBrand() {
 
         <aside className={c.side} aria-label="Prévia da marca">
           <div className={styles.panel} style={{ padding: 16, display: "grid", alignContent: "start", gap: 12 }}>
-            <span className={styles.label}>Prévia ao vivo (Antes × Depois)</span>
+            <span className={styles.label}>Prévia real do Estúdio (4:5)</span>
             <div
               ref={previewRef}
               style={{
@@ -240,7 +284,7 @@ export default function AdminSocialBrand() {
                 maxWidth: 420,
                 margin: "0 auto",
                 aspectRatio: "4 / 5",
-                borderRadius: 10,
+                borderRadius: 12,
                 overflow: "hidden",
                 position: "relative",
                 boxShadow: "0 0 0 1px var(--line)",
@@ -248,20 +292,32 @@ export default function AdminSocialBrand() {
             >
               <div
                 style={{
-                  width: SLIDE_WIDTH,
-                  height: SLIDE_HEIGHT,
+                  width: W,
+                  height: H,
                   transformOrigin: "top left",
                   transform: `scale(${scale})`,
+                  pointerEvents: "none",
                 }}
               >
-                <SlideCanvas slide={sampleSlide} index={3} total={5} theme={theme} />
+                <CanvasSlideView
+                  slide={sampleSlide}
+                  index={0}
+                  total={5}
+                  handle={theme.handle}
+                  palette={theme.palette}
+                  aspect="carousel"
+                  theme={theme}
+                />
               </div>
             </div>
+            <p className={styles.hint} style={{ margin: 0 }}>
+              Ao salvar, a paleta <strong>Minha Marca</strong>, a tipografia e o rodapé ficam ativos imediatamente no Estúdio.
+            </p>
           </div>
         </aside>
       </div>
 
-      <Toast toast={toast} />
+      <Toast toast={toast} onClose={clear} />
     </AdminShell>
   );
 }
