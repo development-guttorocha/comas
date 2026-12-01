@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { sameOrigin } from "@/lib/translations/auth";
 import { getSocialSession } from "@/lib/social/auth";
 import { calendarToday, isCalendarDate } from "@/lib/social/calendar";
 import { listCalendarPosts, setSocialPostPlannedDate } from "@/lib/social/store";
@@ -20,6 +21,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: NextRequest) {
+  if (!sameOrigin(request)) return error("Origem inválida.", 403);
   if (!(await getSocialSession()).authenticated) return error("Não autorizado.", 401);
 
   const body = await request.json().catch(() => null);

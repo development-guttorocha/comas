@@ -90,6 +90,7 @@ import {
 import { MediaProvider, useMediaPicker } from "../MediaPicker";
 import MuapiGeneratorDialog from "../MuapiGeneratorDialog";
 import Skeleton from "../Skeleton";
+import ZernioScheduleDialog from "./ZernioScheduleDialog";
 import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
@@ -371,6 +372,7 @@ function StudioInner({
   const [pendingBlocks, setPendingBlocks] = useState<StudioBlockJson[] | null>(null);
   const [openMenu, setOpenMenu] = useState<EditorMenu | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [zernioOpen, setZernioOpen] = useState(false);
 
   // Canvas selection & zoom
   const [selectedSlideIdx, setSelectedSlideIdx] = useState(0);
@@ -1072,7 +1074,7 @@ function StudioInner({
       });
       const now = new Date().toISOString();
       const reelPost: SocialPost = {
-        id: `reel_from_${post.id}`,
+        id: `reel_from_${post.id}_${Date.now().toString(36)}`,
         title: `${post.title} (Vídeo)`,
         format: "reel",
         status: "in_review",
@@ -1095,6 +1097,38 @@ function StudioInner({
     }
   }
 
+  async function waitForExportAssets(node: HTMLElement) {
+    if ("fonts" in document) {
+      await document.fonts.ready.catch(() => {});
+    }
+    const imgs = Array.from(node.querySelectorAll("img"));
+    await Promise.all(
+      imgs.map(img =>
+        typeof img.decode === "function"
+          ? img.decode().catch(() => {})
+          : Promise.resolve(),
+      ),
+    );
+  }
+
+  async function renderSlideToBlob(idx: number): Promise<Blob | null> {
+    const node = exportRefs.current[idx];
+    if (!node) return null;
+    await waitForExportAssets(node);
+    const dataUrl = await domToPng(node, { width: W, height: H, scale: 1 });
+    return await (await fetch(dataUrl)).blob();
+  }
+
+  async function exportSlideBlobs(): Promise<Blob[]> {
+    setEditingElementId(null);
+    const blobs: Blob[] = [];
+    for (let i = 0; i < slides.length; i++) {
+      const blob = await renderSlideToBlob(i);
+      if (blob) blobs.push(blob);
+    }
+    return blobs;
+  }
+
   async function exportSingle(idx = safeIdx) {
     setOpenMenu(null);
     downloadButtonRef.current?.focus();
@@ -1103,8 +1137,8 @@ function StudioInner({
     setEditingElementId(null);
     setBusyLabel("Preparando sua imagem em alta qualidade…");
     try {
-      const dataUrl = await domToPng(node, { width: W, height: H, scale: 1 });
-      const blob = await (await fetch(dataUrl)).blob();
+      const blob = await renderSlideToBlob(idx);
+      if (!blob) throw new Error("Não foi possível renderizar esta página.");
       downloadBlob(blob, `${slugify(post.title)}-pagina-${String(idx + 1).padStart(2, "0")}.png`);
       show(`Página ${idx + 1} baixada!`, "good");
     } catch (err) {
@@ -1119,13 +1153,15 @@ function StudioInner({
     downloadButtonRef.current?.focus();
     if (!slides.length) return;
     setEditingElementId(null);
-    setBusyLabel(`Preparando suas ${slides.length} páginas para baixar…`);
+    setBusyLabel(`Preparando 1/${slides.length} páginas…`);
     try {
       const zip = new JSZip();
       const slug = slugify(post.title);
       for (let i = 0; i < slides.length; i++) {
+        setBusyLabel(`Exportando página ${i + 1} de ${slides.length}…`);
         const node = exportRefs.current[i];
         if (!node) continue;
+        await waitForExportAssets(node);
         const dataUrl = await domToPng(node, { width: W, height: H, scale: 1 });
         zip.file(`${String(i + 1).padStart(2, "0")}-${slug}.png`, dataUrl.split(",")[1] ?? "", {
           base64: true,
@@ -1363,6 +1399,17 @@ function StudioInner({
               </button>
 
                 <div id="studio-export-options" className={st.postMenu} hidden={openMenu !== "download"}>
+                  <button
+                    type="button"
+                    className={st.downloadItem}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      setZernioOpen(true);
+                    }}
+                  >
+                    <strong>Agendar no Instagram (Zernio)</strong>
+                    <span>Envia todas as páginas e publica no horário escolhido</span>
+                  </button>
                   <button type="button" className={st.downloadItem} onClick={exportZip}>
                     <strong>Baixar post completo ({slides.length} {slides.length === 1 ? "página" : "páginas"})</strong>
                     <span>Pacote .zip com todas as imagens + legenda</span>
@@ -2899,6 +2946,17 @@ function StudioInner({
       {leaveGuard.dialog}
       <BusyOverlay label={busyLabel} />
       <CreatorFeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+      <ZernioScheduleDialog
+        open={zernioOpen}
+        postId={post.id}
+        initialCaption={post.caption || ""}
+        slideCount={slides.length}
+        onExportBlobs={exportSlideBlobs}
+        onScheduled={plannedDate => {
+          show(`Post agendado no Instagram para ${plannedDate}!`, "good");
+        }}
+        onClose={() => setZernioOpen(false)}
+      />
       <div className={st.studioToast}><Toast toast={toast} onClose={clear} /></div>
     </>
   );

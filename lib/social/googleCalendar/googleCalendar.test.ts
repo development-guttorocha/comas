@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { listWritableCalendars } from "./client";
 import {
-  authorizationUrl, CALENDAR_LIST_SCOPE, createOAuthState, decryptRefreshToken,
+  authorizationUrl, CALENDAR_SCOPES, createOAuthState, decryptRefreshToken,
   encryptRefreshToken, getGoogleConfig, GoogleTokenError, refreshAccessToken, verifyOAuthState,
   type GoogleConfig,
 } from "./oauth";
@@ -26,7 +26,7 @@ test("OAuth state binds browser, owner, and ten-minute expiry", () => {
   const url = new URL(authorizationUrl(config, state));
   assert.equal(url.origin, "https://accounts.google.com");
   assert.equal(url.searchParams.get("access_type"), "offline");
-  assert.equal(url.searchParams.get("scope"), CALENDAR_LIST_SCOPE);
+  assert.equal(url.searchParams.get("scope"), CALENDAR_SCOPES);
   assert.equal(url.searchParams.get("state"), state);
 });
 

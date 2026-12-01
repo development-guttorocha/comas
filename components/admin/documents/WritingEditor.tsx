@@ -8,13 +8,29 @@ import { SuggestionMenuController, getDefaultReactSlashMenuItems, useCreateBlock
 import { useRef, useState } from "react";
 import { DOCUMENT_IMAGE_LIMIT, isDocumentImage, type DocumentBlock } from "@/lib/documents/model";
 import { documentSchema } from "@/lib/documents/schema";
+import { useMediaPicker } from "../MediaPicker";
 import editorStyles from "../editor/editor.module.css";
 import styles from "./documents.module.css";
 
 const slashItems = new Set(["paragraph", "heading", "heading_2", "heading_3", "bullet_list", "numbered_list", "image"]);
 
-async function imageData(file: File): Promise<string> {
-  if (file.size > DOCUMENT_IMAGE_LIMIT) throw new Error("Escolha uma imagem de até 512 KB.");
+async function uploadOrEncodeImage(file: File): Promise<string> {
+  if (file.size > 15 * 1024 * 1024) throw new Error("Escolha uma imagem de até 15 MB.");
+  // First try uploading to Comas Media library so documents aren't bloated with base64.
+  try {
+    const form = new FormData();
+    form.set("folder", "documentos");
+    form.set("file", file);
+    const res = await fetch("/api/social/media", { method: "POST", body: form });
+    if (res.ok) {
+      const data = (await res.json()) as { item?: { url?: string }; url?: string };
+      const uploadedUrl = data.item?.url || data.url;
+      if (uploadedUrl && isDocumentImage(uploadedUrl)) return uploadedUrl;
+    }
+  } catch {
+    // fallback to data URL for tiny files
+  }
+  if (file.size > DOCUMENT_IMAGE_LIMIT) throw new Error("Não foi possível enviar a imagem para a biblioteca.");
   const url = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -29,7 +45,9 @@ export default function WritingEditor({ blocks, onChange }: {
   blocks: DocumentBlock[];
   onChange: (blocks: DocumentBlock[]) => void;
 }) {
+  const pickMedia = useMediaPicker();
   const [imageError, setImageError] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkDraft, setLinkDraft] = useState("https://");
   const [linkSelectionText, setLinkSelectionText] = useState("");
@@ -45,11 +63,14 @@ export default function WritingEditor({ blocks, onChange }: {
     domAttributes: { editor: { role: "textbox", "aria-multiline": "true", "aria-label": "Conteúdo do documento" } },
     uploadFile: async file => {
       setImageError("");
+      setUploadingImage(true);
       try {
-        return { props: { url: await imageData(file), name: file.name } };
+        return { props: { url: await uploadOrEncodeImage(file), name: file.name } };
       } catch (error) {
         setImageError(error instanceof Error ? error.message : "Não foi possível inserir a imagem.");
         return {};
+      } finally {
+        setUploadingImage(false);
       }
     },
     resolveFileUrl: async url => isDocumentImage(url) ? url : "about:blank",
@@ -106,13 +127,28 @@ export default function WritingEditor({ blocks, onChange }: {
   async function addImage(file: File | null) {
     if (!file) return;
     setImageError("");
+    setUploadingImage(true);
     try {
-      const url = await imageData(file);
+      const url = await uploadOrEncodeImage(file);
       editor.insertBlocks([{ type: "image", props: { url, name: file.name } }], editor.getTextCursorPosition().block, "after");
       refreshSelection();
     } catch (error) {
       setImageError(error instanceof Error ? error.message : "Não foi possível inserir a imagem.");
+    } finally {
+      setUploadingImage(false);
     }
+  }
+
+  async function pickFromLibrary() {
+    setImageError("");
+    const picked = await pickMedia("");
+    if (!picked) return;
+    if (!isDocumentImage(picked)) {
+      setImageError("Esse arquivo não pode ser inserido neste documento.");
+      return;
+    }
+    editor.insertBlocks([{ type: "image", props: { url: picked, name: "imagem" } }], editor.getTextCursorPosition().block, "after");
+    refreshSelection();
   }
 
   function travel(action: "undo" | "redo") {
@@ -157,8 +193,14 @@ export default function WritingEditor({ blocks, onChange }: {
           aria-pressed={selection.link || linkOpen} disabled={!selection.hasText} onMouseDown={keepFocus} onPointerDown={keepFocus}
           onClick={openLinkBar}>Link</button>
         <span className={styles.formatSeparator} aria-hidden="true" />
-        <button type="button" className={styles.formatButton} aria-label="Inserir imagem" title="Inserir imagem"
-          onClick={() => imageInput.current?.click()}>Imagem</button>
+        <button type="button" className={styles.formatButton} aria-label="Enviar imagem" title="Enviar foto do dispositivo"
+          disabled={uploadingImage} onClick={() => imageInput.current?.click()}>
+          {uploadingImage ? "Enviando…" : "Enviar foto"}
+        </button>
+        <button type="button" className={styles.formatButton} aria-label="Escolher da biblioteca de fotos" title="Escolher imagem salva em Fotos"
+          disabled={uploadingImage} onClick={() => void pickFromLibrary()}>
+          Fotos
+        </button>
         <input ref={imageInput} className={styles.visuallyHidden} type="file" accept="image/png,image/jpeg,image/gif,image/webp"
           tabIndex={-1} onChange={event => { const file = event.target.files?.[0] ?? null; event.target.value = ""; void addImage(file); }} />
         <span className={styles.formatSpacer} />

@@ -131,71 +131,99 @@ export default function BackgroundRemoval() {
     }
   }
 
+  async function saveToMediaLibrary() {
+    if (!png || saving || busy) return;
+    setSaving(true);
+    setError("");
+    setMessage("Salvando recorte na biblioteca Fotos…");
+    try {
+      const baseName = (original?.name.replace(/\.[^.]+$/, "") || "foto").slice(0, 60);
+      const file = new File([png], `${baseName}-sem-fundo.png`, { type: "image/png" });
+      const form = new FormData();
+      form.set("folder", "recortes");
+      form.set("file", file);
+      const res = await fetch("/api/social/media", { method: "POST", body: form });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data as { error?: string } | null)?.error || "Não foi possível salvar em Fotos.");
+      setMessage("Recorte salvo em Fotos! Ele já está disponível no Estúdio e em Vídeos.");
+    } catch (err) {
+      setMessage("");
+      setError(err instanceof Error ? err.message : "Não foi possível salvar em Fotos.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <AdminShell crumbs={[{ label: "Estúdio", href: "/admin/estudio" }, { label: "Remover fundo" }]}>
-      <div className={styles.page}>
-        <div className={styles.headerRow}>
-          <div>
-            <h1 className={styles.title}>Remover fundo</h1>
-            <p className={styles.subtitle}>A foto é processada neste navegador. Ela não é enviada a um serviço de IA.</p>
+    <AdminShell crumbs={[{ label: "Fotos", href: "/admin/midia" }, { label: "Remover fundo" }]}>
+      <div className={styles.sheet}>
+        <div className={styles.page}>
+          <div className={styles.headerRow}>
+            <div>
+              <h1 className={styles.title}>Remover fundo</h1>
+              <p className={styles.subtitle}>A foto é processada neste navegador. Depois, salve direto em Fotos ou baixe o PNG transparente.</p>
+            </div>
           </div>
-        </div>
-        <section className={`${styles.panel} ${tool.panel}`} aria-label="Recorte da foto">
-          <label className={tool.file}>
-            <span>Foto original</span>
-            <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || saving || restoring} onChange={event => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (!file) return;
-              if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || !file.size || file.size > 10 * 1024 * 1024) {
-                setError("Escolha uma foto PNG, JPEG ou WebP de até 10 MB.");
-                return;
-              }
-              setOriginal(file);
-              setPng(null);
-              setShowOriginal(true);
-              setMessage("");
-              setError("");
-            }} />
-          </label>
-          {original ? <p className={tool.filename}>{original.name}</p> : null}
-          <div className={tool.actions}>
-            <button type="button" className={`${styles.button} ${styles.primary}`} disabled={!original || busy || saving} onClick={start}>
-              Remover fundo
-            </button>
-            {busy ? <button type="button" className={styles.button} onClick={() => {
-              endWork(true);
-              setMessage("Recorte cancelado.");
-            }}>Cancelar processamento</button> : null}
-          </div>
-          <p className={tool.status} role="status">{restoring ? "Buscando recorte local…" : message}</p>
-          {error ? <p className={styles.error} role="alert">{error}</p> : null}
-          {originalUrl ? (
-            <>
-              {pngUrl ? (
-                <div className={tool.actions} role="group" aria-label="Comparar versões">
-                  <button type="button" className={styles.button} aria-pressed={showOriginal} onClick={() => setShowOriginal(true)}>Original</button>
-                  <button type="button" className={styles.button} aria-pressed={!showOriginal} onClick={() => setShowOriginal(false)}>Sem fundo</button>
+          <section className={`${styles.panel} ${tool.panel}`} aria-label="Recorte da foto">
+            <label className={tool.file}>
+              <span>Foto original</span>
+              <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || saving || restoring} onChange={event => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || !file.size || file.size > 10 * 1024 * 1024) {
+                  setError("Escolha uma foto PNG, JPEG ou WebP de até 10 MB.");
+                  return;
+                }
+                setOriginal(file);
+                setPng(null);
+                setShowOriginal(true);
+                setMessage("");
+                setError("");
+              }} />
+            </label>
+            {original ? <p className={tool.filename}>{original.name}</p> : null}
+            <div className={tool.actions}>
+              <button type="button" className={`${styles.button} ${styles.primary}`} disabled={!original || busy || saving} onClick={start}>
+                Remover fundo
+              </button>
+              {busy ? <button type="button" className={styles.button} onClick={() => {
+                endWork(true);
+                setMessage("Recorte cancelado.");
+              }}>Cancelar processamento</button> : null}
+            </div>
+            <p className={tool.status} role="status">{restoring ? "Buscando recorte local…" : message}</p>
+            {error ? <p className={styles.error} role="alert">{error}</p> : null}
+            {originalUrl ? (
+              <>
+                {pngUrl ? (
+                  <div className={tool.actions} role="group" aria-label="Comparar versões">
+                    <button type="button" className={styles.button} aria-pressed={showOriginal} onClick={() => setShowOriginal(true)}>Original</button>
+                    <button type="button" className={styles.button} aria-pressed={!showOriginal} onClick={() => setShowOriginal(false)}>Sem fundo</button>
+                  </div>
+                ) : null}
+                <div className={tool.preview}>
+                  <img src={showOriginal || !pngUrl ? originalUrl : pngUrl} alt={showOriginal || !pngUrl ? "Foto original" : "Foto sem fundo"} />
                 </div>
-              ) : null}
-              <div className={tool.preview}>
-                <img src={showOriginal || !pngUrl ? originalUrl : pngUrl} alt={showOriginal || !pngUrl ? "Foto original" : "Foto sem fundo"} />
-              </div>
-            </>
-          ) : null}
-          {pngUrl ? (
-            <>
-              <div className={tool.actions}>
-                <a className={`${styles.button} ${styles.primary}`} href={pngUrl} download={`${original?.name.replace(/\.[^.]+$/, "") || "foto"}-sem-fundo.png`}>Baixar PNG transparente</a>
-                <button type="button" className={styles.button} disabled={busy || saving} onClick={() => void saveLocal(true)}>
-                  {hasDraft ? "Atualizar cópia local" : "Guardar original e recorte"}
-                </button>
-              </div>
-              <p className={styles.hint}>A cópia local fica neste navegador até você apagá-la ou limpar os dados do site. Para usar o PNG no Estúdio, escolha-o em Enviar arquivo.</p>
-            </>
-          ) : null}
-          {hasDraft ? <button type="button" className={styles.button} disabled={busy || saving} onClick={() => void saveLocal(false)}>Apagar cópia local</button> : null}
-        </section>
+              </>
+            ) : null}
+            {pngUrl ? (
+              <>
+                <div className={tool.actions}>
+                  <button type="button" className={`${styles.button} ${styles.primary}`} disabled={busy || saving} onClick={() => void saveToMediaLibrary()}>
+                    {saving ? "Salvando…" : "Salvar em Fotos"}
+                  </button>
+                  <a className={styles.button} href={pngUrl} download={`${original?.name.replace(/\.[^.]+$/, "") || "foto"}-sem-fundo.png`}>Baixar PNG transparente</a>
+                  <button type="button" className={styles.button} disabled={busy || saving} onClick={() => void saveLocal(true)}>
+                    {hasDraft ? "Atualizar cópia local" : "Guardar neste navegador"}
+                  </button>
+                </div>
+                <p className={styles.hint}>Ao salvar em Fotos, o recorte aparece imediatamente na biblioteca do Estúdio e de Vídeos.</p>
+              </>
+            ) : null}
+            {hasDraft ? <button type="button" className={styles.button} disabled={busy || saving} onClick={() => void saveLocal(false)}>Apagar cópia local</button> : null}
+          </section>
+        </div>
       </div>
     </AdminShell>
   );
