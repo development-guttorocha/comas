@@ -832,19 +832,22 @@ function Studio({ reel, tracks, socialMode, fullScreen, onChange, onGenerate, on
     } else play(t);
   };
 
-  // keyboard: space plays, delete removes the open scene (outside text fields)
+  const togglePlayRef = useRef(togglePlay);
+  togglePlayRef.current = togglePlay;
+
+  // keyboard: space plays (outside text fields); stable listener avoids 60fps re-registration
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (el.closest("input, textarea, select, [contenteditable]")) return;
       if (e.key === " ") {
         e.preventDefault();
-        togglePlay();
+        togglePlayRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
 
   useEffect(() => {
     if (!socialMode) return;

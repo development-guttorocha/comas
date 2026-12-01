@@ -358,11 +358,19 @@ function StudioInner({
     pinchStartZoom: number;
   }>({ startX: 0, startY: 0, pinchDist: null, pinchStartZoom: 1 });
 
+  const editVersionRef = useRef(0);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [exportMounted, setExportMounted] = useState(false);
   const [postUnavailable, setPostUnavailable] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
   const [savedSnapshot, setSavedSnapshot] = useState<SocialPost>(post);
+  const markDirty = useCallback(() => {
+    editVersionRef.current += 1;
+    setSaveError("");
+    setDirty(true);
+  }, []);
 
   // Active tool & panels
   const [activeTool, setActiveTool] = useState<StudioPanel>("modelos");
@@ -522,9 +530,9 @@ function StudioInner({
           },
         };
       });
-      setDirty(true);
+      markDirty();
     },
-    [canvas, setPost],
+    [canvas, markDirty, setPost],
   );
 
   const updateSlideAt = useCallback(
@@ -602,6 +610,7 @@ function StudioInner({
   const save = useCallback(
     async (override?: SocialPost, silent = false): Promise<boolean> => {
       const target = override ?? post;
+      const versionAtStart = editVersionRef.current;
       const currentCanvas = ensureCanvas(target.studioDoc ?? STARTER_STUDIO_DOC);
       const syncedCanvas: StudioCanvas = {
         ...currentCanvas,
@@ -617,21 +626,27 @@ function StudioInner({
         },
       };
       setSaving(true);
+      setSaveError("");
       try {
         const data = await api<{ post: SocialPost }>("/api/social/posts", {
           method: "POST",
           body: { action: "update_post", post: payload },
         });
         const saved = data.post;
-        setPost(saved);
         setSavedSnapshot(saved);
         setSavedRevision(saved.updatedAt);
-        setDirty(false);
+        // Only apply server copy and clear dirty if the user did not make newer edits while saving
+        if (editVersionRef.current === versionAtStart) {
+          setPost(saved);
+          setDirty(false);
+        }
         if (!silent) show("Alterações salvas!", "good");
         return true;
       } catch (err) {
         const unavailable = (err as { status?: number }).status === 409;
         if (unavailable) setPostUnavailable(true);
+        const message = err instanceof Error ? err.message : "Não foi possível salvar as alterações.";
+        setSaveError(message);
         if (!silent || unavailable) show(err);
         return false;
       } finally {
@@ -641,14 +656,14 @@ function StudioInner({
     [pendingBlocks, post, setPost, setSavedRevision, show],
   );
 
-  // Quiet auto-save after 1.6s of inactivity so Renata never worries about clicking Save
+  // Quiet auto-save after 1.6s of inactivity; pauses on error until the user edits or retries
   useEffect(() => {
-    if (!dirty || saving || editingElementId || inspectorEditing || postUnavailable || busyLabel) return;
+    if (!dirty || saving || saveError || editingElementId || inspectorEditing || postUnavailable || busyLabel) return;
     const timer = window.setTimeout(() => {
       void save(undefined, true);
     }, 1600);
     return () => window.clearTimeout(timer);
-  }, [busyLabel, dirty, editingElementId, inspectorEditing, post, postUnavailable, save, saving]);
+  }, [busyLabel, dirty, editingElementId, inspectorEditing, post, postUnavailable, save, saveError, saving]);
 
   const leaveGuard = useLeaveGuard<SocialPost>({
     id: `studio:${post.id}`,
@@ -659,11 +674,12 @@ function StudioInner({
     onRestore: restored => {
       setPost(restored);
       setRoteiroRevision(r => r + 1);
-      setDirty(true);
+      markDirty();
     },
     onDiscard: () => {
       setPost(savedSnapshot);
       setRoteiroRevision(r => r + 1);
+      setSaveError("");
       setDirty(false);
     },
     onSave: () => save(),
@@ -728,7 +744,7 @@ function StudioInner({
           }
         : prev,
     );
-    setDirty(true);
+    markDirty();
   }
 
   function handleHighlight() {
@@ -1116,6 +1132,13 @@ function StudioInner({
     );
   }
 
+  async function ensureExportStageReady() {
+    setExportMounted(true);
+    await new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  }
+
   async function renderSlideToBlob(idx: number): Promise<Blob | null> {
     const node = exportRefs.current[idx];
     if (!node) return null;
@@ -1126,22 +1149,26 @@ function StudioInner({
 
   async function exportSlideBlobs(): Promise<Blob[]> {
     setEditingElementId(null);
-    const blobs: Blob[] = [];
-    for (let i = 0; i < slides.length; i++) {
-      const blob = await renderSlideToBlob(i);
-      if (blob) blobs.push(blob);
+    await ensureExportStageReady();
+    try {
+      const blobs: Blob[] = [];
+      for (let i = 0; i < slides.length; i++) {
+        const blob = await renderSlideToBlob(i);
+        if (blob) blobs.push(blob);
+      }
+      return blobs;
+    } finally {
+      setExportMounted(false);
     }
-    return blobs;
   }
 
   async function exportSingle(idx = safeIdx) {
     setOpenMenu(null);
     downloadButtonRef.current?.focus();
-    const node = exportRefs.current[idx];
-    if (!node) return;
     setEditingElementId(null);
     setBusyLabel("Preparando sua imagem em alta qualidade…");
     try {
+      await ensureExportStageReady();
       const blob = await renderSlideToBlob(idx);
       if (!blob) throw new Error("Não foi possível renderizar esta página.");
       downloadBlob(blob, `${slugify(post.title)}-pagina-${String(idx + 1).padStart(2, "0")}.png`);
@@ -1149,6 +1176,7 @@ function StudioInner({
     } catch (err) {
       show(err);
     } finally {
+      setExportMounted(false);
       setBusyLabel("");
     }
   }
@@ -1160,6 +1188,7 @@ function StudioInner({
     setEditingElementId(null);
     setBusyLabel(`Preparando 1/${slides.length} páginas…`);
     try {
+      await ensureExportStageReady();
       const zip = new JSZip();
       const slug = slugify(post.title);
       for (let i = 0; i < slides.length; i++) {
@@ -1180,6 +1209,7 @@ function StudioInner({
     } catch (err) {
       show(err);
     } finally {
+      setExportMounted(false);
       setBusyLabel("");
     }
   }
@@ -1310,7 +1340,7 @@ function StudioInner({
     setSelectedSlideIdx(0);
     setSelectedElementId(null);
     setEditingElementId(null);
-    setDirty(true);
+    markDirty();
     setVersionsOpen(false);
     show(`Versão "${entry.label}" restaurada!`, "good");
   }
@@ -1373,14 +1403,26 @@ function StudioInner({
               onChange={e => {
                 const val = e.target.value;
                 setPost(p => (p ? { ...p, title: val } : p));
-                setDirty(true);
+                markDirty();
               }}
               placeholder="Nome do seu post"
               aria-label="Nome do post"
             />
-            <span className={st.savePill} role="status">
-              {postUnavailable ? "Indisponível" : saving ? "Salvando…" : dirty ? "A salvar" : "✓ Salvo"}
-            </span>
+            {saveError && !postUnavailable ? (
+              <button
+                type="button"
+                className={st.savePill}
+                onClick={() => void save()}
+                title={saveError}
+                style={{ cursor: "pointer", borderColor: "var(--bad)", color: "var(--bad)", background: "color-mix(in srgb, var(--bad) 10%, var(--panel))" }}
+              >
+                Falha ao salvar · Tentar novamente
+              </button>
+            ) : (
+              <span className={st.savePill} role="status">
+                {postUnavailable ? "Indisponível" : saving ? "Salvando…" : dirty ? "A salvar" : "✓ Salvo"}
+              </span>
+            )}
           </div>
 
           <div ref={postActionsRef} className={st.veedTopRight}>
@@ -2471,7 +2513,7 @@ function StudioInner({
                           onChange={e => {
                             const val = e.target.value;
                             setPost(p => (p ? { ...p, caption: val } : p));
-                            setDirty(true);
+                            markDirty();
                           }}
                         />
                       </div>
@@ -2494,7 +2536,7 @@ function StudioInner({
                           initialBlocks={studioDoc.blocks}
                           onChange={blocks => {
                             setPendingBlocks(blocks);
-                            setDirty(true);
+                            markDirty();
                           }}
                         />
                       </div>
@@ -2995,27 +3037,29 @@ function StudioInner({
         </footer>
       </div>
 
-      {/* Palco invisível em resolução real (1080×1350 / 1080×1920) para exportar PNG / ZIP */}
-      <div style={{ position: "fixed", left: -99999, top: 0, pointerEvents: "none" }} aria-hidden>
-        {slides.map((sl, i) => (
-          <div
-            key={`${sl.id}-exp-${i}`}
-            ref={el => {
-              exportRefs.current[i] = el;
-            }}
-          >
-            <CanvasSlideView
-              slide={sl}
-              index={i}
-              total={slides.length}
-              handle={theme.handle}
-              palette={palette}
-              aspect={aspect}
-              theme={theme}
-            />
-          </div>
-        ))}
-      </div>
+      {/* Palco invisível em resolução real (1080×1350 / 1080×1920) montado sob demanda para exportar PNG / ZIP */}
+      {exportMounted ? (
+        <div style={{ position: "fixed", left: -99999, top: 0, pointerEvents: "none" }} aria-hidden>
+          {slides.map((sl, i) => (
+            <div
+              key={`${sl.id}-exp-${i}`}
+              ref={el => {
+                exportRefs.current[i] = el;
+              }}
+            >
+              <CanvasSlideView
+                slide={sl}
+                index={i}
+                total={slides.length}
+                handle={theme.handle}
+                palette={palette}
+                aspect={aspect}
+                theme={theme}
+              />
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {cutoutTarget ? (
         <EditorBackgroundRemoval
@@ -3135,19 +3179,33 @@ function StudioInner({
 export default function AdminStudioEditor({ id }: { id: string }) {
   const router = useRouter();
   const [post, setPost] = useState<SocialPost | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
   const [savedRevision, setSavedRevision] = useState("");
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
 
   useEffect(() => {
-    fetch("/api/social/posts", { cache: "no-store" })
-      .then(r => r.json())
-      .then(data => {
-        const list = Array.isArray(data.posts) ? (data.posts as SocialPost[]) : [];
-        const found = list.find(p => p.id === id);
-        if (!found) {
-          router.replace("/admin/estudio");
-          return;
+    let cancelled = false;
+    setLoadError("");
+    fetch(`/api/social/posts?id=${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then(async r => {
+        if (r.status === 401) {
+          window.location.replace(`/admin/login?next=${encodeURIComponent(`/admin/estudio/${id}`)}`);
+          return null;
         }
+        if (r.status === 404) {
+          router.replace("/admin/estudio");
+          return null;
+        }
+        const data = (await r.json().catch(() => null)) as { post?: SocialPost; theme?: SocialTheme; error?: string } | null;
+        if (!r.ok || !data?.post) {
+          throw new Error(data?.error || "Não foi possível abrir o post agora.");
+        }
+        return data;
+      })
+      .then(data => {
+        if (cancelled || !data?.post) return;
+        const found = data.post;
         const baseDoc = found.studioDoc ?? STARTER_STUDIO_DOC;
         const normalized: SocialPost = {
           ...found,
@@ -3159,15 +3217,42 @@ export default function AdminStudioEditor({ id }: { id: string }) {
         };
         setPost(normalized);
         setSavedRevision(normalized.updatedAt);
-        if (data.theme) setTheme(data.theme as SocialTheme);
+        if (data.theme) setTheme(data.theme);
       })
-      .catch(() => router.replace("/admin/estudio"));
-  }, [id, router]);
+      .catch(err => {
+        if (cancelled) return;
+        setLoadError(err instanceof Error ? err.message : "Erro ao carregar o post.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, reloadTick, router]);
+
+  if (loadError) {
+    return (
+      <AdminShell crumbs={[]} immersive>
+        <div style={{ display: "grid", placeItems: "center", height: "100dvh", background: "var(--bg)", padding: 20 }}>
+          <div className={styles.panel} style={{ padding: 24, maxWidth: 420, display: "grid", gap: 12, textAlign: "center" }}>
+            <strong style={{ fontSize: 16 }}>Não foi possível abrir este post</strong>
+            <p className={styles.hint} style={{ margin: 0 }}>{loadError}</p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+              <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => setReloadTick(t => t + 1)}>
+                Tentar novamente
+              </button>
+              <Link href="/admin/estudio" className={styles.button}>
+                Voltar para Meus posts
+              </Link>
+            </div>
+          </div>
+        </div>
+      </AdminShell>
+    );
+  }
 
   if (!post) {
     return (
       <AdminShell crumbs={[]} immersive>
-        <div style={{ display: "grid", placeItems: "center", height: "100dvh", background: "#f5f6fa" }}>
+        <div style={{ display: "grid", placeItems: "center", height: "100dvh", background: "var(--bg)" }}>
           <Skeleton kind="text" label="Abrindo seu post…" />
         </div>
       </AdminShell>

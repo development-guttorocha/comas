@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readForm, UploadError } from "@/lib/admin/form";
 import { hasValidWebhookToken, isSocialAuthenticated } from "@/lib/social/auth";
-import { deleteSocialMedia, listSocialMedia, uploadSocialMedia } from "@/lib/social/media";
+import { deleteSocialMedia, listSocialMedia, MediaInUseError, uploadSocialMedia } from "@/lib/social/media";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,14 +49,20 @@ export async function DELETE(request: NextRequest) {
   if (!(await authorized(request))) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
-  const body = (await request.json().catch(() => null)) as { urls?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { urls?: unknown; force?: unknown } | null;
   if (!Array.isArray(body?.urls) || !body.urls.length || body.urls.some(u => typeof u !== "string")) {
     return NextResponse.json({ error: "Escolha os arquivos para excluir." }, { status: 400, headers: NO_STORE });
   }
   try {
-    const removed = await deleteSocialMedia(body.urls as string[]);
+    const removed = await deleteSocialMedia(body.urls as string[], { force: body.force === true });
     return NextResponse.json({ removed }, { headers: NO_STORE });
   } catch (err) {
+    if (err instanceof MediaInUseError) {
+      return NextResponse.json(
+        { error: err.message, inUseUrls: err.inUseUrls },
+        { status: 409, headers: NO_STORE },
+      );
+    }
     const message = err instanceof Error ? err.message : "Não foi possível excluir.";
     return NextResponse.json({ error: message }, { status: 422, headers: NO_STORE });
   }

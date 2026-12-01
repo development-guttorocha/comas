@@ -10,6 +10,7 @@ import {
   verifyLoginCode,
 } from "@/lib/social/auth";
 import {
+  getSocialPostById,
   listSocialState, listSocialTrash, saveSocialPost, saveSocialTheme, setSocialPostTrashed, SocialPostUnavailableError,
 } from "@/lib/social/store";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
@@ -68,20 +69,53 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const state = await listSocialState();
-  return NextResponse.json(
-    {
-      ...state,
-      aiProvider: getConfiguredAiProvider(),
-      authMode: session.authMode,
-      authRequired: session.authRequired,
-      configured: session.configured,
-      missingEnv: session.missingEnv,
-      authenticated: true,
-      email: session.email,
-    },
-    { headers: NO_STORE },
-  );
+  const singleId = request.nextUrl.searchParams.get("id")?.trim();
+  if (singleId) {
+    try {
+      const result = await getSocialPostById(singleId);
+      if (!result.post) {
+        return NextResponse.json({ error: "Post não encontrado." }, { status: 404, headers: NO_STORE });
+      }
+      return NextResponse.json(
+        {
+          post: result.post,
+          theme: result.theme,
+          storage: result.storage,
+          aiProvider: getConfiguredAiProvider(),
+          authMode: session.authMode,
+          authRequired: session.authRequired,
+          configured: session.configured,
+          missingEnv: session.missingEnv,
+          authenticated: true,
+          email: session.email,
+        },
+        { headers: NO_STORE },
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Serviço de dados temporariamente indisponível.";
+      return NextResponse.json({ error: message }, { status: 503, headers: NO_STORE });
+    }
+  }
+
+  try {
+    const state = await listSocialState();
+    return NextResponse.json(
+      {
+        ...state,
+        aiProvider: getConfiguredAiProvider(),
+        authMode: session.authMode,
+        authRequired: session.authRequired,
+        configured: session.configured,
+        missingEnv: session.missingEnv,
+        authenticated: true,
+        email: session.email,
+      },
+      { headers: NO_STORE },
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Serviço de dados temporariamente indisponível.";
+    return NextResponse.json({ error: message }, { status: 503, headers: NO_STORE });
+  }
 }
 
 export async function POST(request: NextRequest) {

@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReelTrack } from "@/lib/reel/tracks";
 import type { ReelDoc } from "@/lib/reel/types";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
@@ -15,6 +15,7 @@ import { MediaProvider } from "./MediaPicker";
 import type { ReelProposal } from "./ReelStudio";
 import MuapiGeneratorDialog from "./MuapiGeneratorDialog";
 import Skeleton from "./Skeleton";
+import { useLeaveGuard } from "./useLeaveGuard";
 import { ImageIcon, PlayIcon, TrashIcon } from "./icons";
 import styles from "./admin.module.css";
 import layout from "./videoFullscreen.module.css";
@@ -26,10 +27,14 @@ const ReelStudio = dynamic(() => import("./ReelStudio"), {
 
 export default function AdminSocialReels({ id, tracks }: { id: string; tracks: ReelTrack[] }) {
   const router = useRouter();
+  const editVersionRef = useRef(0);
   const [current, setCurrent] = useState<SocialPost | null | undefined>(undefined);
+  const [savedSnapshot, setSavedSnapshot] = useState<SocialPost | null>(null);
+  const [savedRevision, setSavedRevision] = useState("");
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [packaging, setPackaging] = useState(false);
   const [advancedUploading, setAdvancedUploading] = useState(false);
   // This is a workspace view preference only; switching modes never saves
@@ -43,20 +48,27 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
   const { toast, show, clear } = useToast();
 
   useEffect(() => {
-    fetch("/api/social/posts", { cache: "no-store" })
+    let cancelled = false;
+    fetch(`/api/social/posts?id=${encodeURIComponent(id)}`, { cache: "no-store" })
       .then(async r => {
         if (r.status === 401) {
           window.location.replace(`/admin/login?next=${encodeURIComponent(`/admin/reels/${id}`)}`);
           return null;
         }
-        return r.json();
+        if (r.status === 404) {
+          if (!cancelled) setCurrent(null);
+          return null;
+        }
+        const data = (await r.json().catch(() => null)) as { post?: SocialPost; theme?: SocialTheme; error?: string } | null;
+        if (!r.ok) throw new Error(data?.error || "Não foi possível carregar o vídeo.");
+        return data;
       })
       .then(data => {
-        if (!data) return;
-        const all = Array.isArray(data.posts) ? (data.posts as SocialPost[]) : [];
-        const loadedTheme = (data.theme as SocialTheme | undefined) ?? DEFAULT_SOCIAL_THEME;
+        if (cancelled || !data) return;
+        const loadedTheme = data.theme ?? DEFAULT_SOCIAL_THEME;
         if (data.theme) setTheme(loadedTheme);
-        const found = all.find(p => p.id === id) ?? null;
+        const found = data.post ?? null;
+        let normalized = found;
         if (found && found.reel) {
           const handle = loadedTheme.handle || "@textoemciclo";
           const cleanedScenes = found.reel.scenes.map(sc =>
@@ -66,7 +78,7 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
           );
           const cleanedCta =
             found.reel.cta?.label?.toLowerCase() === "ver serviços" ? undefined : found.reel.cta;
-          setCurrent({
+          normalized = {
             ...found,
             reel: {
               ...found.reel,
@@ -74,15 +86,20 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
               cta: cleanedCta,
               scenes: cleanedScenes,
             },
-          });
-        } else {
-          setCurrent(found);
+          };
         }
+        setCurrent(normalized);
+        setSavedSnapshot(normalized);
+        setSavedRevision(normalized?.updatedAt ?? "");
       })
       .catch(err => {
+        if (cancelled) return;
         show(err);
         setCurrent(null);
       });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -95,28 +112,71 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
         reel: nextReel,
       };
     });
+    editVersionRef.current += 1;
+    setSaveError("");
     setDirty(true);
   }
 
-  async function save(target = current) {
-    if (!target) return;
+  const save = useCallback(async (target = current, silent = false): Promise<boolean> => {
+    if (!target) return false;
+    const versionAtStart = editVersionRef.current;
     setSaving(true);
+    setSaveError("");
     try {
       const res = await fetch("/api/social/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "update_post", post: { ...target, format: "reel" } }),
       });
-      const data = await res.json();
+      const data = (await res.json().catch(() => ({}))) as { post?: SocialPost; error?: string };
       if (!res.ok) throw new Error(data.error || "Erro ao salvar vídeo");
-      setDirty(false);
-      show("Vídeo salvo!", "good");
+      const saved = data.post ?? target;
+      setSavedSnapshot(saved);
+      setSavedRevision(saved.updatedAt);
+      if (editVersionRef.current === versionAtStart) {
+        setDirty(false);
+      }
+      if (!silent) show("Vídeo salvo!", "good");
+      return true;
     } catch (err) {
-      show(err);
+      const message = err instanceof Error ? err.message : "Erro ao salvar vídeo.";
+      setSaveError(message);
+      if (!silent) show(err);
+      return false;
     } finally {
       setSaving(false);
     }
-  }
+  }, [current, show]);
+
+  // Quiet auto-save after 1.6s of inactivity; pauses on error until the user edits or retries
+  useEffect(() => {
+    if (!current || !dirty || saving || saveError || packaging || advancedUploading) return;
+    const timer = window.setTimeout(() => {
+      void save(current, true);
+    }, 1600);
+    return () => window.clearTimeout(timer);
+  }, [advancedUploading, current, dirty, packaging, save, saveError, saving]);
+
+  const leaveGuard = useLeaveGuard<SocialPost | null>({
+    id: `reel:${id}`,
+    dirty,
+    value: current ?? null,
+    base: savedRevision,
+    restore: "offer",
+    onRestore: restored => {
+      if (!restored) return;
+      setCurrent(restored);
+      editVersionRef.current += 1;
+      setSaveError("");
+      setDirty(true);
+    },
+    onDiscard: () => {
+      setCurrent(savedSnapshot);
+      setSaveError("");
+      setDirty(false);
+    },
+    onSave: () => save(current, false),
+  });
 
   async function downloadConcatBundle() {
     if (!current?.reel || packaging || advancedUploading || saving) return;
@@ -265,9 +325,21 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
               </div>
               {current ? (
                 <div className={layout.actions}>
-                  <span className={styles.saveState} data-dirty={dirty ? "true" : undefined} data-saving={saving || undefined}>
-                    {saving ? "Salvando…" : dirty ? "Alterações não salvas" : "Salvo"}
-                  </span>
+                  {saveError ? (
+                    <button
+                      type="button"
+                      className={`${styles.button} ${styles.small}`}
+                      onClick={() => void save()}
+                      title={saveError}
+                      style={{ borderColor: "var(--bad)", color: "var(--bad)" }}
+                    >
+                      Falha ao salvar · Tentar novamente
+                    </button>
+                  ) : (
+                    <span className={styles.saveState} data-dirty={dirty ? "true" : undefined} data-saving={saving || undefined}>
+                      {saving ? "Salvando…" : dirty ? "Alterações não salvas" : "✓ Salvo"}
+                    </span>
+                  )}
                   <button type="button" className={styles.button} onClick={() => setMuapiKind("image")}>
                     <ImageIcon />Imagem IA
                   </button>
@@ -420,6 +492,7 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
             onClose={() => setMuapiKind(null)}
           />
 
+          {leaveGuard.dialog}
           <Toast toast={toast} onClose={clear} />
         </MediaProvider>
       </CropProvider>

@@ -38,6 +38,13 @@ export default function MuapiGeneratorDialog({
   }, [defaultPrompt]);
 
   useEffect(() => {
+    const valid = MUAPI_PRESETS.filter(p => p.kind === kindFilter);
+    if (valid.length && !valid.some(p => p.slug === model)) {
+      setModel(valid[0]!.slug);
+    }
+  }, [kindFilter, model]);
+
+  useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {

@@ -18,6 +18,8 @@ import { saveSocialPost } from "@/lib/social/store";
 import type { ArtDirection } from "@/lib/social/studioTypes";
 import { isValidTemplatePreset, type TemplatePreset } from "@/lib/social/types";
 
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   const authorized = hasValidWebhookToken(request) || (await isSocialAuthenticated());
   if (!authorized) {
@@ -72,6 +74,8 @@ export async function POST(request: NextRequest) {
     notes?: string;
     track?: string;
     accent?: string;
+    seconds?: number;
+    personality?: "energetic" | "premium" | "corporate" | "playful";
     artDirection?: ArtDirection;
     preset?: TemplatePreset;
     output?: StudioOutputKind;
@@ -141,13 +145,15 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Support ReelStudio's "Gerar com IA" payload (`track`, `notes`, etc.)
+    // Support ReelStudio's "Gerar com IA" payload (`track`, `notes`, `seconds`, `personality`, etc.)
     if (body?.kind === "reel" || typeof body?.track === "string") {
       const idea = (body?.notes ?? body?.idea ?? "").trim();
       const result = await generateSocialReelDraft({
         idea,
         trackId: body?.track || "chillax-jay-someday",
         accent: body?.accent,
+        seconds: typeof body?.seconds === "number" ? body.seconds : undefined,
+        personality: body?.personality,
       });
       return NextResponse.json(result);
     }
