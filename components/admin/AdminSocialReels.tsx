@@ -16,9 +16,9 @@ import type { ReelProposal } from "./ReelStudio";
 import MuapiGeneratorDialog from "./MuapiGeneratorDialog";
 import Skeleton from "./Skeleton";
 import { useLeaveGuard } from "./useLeaveGuard";
-import { ImageIcon, PlayIcon, TrashIcon } from "./icons";
-import styles from "./admin.module.css";
-import layout from "./videoFullscreen.module.css";
+import { CloseIcon, MoreIcon } from "./icons";
+import { Button } from "./ui/Button";
+import { StudioTopBar } from "./ui/StudioShell";
 
 const ReelStudio = dynamic(() => import("./ReelStudio"), {
   ssr: false,
@@ -28,6 +28,7 @@ const ReelStudio = dynamic(() => import("./ReelStudio"), {
 export default function AdminSocialReels({ id, tracks }: { id: string; tracks: ReelTrack[] }) {
   const router = useRouter();
   const editVersionRef = useRef(0);
+  const optionsMenuRef = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState<SocialPost | null | undefined>(undefined);
   const [savedSnapshot, setSavedSnapshot] = useState<SocialPost | null>(null);
   const [savedRevision, setSavedRevision] = useState("");
@@ -40,12 +41,25 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
   // This is a workspace view preference only; switching modes never saves
   // a modified ReelDoc nor changes scene or music data.
   const [detailedMode, setDetailedMode] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [concatOpen, setConcatOpen] = useState(false);
   const [packageProgress, setPackageProgress] = useState("");
   const [proposal, setProposal] = useState<ReelProposal | null>(null);
   const [undo, setUndo] = useState<ReelDoc | null>(null);
   const [muapiKind, setMuapiKind] = useState<"image" | "video" | null>(null);
   const [lastMuapiVideo, setLastMuapiVideo] = useState<string>("");
   const { toast, show, clear } = useToast();
+
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (optionsMenuRef.current && !optionsMenuRef.current.contains(e.target as Node)) {
+        setOptionsOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, [optionsOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -317,152 +331,275 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
     <AdminShell crumbs={[]} immersive>
       <CropProvider>
         <MediaProvider folder="reels" slug="texto-em-ciclo" source="social">
-          <div className={layout.frame}>
-            <header className={layout.header}>
-              <div className={layout.identity}>
-                <Link href="/admin/reels" className={layout.back}>← Vídeos</Link>
-                <strong className={layout.title}>{current?.title || "Editor de vídeo"}</strong>
-              </div>
-              {current ? (
-                <div className={layout.actions}>
-                  {saveError ? (
-                    <button
-                      type="button"
-                      className={`${styles.button} ${styles.small}`}
-                      onClick={() => void save()}
-                      title={saveError}
-                      style={{ borderColor: "var(--bad)", color: "var(--bad)" }}
+          <div className="grid h-dvh w-full grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-comas-bg text-comas-ink">
+            <StudioTopBar
+              backHref="/admin/reels"
+              backLabel="Vídeos"
+              title={current?.reel?.title ?? current?.title ?? ""}
+              onTitleChange={
+                current
+                  ? val => {
+                      if (current.reel) {
+                        updateCurrentReel({ ...current.reel, title: val });
+                      } else {
+                        setCurrent(prev => (prev ? { ...prev, title: val } : prev));
+                        editVersionRef.current += 1;
+                        setSaveError("");
+                        setDirty(true);
+                      }
+                    }
+                  : undefined
+              }
+              titlePlaceholder="Nome do vídeo"
+              saving={saving}
+              dirty={dirty}
+              saveError={saveError}
+              onRetrySave={() => void save()}
+              actions={
+                current ? (
+                  <div ref={optionsMenuRef} className="relative flex items-center gap-1.5">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Opções do vídeo"
+                      aria-label="Opções do vídeo"
+                      aria-expanded={optionsOpen}
+                      onClick={() => setOptionsOpen(v => !v)}
                     >
-                      Falha ao salvar · Tentar novamente
-                    </button>
-                  ) : (
-                    <span className={styles.saveState} data-dirty={dirty ? "true" : undefined} data-saving={saving || undefined}>
-                      {saving ? "Salvando…" : dirty ? "Alterações não salvas" : "✓ Salvo"}
-                    </span>
-                  )}
-                  <button type="button" className={styles.button} onClick={() => setMuapiKind("image")}>
-                    <ImageIcon />Imagem IA
-                  </button>
-                  <button type="button" className={styles.button} onClick={() => setMuapiKind("video")}>
-                    <PlayIcon />Clipe IA
-                  </button>
-                  <button type="button" className={`${styles.button} ${styles.ghost} ${styles.danger}`} onClick={() => void removeReel()}>
-                    <TrashIcon />Mover vídeo para a lixeira
-                  </button>
-                  <button type="button" className={`${styles.button} ${styles.primary}`}
-                    disabled={saving || advancedUploading} onClick={() => void save()}>
-                    Salvar
-                  </button>
-                </div>
-              ) : null}
-            </header>
-            <div className={layout.body}>
+                      <MoreIcon />
+                    </Button>
+                    {optionsOpen ? (
+                      <div
+                        role="menu"
+                        className="absolute top-[calc(100%+6px)] right-0 z-40 grid min-w-[230px] gap-0.5 rounded-2xl border border-comas-border bg-comas-surface p-1.5 shadow-comas-float"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={saving || !dirty || advancedUploading}
+                          onClick={() => {
+                            setOptionsOpen(false);
+                            void save();
+                          }}
+                          className="flex min-h-[38px] w-full cursor-pointer items-center rounded-xl px-3 text-left text-[13px] font-medium text-comas-ink transition-colors hover:bg-comas-surface-hover disabled:pointer-events-none disabled:opacity-45"
+                        >
+                          Salvar agora
+                        </button>
+                        {current.reel ? (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOptionsOpen(false);
+                              setDetailedMode(v => !v);
+                            }}
+                            className="flex min-h-[38px] w-full cursor-pointer items-center rounded-xl px-3 text-left text-[13px] font-medium text-comas-ink transition-colors hover:bg-comas-surface-hover"
+                          >
+                            {detailedMode ? "Voltar ao estúdio visual" : "Edição detalhada (cenas)"}
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOptionsOpen(false);
+                            setConcatOpen(true);
+                          }}
+                          className="flex min-h-[38px] w-full cursor-pointer items-center rounded-xl px-3 text-left text-[13px] font-medium text-comas-ink transition-colors hover:bg-comas-surface-hover"
+                        >
+                          Exportar pacote Concat
+                        </button>
+                        <div className="my-1 h-px bg-comas-border" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOptionsOpen(false);
+                            void removeReel();
+                          }}
+                          className="flex min-h-[38px] w-full cursor-pointer items-center rounded-xl px-3 text-left text-[13px] font-medium text-comas-danger transition-colors hover:bg-comas-danger-soft"
+                        >
+                          Mover vídeo para a lixeira
+                        </button>
+                      </div>
+                    ) : null}
+                    <Button
+                      variant="pill"
+                      size="pill"
+                      disabled={saving || advancedUploading}
+                      onClick={() => void save()}
+                    >
+                      {saving ? "Salvando…" : "Salvar"}
+                    </Button>
+                  </div>
+                ) : null
+              }
+            />
+
+            <div className="flex min-h-0 flex-col overflow-hidden">
               {lastMuapiVideo ? (
-                <div className={styles.panel} style={{ padding: 12, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, background: "var(--raised)" }}>
-                  <span style={{ fontSize: 13 }}>
+                <div className="mx-3 mb-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-comas-border bg-comas-surface px-3.5 py-2.5 shadow-comas-sm md:mx-6">
+                  <span className="text-[13px] text-comas-ink">
                     <strong>Clipe 9:16 gerado com IA:</strong> pronto para baixar ou usar como B-roll.
                   </span>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <a href={lastMuapiVideo} target="_blank" rel="noreferrer" download className={`${styles.button} ${styles.primary} ${styles.small}`}>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={lastMuapiVideo}
+                      target="_blank"
+                      rel="noreferrer"
+                      download
+                      className="inline-flex h-8 items-center rounded-lg bg-comas-ink px-3 text-xs font-semibold text-comas-surface hover:bg-comas-ink/90"
+                    >
                       Abrir / Baixar MP4
                     </a>
-                    <button type="button" className={`${styles.button} ${styles.ghost} ${styles.small}`} onClick={() => setLastMuapiVideo("")}>
+                    <Button variant="ghost" size="sm" onClick={() => setLastMuapiVideo("")}>
                       Fechar
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ) : null}
 
               {current === undefined ? (
-                <Skeleton kind="text" label="Carregando vídeo" />
+                <div className="grid flex-1 place-items-center p-6">
+                  <Skeleton kind="text" label="Carregando vídeo" />
+                </div>
               ) : current === null ? (
-                <div className={styles.emptyBody}>
-                  <p style={{ margin: 0 }}>Vídeo não encontrado.</p>
-                  <Link href="/admin/reels" className={`${styles.button} ${styles.primary}`}>
-                    Voltar para a galeria de vídeos
-                  </Link>
+                <div className="grid flex-1 place-items-center p-6">
+                  <div className="grid max-w-sm gap-3 rounded-2xl border border-comas-border bg-comas-surface p-6 text-center shadow-comas-sm">
+                    <p className="m-0 text-sm text-comas-ink-soft">Vídeo não encontrado.</p>
+                    <Link
+                      href="/admin/reels"
+                      className="inline-flex h-10 items-center justify-center rounded-xl bg-comas-ink px-4 text-sm font-medium text-comas-surface hover:bg-comas-ink/90"
+                    >
+                      Voltar para a galeria de vídeos
+                    </Link>
+                  </div>
                 </div>
               ) : (
-                <>
-                <div id="video-editor" className={layout.editor} data-detailed={detailedMode || undefined}>
-                <ReelStudio
-                  detailedMode={detailedMode}
-                  onDetailedModeChange={setDetailedMode}
-                  slug={current.id}
-                  reel={current.reel ?? null}
-                  onChange={updateCurrentReel}
-                  accent={theme.palette.accent}
-                  company={theme.brandName}
-                  notify={(msg, tone) => show(msg, tone)}
-                  tracks={tracks}
-                  proposal={proposal}
-                  onProposal={setProposal}
-                  undo={undo}
-                  onUndo={setUndo}
-                  generateUrl="/api/social/generate"
-                  socialMode
-                  fullScreen
-                />
+                <div
+                  id="video-editor"
+                  data-detailed={detailedMode || undefined}
+                  className={
+                    detailedMode
+                      ? "flex-1 min-h-0 overflow-auto p-3 md:px-6 md:pb-6"
+                      : "flex-1 min-h-0 overflow-hidden"
+                  }
+                >
+                  <ReelStudio
+                    detailedMode={detailedMode}
+                    onDetailedModeChange={setDetailedMode}
+                    slug={current.id}
+                    reel={current.reel ?? null}
+                    onChange={updateCurrentReel}
+                    accent={theme.palette.accent}
+                    company={theme.brandName}
+                    notify={(msg, tone) => show(msg, tone)}
+                    tracks={tracks}
+                    proposal={proposal}
+                    onProposal={setProposal}
+                    undo={undo}
+                    onUndo={setUndo}
+                    generateUrl="/api/social/generate"
+                    onGenerateImage={() => setMuapiKind("image")}
+                    onGenerateClip={() => setMuapiKind("video")}
+                    socialMode
+                    fullScreen
+                  />
                 </div>
-                <div className={layout.footer}>
-                {current.reel && !detailedMode ? (
-                  <button type="button" className={`${styles.button} ${styles.primary}`}
-                    onClick={() => setDetailedMode(true)}>Edição detalhada</button>
-                ) : null}
-                <details className={layout.exportPanel}>
-                  <summary style={{ cursor: "pointer", fontWeight: 600 }}>
-                    Exportação técnica para o Concat (opcional)
-                  </summary>
-                  <div style={{ display: "grid", gap: 12, paddingTop: 12 }}>
-                    <p className={styles.hint} style={{ margin: 0, maxWidth: 740 }}>
-                      Este recurso de transferência é opcional e voltado a quem já usa o programa
-                      Concat no computador. O ZIP exige importação manual e não é necessário
-                      para usar o editor do Comas. Para ajustar cenas e movimentos sem sair do
-                      navegador, use Edição detalhada.
-                    </p>
-                    <div>
-                      <button type="button" className={`${styles.button} ${styles.primary}`}
-                        onClick={() => void downloadConcatBundle()} disabled={packaging || saving || advancedUploading}>
-                        {packaging ? "Preparando pacote…" : "Baixar pacote para o Concat"}
-                      </button>
-                    </div>
-                    {packageProgress ? <p className={styles.hint} role="status" aria-live="polite"
-                      style={{ margin: 0 }}>{packageProgress}</p> : null}
-                    <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12, display: "grid", gap: 8 }}>
-                      <strong style={{ fontSize: 13 }}>Trazer o vídeo exportado de volta</strong>
-                      <p className={styles.hint} style={{ margin: 0 }}>
-                        No computador, exporte o MP4 pelo Concat e escolha o arquivo aqui.
-                        A cópia será guardada na biblioteca; o Reel rápido e suas cenas permanecem editáveis.
-                        Limite: 50 MB.
-                      </p>
-                      <label style={{ display: "grid", gap: 6, maxWidth: 420 }}>
-                        <span style={{ fontSize: 13 }}>MP4 exportado pelo Concat</span>
-                        <input type="file" accept=".mp4,video/mp4" disabled={advancedUploading || saving}
-                          onChange={event => {
-                            const file = event.target.files?.[0] ?? null;
-                            event.target.value = "";
-                            if (file) void uploadConcatRender(file);
-                          }} />
-                      </label>
-                      {advancedUploading ? <p role="status" className={styles.hint} style={{ margin: 0 }}>Enviando MP4 e vinculando ao projeto…</p> : null}
-                      {current.reel?.advancedRenders?.length ? (
-                        <div style={{ display: "grid", gap: 5 }}>
-                          <strong style={{ fontSize: 13 }}>Exportações avançadas</strong>
-                          {current.reel.advancedRenders.slice(-5).map(item => (
-                            <a href={item.url} target="_blank" rel="noreferrer" key={item.id} style={{ fontSize: 13 }}>
-                              {item.name} · {new Date(item.createdAt).toLocaleString("pt-BR")}
-                            </a>
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                </details>
-                </div>
-                </>
               )}
             </div>
           </div>
+
+          {concatOpen && current?.reel ? (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="concat-modal-title"
+              onClick={() => setConcatOpen(false)}
+              className="fixed inset-0 z-50 grid place-items-center bg-comas-ink/45 p-4 backdrop-blur-[5px]"
+            >
+              <div
+                onClick={e => e.stopPropagation()}
+                className="w-full max-w-[520px] max-h-[86dvh] overflow-auto rounded-2xl border border-comas-border bg-comas-surface shadow-comas-float"
+              >
+                <div className="flex items-center justify-between border-b border-comas-border bg-comas-surface-muted px-4 py-3">
+                  <h2 id="concat-modal-title" className="m-0 text-base font-bold text-comas-ink">
+                    Exportação técnica para o Concat
+                  </h2>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Fechar"
+                    onClick={() => setConcatOpen(false)}
+                  >
+                    <CloseIcon />
+                  </Button>
+                </div>
+                <div className="grid gap-4 p-4">
+                  <p className="m-0 text-[13px] leading-relaxed text-comas-ink-muted">
+                    Recurso opcional para quem finaliza no programa Concat no computador. O pacote ZIP reúne
+                    as mídias e a trilha deste vídeo.
+                  </p>
+                  <div>
+                    <Button
+                      variant="primary"
+                      onClick={() => void downloadConcatBundle()}
+                      disabled={packaging || saving || advancedUploading}
+                    >
+                      {packaging ? "Preparando pacote…" : "Baixar pacote para o Concat (.zip)"}
+                    </Button>
+                  </div>
+                  {packageProgress ? (
+                    <p className="m-0 text-xs text-comas-ink-muted" role="status" aria-live="polite">
+                      {packageProgress}
+                    </p>
+                  ) : null}
+                  <div className="grid gap-2 border-t border-comas-border pt-3.5">
+                    <strong className="text-[13px] text-comas-ink">Trazer o vídeo exportado de volta</strong>
+                    <p className="m-0 text-xs text-comas-ink-muted">
+                      Exporte o MP4 pelo Concat e envie aqui (até 50 MB). A cópia fica na biblioteca sem
+                      substituir o projeto editável.
+                    </p>
+                    <label className="grid max-w-sm gap-1.5">
+                      <span className="text-xs font-medium text-comas-ink-soft">MP4 exportado pelo Concat</span>
+                      <input
+                        type="file"
+                        accept=".mp4,video/mp4"
+                        disabled={advancedUploading || saving}
+                        className="text-xs text-comas-ink-soft file:mr-3 file:rounded-lg file:border file:border-comas-border file:bg-comas-surface-muted file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-comas-ink"
+                        onChange={event => {
+                          const file = event.target.files?.[0] ?? null;
+                          event.target.value = "";
+                          if (file) void uploadConcatRender(file);
+                        }}
+                      />
+                    </label>
+                    {advancedUploading ? (
+                      <p role="status" className="m-0 text-xs text-comas-ink-muted">
+                        Enviando MP4 e vinculando ao projeto…
+                      </p>
+                    ) : null}
+                    {current.reel?.advancedRenders?.length ? (
+                      <div className="grid gap-1 pt-1">
+                        <strong className="text-xs text-comas-ink">Exportações avançadas</strong>
+                        {current.reel.advancedRenders.slice(-5).map(item => (
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            key={item.id}
+                            className="text-xs font-medium text-comas-ink underline decoration-comas-border-strong underline-offset-2 hover:decoration-comas-ink"
+                          >
+                            {item.name} · {new Date(item.createdAt).toLocaleString("pt-BR")}
+                          </a>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
 
           <MuapiGeneratorDialog
             open={muapiKind !== null}
