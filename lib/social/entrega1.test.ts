@@ -23,8 +23,12 @@ test("starterTemplates provides 32 valid templates across carousel, single and s
     ids.add(tpl.id);
     const compiled = compileDocToSlides(tpl.blocks);
     assert.ok(compiled.length >= 1, `Template ${tpl.id} compiled to 0 slides`);
-    const canvas = canvasFromCompiled(compiled, tpl.aspect, tpl.paletteId, 0, tpl.family);
+    const canvas = canvasFromCompiled(compiled, tpl.aspect, tpl.paletteId, 0, tpl.family, tpl.layouts);
     assert.equal(canvas.slides.length, compiled.length);
+    if (tpl.layouts) {
+      assert.equal(tpl.layouts.length, compiled.length, `Template ${tpl.id} must pin one layout per page`);
+      tpl.layouts.forEach((id, i) => assert.equal(canvas.slides[i]!.layoutId, id, `Template ${tpl.id} page ${i + 1} should use ${id}`));
+    }
   }
 });
 

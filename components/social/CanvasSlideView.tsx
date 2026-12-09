@@ -233,6 +233,26 @@ const FLAT_BURST_PATH = (() => {
   return `${pts.join(" ")} Z`;
 })();
 
+/** Padrão fixo de blocos de pixel (x, y, opacidade) numa grade 8×8. */
+const PIXEL_CELLS: Array<[number, number, number]> = [
+  [3, 0, 1], [4, 0, 0.55], [2, 1, 1], [3, 1, 1], [5, 1, 0.55], [1, 2, 0.55], [2, 2, 1], [4, 2, 1], [6, 2, 1],
+  [0, 3, 1], [3, 3, 0.55], [5, 3, 1], [6, 3, 0.55], [1, 4, 1], [2, 4, 0.55], [4, 4, 1], [7, 4, 1], [0, 5, 0.55],
+  [3, 5, 1], [5, 5, 0.55], [6, 5, 1], [2, 6, 1], [4, 6, 0.55], [1, 7, 1], [5, 7, 1],
+];
+
+/** Folha com bordas superior e inferior rasgadas. */
+const TORN_PATH = (() => {
+  const top: string[] = [];
+  const bottom: string[] = [];
+  const jag = [0, 7, 2, 9, 4, 11, 1, 8, 3, 10, 5, 12, 2, 7, 0, 9, 3, 6, 1, 8, 4];
+  for (let i = 0; i <= 20; i++) {
+    const x = (i * 20).toFixed(0);
+    top.push(`${i === 0 ? "M" : "L"}${x},${jag[i]}`);
+    bottom.push(`L${(400 - i * 20).toFixed(0)},${300 - (jag[(i + 5) % jag.length] ?? 0)}`);
+  }
+  return `${top.join(" ")} ${bottom.join(" ")} Z`;
+})();
+
 /** Desenhos à mão livre (rabisco, coroa, raio etc.) usados como camada de colagem. */
 const DOODLES: Partial<Record<CanvasShapeEl["shape"], { viewBox: string; d: string[]; width: number }>> = {
   scribble: {
@@ -288,6 +308,70 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
           <path key={i} d={d} vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
+    );
+  }
+  if (el.shape === "sparkle") {
+    return (
+      <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
+        <path d="M50 0 C 54 34, 66 46, 100 50 C 66 54, 54 66, 50 100 C 46 66, 34 54, 0 50 C 34 46, 46 34, 50 0 Z" fill={color} />
+      </svg>
+    );
+  }
+  if (el.shape === "plus") {
+    return (
+      <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
+        <path d="M50 8 V 92 M8 50 H 92" stroke={color} strokeWidth={7} strokeLinecap="square" />
+      </svg>
+    );
+  }
+  if (el.shape === "pixels") {
+    return (
+      <svg viewBox="0 0 8 8" width="100%" height="100%" shapeRendering="crispEdges" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
+        {PIXEL_CELLS.map(([x, y, o], i) => (
+          <rect key={i} x={x} y={y} width={1} height={1} fill={color} opacity={o} />
+        ))}
+      </svg>
+    );
+  }
+  if (el.shape === "torn") {
+    return (
+      <svg viewBox="0 0 400 300" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ filter: "drop-shadow(0 18px 26px rgba(18,14,26,0.28))", overflow: "visible" }}>
+        <path d={TORN_PATH} fill={color} />
+      </svg>
+    );
+  }
+  if (el.shape === "bubble") {
+    return (
+      <svg viewBox="0 0 300 190" width="100%" height="100%" preserveAspectRatio="none" fill="none" aria-hidden style={{ overflow: "visible", opacity: el.opacity ?? 1 }}>
+        <path
+          d="M150 14 C 70 10 14 42 18 90 C 22 132 76 156 140 152 L 112 184 L 178 148 C 248 140 290 112 284 76 C 278 34 222 16 150 14 Z M146 22 C 78 22 30 50 30 92"
+          stroke={color}
+          strokeWidth={el.borderWidth ?? 5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
+  if (el.shape === "phone") {
+    return (
+      <div style={{ width: "100%", height: "100%", position: "relative", background: color, borderRadius: 68, boxShadow: "0 30px 60px rgba(18,14,26,0.28)" }}>
+        <div style={{ position: "absolute", top: 40, left: "50%", width: 150, height: 40, marginLeft: -75, borderRadius: 40, background: "#08060E", zIndex: 2 }} />
+      </div>
+    );
+  }
+  if (el.shape === "blob") {
+    return (
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          background: `radial-gradient(closest-side, ${color} 0%, ${color}CC 35%, transparent 100%)`,
+          filter: "blur(40px)",
+          opacity: el.opacity ?? 1,
+        }}
+      />
     );
   }
   if (el.shape === "burst") {

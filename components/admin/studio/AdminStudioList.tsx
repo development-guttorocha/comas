@@ -57,6 +57,7 @@ const OUTPUT_LABELS: Record<StudioOutputKind, string> = {
 
 const FAMILY_LABELS: Record<string, string> = {
   colagem: "Colagem Editorial",
+  poster: "Pôster & Recortes",
   editorial: "Editorial",
   minimal: "Minimalista",
   pop: "Expressivo",
@@ -238,7 +239,7 @@ export default function AdminStudioList() {
       const now = new Date().toISOString();
       const blocks = structuredClone(template.blocks);
       const aspect = template.aspect || "carousel";
-      const canvas = canvasFromCompiled(compileDocToSlides(blocks), aspect, template.paletteId, 0, template.family);
+      const canvas = canvasFromCompiled(compileDocToSlides(blocks), aspect, template.paletteId, 0, template.family, template.layouts);
       const post: SocialPost = {
         id: `studio_${Date.parse(now).toString(36)}`,
         title: template.name,
@@ -910,7 +911,7 @@ export default function AdminStudioList() {
                 const aspect = template.aspect || "carousel";
                 const { width: W, height: H } = CANVAS_SIZE[aspect];
                 const preview = canvasFromCompiled(
-                  compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family,
+                  compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family, template.layouts,
                 );
                 const width = aspect === "story" ? 96 : 124;
                 const scale = width / W;
