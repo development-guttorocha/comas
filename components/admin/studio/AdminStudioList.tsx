@@ -58,6 +58,7 @@ const OUTPUT_LABELS: Record<StudioOutputKind, string> = {
 const FAMILY_LABELS: Record<string, string> = {
   colagem: "Colagem Editorial",
   poster: "Pôster & Recortes",
+  zine: "Zine & Papelaria",
   editorial: "Editorial",
   minimal: "Minimalista",
   pop: "Expressivo",

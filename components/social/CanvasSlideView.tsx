@@ -310,6 +310,75 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
       </svg>
     );
   }
+  if (el.shape === "receipt") {
+    const t = 22;
+    const w = Math.max(el.w, 2 * t);
+    const h = Math.max(el.h, 4 * t);
+    let d = `M0 ${t}`;
+    for (let x = 0; x < w; x += 2 * t) d += ` L${Math.min(w, x + t)} 0 L${Math.min(w, x + 2 * t)} ${t}`;
+    d += ` L${w} ${h - t}`;
+    for (let x = w; x > 0; x -= 2 * t) d += ` L${Math.max(0, x - t)} ${h} L${Math.max(0, x - 2 * t)} ${h - t}`;
+    d += " Z";
+    return (
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible", filter: "drop-shadow(0 22px 30px rgba(18,14,26,0.3))" }}>
+        <path d={d} fill={color} />
+      </svg>
+    );
+  }
+  if (el.shape === "ticket") {
+    const w = el.w;
+    const h = el.h;
+    const r = Math.min(48, Math.round(w * 0.06));
+    const ny = Math.round(h * 0.74);
+    const d = `M0 0 H${w} V${ny - r} A${r} ${r} 0 0 0 ${w} ${ny + r} V${h} H0 V${ny + r} A${r} ${r} 0 0 0 0 ${ny - r} Z`;
+    return (
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible", filter: "drop-shadow(0 20px 28px rgba(18,14,26,0.32))" }}>
+        <path d={d} fill={color} />
+      </svg>
+    );
+  }
+  if (el.shape === "stamp") {
+    const w = el.w;
+    const h = el.h;
+    const r = 9;
+    const holes: Array<[number, number]> = [];
+    const nx = Math.max(2, Math.round(w / (r * 3)));
+    const ny = Math.max(2, Math.round(h / (r * 3)));
+    for (let i = 0; i <= nx; i++) holes.push([(w * i) / nx, 0], [(w * i) / nx, h]);
+    for (let j = 1; j < ny; j++) holes.push([0, (h * j) / ny], [w, (h * j) / ny]);
+    const maskId = `stamp-${el.id}`;
+    return (
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" aria-hidden style={{ overflow: "visible", filter: "drop-shadow(0 8px 12px rgba(18,14,26,0.25))" }}>
+        <defs>
+          <mask id={maskId}>
+            <rect width={w} height={h} fill="#fff" />
+            {holes.map(([x, y], i) => (
+              <circle key={i} cx={x} cy={y} r={r} fill="#000" />
+            ))}
+          </mask>
+        </defs>
+        <rect width={w} height={h} fill={color} mask={`url(#${maskId})`} />
+        <rect x={16} y={16} width={w - 32} height={h - 32} fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth={3} />
+      </svg>
+    );
+  }
+  if (el.shape === "dashed") {
+    const horizontal = el.w >= el.h;
+    const thick = Math.max(2, Math.min(el.w, el.h));
+    return (
+      <svg width="100%" height="100%" aria-hidden style={{ overflow: "visible", opacity: el.opacity ?? 1 }}>
+        <line
+          x1={horizontal ? 0 : el.w / 2}
+          y1={horizontal ? el.h / 2 : 0}
+          x2={horizontal ? el.w : el.w / 2}
+          y2={horizontal ? el.h / 2 : el.h}
+          stroke={color}
+          strokeWidth={thick}
+          strokeDasharray={`${thick * 4} ${thick * 3}`}
+        />
+      </svg>
+    );
+  }
   if (el.shape === "sparkle") {
     return (
       <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
