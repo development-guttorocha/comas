@@ -31,7 +31,7 @@ export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
   bastidores: "Bastidores & Avisos",
 };
 
-/** 32 modelos editoriais prontos (16 carrosséis 4:5, 8 posts únicos 4:5 e 8 stories 9:16). */
+/** 32 modelos editoriais prontos (16 carrosséis 4:5, 8 posts únicos 4:5 e 8 stories 9:16), todos na linha "Colagem Editorial". */
 export const STARTER_TEMPLATES: StarterTemplate[] = [
   /* ===================== CARROSSÉIS 4:5 (16) ===================== */
   {
@@ -41,8 +41,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "correcao",
-    family: "pop",
-    paletteId: "indigo_mostarda",
+    family: "colagem",
+    paletteId: "vermelho_tipografico",
     blocks: [
       { type: "socialCover", props: { eyebrow: "DICA DE REDAÇÃO", title: "Uma troca que deixa sua frase mais clara", subtitle: "Veja o antes e o depois na folha", cta: "Deslize para comparar →" } },
       { type: "socialBeforeAfter", props: { eyebrow: "NA PRÁTICA", title: "Diga com mais precisão", wrongLabel: "Antes", wrongText: "Esse tema é muito importante para a sociedade.", rightLabel: "Depois", rightText: "Esse problema afeta diretamente o acesso à saúde básica.", note: "Troque afirmações genéricas por consequências concretas." } },
@@ -56,8 +56,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "correcao",
-    family: "editorial",
-    paletteId: "terracota_historia",
+    family: "colagem",
+    paletteId: "vermelho_tipografico",
     blocks: [
       { type: "socialCover", props: { eyebrow: "ANTES × DEPOIS", title: "Uma frase pode dizer muito mais", subtitle: "Pequenos ajustes elevam a nota de coesão", cta: "Veja a comparação →" } },
       { type: "socialBeforeAfter", props: { eyebrow: "REESCRITA", title: "Saia do senso comum", wrongLabel: "Primeira versão", wrongText: "A leitura é boa para todas as pessoas hoje em dia.", rightLabel: "Nova versão", rightText: "A leitura amplia o repertório crítico usado para interpretar o mundo.", note: "Explique o efeito concreto da ideia que você defende." } },
@@ -71,8 +71,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "metodo",
-    family: "minimal",
-    paletteId: "indigo_lavanda",
+    family: "colagem",
+    paletteId: "amarelo_estudio",
     blocks: [
       { type: "socialCover", props: { eyebrow: "MÉTODO", title: "Como revisar um parágrafo em 3 minutos", subtitle: "Três perguntas que orientam qualquer leitura final", cta: "Comece pela primeira →" } },
       { type: "socialStep", props: { stepNumber: "01", eyebrow: "IDEIA CENTRAL", title: "Encontre a afirmação principal", body: "Leia a primeira frase e diga, em voz alta, o que o parágrafo defende." } },
@@ -88,8 +88,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "repertorio",
-    family: "jornal",
-    paletteId: "bordo_reta_final",
+    family: "colagem",
+    paletteId: "laranja_verde_lilas",
     blocks: [
       { type: "socialCover", props: { eyebrow: "REPERTÓRIO · BANCAS", title: "Uma obra, um conceito, um argumento", subtitle: "Como usar a referência sem parecer citação solta", cta: "Entenda a articulação →" } },
       { type: "socialQuote", props: { eyebrow: "IDEIA CENTRAL", quote: "Escreva aqui o conceito principal da obra com suas próprias palavras.", author: "Identifique autor e obra" } },
@@ -105,8 +105,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "checklist",
-    family: "minimal",
-    paletteId: "azul_caderno",
+    family: "colagem",
+    paletteId: "lilas_menta",
     blocks: [
       { type: "socialCover", props: { eyebrow: "CHECKLIST", title: "Antes de entregar sua redação", subtitle: "Uma leitura final focada no que a banca avalia", cta: "Passe pelos itens →" } },
       { type: "socialChecklist", props: { eyebrow: "PROJETO DE TEXTO", title: "Confira o argumento", itemsJson: JSON.stringify(["A tese responde ao recorte exato?", "Cada parágrafo tem uma ideia central?", "Os exemplos dialogam com a coletânea?"]) } },
@@ -120,8 +120,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "engajamento",
-    family: "pop",
-    paletteId: "rosa_manifesto",
+    family: "colagem",
+    paletteId: "laranja_pop",
     blocks: [
       { type: "socialCover", props: { eyebrow: "VAMOS CONVERSAR?", title: "Qual parte da redação mais te trava?", subtitle: "Sua resposta pode virar a próxima aula aqui no perfil", cta: "Pense comigo →" } },
       { type: "socialStep", props: { stepNumber: "01", eyebrow: "SEM CULPA", title: "Nomeie exatamente o nó", body: "Pode ser começar a introdução, escolher repertório ou fechar o parágrafo." } },
@@ -135,8 +135,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "engajamento",
-    family: "pop",
-    paletteId: "indigo_mostarda",
+    family: "colagem",
+    paletteId: "neon_rosa_azul",
     blocks: [
       { type: "socialCover", props: { eyebrow: "MITO × VERDADE", title: "3 coisas que te contaram sobre redação (e atrapalham)", subtitle: "O que realmente pesa na mesa de correção", cta: "Descubra agora →" } },
       { type: "socialBeforeAfter", props: { eyebrow: "MITO 01", title: "Sobre usar palavras difíceis", wrongLabel: "Mito", wrongText: "Quanto mais rebuscado o vocabulário, maior a nota.", rightLabel: "Verdade", rightText: "Precisão vocabular vale muito mais do que palavra difícil mal encaixada.", note: "Clareza é critério de autoria." } },
@@ -151,8 +151,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "metodo",
-    family: "editorial",
-    paletteId: "espresso_creme",
+    family: "colagem",
+    paletteId: "amarelo_estudio",
     blocks: [
       { type: "socialCover", props: { eyebrow: "ANATOMIA", title: "O que faz um parágrafo de desenvolvimento funcionar", subtitle: "As 4 peças que dão firmeza ao argumento", cta: "Abra o mapa →" } },
       { type: "socialStep", props: { stepNumber: "01", eyebrow: "TÓPICO FRASAL", title: "Anuncie o recorte em 1 frase", body: "Deixe claro logo de início qual causa ou consequência será defendida ali." } },
@@ -168,8 +168,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "checklist",
-    family: "minimal",
-    paletteId: "floresta_linho",
+    family: "colagem",
+    paletteId: "lilas_menta",
     blocks: [
       { type: "socialCover", props: { eyebrow: "COESÃO TEXTUAL", title: "Conectivos para variar sem perder naturalidade", subtitle: "Organizados pela relação de sentido que constroem", cta: "Guarde esta lista →" } },
       { type: "socialChecklist", props: { eyebrow: "CAUSA E CONSEQUÊNCIA", title: "Para explicar efeitos", itemsJson: JSON.stringify(["Em virtude de / Diante desse cenário", "Consequentemente / Como reflexo disso", "Desse modo / Sob essa ótica"]), footerNote: "Escolha conforme a relação lógica real da frase." } },
@@ -184,8 +184,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "repertorio",
-    family: "jornal",
-    paletteId: "noite_ouro",
+    family: "colagem",
+    paletteId: "laranja_verde_lilas",
     blocks: [
       { type: "socialCover", props: { eyebrow: "CULTURA NA REDAÇÃO", title: "Como usar um filme ou livro como repertório de verdade", subtitle: "Do enredo ao argumento sem resumir a obra inteira", cta: "Veja a ficha →" } },
       { type: "socialQuote", props: { eyebrow: "FICHA DA OBRA", quote: "Resuma em 2 linhas o conflito central da obra que conversa com problemas reais.", author: "Obra · Autor / Direção · Ano" } },
@@ -200,8 +200,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "repertorio",
-    family: "jornal",
-    paletteId: "terracota_historia",
+    family: "colagem",
+    paletteId: "lima_noite",
     blocks: [
       { type: "socialCover", props: { eyebrow: "CONTEXTO HISTÓRICO", title: "Como esse tema chegou até a prova de hoje", subtitle: "Quatro marcos essenciais para contextualizar sem decorar", cta: "Acompanhe a linha →" } },
       { type: "socialChecklist", props: { eyebrow: "LINHA DO TEMPO", title: "Marcos principais", itemsJson: JSON.stringify(["Origem: quando o problema se consolida no país", "Constituição de 1988: garantia formal do direito", "Anos 2000: expansão e novos desafios estruturais", "Hoje: lacuna entre a lei e a prática cotidiana"]) } },
@@ -216,8 +216,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "repertorio",
-    family: "jornal",
-    paletteId: "espresso_creme",
+    family: "colagem",
+    paletteId: "neon_rosa_azul",
     blocks: [
       { type: "socialCover", props: { eyebrow: "DADOS NA REDAÇÃO", title: "O número que revela o tamanho do problema", subtitle: "Como interpretar estatísticas sem apenas copiar a coletânea", cta: "Veja a leitura →" } },
       { type: "socialStep", props: { stepNumber: "95%", eyebrow: "DADO DE IMPACTO", title: "O que esse índice significa na prática", body: "Explique qual grupo é atingido e qual direito fica comprometido quando a meta não é cumprida." } },
@@ -232,8 +232,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "repertorio",
-    family: "minimal",
-    paletteId: "indigo_lavanda",
+    family: "colagem",
+    paletteId: "laranja_verde_lilas",
     blocks: [
       { type: "socialCover", props: { eyebrow: "RADAR DE BANCAS", title: "O que muda de uma banca para outra?", subtitle: "Não estude todas as provas como se fossem iguais", cta: "Compare os critérios →" } },
       { type: "socialChecklist", props: { eyebrow: "QUATRO BANCAS", title: "Foco principal de cada prova", itemsJson: JSON.stringify(["ENEM: tese clara + proposta de intervenção completa", "FUVEST: reflexão autoral e leitura fina da coletânea", "VUNESP: recorte direto ('entre X e Y') e objetividade", "UERJ: diálogo crítico com o livro indicado no edital"]) } },
@@ -247,8 +247,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "correcao",
-    family: "editorial",
-    paletteId: "bordo_reta_final",
+    family: "colagem",
+    paletteId: "vermelho_tipografico",
     blocks: [
       { type: "socialCover", props: { eyebrow: "DICIONÁRIO DA PROVA", title: "Palavras que derrubam nota quando usadas no sentido errado", subtitle: "Verbete rápido da mesa de correção", cta: "Abra a ficha →" } },
       { type: "socialBeforeAfter", props: { eyebrow: "REGÊNCIA E SENTIDO", title: "corroborar [verbo transitivo direto]", wrongLabel: "Desvio", wrongText: "As escolas corroboram com a formação cidadã.", rightLabel: "Adequado", rightText: "Os estudos corroboram a urgência do debate.", note: "Significa confirmar/comprovar — e não colaborar!" } },
@@ -262,8 +262,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "metodo",
-    family: "editorial",
-    paletteId: "floresta_linho",
+    family: "colagem",
+    paletteId: "amarelo_estudio",
     blocks: [
       { type: "socialCover", props: { eyebrow: "MINI-AULA", title: "Como ler a coletânea sem travar na folha em branco", subtitle: "Um roteiro simples de 10 minutos antes de escrever", cta: "Comece a aula →" } },
       { type: "socialStep", props: { stepNumber: "01", eyebrow: "COMANDO", title: "Circule as palavras-chave da frase", body: "Toda palavra na frase temática está lá por um motivo — não deixe nenhuma fora da tese." } },
@@ -279,8 +279,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "carousel",
     aspect: "carousel",
     category: "bastidores",
-    family: "editorial",
-    paletteId: "ameixa_pessego",
+    family: "colagem",
+    paletteId: "lima_noite",
     blocks: [
       { type: "socialImage", props: { eyebrow: "BASTIDORES", title: "O que aparece na mesa de correção toda semana", caption: "Troque a imagem por uma foto real do seu caderno, mesa ou aula.", imageUrl: "" } },
       { type: "socialStep", props: { stepNumber: "01", eyebrow: "OBSERVAÇÃO", title: "Escrever bem é processo, não dom", body: "Os melhores textos nascem de rascunhos revisados com paciência e leitura constante." } },
@@ -296,8 +296,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "single",
     aspect: "carousel",
     category: "engajamento",
-    family: "editorial",
-    paletteId: "espresso_creme",
+    family: "colagem",
+    paletteId: "vermelho_tipografico",
     blocks: [
       { type: "socialQuote", props: { eyebrow: "ESCRITA É PROCESSO", quote: "Clareza não é simplificar a ideia — é respeitar quem vai ler o seu argumento.", author: "Renata · @textoemciclo" } },
     ],
@@ -309,8 +309,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "single",
     aspect: "carousel",
     category: "engajamento",
-    family: "pop",
-    paletteId: "indigo_lavanda",
+    family: "colagem",
+    paletteId: "amarelo_estudio",
     blocks: [
       { type: "socialStep", props: { stepNumber: "!", eyebrow: "ANOTA NO POST-IT", title: "Você não precisa de palavras difíceis", body: "Precisa de um projeto de texto claro, exemplos pertinentes e calma na revisão.", tip: "Salve para ler antes do próximo simulado!" } },
     ],
@@ -322,8 +322,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "single",
     aspect: "carousel",
     category: "engajamento",
-    family: "pop",
-    paletteId: "rosa_manifesto",
+    family: "colagem",
+    paletteId: "neon_rosa_azul",
     blocks: [
       { type: "socialQuote", props: { eyebrow: "MANIFESTO", quote: "Redação de verdade não nasce de fórmula pronta — nasce de leitura e autoria.", author: "@textoemciclo" } },
     ],
@@ -335,8 +335,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "single",
     aspect: "carousel",
     category: "metodo",
-    family: "minimal",
-    paletteId: "floresta_linho",
+    family: "colagem",
+    paletteId: "lilas_menta",
     blocks: [
       { type: "socialStep", props: { stepNumber: "01", eyebrow: "DICA RELÂMPAGO", title: "Leia sua conclusão em voz alta", body: "Se você perder o fôlego antes do ponto final, divida o período em duas frases diretas.", tip: "Frases respiráveis aumentam a nota de coesão." } },
     ],
@@ -348,8 +348,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "single",
     aspect: "carousel",
     category: "correcao",
-    family: "minimal",
-    paletteId: "bordo_reta_final",
+    family: "colagem",
+    paletteId: "vermelho_tipografico",
     blocks: [
       { type: "socialBeforeAfter", props: { eyebrow: "MESA DE CORREÇÃO", title: "tem × têm", wrongLabel: "Falta de concordância", wrongText: "Os estudantes tem enfrentado novos desafios.", rightLabel: "Plural marcado", rightText: "Os estudantes têm enfrentado novos desafios.", note: "O acento circunflexo marca o plural de 'ter' e 'vir'." } },
     ],
@@ -361,8 +361,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "single",
     aspect: "carousel",
     category: "bastidores",
-    family: "jornal",
-    paletteId: "noite_ouro",
+    family: "colagem",
+    paletteId: "lima_noite",
     blocks: [
       { type: "socialCover", props: { eyebrow: "AVISO IMPORTANTE", title: "Calendário de treinos da semana", subtitle: "Terça 19h · Aula ao vivo de repertório · Quinta · Correção comentada", cta: "Ative o lembrete" } },
     ],
@@ -374,8 +374,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "single",
     aspect: "carousel",
     category: "bastidores",
-    family: "jornal",
-    paletteId: "ameixa_pessego",
+    family: "colagem",
+    paletteId: "laranja_pop",
     blocks: [
       { type: "socialCta", props: { eyebrow: "RESPIRE FUNDO", title: "Constância vale mais que perfeição", body: "Um parágrafo bem revisado hoje vale mais do que a semana inteira travada esperando inspiração.", buttonLabel: "Você está indo bem :)" } },
     ],
@@ -387,8 +387,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "single",
     aspect: "carousel",
     category: "repertorio",
-    family: "jornal",
-    paletteId: "azul_caderno",
+    family: "colagem",
+    paletteId: "laranja_verde_lilas",
     blocks: [
       { type: "socialQuote", props: { eyebrow: "CONCEITO DO DIA", quote: "Infodemia: excesso de informações (muitas imprecisas) que dificulta identificar fontes confiáveis.", author: "OMS · Útil em saúde e tecnologia" } },
     ],
@@ -402,8 +402,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "story",
     aspect: "story",
     category: "engajamento",
-    family: "pop",
-    paletteId: "indigo_mostarda",
+    family: "colagem",
+    paletteId: "laranja_pop",
     blocks: [
       { type: "socialCta", props: { eyebrow: "CAIXINHA ABERTA", title: "Manda sua dúvida de redação", body: "Vale tema, estrutura, repertório ou aquela frase que te deixou inseguro.", buttonLabel: "Respondo por aqui ↓" } },
     ],
@@ -415,8 +415,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "story",
     aspect: "story",
     category: "correcao",
-    family: "pop",
-    paletteId: "rosa_manifesto",
+    family: "colagem",
+    paletteId: "neon_rosa_azul",
     blocks: [
       { type: "socialBeforeAfter", props: { eyebrow: "QUIZ RÁPIDO", title: "Qual opção está correta?", wrongLabel: "Opção A", wrongText: "O projeto visa o bem-estar coletivo.", rightLabel: "Opção B", rightText: "O projeto visa ao bem-estar coletivo.", note: "No sentido de almejar, 'visar' pede preposição 'a'!" } },
     ],
@@ -428,8 +428,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "story",
     aspect: "story",
     category: "metodo",
-    family: "editorial",
-    paletteId: "espresso_creme",
+    family: "colagem",
+    paletteId: "amarelo_estudio",
     blocks: [
       { type: "socialCover", props: { eyebrow: "DICA EM 15 SEGUNDOS", title: "Como não se perder na introdução", subtitle: "3 passos diretos para começar hoje", cta: "Toque para ver →" } },
       { type: "socialStep", props: { stepNumber: "01", eyebrow: "ABERTURA", title: "Contextualize em 2 linhas", body: "Use uma referência breve ou fato atual ligado diretamente ao recorte da frase." } },
@@ -443,8 +443,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "story",
     aspect: "story",
     category: "bastidores",
-    family: "jornal",
-    paletteId: "noite_ouro",
+    family: "colagem",
+    paletteId: "lima_noite",
     blocks: [
       { type: "socialCover", props: { eyebrow: "POST NOVO NO FEED", title: "Acabou de sair guia completo de repertório", subtitle: "Com exemplos reais de banca e frases comentadas para salvar", cta: "Toque no post para ler →" } },
     ],
@@ -456,8 +456,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "story",
     aspect: "story",
     category: "bastidores",
-    family: "editorial",
-    paletteId: "terracota_historia",
+    family: "colagem",
+    paletteId: "vermelho_tipografico",
     blocks: [
       { type: "socialImage", props: { eyebrow: "POR AQUI HOJE", title: "Preparando as propostas da semana", caption: "Substitua pela foto do seu dia ou da sua mesa de trabalho.", imageUrl: "" } },
     ],
@@ -469,8 +469,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "story",
     aspect: "story",
     category: "checklist",
-    family: "minimal",
-    paletteId: "azul_caderno",
+    family: "colagem",
+    paletteId: "lilas_menta",
     blocks: [
       { type: "socialChecklist", props: { eyebrow: "CHECKLIST DE HOJE", title: "Meta leve de estudos", itemsJson: JSON.stringify(["Ler 1 texto de atualidades", "Revisar 1 parágrafo antigo", "Anotar 1 repertório no caderno", "Beber água e fazer uma pausa"]), footerNote: "Tira print e marca o que você já fez!" } },
     ],
@@ -482,8 +482,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "story",
     aspect: "story",
     category: "bastidores",
-    family: "jornal",
-    paletteId: "bordo_reta_final",
+    family: "colagem",
+    paletteId: "laranja_pop",
     blocks: [
       { type: "socialStep", props: { stepNumber: "07", eyebrow: "CONTAGEM REGRESSIVA", title: "Dias para o próximo simulado", body: "Semana de revisar erros recorrentes, dormir bem e manter a calma.", tip: "Ative o lembrete aqui embaixo!" } },
     ],
@@ -495,8 +495,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     format: "story",
     aspect: "story",
     category: "engajamento",
-    family: "minimal",
-    paletteId: "floresta_linho",
+    family: "colagem",
+    paletteId: "neon_rosa_azul",
     blocks: [
       { type: "socialCta", props: { eyebrow: "MATERIAL GRATUITO", title: "Quer a lista de propostas para treinar?", body: "Me responde este Story com a palavra TREINO que eu te envio o link agora.", buttonLabel: "Responda TREINO ↓" } },
     ],

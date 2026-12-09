@@ -38,6 +38,11 @@ const HANDLES: Array<{ id: Exclude<HandleKind, "move" | "rotate">; left: string;
   { id: "w", left: "0%", top: "50%", cursor: "ew-resize" },
 ];
 
+/** Ruído fotográfico (feTurbulence) usado como grão de impressão nos posts de colagem. */
+const GRAIN_URL = `url("data:image/svg+xml;utf8,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(#n)' opacity='0.32'/></svg>",
+)}")`;
+
 function textureCss(texture: CanvasSlide["texture"], ink: string): CSSProperties {
   const faint = `${ink}14`;
   const soft = `${ink}0E`;
@@ -63,6 +68,16 @@ function textureCss(texture: CanvasSlide["texture"], ink: string): CSSProperties
         backgroundImage: `radial-gradient(${faint} 2px, transparent 2px)`,
         backgroundSize: "34px 34px",
       };
+    case "grain":
+      return {
+        backgroundImage: `${GRAIN_URL}, radial-gradient(circle at 18% 12%, rgba(255,255,255,0.16) 0%, transparent 60%), radial-gradient(circle at 85% 90%, rgba(0,0,0,0.05) 0%, transparent 55%)`,
+        backgroundSize: "320px 320px, 100% 100%, 100% 100%",
+      };
+    case "halftone":
+      return {
+        backgroundImage: `${GRAIN_URL}, radial-gradient(${ink}24 2.2px, transparent 2.6px)`,
+        backgroundSize: "320px 320px, 14px 14px",
+      };
     default:
       return {};
   }
@@ -81,10 +96,11 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
   if (!plain) return el.size;
   const padX =
-    el.variant === "note" ? 80 : el.variant === "card" ? 72 : el.variant === "tarja" || el.variant === "marker" ? 60 : el.variant === "pill" ? 56 : 8;
+    el.variant === "note" ? 80 : el.variant === "card" ? 72 : el.variant === "tarja" || el.variant === "marker" ? 60 : el.variant === "pill" ? 56 : el.variant === "label" ? 44 : el.variant === "highlight" ? 26 : 8;
   const padY =
-    el.variant === "note" ? 76 : el.variant === "card" ? 56 : el.variant === "tarja" ? 38 : el.variant === "marker" ? 42 : el.variant === "pill" ? 24 : 6;
-  const baseFactor = el.font === "display" ? 0.68 : el.font === "hand" ? 0.48 : el.font === "serif" ? 0.56 : 0.55;
+    el.variant === "note" ? 76 : el.variant === "card" ? 56 : el.variant === "tarja" ? 38 : el.variant === "marker" ? 42 : el.variant === "pill" ? 24 : el.variant === "label" ? 24 : el.variant === "highlight" ? 12 : 6;
+  const baseFactor =
+    el.font === "display" ? 0.68 : el.font === "hand" ? 0.48 : el.font === "serif" ? 0.56 : el.font === "condensed" ? 0.44 : el.font === "mono" ? 0.64 : 0.55;
   const charFactor = el.upper ? baseFactor + 0.06 : baseFactor;
   const listIndent = el.list ? el.size * 1.15 : 0;
   const availW = Math.max(100, el.w - padX - listIndent);
@@ -204,9 +220,92 @@ const STARBURST_PATH = (() => {
   return `${pts.join(" ")} Z`;
 })();
 
+/** Explosão chapada de pôster: 16 pontas irregulares, sem contorno. */
+const FLAT_BURST_PATH = (() => {
+  const pts: string[] = [];
+  const spikes = 16;
+  const jitter = [0, 6, -4, 8, -2, 5, -6, 3, 7, -5, 2, -3, 6, -7, 4, -1];
+  for (let i = 0; i < spikes * 2; i++) {
+    const r = i % 2 === 0 ? 58 + (jitter[(i / 2) % spikes] ?? 0) * 0.3 : 38 + (jitter[((i - 1) / 2) % spikes] ?? 0) * 0.6;
+    const angle = (i * Math.PI) / spikes - Math.PI / 2;
+    pts.push(`${i === 0 ? "M" : "L"}${(60 + Math.cos(angle) * r).toFixed(1)},${(60 + Math.sin(angle) * r).toFixed(1)}`);
+  }
+  return `${pts.join(" ")} Z`;
+})();
+
+/** Desenhos à mão livre (rabisco, coroa, raio etc.) usados como camada de colagem. */
+const DOODLES: Partial<Record<CanvasShapeEl["shape"], { viewBox: string; d: string[]; width: number }>> = {
+  scribble: {
+    viewBox: "0 0 300 200",
+    width: 6,
+    d: [
+      "M152 22 C 72 14 18 58 26 108 C 34 160 118 186 190 172 C 262 158 292 110 270 70 C 246 26 170 12 110 30 C 52 48 38 104 74 138 C 112 172 214 170 250 124 C 280 86 246 44 186 40 C 128 36 70 70 92 118",
+    ],
+  },
+  squiggle: {
+    viewBox: "0 0 400 140",
+    width: 26,
+    d: ["M-10 110 C 40 30, 90 20, 120 70 S 170 140, 220 80 S 290 -10, 330 50 S 390 120, 420 40"],
+  },
+  crown: {
+    viewBox: "0 0 120 80",
+    width: 6,
+    d: ["M10 68 L 16 18 L 40 46 L 60 10 L 80 46 L 104 18 L 110 68 Z", "M14 70 L 108 72"],
+  },
+  bolt: {
+    viewBox: "0 0 100 220",
+    width: 9,
+    d: ["M58 6 L 24 70 L 70 82 L 22 150 L 74 160 L 34 214"],
+  },
+  strike: {
+    viewBox: "0 0 400 60",
+    width: 9,
+    d: ["M6 38 C 90 18, 160 44, 230 26 S 350 18, 394 30", "M14 22 C 110 40, 220 12, 300 36 S 370 44, 392 20"],
+  },
+};
+
 function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
   const color = resolveColor(el.fill, palette, slideBg);
   const borderHex = el.borderWidth ? resolveColor(el.borderColor ?? "primary", palette, slideBg) : undefined;
+
+  const doodle = DOODLES[el.shape];
+  if (doodle) {
+    return (
+      <svg
+        viewBox={doodle.viewBox}
+        width="100%"
+        height="100%"
+        preserveAspectRatio="none"
+        fill="none"
+        stroke={color}
+        strokeWidth={el.borderWidth ?? doodle.width}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ opacity: el.opacity ?? 1, overflow: "visible" }}
+        aria-hidden
+      >
+        {doodle.d.map((d, i) => (
+          <path key={i} d={d} vectorEffect="non-scaling-stroke" />
+        ))}
+      </svg>
+    );
+  }
+  if (el.shape === "burst") {
+    return (
+      <svg viewBox="0 0 120 120" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
+        <path d={FLAT_BURST_PATH} fill={color} />
+      </svg>
+    );
+  }
+  if (el.shape === "asterisk") {
+    return (
+      <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
+        {[0, 60, 120].map(a => (
+          <rect key={a} x="50" y="4" width="20" height="112" rx="3" fill={color} transform={`rotate(${a} 60 60)`} />
+        ))}
+      </svg>
+    );
+  }
 
   if (el.shape === "arrow") {
     return (
@@ -603,14 +702,15 @@ export default function CanvasSlideView({
 
     // Highlight color: warm mustard marker on light and dark surfaces; invert only on yellow/mustard fills
     const onYellow = ["#e5b314", "#f8e07a", "#f5bd1f"].includes(behind.toLowerCase());
-    const markBg = onYellow ? "#120E1A" : "#F5C836";
-    const markInk = onYellow ? "#FFFFFF" : "#120E1A";
+    const customMark = el.markColor ? resolveColor(el.markColor, palette, behind) : null;
+    const markBg = customMark && customMark !== "transparent" ? customMark : onYellow ? "#120E1A" : "#F5C836";
+    const markInk = customMark && customMark !== "transparent" ? resolveColor("contrast", palette, customMark) : onYellow ? "#FFFFFF" : "#120E1A";
 
     const resolvedFont =
       el.font === "serif" && theme?.displayFont === "sans" && el.role !== "free" ? "sans" : el.font;
     const fontSize = autoFitFontSize({ ...el, font: resolvedFont }, resolved || el.text);
     const isEditing = interactive && editingElementId === el.id;
-    const isDisplay = resolvedFont === "display";
+    const isDisplay = resolvedFont === "display" || resolvedFont === "condensed";
     // Archivo Black only ships weight 400; never apply synthetic bold smearing.
     const fontWeight = isDisplay ? 400 : el.weight;
 
@@ -619,8 +719,12 @@ export default function CanvasSlideView({
         ? "0.02em"
         : el.upper && el.variant === "pill"
           ? "0.07em"
-          : el.upper && isDisplay
+          : el.upper && resolvedFont === "condensed"
+            ? "0.005em"
+            : el.upper && isDisplay
             ? "-0.015em"
+            : resolvedFont === "mono"
+              ? "-0.01em"
             : el.upper
               ? "0.05em"
               : resolvedFont === "serif"
@@ -629,7 +733,7 @@ export default function CanvasSlideView({
                   ? "-0.02em"
                   : "-0.012em";
 
-    const hugActive = Boolean(el.hug && (el.variant === "pill" || el.variant === "tarja") && !isEditing);
+    const hugActive = Boolean(el.hug && (el.variant === "pill" || el.variant === "tarja" || el.variant === "label") && !isEditing);
 
     const surfaceDecoration: CSSProperties =
       el.variant === "pill"
@@ -673,7 +777,15 @@ export default function CanvasSlideView({
                     padding: "20px 26px",
                     boxShadow: shadowCss(el.shadow),
                   }
-                : {};
+                : el.variant === "label"
+                  ? {
+                      background: fillHex,
+                      borderRadius: 0,
+                      padding: "10px 20px",
+                      border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+                      boxShadow: shadowCss(el.shadow),
+                    }
+                  : {};
 
     const typographyStyle: CSSProperties = {
       fontFamily: FONT_STACK[resolvedFont],
@@ -772,7 +884,7 @@ export default function CanvasSlideView({
       display: "flex",
       flexDirection: "column",
       justifyContent:
-        el.variant === "pill" || el.variant === "tarja" || el.variant === "card" || el.variant === "note" || el.variant === "marker"
+        el.variant === "pill" || el.variant === "tarja" || el.variant === "card" || el.variant === "note" || el.variant === "marker" || el.variant === "label"
           ? "center"
           : "flex-start",
       alignItems: el.align === "center" ? "center" : el.align === "right" ? "flex-end" : "stretch",
@@ -807,6 +919,25 @@ export default function CanvasSlideView({
               </span>
             </div>
           ))}
+        </div>
+      );
+    }
+
+    if (el.variant === "highlight") {
+      return (
+        <div style={{ ...boxStyle, display: "block", padding: "6px 12px" }}>
+          <span
+            style={{
+              background: fillHex,
+              padding: "0.02em 0.24em",
+              boxDecorationBreak: "clone",
+              WebkitBoxDecorationBreak: "clone",
+              boxShadow: shadowCss(el.shadow),
+            }}
+          >
+            {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
+            <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} />
+          </span>
         </div>
       );
     }
@@ -891,6 +1022,7 @@ export default function CanvasSlideView({
           maxWidth: "none",
         }
       : { width: "100%", height: "100%", objectFit: el.fit ?? "cover", display: "block" };
+    if (el.tone === "bw") imgStyle.filter = "grayscale(1) contrast(1.35) brightness(1.04)";
 
     return (
       <div

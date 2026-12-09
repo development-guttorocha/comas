@@ -56,6 +56,7 @@ const OUTPUT_LABELS: Record<StudioOutputKind, string> = {
 };
 
 const FAMILY_LABELS: Record<string, string> = {
+  colagem: "Colagem Editorial",
   editorial: "Editorial",
   minimal: "Minimalista",
   pop: "Expressivo",
