@@ -1,4 +1,5 @@
 import { SOCIAL_PALETTE_PRESETS } from "./presets";
+import { VECTOR_ILLUSTRATIONS, type VectorAsset } from "./vectorCatalog";
 import type { SocialPalette, SocialTheme, TemplatePreset } from "./types";
 import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes";
 
@@ -14,7 +15,7 @@ import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "colagem" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "colagem" | "poster" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -27,6 +28,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
     label: "Colagem Editorial",
     shortLabel: "Colagem Editorial",
     description: "Campos de cor chapados, manchetes condensadas, serifa itálica, tarjas, grifos, rabiscos e textura de grão.",
+  },
+  {
+    id: "poster",
+    label: "Pôster & Recortes",
+    shortLabel: "Pôster & Recortes",
+    description: "Celular com balões, pixels, papel rasgado, caderno com balão à mão, stickers, pôster com desfoque e objetos desenhados.",
   },
   {
     id: "editorial",
@@ -105,7 +112,8 @@ export type CanvasShapeEl = ElBase & {
   type: "shape";
   shape:
     | "rect" | "circle" | "line" | "arrow" | "tape" | "underline" | "frame" | "notebook-margin" | "badge-star" | "quote-mark"
-    | "burst" | "asterisk" | "scribble" | "squiggle" | "crown" | "bolt" | "strike";
+    | "burst" | "asterisk" | "scribble" | "squiggle" | "crown" | "bolt" | "strike"
+    | "phone" | "sparkle" | "pixels" | "plus" | "torn" | "bubble" | "blob";
   fill: CanvasColor;
   radius?: number;
   opacity?: number;
@@ -460,6 +468,29 @@ function chrome(ctx: LayoutCtx, color: CanvasColor = "contrast"): CanvasElement[
     textEl("chrome", "{{handle}}", { x: ctx.f.x, y, w: 460, h: 40 }, { size: 24, weight: 600, color, lineHeight: 1 }),
     textEl("chrome", "{{counter}}", { x: ctx.W - ctx.f.x - 220, y, w: 220, h: 40 }, { size: 24, weight: 700, color, align: "right", lineHeight: 1 }),
   ];
+}
+
+/** Escolhe um objeto desenhado do catálogo que combine com o texto (ou um fixo pelo tamanho do texto). */
+export function pickIllustration(text: string): VectorAsset {
+  const words = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter(w => w.length > 3);
+  let best: VectorAsset | undefined;
+  let bestScore = 0;
+  for (const asset of VECTOR_ILLUSTRATIONS) {
+    const keys = asset.keywords.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const score = words.reduce((acc, w) => acc + (keys.includes(w) ? 1 : 0), 0);
+    if (score > bestScore) {
+      best = asset;
+      bestScore = score;
+    }
+  }
+  if (best) return best;
+  const hash = [...text].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  return VECTOR_ILLUSTRATIONS[hash % VECTOR_ILLUSTRATIONS.length]!;
 }
 
 /** Rodapé da Colagem Editorial: assinatura e paginação em mono caixa-alta. */
@@ -1020,6 +1051,553 @@ export const LAYOUTS: LayoutDef[] = [
         els.push(textEl("cta", c.cta, { x: f.x + subW + 20, y: by, w: f.w - subW - 20, h: 56 }, { font: "mono", size: 22, weight: 700, upper: true, align: "right", lineHeight: 1.2 }));
       }
       return { background: "background", texture: "grain", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  /* ========================================================================
+     FAMÍLIA: PÔSTER & RECORTES (11 layouts)
+     Cada composição nasce de uma referência diferente: celular com balões,
+     pixels e brilhos, papel rasgado com fita, caderno com balão à mão,
+     lista em pílulas, stickers repetidos, pôster vermelho com desfoque,
+     objeto recortado com círculo, painel dividido, etiquetas e grade de cartões.
+     ======================================================================== */
+  {
+    id: "celular",
+    family: "poster",
+    label: "Celular com Balões",
+    hint: "Manchete pesada em duas cores e um celular com a conversa em balões",
+    kinds: ["cta", "checklist", "free", "quote", "cover"],
+    build: (c, ctx) => {
+      const { f, W, H, aspect } = ctx;
+      const els: CanvasElement[] = [];
+      const head = first(c.title, c.quote) || "chegou uma mensagem";
+      const chunks = splitChunks(head, Math.max(12, Math.ceil(head.length / 2.2)), 3);
+      const lines = first(c.items, c.body, c.subtitle, c.author)
+        .split("\n")
+        .map(l => l.replace(/^[•\-–✓]\s*/, "").trim())
+        .filter(Boolean)
+        .slice(0, 4);
+      const bubbles = lines.length ? lines : ["Me conta nos comentários!"];
+      const headSize = head.length > 46 ? 64 : 84;
+      const headLineH = Math.round(headSize * 1.06);
+      let y = f.y;
+      if (c.eyebrow) {
+        els.push(textEl("eyebrow", c.eyebrow, { x: f.x, y, w: f.w, h: 40 }, { font: "mono", size: 22, weight: 700, upper: true, align: "center", lineHeight: 1.1 }));
+        y += 52;
+      }
+      chunks.forEach((chunk, i) => {
+        els.push(
+          textEl(c.title ? "title" : "quote", chunk, { x: f.x, y, w: f.w, h: headLineH }, {
+            part: i,
+            font: "display",
+            size: headSize,
+            weight: 400,
+            align: "center",
+            lineHeight: 1.0,
+            variant: i === chunks.length - 1 && chunks.length > 1 ? "highlight" : "plain",
+            fill: i === chunks.length - 1 && chunks.length > 1 ? "accent" : undefined,
+          }),
+        );
+        y += headLineH;
+      });
+      y += 34;
+      const phoneW = Math.round(W * 0.6);
+      const phoneX = Math.round((W - phoneW) / 2);
+      const phoneBottom = aspect === "story" ? H - 230 : H + 160;
+      const phoneH = phoneBottom - y;
+      els.push(shapeEl("decor", "phone", { x: phoneX, y, w: phoneW, h: phoneH }, "primary"));
+      const screen: Frame = { x: phoneX + 22, y: y + 22, w: phoneW - 44, h: phoneH - 44 };
+      els.push(shapeEl("decor", "rect", screen, "surface", { radius: 46 }));
+      els.push({ ...shapeEl("decor", "sparkle", { x: phoneX - 120, y: y + 60, w: 96, h: 96 }, "accent"), rotation: 0 });
+      els.push({ ...shapeEl("decor", "sparkle", { x: phoneX + phoneW + 30, y: y + 220, w: 70, h: 70 }, "accent"), rotation: 0 });
+
+      let by = screen.y + 92;
+      const limit = f.y + f.h - 8;
+      bubbles.forEach((line, i) => {
+        const bw = Math.round(screen.w * 0.82);
+        const bh = measureTextHeight(line, { w: bw, size: 28, variant: "card", lineHeight: 1.25, minH: 72, maxH: 190 });
+        if (by + bh > limit) return;
+        const mine = i % 2 === 1;
+        els.push(
+          textEl(c.items ? "items" : c.body ? "body" : c.subtitle ? "subtitle" : "author", line, { x: mine ? screen.x + screen.w - bw - 18 : screen.x + 18, y: by, w: bw, h: bh }, {
+            part: i,
+            size: 28,
+            weight: 600,
+            variant: "card",
+            fill: mine ? "accent" : "accentSoft",
+            lineHeight: 1.25,
+            align: mine ? "right" : "left",
+          }),
+        );
+        by += bh + 18;
+      });
+      return { background: "background", texture: "grain", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "pixel",
+    family: "poster",
+    label: "Pixels & Brilhos",
+    hint: "Fundo escuro, blocos de pixel, brilho de 4 pontas e serifa misturada com caixa-alta",
+    kinds: ["cover", "free", "cta", "quote"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const head = mainText(c) || "ideias que movem";
+      const chunks = splitChunks(head, Math.max(10, Math.ceil(head.length / 3.6)), 4);
+      const longest = Math.max(...chunks.map(ch => ch.length), 5);
+      const size = Math.max(60, Math.min(130, Math.floor(f.w / (longest * 0.6))));
+      const lineH = Math.round(size * 1.04);
+      const meta = first(c.subtitle, c.body !== head ? c.body : undefined, c.author);
+
+      els.push({ ...shapeEl("decor", "pixels", { x: Math.round(W * 0.42), y: Math.round(H * 0.08), w: Math.round(W * 0.5), h: Math.round(W * 0.5) }, "accent") });
+      els.push({ ...shapeEl("decor", "pixels", { x: Math.round(W * 0.7), y: Math.round(H * 0.7), w: Math.round(W * 0.26), h: Math.round(W * 0.26) }, "accentSoft"), rotation: 90 });
+      els.push(shapeEl("decor", "sparkle", { x: f.x + 10, y: f.y + 70, w: 110, h: 110 }, "accent"));
+      els.push(shapeEl("decor", "plus", { x: f.x + f.w - 50, y: f.y + f.h - 60, w: 50, h: 50 }, "contrast"));
+
+      if (c.eyebrow) els.push(textEl("eyebrow", c.eyebrow, { x: f.x, y: f.y, w: Math.round(f.w * 0.55), h: 40 }, { size: 24, weight: 800, upper: true, lineHeight: 1.05 }));
+      if (c.cta) els.push(textEl("cta", c.cta, { x: f.x + Math.round(f.w * 0.55), y: f.y, w: Math.round(f.w * 0.45), h: 40 }, { size: 24, weight: 800, upper: true, align: "right", lineHeight: 1.05 }));
+
+      const metaH = meta ? measureTextHeight(meta, { w: Math.round(f.w * 0.5), size: 26, upper: true, lineHeight: 1.18, minH: 40, maxH: 140 }) : 0;
+      const blockH = chunks.length * lineH;
+      let y = Math.round(f.y + Math.max(200, (f.h - blockH - metaH) * 0.55));
+      y = Math.min(y, f.y + f.h - metaH - 40 - blockH);
+      chunks.forEach((chunk, i) => {
+        const serif = i % 2 === 0;
+        els.push(
+          textEl(c.title ? "title" : c.quote ? "quote" : "body", chunk, { x: f.x, y, w: f.w, h: lineH }, {
+            part: i,
+            font: serif ? "serif" : "condensed",
+            italic: false,
+            size: serif ? size : Math.round(size * 1.02),
+            weight: serif ? 400 : 400,
+            upper: !serif,
+            lineHeight: 1.0,
+            variant: i === 1 ? "highlight" : "plain",
+            fill: i === 1 ? "accent" : undefined,
+          }),
+        );
+        y += lineH;
+      });
+      if (meta) {
+        els.push(textEl(c.subtitle ? "subtitle" : c.body && c.body !== head ? "body" : "author", meta, { x: f.x, y: f.y + f.h - metaH, w: Math.round(f.w * 0.5), h: metaH }, { size: 26, weight: 800, upper: true, lineHeight: 1.18 }));
+      }
+      return { background: "primary", texture: "grain", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "papel-rasgado",
+    family: "poster",
+    label: "Papel Rasgado com Fita",
+    hint: "Folha rasgada presa com fita sobre campo de cor, selo redondo e texto pesado",
+    kinds: ["step", "quote", "free", "cta", "cover"],
+    build: (c, ctx) => {
+      const { f, W } = ctx;
+      const els: CanvasElement[] = [];
+      const titleText = first(c.title, c.quote) || "Escreva com intenção";
+      const bodyText = first(c.body, c.items, c.subtitle, c.author);
+      const isList = Boolean(c.items) && !c.body;
+      const innerW = f.w - 120;
+      const titleH = measureTextHeight(titleText, { w: innerW, size: 70, font: "display", lineHeight: 1.0, minH: 90, maxH: 360 });
+      const bodyH = bodyText ? measureTextHeight(bodyText, { w: innerW, size: 32, lineHeight: 1.35, list: isList ? "dot" : undefined, minH: 50, maxH: 360 }) : 0;
+      const eyeH = c.eyebrow ? 44 : 0;
+      const inner = (eyeH ? eyeH + 26 : 0) + titleH + (bodyH ? 30 + bodyH : 0);
+      const paperH = Math.min(f.h - 40, inner + 180);
+      const paperY = opticalStartY(f, paperH, 0.5);
+      const paper: Frame = { x: f.x - 20, y: paperY, w: f.w + 40, h: paperH };
+
+      els.push({ ...shapeEl("decor", "torn", paper, "surface"), rotation: -2 });
+      els.push(shapeEl("decor", "rect", { x: paper.x + 30, y: paper.y + 50, w: paper.w - 60, h: paper.h - 100 }, "surface", { radius: 0 }));
+      els.push({ ...shapeEl("decor", "tape", { x: Math.round(W / 2 - 110), y: paper.y - 26, w: 220, h: 60 }, "accentSoft", { opacity: 0.9 }), rotation: -4 });
+      if (c.step) {
+        els.push(shapeEl("decor", "circle", { x: paper.x + paper.w - 150, y: paper.y - 70, w: 170, h: 170 }, "accent"));
+        els.push(textEl("step", c.step, { x: paper.x + paper.w - 150, y: paper.y - 40, w: 170, h: 110 }, { font: "condensed", size: 86, weight: 400, align: "center", lineHeight: 1 }));
+      } else {
+        els.push({ ...shapeEl("decor", "burst", { x: paper.x + paper.w - 150, y: paper.y - 80, w: 180, h: 180 }, "accent"), rotation: 12 });
+      }
+      let y = paper.y + 90;
+      const x = paper.x + 60;
+      if (c.eyebrow) {
+        els.push(textEl("eyebrow", c.eyebrow, { x, y, w: innerW, h: eyeH }, { font: "mono", size: 22, weight: 700, upper: true, variant: "label", hug: true, fill: "primary", lineHeight: 1.1 }));
+        y += eyeH + 26;
+      }
+      els.push(textEl(c.title ? "title" : "quote", titleText, { x, y, w: innerW, h: titleH }, { font: "display", size: 70, weight: 400, lineHeight: 1.0, markColor: "accentSoft" }));
+      y += titleH;
+      if (bodyText && bodyH) {
+        y += 30;
+        const h = Math.min(bodyH, paper.y + paper.h - 60 - y);
+        if (h > 40) els.push(textEl(c.body ? "body" : c.items ? "items" : c.subtitle ? "subtitle" : "author", bodyText, { x, y, w: innerW, h }, { size: 32, weight: 500, lineHeight: 1.35, list: isList ? "dot" : undefined }));
+      }
+      return { background: "accent", texture: "grain", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "caderno-balao",
+    family: "poster",
+    label: "Caderno & Balão à Mão",
+    hint: "Folha quadriculada, objeto recortado com contorno branco, balão rabiscado e tarjas com sombra",
+    kinds: ["cover", "quote", "step", "free", "cta"],
+    build: (c, ctx) => {
+      const { f, W } = ctx;
+      const els: CanvasElement[] = [];
+      const titleText = first(c.title, c.quote) || "Qualquer pessoa pode escrever bem";
+      const chunks = splitChunks(titleText, 20, 3);
+      const sub = first(c.subtitle, c.body, c.author);
+      const art = pickIllustration(`${titleText} ${c.eyebrow ?? ""}`);
+      const artSize = Math.round(Math.min(W * 0.52, f.h * 0.4));
+      const artX = Math.round(W / 2 - artSize / 2 + W * 0.08);
+      const artY = f.y + 40;
+
+      els.push(iconEl("decor", art.id, art.paths, { x: artX, y: artY, w: artSize, h: artSize }, { color: "white", strokeWidth: 11, opacity: 1, viewBox: art.viewBox }));
+      els.push(iconEl("decor", art.id, art.paths, { x: artX, y: artY, w: artSize, h: artSize }, { color: "primary", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 4.2 }));
+      const bubbleText = first(c.eyebrow, c.cta) || "você consegue!";
+      els.push({ ...shapeEl("decor", "bubble", { x: f.x - 10, y: f.y, w: 330, h: 200 }, "accent", { borderWidth: 5 }), rotation: -6 });
+      els.push({
+        ...textEl(c.eyebrow ? "eyebrow" : "cta", bubbleText, { x: f.x + 30, y: f.y + 40, w: 250, h: 110 }, { font: "hand", size: 44, weight: 700, align: "center", lineHeight: 1.0 }),
+        rotation: -6,
+      });
+
+      let y = artY + artSize + 30;
+      const subH = sub ? measureTextHeight(sub, { w: f.w - 40, size: 34, variant: "label", lineHeight: 1.25, minH: 60, maxH: 200 }) : 0;
+      const stripH = 112;
+      const room = f.y + f.h - y - (subH ? subH + 24 : 0);
+      const n = Math.max(1, Math.min(chunks.length, Math.floor(room / (stripH + 12))));
+      const shown = n < chunks.length ? [...chunks.slice(0, n - 1), chunks.slice(n - 1).join(" ")] : chunks;
+      if (sub) {
+        els.push({
+          ...textEl(c.subtitle ? "subtitle" : c.body ? "body" : "author", sub, { x: f.x + 20, y, w: f.w - 40, h: subH }, { size: 34, weight: 600, variant: "label", hug: true, fill: "accent", shadow: "hard", align: "center", lineHeight: 1.25 }),
+          rotation: -1.5,
+        });
+        y += subH + 24;
+      }
+      shown.forEach((chunk, i) => {
+        els.push({
+          ...textEl(c.title ? "title" : "quote", chunk, { x: f.x, y, w: f.w, h: stripH }, {
+            part: i,
+            font: "display",
+            size: 64,
+            weight: 400,
+            variant: "label",
+            hug: true,
+            fill: "accentSoft",
+            shadow: "hard",
+            align: "center",
+            upper: true,
+            lineHeight: 1.0,
+          }),
+          rotation: i % 2 ? 1.2 : -1.2,
+        });
+        y += stripH + 12;
+      });
+      return { background: "background", texture: "grid", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "lista-pilulas",
+    family: "poster",
+    label: "Lista em Pílulas",
+    hint: "Itens em cartões arredondados numerados sobre fita sinuosa e meta nos cantos",
+    kinds: ["checklist", "step", "free", "cta"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const rows = first(c.items, c.body, c.subtitle)
+        .split("\n")
+        .map(l => l.replace(/^[•\-–✓]\s*/, "").trim())
+        .filter(Boolean)
+        .slice(0, 6);
+      const list = rows.length ? rows : ["Ideia central", "Argumento", "Repertório", "Fechamento"];
+      els.push({ ...shapeEl("decor", "squiggle", { x: -80, y: Math.round(H * 0.18), w: W + 160, h: Math.round(H * 0.7) }, "accent"), rotation: 64 });
+      let y = f.y;
+      if (c.eyebrow) {
+        els.push(textEl("eyebrow", c.eyebrow, { x: f.x, y, w: f.w, h: 40 }, { size: 24, weight: 800, upper: true, lineHeight: 1.05 }));
+        y += 56;
+      }
+      const titleText = first(c.title, c.quote);
+      if (titleText) {
+        const th = measureTextHeight(titleText, { w: f.w, size: 58, font: "display", upper: true, lineHeight: 1.0, minH: 70, maxH: 200 });
+        els.push(textEl("title", titleText, { x: f.x, y, w: f.w, h: th }, { font: "display", size: 58, weight: 400, upper: true, lineHeight: 1.0 }));
+        y += th + 40;
+      }
+      const footH = c.note || c.cta ? 50 : 0;
+      const avail = f.y + f.h - y - (footH ? footH + 24 : 0);
+      const rowH = Math.max(86, Math.min(150, Math.floor((avail - (list.length - 1) * 18) / list.length)));
+      list.forEach((row, i) => {
+        if (y + rowH > f.y + f.h - (footH ? footH + 24 : 0)) return;
+        els.push(shapeEl("decor", "rect", { x: f.x + 40, y, w: f.w - 80, h: rowH }, "surface", { radius: 26 }));
+        els.push(textEl(c.items ? "items" : c.body ? "body" : "subtitle", row, { x: f.x + 76, y: y + 8, w: f.w - 260, h: rowH - 16 }, { part: i, font: "display", size: 34, weight: 400, upper: true, lineHeight: 1.05 }));
+        els.push(textEl("decor", String(i + 1).padStart(2, "0"), { x: f.x + f.w - 170, y: y + 8, w: 100, h: rowH - 16 }, { font: "mono", size: 30, weight: 700, align: "right", lineHeight: 1 }));
+        y += rowH + 18;
+      });
+      if (footH) {
+        els.push(textEl(c.note ? "note" : "cta", first(c.note, c.cta), { x: f.x, y: f.y + f.h - footH, w: f.w, h: footH }, { size: 24, weight: 800, upper: true, lineHeight: 1.1 }));
+      }
+      return { background: "primary", texture: "grain", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "stickers",
+    family: "poster",
+    label: "Stickers Repetidos",
+    hint: "Fundo coberto de etiquetas da marca giradas e um cartão central com a mensagem",
+    kinds: ["cover", "cta", "free", "quote"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const word = (first(c.eyebrow, "texto em ciclo").split(/[·|,]/)[0] ?? "texto").trim().slice(0, 16) || "texto";
+      const fills: CanvasColor[] = ["accent", "primary", "accentSoft", "surface"];
+      const cols = 3;
+      const rowsN = Math.ceil(H / 190) + 1;
+      for (let r = 0; r < rowsN; r++) {
+        for (let k = 0; k < cols; k++) {
+          const idx = r * cols + k;
+          els.push({
+            ...textEl("decor", word, { x: Math.round(-60 + k * (W / cols) + (r % 2) * 80), y: Math.round(-40 + r * 190), w: 360, h: 96 }, {
+              font: "display",
+              size: 46,
+              weight: 400,
+              variant: "pill",
+              hug: true,
+              fill: fills[idx % fills.length],
+              align: "center",
+              lineHeight: 1,
+            }),
+            rotation: [-18, 12, -6, 22, -26, 8][idx % 6]!,
+          });
+        }
+      }
+      const head = mainText(c) || "Bem-vindo ao ciclo";
+      const sub = first(c.subtitle, c.body !== head ? c.body : undefined, c.author, c.cta);
+      const cardW = Math.round(f.w * 0.92);
+      const th = measureTextHeight(head, { w: cardW - 100, size: 74, font: "display", lineHeight: 1.0, minH: 90, maxH: 420 });
+      const sh = sub ? measureTextHeight(sub, { w: cardW - 100, size: 30, lineHeight: 1.3, minH: 40, maxH: 180 }) : 0;
+      const cardH = Math.min(f.h - 20, th + (sh ? sh + 30 : 0) + 120);
+      const card: Frame = { x: Math.round((W - cardW) / 2), y: opticalStartY(f, cardH, 0.5), w: cardW, h: cardH };
+      els.push(shapeEl("decor", "rect", card, "background", { radius: 44, shadow: "hard", borderWidth: 4, borderColor: "black" }));
+      let y = card.y + 60;
+      els.push(textEl(c.title ? "title" : c.quote ? "quote" : "body", head, { x: card.x + 50, y, w: cardW - 100, h: Math.min(th, cardH - 120) }, { font: "display", size: 74, weight: 400, align: "center", lineHeight: 1.0 }));
+      y += th + 30;
+      if (sub && y + sh <= card.y + card.h - 40) {
+        els.push(textEl(c.subtitle ? "subtitle" : c.body && c.body !== head ? "body" : c.author ? "author" : "cta", sub, { x: card.x + 50, y, w: cardW - 100, h: sh }, { size: 30, weight: 600, align: "center", lineHeight: 1.3 }));
+      }
+      return { background: "accentSoft", texture: "none", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "poster-vermelho",
+    family: "poster",
+    label: "Pôster com Desfoque",
+    hint: "Campo de cor com mancha desfocada, colunas de meta-texto miúdo e manchete serifada gigante",
+    kinds: ["cover", "quote", "free", "cta"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const head = mainText(c) || "Pensar é a melhor tortura";
+      const size = head.length > 70 ? 72 : head.length > 36 ? 92 : 124;
+      els.push(shapeEl("decor", "blob", { x: -Math.round(W * 0.2), y: Math.round(H * 0.24), w: Math.round(W * 1.4), h: Math.round(H * 0.5) }, "surface", { opacity: 0.9 }));
+      const metaW = Math.round((f.w - 40) / 3);
+      const metas: Array<[ContentKey, string | undefined]> = [["eyebrow", c.eyebrow], ["step", c.step], ["cta", c.cta]];
+      metas.forEach(([role, text], i) => {
+        if (!text) return;
+        els.push(textEl(role, text, { x: f.x + i * (metaW + 20), y: f.y, w: metaW, h: 90 }, { font: "mono", size: 20, weight: 700, upper: true, lineHeight: 1.25 }));
+      });
+      els.push(shapeEl("decor", "line", { x: f.x, y: f.y + 104, w: f.w, h: 3 }, "contrast"));
+      const sub = first(c.subtitle, c.body !== head ? c.body : undefined, c.author);
+      const subH = sub ? measureTextHeight(sub, { w: Math.round(f.w * 0.6), size: 26, lineHeight: 1.3, minH: 40, maxH: 150 }) : 0;
+      const th = measureTextHeight(head, { w: f.w, size, font: "serif", lineHeight: 0.98, minH: 120, maxH: Math.round(f.h * 0.55) });
+      const y = f.y + f.h - th - (subH ? subH + 30 : 0);
+      els.push(textEl(c.title ? "title" : c.quote ? "quote" : "body", head, { x: f.x, y, w: f.w, h: th }, { font: "serif", size, weight: 500, lineHeight: 0.98, markColor: "surface" }));
+      if (sub) {
+        els.push(textEl(c.subtitle ? "subtitle" : c.body && c.body !== head ? "body" : "author", sub, { x: f.x, y: f.y + f.h - subH, w: Math.round(f.w * 0.6), h: subH }, { size: 26, weight: 600, lineHeight: 1.3 }));
+      }
+      els.push(shapeEl("decor", "plus", { x: f.x + f.w - 60, y: f.y + f.h - 60, w: 54, h: 54 }, "contrast"));
+      return { background: "accent", texture: "dots", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "objeto",
+    family: "poster",
+    label: "Frase & Objeto",
+    hint: "Frase numerada pesada no canto, objeto desenhado sobre círculo de cor e rabiscos",
+    kinds: ["cover", "free", "quote", "cta", "step"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const head = first(c.title, c.quote, c.body) || "Questione o seu lado.";
+      const num = c.step ? `${c.step.replace(/^0/, "")}.` : "";
+      const art = pickIllustration(`${head} ${c.eyebrow ?? ""} ${c.body ?? ""}`);
+      const size = head.length > 60 ? 62 : head.length > 30 ? 76 : 92;
+      const tw = Math.round(f.w * 0.78);
+      const th = measureTextHeight(`${num} ${head}`, { w: tw, size, font: "display", upper: true, lineHeight: 1.0, minH: 100, maxH: Math.round(f.h * 0.45) });
+      let y = f.y;
+      if (c.eyebrow) {
+        els.push(textEl("eyebrow", c.eyebrow, { x: f.x, y, w: tw, h: 40 }, { font: "mono", size: 22, weight: 700, upper: true, lineHeight: 1.1 }));
+        y += 56;
+      }
+      if (num) {
+        els.push(textEl("step", num, { x: f.x, y, w: tw, h: Math.round(size * 1.05) }, { font: "display", size, weight: 400, lineHeight: 1 }));
+        y += Math.round(size * 1.05);
+      }
+      els.push(textEl(c.title ? "title" : c.quote ? "quote" : "body", head, { x: f.x, y, w: tw, h: th }, { font: "display", size, weight: 400, upper: true, lineHeight: 1.0 }));
+      y += th;
+      const circ = Math.round(Math.min(W * 0.62, H * 0.42));
+      const cx = W - f.x - circ + 40;
+      const cy = Math.max(y + 20, H - circ - (ctx.aspect === "story" ? 300 : 160));
+      els.push(shapeEl("decor", "circle", { x: cx, y: cy, w: circ, h: circ }, "accent"));
+      els.push(iconEl("decor", art.id, art.paths, { x: cx - 60, y: cy - 40, w: circ + 80, h: circ + 80 }, { color: "contrast", accentColor: "surface", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.6 }));
+      els.push({ ...shapeEl("decor", "scribble", { x: f.x, y: cy + circ * 0.35, w: 220, h: 150 }, "contrast"), rotation: -10 });
+      els.push({ ...shapeEl("decor", "crown", { x: cx + circ * 0.3, y: cy - 90, w: 120, h: 80 }, "contrast"), rotation: 8 });
+      const sub = first(c.subtitle, c.cta, c.author);
+      if (sub) {
+        els.push(textEl(c.subtitle ? "subtitle" : c.cta ? "cta" : "author", sub, { x: f.x, y: f.y + f.h - 60, w: Math.round(f.w * 0.5), h: 60 }, { font: "hand", size: 40, weight: 700, lineHeight: 1.05 }));
+      }
+      return { background: "background", texture: "grain", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "painel-dividido",
+    family: "poster",
+    label: "Painel Dividido",
+    hint: "Dois painéis lado a lado (erro × acerto ou texto × objeto), com selo explodido no encontro",
+    kinds: ["before_after", "step", "cover", "free"],
+    build: (c, ctx) => {
+      const { f, W, H, aspect } = ctx;
+      const els: CanvasElement[] = [];
+      const vertical = aspect === "story";
+      const isBA = Boolean(c.wrong && c.right);
+      const half = vertical ? Math.round(H / 2) : Math.round(W / 2);
+      const panelA: Frame = vertical ? { x: 0, y: 0, w: W, h: half } : { x: 0, y: 0, w: half, h: H };
+      const panelB: Frame = vertical ? { x: 0, y: half, w: W, h: H - half } : { x: half, y: 0, w: W - half, h: H };
+      els.push(shapeEl("decor", "rect", panelA, "surface", { radius: 0 }));
+      els.push(shapeEl("decor", "rect", panelB, "accent", { radius: 0 }));
+      const pad = 56;
+      const boxA: Frame = vertical ? { x: f.x, y: f.y, w: f.w, h: half - f.y - 40 } : { x: pad, y: f.y, w: half - pad * 2, h: f.h };
+      const boxB: Frame = vertical ? { x: f.x, y: half + 50, w: f.w, h: f.y + f.h - half - 50 } : { x: half + pad, y: f.y, w: W - half - pad * 2, h: f.h };
+      const stack = (box: Frame, label: string | undefined, labelRole: ContentKey, text: string, role: ContentKey, size: number, font: CanvasFont): Frame => {
+        let y = box.y;
+        if (label) {
+          els.push(textEl(labelRole, label, { x: box.x, y, w: box.w, h: 48 }, { font: "mono", size: 22, weight: 700, upper: true, variant: "label", hug: true, fill: "primary", lineHeight: 1.1 }));
+          y += 72;
+        }
+        const h = Math.min(box.y + box.h - y, measureTextHeight(text, { w: box.w, size, font, lineHeight: 1.15, minH: 80, maxH: box.h }));
+        els.push(textEl(role, text, { x: box.x, y, w: box.w, h }, { font, size, weight: font === "display" ? 400 : 600, lineHeight: 1.15 }));
+        return { x: box.x, y, w: box.w, h };
+      };
+      if (isBA) {
+        const wrongBox = stack(boxA, c.wrongLabel || "Assim não", "wrongLabel", c.wrong!, "wrong", 44, "serif");
+        stack(boxB, c.rightLabel || "Assim sim", "rightLabel", c.right!, "right", 46, "display");
+        const used = Math.min(wrongBox.h, measureTextHeight(c.wrong!, { w: wrongBox.w, size: 44, font: "serif", lineHeight: 1.15 }));
+        els.push({ ...shapeEl("decor", "scribble", { x: wrongBox.x - 20, y: wrongBox.y - 20, w: wrongBox.w + 40, h: used + 40 }, "accent"), rotation: -3 });
+      } else {
+        const head = first(c.title, c.quote, c.body) || "Ideia central";
+        stack(boxA, first(c.eyebrow, c.step ? `Passo ${c.step}` : undefined) || undefined, c.eyebrow ? "eyebrow" : "step", head, c.title ? "title" : c.quote ? "quote" : "body", head.length > 50 ? 54 : 68, "display");
+        const art = pickIllustration(head);
+        const s = Math.round(Math.min(boxB.w, boxB.h) * 0.9);
+        els.push(iconEl("decor", art.id, art.paths, { x: Math.round(boxB.x + (boxB.w - s) / 2), y: Math.round(boxB.y + (boxB.h - s) / 2), w: s, h: s }, { color: "contrast", accentColor: "surface", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.4 }));
+        const sub = first(c.subtitle, c.body !== head ? c.body : undefined, c.note);
+        if (sub) {
+          const sh = measureTextHeight(sub, { w: boxB.w, size: 28, lineHeight: 1.3, minH: 40, maxH: 200 });
+          els.push(textEl(c.subtitle ? "subtitle" : c.body && c.body !== head ? "body" : "note", sub, { x: boxB.x, y: boxB.y + boxB.h - sh, w: boxB.w, h: sh }, { size: 28, weight: 700, lineHeight: 1.3 }));
+        }
+      }
+      const seal = 170;
+      els.push({ ...shapeEl("decor", "burst", vertical ? { x: W - seal - 40, y: half - seal / 2, w: seal, h: seal } : { x: half - seal / 2, y: Math.round(H * 0.56), w: seal, h: seal }, "accentSoft"), rotation: 14 });
+      const title = isBA ? first(c.title) : "";
+      if (title) {
+        els.push(textEl("title", title, vertical ? { x: f.x, y: half - 120, w: f.w - 230, h: 70 } : { x: half + pad, y: f.y + f.h - 120, w: W - half - pad * 2, h: 100 }, { font: "mono", size: 24, weight: 700, upper: true, lineHeight: 1.2 }));
+      }
+      return { background: "surface", texture: "grain", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "etiquetas",
+    family: "poster",
+    label: "Manchete & Etiquetas",
+    hint: "Manchete pesada, fileira de etiquetas arredondadas, data em bloco e estrela",
+    kinds: ["checklist", "cover", "cta", "free"],
+    build: (c, ctx) => {
+      const { f, W } = ctx;
+      const els: CanvasElement[] = [];
+      const head = first(c.title, c.quote) || "Festival de ideias";
+      const tags = first(c.items, c.subtitle, c.body)
+        .split(/\n|·|,/)
+        .map(t => t.replace(/^[•\-–✓]\s*/, "").trim())
+        .filter(Boolean)
+        .slice(0, 6);
+      const size = head.length > 40 ? 84 : 112;
+      const th = measureTextHeight(head, { w: f.w, size, font: "display", upper: true, lineHeight: 0.96, minH: 100, maxH: Math.round(f.h * 0.4) });
+      let y = f.y;
+      if (c.eyebrow) {
+        els.push(textEl("eyebrow", c.eyebrow, { x: f.x, y, w: f.w, h: 40 }, { size: 24, weight: 800, upper: true, lineHeight: 1.05 }));
+        y += 60;
+      }
+      els.push(textEl(c.title ? "title" : "quote", head, { x: f.x, y, w: f.w - 120, h: th }, { font: "display", size, weight: 400, upper: true, lineHeight: 0.96 }));
+      els.push({ ...shapeEl("decor", "asterisk", { x: f.x + f.w - 110, y: y + th - 120, w: 110, h: 110 }, "contrast"), rotation: 10 });
+      y += th + 40;
+      const fills: CanvasColor[] = ["accentSoft", "accent", "surface", "primary"];
+      let x = f.x;
+      tags.forEach((tag, i) => {
+        const w = Math.min(f.w, Math.round(tag.length * 17 + 80));
+        if (x + w > f.x + f.w) {
+          x = f.x;
+          y += 76;
+        }
+        if (y + 64 > f.y + f.h - 170) return;
+        els.push(textEl(c.items ? "items" : c.subtitle ? "subtitle" : "body", tag, { x, y, w, h: 64 }, { part: i, size: 24, weight: 800, upper: true, variant: "pill", fill: fills[i % fills.length], borderWidth: 2, borderColor: "black", align: "center", lineHeight: 1 }));
+        x += w + 14;
+      });
+      const art = pickIllustration(head);
+      const s = Math.round(W * 0.42);
+      els.push(iconEl("decor", art.id, art.paths, { x: W - s - 20, y: f.y + f.h - s - 20, w: s, h: s }, { color: "contrast", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.4, opacity: 0.9 }));
+      const date = first(c.cta, c.note, c.step);
+      if (date) {
+        els.push(textEl(c.cta ? "cta" : c.note ? "note" : "step", date, { x: f.x, y: f.y + f.h - 130, w: Math.round(f.w * 0.5), h: 120 }, { font: "condensed", size: 48, weight: 400, upper: true, variant: "label", hug: true, fill: "accent", lineHeight: 1.0 }));
+      }
+      return { background: "background", texture: "grain", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "grade-cartoes",
+    family: "poster",
+    label: "Grade de Cartões",
+    hint: "Cartões de cor numa grade escura, cada um com uma ideia em serifa itálica",
+    kinds: ["checklist", "free", "step"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const items = first(c.items, c.body, c.subtitle)
+        .split("\n")
+        .map(t => t.replace(/^[•\-–✓]\s*/, "").trim())
+        .filter(Boolean)
+        .slice(0, 4);
+      const cards = items.length ? items : ["um post que viralize", "um perfil que engaje", "um público que interage"];
+      const head = first(c.title, c.quote);
+      const headH = head ? measureTextHeight(head, { w: f.w, size: 44, font: "condensed", upper: true, lineHeight: 1.0, minH: 50, maxH: 150 }) : 0;
+      const gridTop = f.y + (headH ? headH + 30 : 0);
+      const gap = 26;
+      const cw = Math.round((W - 2 * 40 - gap) / 2);
+      const rowsN = Math.ceil((cards.length + (head ? 0 : 0)) / 2);
+      const ch = Math.round(Math.min((f.y + f.h - gridTop - gap * (rowsN - 1)) / rowsN, cw * 1.05));
+      if (head) els.push(textEl("title", head, { x: f.x, y: f.y, w: f.w, h: headH }, { font: "condensed", size: 44, weight: 400, upper: true, lineHeight: 1.0 }));
+      cards.forEach((card, i) => {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const box: Frame = { x: 40 + col * (cw + gap), y: gridTop + row * (ch + gap), w: cw, h: ch };
+        els.push(shapeEl("decor", "rect", box, "background", { radius: 28 }));
+        els.push(textEl(c.items ? "items" : c.body ? "body" : "subtitle", card, { x: box.x + 36, y: box.y + 36, w: box.w - 72, h: box.h - 72 }, { part: i, font: "serif", italic: true, size: 66, weight: 400, lineHeight: 1.02 }));
+      });
+      void H;
+      return { background: "primary", texture: "grain", elements: [...els, ...colagemChrome(ctx)] };
     },
   },
 
@@ -3425,8 +4003,13 @@ export function canvasFromCompiled(
   paletteId = DEFAULT_PALETTE_ID,
   seed = 0,
   family: StyleFamily | "all" = "all",
+  layouts?: ReadonlyArray<string | undefined>,
 ): StudioCanvas {
-  return { version: 1, paletteId, slides: slidesFromCompiled(compiled, aspect, seed, family) };
+  const slides = slidesFromCompiled(compiled, aspect, seed, family).map((slide, i) => {
+    const pinned = layouts?.[i];
+    return pinned && LAYOUTS.some(l => l.id === pinned) ? buildSlide(slide.content, pinned, aspect, [], slide.id) : slide;
+  });
+  return { version: 1, paletteId, slides };
 }
 
 /** Lê com tolerância o que veio do banco. */
