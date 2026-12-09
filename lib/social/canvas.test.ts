@@ -198,8 +198,8 @@ test("parseMarks and resolveColor handle highlights and all @textoemciclo palett
   assert.notEqual(remixed, "manchete");
 });
 
-test("LAYOUTS covers all 6 graphic style families (colagem, poster, editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
-  const families: StyleFamily[] = ["colagem", "poster", "editorial", "minimal", "pop", "jornal"];
+test("LAYOUTS covers all 7 graphic style families (colagem, poster, zine, editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
+  const families: StyleFamily[] = ["colagem", "poster", "zine", "editorial", "minimal", "pop", "jornal"];
   assert.ok(LAYOUTS.length >= 24, `expected >= 24 layouts, got ${LAYOUTS.length}`);
   assert.deepEqual(
     STYLE_FAMILIES.map(f => f.id),
