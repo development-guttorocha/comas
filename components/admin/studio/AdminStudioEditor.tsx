@@ -141,6 +141,8 @@ const TEXTURES: Array<{ id: CanvasTexture; label: string }> = [
   { id: "lines", label: "Folha de caderno" },
   { id: "grid", label: "Quadriculado" },
   { id: "dots", label: "Pontilhado" },
+  { id: "grain", label: "Grão de impressão" },
+  { id: "halftone", label: "Retícula" },
   { id: "none", label: "Liso" },
 ];
 
@@ -1719,6 +1721,8 @@ function StudioInner({
                                 { id: "sans", label: "Limpa" },
                                 { id: "display", label: "Forte" },
                                 { id: "hand", label: "Manuscrita" },
+                                { id: "condensed", label: "Condensada" },
+                                { id: "mono", label: "Máquina" },
                               ] as Array<{ id: CanvasFont; label: string }>
                             ).map(f => (
                               <button
@@ -1830,6 +1834,21 @@ function StudioInner({
                           onClick={openBackgroundCutout}
                         >
                           Remover fundo
+                        </button>
+                        <button
+                          type="button"
+                          className={st.softChip}
+                          aria-pressed={selectedElement.tone === "bw"}
+                          onClick={() => {
+                            const elId = selectedElement.id;
+                            const tone = selectedElement.tone === "bw" ? undefined : "bw";
+                            updateSlideAt(safeIdx, s => ({
+                              ...s,
+                              elements: s.elements.map(el => (el.id === elId && el.type === "image" ? { ...el, tone } : el)),
+                            }));
+                          }}
+                        >
+                          Preto e branco
                         </button>
                         {selectedElement.backgroundOriginalSrc ? (
                           <button type="button" className={st.softChip} onClick={restoreSelectedImageOriginal}>
