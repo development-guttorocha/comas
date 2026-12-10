@@ -79,7 +79,10 @@ export default function AdminKeys({
 
   const handleAddEmail = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newEmail.trim()) return;
+    if (!newEmail.trim()) {
+      show("Digite o e-mail de quem vai entrar no estúdio.", "bad");
+      return;
+    }
     void run(async () => {
       const data = await api<{ accessEmails: AccessEmailRow[] }>("/api/admin/keys", {
         method: "POST",
@@ -229,7 +232,7 @@ export default function AdminKeys({
               <button
                 type="submit"
                 className={`${styles.button} ${styles.primary}`}
-                disabled={busy || !newEmail.trim()}
+                disabled={busy}
               >
                 <PlusIcon />Liberar acesso
               </button>

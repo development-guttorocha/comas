@@ -844,3 +844,20 @@
   }
   .cameraRollMeta { display: none !important; }
 }
+
+/* Login: the one display moment, in the posts' own type (condensed headline + red tarja). */
+.loginTitle { margin: 4px 0 0; font-family: var(--font-studio-condensed), var(--font-dm-sans), sans-serif; font-size: 34px; font-weight: 400; line-height: 1.05; letter-spacing: .005em; text-transform: uppercase; color: var(--ink); }
+.loginTitle mark { padding: 0 .14em; background: #e3241b; color: #ffffff; }
+
+/* File drop zone (Importar layout): replaces the browser's own "Choose File" control. */
+.fileDrop { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 16px; border: 1.5px dashed var(--line-strong); border-radius: 12px; background: var(--field); cursor: pointer; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.fileDrop:hover, .fileDrop[data-over] { border-color: var(--ink); background: var(--panel); }
+.fileDrop[data-filled] { border-style: solid; background: var(--panel); }
+.fileDrop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.fileDropInput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.fileDropIcon { display: grid; flex-shrink: 0; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--raised); color: var(--ink); }
+.fileDropIcon svg { width: 20px; height: 20px; }
+.fileDropText { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.fileDropText strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.fileDropText span { color: var(--muted); font-size: 13px; }
+@media (max-width: 520px) { .fileDrop > .button { display: none; } }

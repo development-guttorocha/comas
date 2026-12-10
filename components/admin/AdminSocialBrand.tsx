@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { buildSlide, CANVAS_SIZE } from "@/lib/social/canvas";
+import { useEffect, useMemo, useState } from "react";
+import { BRAND_PALETTE_ID, buildSlide, CANVAS_SIZE, layoutsFor, paletteById, type StyleFamily } from "@/lib/social/canvas";
 import { DEFAULT_SOCIAL_THEME, SOCIAL_PALETTE_PRESETS } from "@/lib/social/presets";
 import type { SocialTheme } from "@/lib/social/types";
 import type { FieldDef, Values } from "@/lib/admin/fields";
@@ -42,13 +42,23 @@ const PALETTE_FIELDS: FieldDef[] = [
   { key: "right", label: "Cor Depois / Certo", type: "color" },
 ];
 
+/** Estilos mostrados na prévia: os pacotes atuais do Estúdio e o clássico, onde vale a fonte dos títulos. */
+const PREVIEW_STYLES: ReadonlyArray<{ id: StyleFamily; label: string }> = [
+  { id: "colagem", label: "Colagem" },
+  { id: "poster", label: "Pôster" },
+  { id: "numerada", label: "Numerada" },
+  { id: "zine", label: "Zine" },
+  { id: "editorial", label: "Clássico" },
+];
+
 export default function AdminSocialBrand() {
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const [savedTheme, setSavedTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const previewRef = useRef<HTMLDivElement>(null);
+  const [previewEl, setPreviewEl] = useState<HTMLDivElement | null>(null);
   const [previewWidth, setPreviewWidth] = useState(380);
+  const [previewStyle, setPreviewStyle] = useState<StyleFamily>("colagem");
   const { toast, show, clear } = useToast();
 
   useEffect(() => {
@@ -72,14 +82,14 @@ export default function AdminSocialBrand() {
   }, []);
 
   useEffect(() => {
-    const el = previewRef.current;
+    const el = previewEl;
     if (!el) return;
     const update = () => setPreviewWidth(el.clientWidth || 380);
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [previewEl]);
 
   async function save(): Promise<boolean> {
     setSaving(true);
@@ -139,10 +149,10 @@ export default function AdminSocialBrand() {
           subtitle: theme.tagline || "Prévia fiel de tipografia, paleta e rodapé.",
           cta: "deslize →",
         },
-        "manchete",
+        layoutsFor("cover", previewStyle)[0]?.id ?? "manchete",
         "carousel",
       ),
-    [theme.tagline],
+    [theme.tagline, previewStyle],
   );
 
   const { width: W, height: H } = CANVAS_SIZE.carousel;
@@ -276,9 +286,23 @@ export default function AdminSocialBrand() {
 
         <aside className={c.side} aria-label="Prévia da marca">
           <div className={styles.panel} style={{ padding: 16, display: "grid", alignContent: "start", gap: 12 }}>
-            <span className={styles.label}>Prévia real do Estúdio (4:5)</span>
+            <span className={styles.label}>Prévia real do Estúdio com a paleta Minha Marca (4:5)</span>
+            <div className={styles.tabs} role="tablist" aria-label="Estilo da prévia">
+              {PREVIEW_STYLES.map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  className={styles.tab}
+                  aria-selected={previewStyle === item.id}
+                  onClick={() => setPreviewStyle(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
             <div
-              ref={previewRef}
+              ref={setPreviewEl}
               style={{
                 width: "100%",
                 maxWidth: 420,
@@ -304,14 +328,15 @@ export default function AdminSocialBrand() {
                   index={0}
                   total={5}
                   handle={theme.handle}
-                  palette={theme.palette}
+                  palette={paletteById(BRAND_PALETTE_ID, theme)}
                   aspect="carousel"
                   theme={theme}
                 />
               </div>
             </div>
             <p className={styles.hint} style={{ margin: 0 }}>
-              Ao salvar, a paleta <strong>Minha Marca</strong>, a tipografia e o rodapé ficam ativos imediatamente no Estúdio.
+              Ao salvar, a paleta <strong>Minha Marca</strong> e o rodapé ficam ativos imediatamente no Estúdio. A tipografia dos títulos vale
+              para o estilo Clássico; os outros estilos usam as fontes do próprio pacote.
             </p>
           </div>
         </aside>
