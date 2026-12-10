@@ -1724,6 +1724,7 @@ function StudioInner({
                                 { id: "hand", label: "Manuscrita" },
                                 { id: "condensed", label: "Condensada" },
                                 { id: "mono", label: "Máquina" },
+                                { id: "script", label: "Cursiva" },
                               ] as Array<{ id: CanvasFont; label: string }>
                             ).map(f => (
                               <button

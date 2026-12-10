@@ -15,7 +15,7 @@ import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "colagem" | "poster" | "zine" | "duo" | "numerada" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -54,6 +54,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
     description: "Fundos chapados que mudam a cada página, manchete curta numerada em caixa-alta, recorte P&B com círculo, explosão ou papel rasgado atrás e rabiscos à mão.",
   },
   {
+    id: "rosa",
+    label: "Rosa & Bordô",
+    shortLabel: "Rosa & Bordô",
+    description: "Rosa-claro e bordô, serifa de revista com itálico, letra cursiva, balões de mensagem, janelas de app, passos numerados em tarjas, papel quadriculado, brilhos e post-its.",
+  },
+  {
     id: "editorial",
     label: "Editorial & Caderno",
     shortLabel: "Editorial",
@@ -80,7 +86,7 @@ export const STYLE_FAMILIES: ReadonlyArray<{
 ];
 
 export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | `#${string}`;
-export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono";
+export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono" | "script";
 export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic";
 export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight";
 export type CanvasShadow = "none" | "soft" | "hard" | "note";
@@ -302,6 +308,7 @@ export const FONT_STACK: Record<CanvasFont, string> = {
   hand: "var(--font-studio-hand), 'Caveat', 'Comic Sans MS', cursive",
   condensed: "var(--font-studio-condensed), 'Anton', 'Oswald', Impact, sans-serif",
   mono: "var(--font-studio-mono), 'Space Mono', 'Courier New', monospace",
+  script: "var(--font-studio-script), 'Great Vibes', 'Brush Script MT', cursive",
 };
 
 /* ---------------------------------------------------------------- ids */
@@ -429,7 +436,7 @@ export function measureTextHeight(
 
   const font = opts.font ?? "sans";
   const baseFactor =
-    font === "display" ? 0.62 : font === "hand" ? 0.44 : font === "serif" ? 0.5 : font === "condensed" ? 0.4 : font === "mono" ? 0.62 : 0.51;
+    font === "display" ? 0.62 : font === "hand" || font === "script" ? 0.44 : font === "serif" ? 0.5 : font === "condensed" ? 0.4 : font === "mono" ? 0.62 : 0.51;
   const charFactor = opts.upper ? baseFactor + 0.06 : baseFactor;
   const listIndent = opts.list ? opts.size * 1.15 : 0;
   const availW = Math.max(110, opts.w - padX - listIndent);
@@ -2764,6 +2771,361 @@ export const LAYOUTS: LayoutDef[] = [
       numVisual(els, c, vb);
       els.push({ ...shapeEl("decor", "hatch", { x: W - 200, y: Math.round(H * 0.3), w: 130, h: 90 }, "contrast"), rotation: 0 });
       return { background: "background", texture: "paper", elements: [...els, ...numSub(c, ctx), ...colagemChrome(ctx)] };
+    },
+  },
+
+  /* ========================================================================
+     FAMÍLIA 0e: ROSA & BORDÔ (9 layouts)
+     Rosa-claro e bordô, serifa display alta e itálica misturada com sans
+     bold e cursiva, balões de mensagem, janelas de app, passos em tarjas,
+     palavras soltas ao redor do título, quadriculado, brilhos, celular e
+     post-it sobre foto de mesa.
+     ======================================================================== */
+  {
+    id: "rosa-passos",
+    family: "rosa",
+    label: "Boas-vindas em Passos",
+    hint: "Título em serifa itálica, subtítulo sans com palavra grifada, passos em tarjas e celular de lado",
+    kinds: ["checklist", "step", "cover", "cta"],
+    build: (c, ctx) => {
+      const { f, W, H, aspect } = ctx;
+      const els: CanvasElement[] = [];
+      const head = first(c.title, c.quote) || "Bem-vinda!";
+      const size = head.length > 24 ? 84 : 118;
+      const th = measureTextHeight(head, { w: f.w, size, font: "serif", lineHeight: 1.0, minH: 100, maxH: 300 });
+      els.push(textEl(c.title ? "title" : "quote", head, { x: f.x, y: f.y, w: f.w, h: th }, { font: "serif", italic: true, size, weight: 500, align: "center", lineHeight: 1.0 }));
+      let y = f.y + th + 10;
+      const sub = first(c.subtitle, c.step ? undefined : c.eyebrow);
+      if (sub) {
+        els.push(textEl(c.subtitle ? "subtitle" : "eyebrow", sub, { x: f.x, y, w: f.w, h: 60 }, { size: 40, weight: 800, align: "center", lineHeight: 1.2, markColor: "accentSoft" }));
+        y += 90;
+      }
+      const phoneW = Math.round(W * 0.36);
+      const phoneX = W - phoneW + 60;
+      const phoneY = Math.round(y + 20);
+      els.push(shapeEl("decor", "phone", { x: phoneX, y: phoneY, w: phoneW, h: H - phoneY + 200 }, "primary"));
+      els.push(shapeEl("decor", "rect", { x: phoneX + 18, y: phoneY + 18, w: phoneW - 36, h: H - phoneY + 160 }, "surface", { radius: 40 }));
+      els.push(shapeEl("decor", "sparkle", { x: phoneX - 70, y: phoneY - 30, w: 64, h: 64 }, "accent"));
+      const pArt = pickIllustration(head);
+      const pa = phoneW - 120;
+      els.push(iconEl("decor", pArt.id, pArt.paths, { x: phoneX + 50, y: phoneY + 90, w: pa, h: pa }, { color: "primary", accentColor: "accent", accentPaths: pArt.accentPaths, viewBox: pArt.viewBox, strokeWidth: 3 }));
+      els.push(shapeEl("decor", "rect", { x: phoneX + 50, y: phoneY + 110 + pa, w: pa, h: 22 }, "accentSoft", { radius: 11 }));
+      els.push(shapeEl("decor", "rect", { x: phoneX + 50, y: phoneY + 150 + pa, w: Math.round(pa * 0.6), h: 22 }, "accentSoft", { radius: 11 }));
+      const rows = listLines(first(c.items, c.body)).slice(0, 4);
+      const steps = rows.length ? rows : ["Salve este post", "Escreva sua tese", "Mande para correção"];
+      const role: ContentKey = c.items ? "items" : c.body ? "body" : "decor" as ContentKey;
+      const cw = phoneX - f.x - 40;
+      const bottom = f.y + f.h - (c.note || c.cta ? 70 : 0);
+      steps.forEach((st, i) => {
+        const ch = measureTextHeight(st, { w: cw, size: 38, variant: "card", lineHeight: 1.22, minH: 90, maxH: 220 });
+        if (y + 50 + ch > bottom) return;
+        els.push(textEl("decor", `PASSO ${steps.length === 1 && c.step ? c.step : i + 1}`, { x: f.x + Math.round(cw * 0.25), y, w: Math.round(cw * 0.5), h: 50 }, { size: 28, weight: 800, upper: true, variant: "label", hug: true, fill: "primary", align: "center", lineHeight: 1.1 }));
+        y += 60;
+        els.push(textEl(role === ("decor" as ContentKey) ? "decor" : role, st, { x: f.x, y, w: cw, h: ch }, { part: i, size: 38, weight: 600, variant: "card", fill: "accentSoft", lineHeight: 1.22 }));
+        y += ch + 24;
+      });
+      const tail = first(c.note, c.cta);
+      if (tail) els.push(textEl(c.note ? "note" : "cta", tail, { x: f.x, y: f.y + f.h - 56, w: cw, h: 56 }, { font: "script", size: 48, weight: 400, lineHeight: 1 }));
+      void aspect;
+      return { background: "background", texture: "none", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "rosa-mensagens",
+    family: "rosa",
+    label: "Recebi uma Mensagem",
+    hint: "Manchete sans bold no meio, balões de mensagem espalhados e um celular segurado por baixo",
+    kinds: ["cta", "free", "quote", "checklist", "cover"],
+    build: (c, ctx) => {
+      const { f, W, H, aspect } = ctx;
+      const els: CanvasElement[] = [];
+      const head = first(c.title, c.quote) || "chegou mensagem";
+      const size = head.length > 30 ? 84 : 112;
+      const th = measureTextHeight(head, { w: f.w, size, lineHeight: 0.98, minH: 100, maxH: 300 });
+      const lines = listLines(first(c.items, c.body, c.subtitle)).slice(0, 6);
+      const bubbles = lines.length ? lines : c.author ? ["Prô, me ajuda?", c.author] : ["Prô, corrige minha redação?", "Claro! Manda aqui", "Mandei!!", "Vou ler hoje ✨"];
+      const role: ContentKey = c.items ? "items" : c.body ? "body" : c.subtitle ? "subtitle" : ("decor" as ContentKey);
+      const authorOnly = !lines.length && Boolean(c.author);
+      const headY = Math.round(f.y + f.h * 0.3);
+      els.push(textEl(c.title ? "title" : "quote", head, { x: f.x, y: headY, w: f.w, h: th }, { size, weight: 800, align: "center", lineHeight: 0.98 }));
+      const phoneW = Math.round(W * 0.42);
+      const phoneY = headY + th + 40;
+      const phX = Math.round((W - phoneW) / 2);
+      els.push({ ...shapeEl("decor", "phone", { x: phX, y: phoneY, w: phoneW, h: H - phoneY + 300 }, "primary"), rotation: 0 });
+      els.push(shapeEl("decor", "rect", { x: phX + 16, y: phoneY + 16, w: phoneW - 32, h: H - phoneY + 260 }, "surface", { radius: 36 }));
+      [0, 1, 2].forEach(k => els.push(shapeEl("decor", "rect", { x: phX + 44 + (k % 2) * 60, y: phoneY + 80 + k * 62, w: phoneW - 148, h: 40 }, k % 2 ? "accent" : "accentSoft", { radius: 20 })));
+      const slots: Array<[number, number]> = [
+        [f.x - 30, f.y - 20], [f.x + Math.round(f.w * 0.5), f.y + 10], [f.x - 30, f.y + 150], [f.x + Math.round(f.w * 0.52), f.y + 170],
+        [f.x - 30, phoneY + 40], [f.x + Math.round(f.w * 0.66), phoneY + 120],
+      ];
+      bubbles.forEach((b, i) => {
+        const [bx, by] = slots[i % slots.length]!;
+        const bw = Math.round(f.w * (i >= 4 ? 0.36 : 0.48));
+        const bh = measureTextHeight(b, { w: bw, size: 24, variant: "card", lineHeight: 1.2, minH: 64, maxH: 150 });
+        if (by + bh > (i < 4 ? headY - 10 : f.y + f.h)) return;
+        const bRole: ContentKey = authorOnly ? (i === 1 ? "author" : ("decor" as ContentKey)) : role;
+        els.push({ ...textEl(bRole, b, { x: bx, y: by, w: bw, h: bh }, { part: authorOnly ? undefined : i, size: 24, weight: 600, variant: "card", fill: i % 2 ? "accentSoft" : "surface", lineHeight: 1.2 }), rotation: i % 2 ? 2 : -2 });
+      });
+      void aspect;
+      return { background: "background", texture: "none", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "rosa-palavras-soltas",
+    family: "rosa",
+    label: "Pergunta & Palavras Soltas",
+    hint: "Pergunta em serifa display no centro e palavras soltas espalhadas em volta, em sans e cursiva",
+    kinds: ["checklist", "cover", "free", "quote"],
+    build: (c, ctx) => {
+      const { f } = ctx;
+      const els: CanvasElement[] = [];
+      const head = first(c.title, c.quote) || "O que eu posso fazer por você?";
+      const size = head.length > 40 ? 92 : 118;
+      const tw = Math.round(f.w * 0.7);
+      const th = measureTextHeight(head, { w: tw, size, font: "serif", lineHeight: 0.92, minH: 120, maxH: Math.round(f.h * 0.6) });
+      const ty = opticalStartY(f, th, 0.5);
+      els.push(textEl(c.title ? "title" : "quote", head, { x: f.x + Math.round((f.w - tw) / 2), y: ty, w: tw, h: th }, { font: "serif", size, weight: 600, align: "center", lineHeight: 0.92 }));
+      const top = (c.eyebrow ?? "").split(/[·|,]/).map(t => t.trim()).filter(Boolean).slice(0, 3);
+      top.forEach((t, i) => {
+        els.push(textEl("decor", t, { x: f.x + i * Math.round(f.w / 3), y: f.y - 40, w: Math.round(f.w / 3), h: 34 }, { size: 20, weight: 700, upper: true, align: i === 0 ? "left" : i === 1 ? "center" : "right", lineHeight: 1.2 }));
+      });
+      const words = listLines(first(c.items, c.body, c.subtitle)).slice(0, 8);
+      const role: ContentKey = c.items ? "items" : c.body ? "body" : "subtitle";
+      // [x relativo, faixa: -2/-1 acima do título, 1/2 abaixo, rotação]
+      const spots: Array<[number, number, number]> = [
+        [0.6, -1, -6], [0.04, -1, 3], [0.66, 1, 5], [0.02, 1, -6], [0.35, -2, 0], [0.38, 2, 2], [0.0, -2, -4], [0.7, 2, -3],
+      ];
+      words.forEach((w, i) => {
+        const [sx, band, rot] = spots[i]!;
+        const script = i % 3 === 1;
+        const bw = Math.round(f.w * 0.3);
+        const y = band < 0 ? ty - 20 - Math.abs(band) * 80 : ty + th + 10 + (band - 1) * 80;
+        const box: Frame = { x: Math.round(f.x + f.w * sx), y: Math.max(f.y, Math.min(f.y + f.h - 60, y)), w: bw, h: script ? 70 : 60 };
+        if (box.x + box.w > f.x + f.w) box.x = f.x + f.w - box.w;
+        els.push({ ...textEl(role, w, box, { part: i, font: script ? "script" : "sans", size: script ? 52 : 26, weight: script ? 400 : 700, upper: !script, align: "center", lineHeight: 1.1 }), rotation: rot });
+      });
+      const tail = first(c.note, c.cta, c.author);
+      if (tail) els.push(textEl(c.note ? "note" : c.cta ? "cta" : "author", tail, { x: f.x, y: f.y + f.h - 40, w: f.w, h: 40 }, { size: 20, weight: 700, upper: true, align: "center", lineHeight: 1.2 }));
+      return { background: "surface", texture: "none", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "rosa-foto-serifa",
+    family: "rosa",
+    label: "Foto & Serifa Gigante",
+    hint: "Foto grande de pessoa, título enorme em serifa fina por cima e cursiva pequena",
+    kinds: ["image", "cover", "quote", "free"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const head = first(c.title, c.quote) || "Formas de estudar comigo";
+      const size = head.length > 30 ? 104 : 140;
+      const th = measureTextHeight(head, { w: f.w + 40, size, font: "serif", upper: true, lineHeight: 0.9, minH: 120, maxH: Math.round(f.h * 0.5) });
+      if (c.image || c.kind === "image") {
+        const iy = Math.max(Math.round(H * 0.18), f.y + th + 30);
+        els.push(imageEl("image", c.image ?? "", { x: 0, y: iy, w: W, h: H - iy }, {}));
+      } else {
+        const art = pickIllustration(first(c.title, c.quote));
+        const s = Math.round(W * 0.78);
+        els.push(shapeEl("decor", "circle", { x: Math.round((W - s) / 2), y: Math.round(H * 0.4), w: s, h: s }, "accentSoft"));
+        els.push(iconEl("decor", art.id, art.paths, { x: Math.round((W - s) / 2) + 60, y: Math.round(H * 0.4) + 60, w: s - 120, h: s - 120 }, { color: "primary", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3 }));
+      }
+      if (c.eyebrow) els.push(textEl("eyebrow", c.eyebrow, { x: f.x, y: f.y - 40, w: f.w, h: 34 }, { size: 20, weight: 800, upper: true, align: "center", lineHeight: 1.2 }));
+      els.push(textEl(c.title ? "title" : "quote", head, { x: f.x - 20, y: f.y, w: f.w + 40, h: th }, { font: "serif", size, weight: 300, upper: true, align: "center", lineHeight: 0.9, color: "primary" }));
+      const sub = first(c.subtitle, c.body, c.author, c.cta);
+      if (sub) els.push(textEl(c.subtitle ? "subtitle" : c.body ? "body" : c.author ? "author" : "cta", sub, { x: f.x + Math.round(f.w * 0.45), y: f.y + th + 50, w: Math.round(f.w * 0.55), h: 70 }, { font: "script", size: 52, weight: 400, align: "right", lineHeight: 1, variant: "label", hug: true, fill: "surface" }));
+      return { background: "background", texture: "none", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "rosa-tarja-script",
+    family: "rosa",
+    label: "Tarja & Cursiva",
+    hint: "Manchete sans bold com uma linha em tarja bordô e outra em cursiva, etiquetas com setas em volta",
+    kinds: ["cover", "checklist", "image", "free"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const head = first(c.title, c.quote) || "Sem tempo para revisar seu texto";
+      const role: ContentKey = c.title ? "title" : "quote";
+      const chunks = splitChunks(head, Math.max(10, Math.ceil(head.length / 3)), 3);
+      let y = f.y - 10;
+      chunks.forEach((ch, i) => {
+        const script = i === chunks.length - 1 && chunks.length > 1;
+        const tarja = i === 1 && chunks.length > 2;
+        const h = script ? 96 : 80;
+        els.push(textEl(role, ch, { x: f.x, y, w: f.w, h }, { part: i, font: script ? "script" : "sans", size: script ? 86 : 58, weight: script ? 400 : 900, upper: !script, align: "center", lineHeight: 1.05, variant: tarja ? "label" : "plain", hug: tarja, fill: tarja ? "primary" : undefined }));
+        y += h + 6;
+      });
+      const vb: Frame = { x: Math.round(W * 0.2), y: y + 30, w: Math.round(W * 0.6), h: H - (ctx.aspect === "story" ? 250 : 130) - (y + 30) };
+      if (c.image || c.kind === "image") {
+        els.push(imageEl("image", c.image ?? "", vb, { fit: "contain" }));
+      } else {
+        const art = pickIllustration(head);
+        const s = Math.min(vb.w, vb.h);
+        els.push(shapeEl("decor", "circle", { x: vb.x + Math.round((vb.w - s) / 2), y: vb.y, w: s, h: s }, "accentSoft"));
+        els.push(iconEl("decor", art.id, art.paths, { x: vb.x + Math.round((vb.w - s) / 2) + 40, y: vb.y + 40, w: s - 80, h: s - 80 }, { color: "primary", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3 }));
+      }
+      const tags = listLines(first(c.items, c.body, c.subtitle)).slice(0, 6);
+      const tagRole: ContentKey = c.items ? "items" : c.body ? "body" : "subtitle";
+      tags.forEach((t, i) => {
+        const left = i % 2 === 0;
+        const ty = vb.y + 30 + Math.floor(i / 2) * Math.round(vb.h / 3.2);
+        if (ty + 50 > f.y + f.h) return;
+        els.push(textEl(tagRole, t, { x: left ? 30 : W - 30 - 260, y: ty, w: 260, h: 50 }, { part: i, size: 22, weight: 700, variant: "label", hug: true, fill: "accent", align: left ? "left" : "right", lineHeight: 1.1 }));
+        els.push({ ...shapeEl("decor", "arrow", { x: left ? 150 : W - 250, y: ty + 52, w: 100, h: 40 }, "primary"), rotation: left ? 20 : 160 });
+      });
+      return { background: "surface", texture: "none", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "rosa-janela-app",
+    family: "rosa",
+    label: "Janela de App",
+    hint: "Cartão de app arredondado sobre foto ou quadriculado, pergunta em serifa itálica e campo de texto",
+    kinds: ["quote", "cta", "cover", "free", "image"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const withPhoto = Boolean(c.image) || c.kind === "image";
+      if (withPhoto) els.push(imageEl("image", c.image ?? "", { x: 0, y: 0, w: W, h: H }, {}));
+      const head = first(c.title, c.quote) || "Por que parei de decorar repertório?";
+      const sub = first(c.subtitle, c.body, c.author, c.cta);
+      const ww = f.w + 20;
+      const wx = Math.round((W - ww) / 2);
+      const hs = head.length > 50 ? 58 : 72;
+      const th = measureTextHeight(head, { w: ww - 100, size: hs, font: "serif", lineHeight: 1.05, minH: 80, maxH: 380 });
+      const wh = 80 + 40 + th + 40 + (sub ? 90 : 0) + 50;
+      const wy = Math.round(withPhoto ? H * 0.32 : opticalStartY(f, wh, 0.5));
+      els.push(shapeEl("decor", "rect", { x: wx, y: wy, w: ww, h: wh }, "surface", { radius: 34, shadow: "soft" }));
+      els.push(shapeEl("decor", "rect", { x: wx, y: wy, w: ww, h: 70 }, "accentSoft", { radius: 34 }));
+      els.push(shapeEl("decor", "rect", { x: wx, y: wy + 40, w: ww, h: 30 }, "surface", { radius: 0 }));
+      [0, 1, 2].forEach(k => els.push(shapeEl("decor", "circle", { x: wx + 30 + k * 34, y: wy + 22, w: 22, h: 22 }, k === 0 ? "accent" : "primary", { opacity: 0.85 })));
+      if (c.eyebrow) els.push(textEl("eyebrow", c.eyebrow, { x: wx + 150, y: wy + 16, w: ww - 300, h: 36 }, { size: 20, weight: 700, align: "center", lineHeight: 1.3 }));
+      let y = wy + 80 + 30;
+      els.push(textEl(c.title ? "title" : "quote", head, { x: wx + 50, y, w: ww - 100, h: th }, { font: "serif", italic: true, size: hs, weight: 500, align: "center", lineHeight: 1.05, markColor: "accentSoft" }));
+      y += th + 40;
+      if (sub) {
+        els.push(shapeEl("decor", "rect", { x: wx + 50, y, w: ww - 100, h: 70 }, "background", { radius: 99 }));
+        els.push(textEl(c.subtitle ? "subtitle" : c.body ? "body" : c.author ? "author" : "cta", sub, { x: wx + 80, y: y + 8, w: ww - 160, h: 54 }, { size: 24, weight: 600, align: "center", lineHeight: 1.2 }));
+      }
+      els.push(shapeEl("decor", "sparkle", { x: wx + ww - 70, y: wy - 50, w: 90, h: 90 }, "accent"));
+      if (!withPhoto) els.push(shapeEl("decor", "sparkle", { x: wx - 20, y: wy + wh - 30, w: 60, h: 60 }, "primary"));
+      return { background: "background", texture: withPhoto ? "none" : "grid", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "rosa-quadriculado",
+    family: "rosa",
+    label: "Quadriculado & Adesivos",
+    hint: "Papel quadriculado, manchete sans bold com cursiva por cima, código de barras e adesivos",
+    kinds: ["cover", "image", "free", "cta"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const head = first(c.title, c.quote) || "Redação nota mil";
+      const words = head.split(/\s+/);
+      const last = words.length > 1 ? words.pop()! : "";
+      const main = words.join(" ");
+      const size = main.length > 18 ? 78 : 104;
+      const mh = measureTextHeight(main, { w: f.w, size, upper: true, lineHeight: 0.95, minH: 90, maxH: 260 });
+      const role: ContentKey = c.title ? "title" : "quote";
+      els.push(textEl(role, main, { x: f.x, y: f.y + 20, w: f.w, h: mh }, { part: 0, size, weight: 900, upper: true, align: "center", lineHeight: 0.95 }));
+      if (last) els.push({ ...textEl(role, last, { x: f.x + Math.round(f.w * 0.3), y: f.y + mh - 10, w: Math.round(f.w * 0.7), h: 110 }, { part: 1, font: "script", size: 96, weight: 400, align: "right", lineHeight: 1 }), rotation: -6 });
+      if (c.eyebrow) els.push(textEl("eyebrow", c.eyebrow, { x: f.x - 30, y: f.y - 50, w: 300, h: 44 }, { size: 20, weight: 700, variant: "pill", hug: true, fill: "accentSoft", lineHeight: 1.1 }));
+      let bx = W - 300;
+      for (let k = 0; k < 22; k++) {
+        const w = 2 + ((k * 7) % 4) * 2;
+        els.push(shapeEl("decor", "rect", { x: bx, y: f.y - 50, w, h: 46 }, "primary", { radius: 0 }));
+        bx += w + 4;
+      }
+      const vy = f.y + mh + 110;
+      const vb: Frame = { x: Math.round(W * 0.18), y: vy, w: Math.round(W * 0.64), h: H - (ctx.aspect === "story" ? 250 : 130) - vy };
+      if (c.image || c.kind === "image") els.push(imageEl("image", c.image ?? "", vb, { fit: "contain" }));
+      else {
+        const art = pickIllustration(head);
+        const s = Math.min(vb.w, vb.h);
+        els.push(iconEl("decor", art.id, art.paths, { x: vb.x + Math.round((vb.w - s) / 2), y: vb.y, w: s, h: s }, { color: "primary", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3 }));
+      }
+      const sub = first(c.subtitle, c.body, c.cta, c.author);
+      if (sub) {
+        els.push({ ...textEl(c.subtitle ? "subtitle" : c.body ? "body" : c.cta ? "cta" : "author", sub, { x: W - 380, y: Math.round(vb.y + vb.h * 0.62), w: 330, h: 120 }, { size: 24, weight: 700, variant: "card", fill: "accent", align: "center", lineHeight: 1.2 }), rotation: 4 });
+      }
+      els.push(shapeEl("decor", "sparkle", { x: 50, y: Math.round(vb.y + vb.h * 0.2), w: 80, h: 80 }, "accent"));
+      els.push(shapeEl("decor", "sparkle", { x: 120, y: Math.round(vb.y + vb.h * 0.2) + 90, w: 44, h: 44 }, "primary"));
+      return { background: "surface", texture: "grid", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "rosa-postit-mesa",
+    family: "rosa",
+    label: "Post-it na Mesa",
+    hint: "Foto de mesa de ponta a ponta e um bilhete rosa preso com fita, com frase em serifa",
+    kinds: ["quote", "step", "free", "image"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const withPhoto = Boolean(c.image) || c.kind === "image";
+      if (withPhoto) els.push(imageEl("image", c.image ?? "", { x: 0, y: 0, w: W, h: H }, {}));
+      else {
+        els.push(shapeEl("decor", "circle", { x: -120, y: -120, w: 420, h: 420 }, "surface"));
+        els.push(shapeEl("decor", "circle", { x: W - 260, y: H - 420, w: 360, h: 360 }, "accentSoft"));
+      }
+      const head = first(c.title, c.quote, c.body) || "Funções do texto que você precisa dominar";
+      const role: ContentKey = c.title ? "title" : c.quote ? "quote" : "body";
+      const nw = Math.round(W * 0.66);
+      const nx = Math.round((W - nw) / 2);
+      const hs = head.length > 60 ? 50 : 62;
+      const th = measureTextHeight(head, { w: nw - 120, size: hs, font: "serif", lineHeight: 1.08, minH: 100, maxH: 460 });
+      const sub = first(c.subtitle, c.title ? c.body : undefined, c.author, c.note, c.cta);
+      const nh = th + 160 + (sub ? 70 : 0);
+      const ny = opticalStartY(f, nh, 0.5);
+      els.push({ ...shapeEl("decor", "rect", { x: nx, y: ny, w: nw, h: nh }, "accentSoft", { radius: 6, shadow: "note" }), rotation: 0 });
+      els.push({ ...shapeEl("decor", "tape", { x: nx + Math.round(nw / 2) - 90, y: ny - 26, w: 180, h: 52 }, "surface", { opacity: 0.85 }), rotation: -4 });
+      if (c.step) els.push(textEl("step", `nº ${c.step}`, { x: nx + 60, y: ny + 30, w: 200, h: 56 }, { font: "serif", italic: true, size: 48, weight: 500, lineHeight: 1 }));
+      els.push(textEl(role, head, { x: nx + 60, y: ny + 90, w: nw - 120, h: th }, { font: "serif", size: hs, weight: 400, align: "center", lineHeight: 1.08 }));
+      if (sub) els.push(textEl(c.subtitle ? "subtitle" : c.title && c.body ? "body" : c.author ? "author" : c.note ? "note" : "cta", sub, { x: nx + 60, y: ny + 90 + th + 30, w: nw - 120, h: 60 }, { font: "script", size: 48, weight: 400, align: "center", lineHeight: 1 }));
+      els.push(shapeEl("decor", "sparkle", { x: nx + nw - 40, y: ny + nh - 50, w: 80, h: 80 }, "primary"));
+      return { background: "background", texture: "none", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "rosa-cartao-fita",
+    family: "rosa",
+    label: "Cartão com Fita",
+    hint: "Cartão branco sobre foto, título em serifa e fecho em sans bold, faixa bordô no canto e estrelinhas",
+    kinds: ["quote", "cta", "cover", "free", "image"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const withPhoto = Boolean(c.image) || c.kind === "image";
+      if (withPhoto) els.push(imageEl("image", c.image ?? "", { x: 0, y: 0, w: W, h: H }, {}));
+      else els.push({ ...shapeEl("decor", "rect", { x: -100, y: Math.round(H * 0.1), w: Math.round(W * 0.6), h: Math.round(H * 0.7) }, "accentSoft", { radius: 0 }), rotation: -8 });
+      const head = first(c.title, c.quote) || "Você tem tudo para começar…";
+      const tail = first(c.body, c.subtitle, c.author);
+      const cw = Math.round(W * 0.78);
+      const cx = Math.round((W - cw) / 2) + 20;
+      const hs = head.length > 50 ? 62 : 78;
+      const th = measureTextHeight(head, { w: cw - 120, size: hs, font: "serif", lineHeight: 1.04, minH: 100, maxH: 460 });
+      const tl = tail ? measureTextHeight(tail, { w: cw - 120, size: 52, lineHeight: 1.05, minH: 60, maxH: 200 }) : 0;
+      const ch = 100 + th + (tl ? 20 + tl : 0) + 110;
+      const cy = opticalStartY(f, ch, 0.5);
+      els.push({ ...shapeEl("decor", "rect", { x: cx, y: cy, w: cw, h: ch }, "white", { radius: 4, shadow: "soft" }), rotation: 0 });
+      els.push(textEl(c.title ? "title" : "quote", head, { x: cx + 60, y: cy + 90, w: cw - 120, h: th }, { font: "serif", size: hs, weight: 500, align: "center", lineHeight: 1.04 }));
+      if (tail) els.push(textEl(c.body ? "body" : c.subtitle ? "subtitle" : "author", tail, { x: cx + 60, y: cy + 90 + th + 20, w: cw - 120, h: tl }, { size: 52, weight: 800, align: "center", lineHeight: 1.05 }));
+      const rib = first(c.cta, c.note, c.eyebrow);
+      if (rib) els.push(textEl(c.cta ? "cta" : c.note ? "note" : "eyebrow", rib, { x: cx + cw - 380, y: cy + ch - 40, w: 420, h: 60 }, { font: "script", size: 40, weight: 400, variant: "label", hug: true, fill: "primary", align: "right", lineHeight: 1.1 }));
+      els.push(shapeEl("decor", "sparkle", { x: cx - 50, y: cy - 40, w: 90, h: 90 }, "accent"));
+      els.push(shapeEl("decor", "sparkle", { x: cx + cw - 30, y: cy + 40, w: 56, h: 56 }, "accent"));
+      return { background: "background", texture: "none", elements: [...els, ...colagemChrome(ctx)] };
     },
   },
 

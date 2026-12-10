@@ -61,6 +61,7 @@ const FAMILY_LABELS: Record<string, string> = {
   zine: "Zine & Papelaria",
   duo: "Duotone Elétrico",
   numerada: "Numerada & Recorte",
+  rosa: "Rosa & Bordô",
   editorial: "Editorial",
   minimal: "Minimalista",
   pop: "Expressivo",

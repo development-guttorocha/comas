@@ -399,6 +399,51 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
       right: "#0F4F2E",
     },
   },
+  {
+    id: "rosa_cha_bordo",
+    label: "Rosa Chá & Bordô",
+    description: "Rosa-claro de caderno, bordô profundo e pink, com cursiva e brilhos.",
+    palette: {
+      background: "#F7D9E3",
+      surface: "#FFF7FA",
+      primary: "#7A1230",
+      accent: "#E0408A",
+      accentSoft: "#F1B8CC",
+      muted: "#5A2236",
+      wrong: "#9B1030",
+      right: "#1F5C3A",
+    },
+  },
+  {
+    id: "nude_vinho",
+    label: "Nude & Vinho",
+    description: "Nude rosado, vinho e rosa antigo, delicado como papelaria.",
+    palette: {
+      background: "#EFD9CF",
+      surface: "#FBF3EE",
+      primary: "#5E0F24",
+      accent: "#B8325A",
+      accentSoft: "#E7B7C2",
+      muted: "#4A2A30",
+      wrong: "#8E1A2E",
+      right: "#245B3C",
+    },
+  },
+  {
+    id: "rosa_chiclete_bordo",
+    label: "Chiclete & Bordô",
+    description: "Rosa chiclete forte com bordô e papel rosado claro.",
+    palette: {
+      background: "#F49AC1",
+      surface: "#FFF0F6",
+      primary: "#5A0A22",
+      accent: "#7A1230",
+      accentSoft: "#FFD3E4",
+      muted: "#4A1426",
+      wrong: "#7D0B1F",
+      right: "#174A2E",
+    },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {
