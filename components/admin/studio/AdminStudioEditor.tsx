@@ -143,6 +143,7 @@ const TEXTURES: Array<{ id: CanvasTexture; label: string }> = [
   { id: "dots", label: "Pontilhado" },
   { id: "grain", label: "Grão de impressão" },
   { id: "halftone", label: "Retícula" },
+  { id: "plastic", label: "Plástico amassado" },
   { id: "none", label: "Liso" },
 ];
 
@@ -1849,6 +1850,21 @@ function StudioInner({
                           }}
                         >
                           Preto e branco
+                        </button>
+                        <button
+                          type="button"
+                          className={st.softChip}
+                          aria-pressed={selectedElement.tone === "duo"}
+                          onClick={() => {
+                            const elId = selectedElement.id;
+                            const tone = selectedElement.tone === "duo" ? undefined : "duo";
+                            updateSlideAt(safeIdx, s => ({
+                              ...s,
+                              elements: s.elements.map(el => (el.id === elId && el.type === "image" ? { ...el, tone } : el)),
+                            }));
+                          }}
+                        >
+                          Duas cores
                         </button>
                         {selectedElement.backgroundOriginalSrc ? (
                           <button type="button" className={st.softChip} onClick={restoreSelectedImageOriginal}>

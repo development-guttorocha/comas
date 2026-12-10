@@ -59,6 +59,7 @@ const FAMILY_LABELS: Record<string, string> = {
   colagem: "Colagem Editorial",
   poster: "Pôster & Recortes",
   zine: "Zine & Papelaria",
+  duo: "Duotone Elétrico",
   editorial: "Editorial",
   minimal: "Minimalista",
   pop: "Expressivo",

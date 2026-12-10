@@ -73,6 +73,11 @@ function textureCss(texture: CanvasSlide["texture"], ink: string): CSSProperties
         backgroundImage: `${GRAIN_URL}, radial-gradient(circle at 18% 12%, rgba(255,255,255,0.16) 0%, transparent 60%), radial-gradient(circle at 85% 90%, rgba(0,0,0,0.05) 0%, transparent 55%)`,
         backgroundSize: "320px 320px, 100% 100%, 100% 100%",
       };
+    case "plastic":
+      return {
+        backgroundImage: `${GRAIN_URL}, linear-gradient(118deg, transparent 0%, rgba(255,255,255,0.32) 9%, transparent 16%, transparent 34%, rgba(255,255,255,0.22) 41%, transparent 47%, transparent 62%, rgba(255,255,255,0.3) 68%, transparent 73%), linear-gradient(32deg, transparent 0%, rgba(0,0,0,0.08) 18%, transparent 26%, rgba(255,255,255,0.26) 44%, transparent 52%, rgba(0,0,0,0.07) 70%, transparent 80%), linear-gradient(160deg, transparent 20%, rgba(255,255,255,0.18) 30%, transparent 36%, transparent 70%, rgba(255,255,255,0.2) 78%, transparent 84%)`,
+        backgroundSize: "320px 320px, 100% 100%, 100% 100%, 100% 100%",
+      };
     case "halftone":
       return {
         backgroundImage: `${GRAIN_URL}, radial-gradient(${ink}24 2.2px, transparent 2.6px)`,
@@ -307,6 +312,43 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
         {doodle.d.map((d, i) => (
           <path key={i} d={d} vectorEffect="non-scaling-stroke" />
         ))}
+      </svg>
+    );
+  }
+  if (el.shape === "asterisk-bold") {
+    return (
+      <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1, overflow: "visible" }}>
+        {[0, 60, 120].map(a => (
+          <path key={a} d="M47 0 H73 L70 120 H50 Z" fill={color} transform={`rotate(${a} 60 60)`} />
+        ))}
+      </svg>
+    );
+  }
+  if (el.shape === "glyph-grid") {
+    const glyph = el.glyph || "*";
+    const cell = 64;
+    const cols = Math.ceil(el.w / cell) + 1;
+    const rows = Math.ceil(el.h / (cell * 1.15)) + 1;
+    const cells: Array<[number, number]> = [];
+    for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) cells.push([k * cell + (r % 2 ? cell / 2 : 0), r * cell * 1.15]);
+    return (
+      <svg viewBox={`0 0 ${el.w} ${el.h}`} width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
+        {cells.map(([x, y], i) => (
+          <text key={i} x={x} y={y + cell * 0.8} fontSize={cell * 0.9} fontFamily={FONT_STACK.condensed} fill={color} textAnchor="middle">
+            {glyph}
+          </text>
+        ))}
+      </svg>
+    );
+  }
+  if (el.shape === "ripples") {
+    const n = 9;
+    return (
+      <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
+        {Array.from({ length: n }, (_, i) => {
+          const k = (n - i) / n;
+          return <rect key={i} x={50 - 50 * k} y={50 - 50 * k} width={100 * k} height={100 * k} rx={50 * k} ry={50 * k} fill="none" stroke={color} strokeWidth={2.2} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 26 }} />;
+        })}
       </svg>
     );
   }
@@ -1176,6 +1218,11 @@ export default function CanvasSlideView({
         }
       : { width: "100%", height: "100%", objectFit: el.fit ?? "cover", display: "block" };
     if (el.tone === "bw") imgStyle.filter = "grayscale(1) contrast(1.35) brightness(1.04)";
+    const duo = el.tone === "duo";
+    if (duo) {
+      imgStyle.filter = "grayscale(1) contrast(1.25) brightness(1.06)";
+      imgStyle.mixBlendMode = "multiply";
+    }
 
     return (
       <div
@@ -1186,6 +1233,8 @@ export default function CanvasSlideView({
           overflow: "hidden",
           borderRadius: el.radius ?? 0,
           boxShadow: shadowCss(el.shadow),
+          background: duo ? resolveColor(el.duoLight ?? "accent", palette) : undefined,
+          isolation: duo ? "isolate" : undefined,
         }}
       >
         <img
@@ -1195,6 +1244,9 @@ export default function CanvasSlideView({
           crossOrigin={isRemote ? "anonymous" : undefined}
           style={imgStyle}
         />
+        {duo ? (
+          <div style={{ position: "absolute", inset: 0, background: resolveColor(el.duoDark ?? "primary", palette), mixBlendMode: "lighten", pointerEvents: "none" }} />
+        ) : null}
         {el.overlay ? (
           <div
             style={{

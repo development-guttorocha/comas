@@ -307,6 +307,67 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
       right: "#0F4F2E",
     },
   },
+  /* ---- Linha "Duotone Elétrico" (referência de dez/2026) ---- */
+  {
+    id: "azul_eletrico_rosa",
+    label: "Azul Elétrico & Magenta",
+    description: "Azul elétrico chapado com magenta: fotos tingidas, asteriscos e caixas de manchete.",
+    palette: {
+      background: "#FF3FD2",
+      surface: "#F4F1FF",
+      primary: "#0B0A3A",
+      accent: "#2323F0",
+      accentSoft: "#FFB8EE",
+      muted: "#1B1660",
+      wrong: "#9E0B54",
+      right: "#0F4F2E",
+    },
+  },
+  {
+    id: "branco_magenta_azul",
+    label: "Branco, Magenta & Azul",
+    description: "Fundo claro com padrões magenta, números enormes em azul e caixas de cor.",
+    palette: {
+      background: "#FF4FD8",
+      surface: "#F7F6FB",
+      primary: "#0E0E6B",
+      accent: "#2B2BF0",
+      accentSoft: "#FFD3F4",
+      muted: "#28246E",
+      wrong: "#9E0B54",
+      right: "#0F4F2E",
+    },
+  },
+  {
+    id: "violeta_lima",
+    label: "Violeta & Lima Ácido",
+    description: "Violeta profundo e verde-lima ácido em duotone, com grão e asteriscos.",
+    palette: {
+      background: "#C6FF3D",
+      surface: "#F3F7E8",
+      primary: "#1D0A4F",
+      accent: "#5B21E8",
+      accentSoft: "#E3FFB0",
+      muted: "#2E1F5E",
+      wrong: "#8F1208",
+      right: "#14532D",
+    },
+  },
+  {
+    id: "laranja_azul_duo",
+    label: "Laranja & Azul Duotone",
+    description: "Laranja sinal e azul cobalto em duas cores, para avisos e entrevistas.",
+    palette: {
+      background: "#FF6A2B",
+      surface: "#FFF3EA",
+      primary: "#0C1554",
+      accent: "#1F35E0",
+      accentSoft: "#FFC9A8",
+      muted: "#202A66",
+      wrong: "#8F1208",
+      right: "#0F4F2E",
+    },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {
