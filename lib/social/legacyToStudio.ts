@@ -59,7 +59,11 @@ function keepLegacyPhoto(slide: CanvasSlide, legacy: SocialSlide | undefined): C
   if (!src || slide.elements.some(el => el.type === "image" && el.src === src)) return slide;
   const { width, height } = CANVAS_SIZE.carousel;
   const wash = typeof legacy?.imageOverlay === "number" ? legacy.imageOverlay : 0.78;
-  const photo = imageEl("image", src, { x: 0, y: 0, w: width, h: height }, { opacity: Math.max(0.12, Math.min(1, 1 - wash)) });
+  const photo = imageEl("image", src, { x: 0, y: 0, w: width, h: height }, {
+    opacity: Math.max(0.12, Math.min(1, 1 - wash)),
+    // Marked as the person's own photo, so changing format or layout keeps it (see rebuildSlide).
+    edited: true,
+  });
   return { ...slide, elements: [photo, ...slide.elements] };
 }
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compileDocToSlides } from "./compileDoc";
-import { layoutById } from "./canvas";
+import { layoutById, reflowCanvas } from "./canvas";
 import { isLegacySlidesPost, studioViewOfLegacyPost } from "./legacyToStudio";
 import { STARTER_POSTS } from "./presets";
 
@@ -41,5 +41,16 @@ test("photos on any old slide stay on the Studio canvas", () => {
   for (const slide of canvas?.slides ?? []) {
     const photos = slide.elements.filter(el => el.type === "image" && el.src === src);
     assert.equal(photos.length, 1, slide.layoutId);
+  }
+});
+
+test("restored photos survive a change of format", () => {
+  const post = STARTER_POSTS[0]!;
+  const src = "https://example.com/foto-antiga.jpg";
+  const slides = post.slides.map(slide => ({ ...slide, imageUrl: src }));
+  const canvas = studioViewOfLegacyPost({ ...post, slides }).studioDoc!.canvas!;
+  const story = reflowCanvas(canvas, "carousel", "story");
+  for (const slide of story.slides) {
+    assert.ok(slide.elements.some(el => el.type === "image" && el.src === src), slide.layoutId);
   }
 });
