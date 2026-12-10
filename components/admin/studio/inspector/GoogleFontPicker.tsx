@@ -55,6 +55,10 @@ function FontOption({ font, selected, onPick }: { font: WebFontEntry; selected: 
       style={{
         display: "block",
         width: "100%",
+        // A lista rola: sem altura fixa e sem encolher, o nome some cortado pela metade.
+        flexShrink: 0,
+        minHeight: 42,
+        boxSizing: "border-box",
         textAlign: "left",
         padding: "8px 10px",
         border: 0,
@@ -140,7 +144,7 @@ export function GoogleFontPicker({ value, onPick }: { value?: string; onPick: (f
               </button>
             ))}
           </div>
-          <div role="listbox" aria-label="Fontes do Google Fonts" style={{ maxHeight: 280, overflowY: "auto", display: "grid", gap: 2 }}>
+          <div role="listbox" aria-label="Fontes do Google Fonts" style={{ maxHeight: 280, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }}>
             {!catalog ? (
               <p className={st.railHint}>Carregando fontes…</p>
             ) : results.length ? (
