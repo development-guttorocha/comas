@@ -71,6 +71,7 @@ import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
 import { TextStyleInspector } from "./inspector/TextStyleInspector";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
+import { frameRatio } from "@/lib/social/imageFrame";
 import { ShapeStyleInspector } from "./inspector/ShapeStyleInspector";
 import { move } from "../Fields";
 import {
@@ -817,12 +818,12 @@ function StudioInner({
     if (selectedElement?.type === "image") {
       updateSlideAt(safeIdx, s => ({
         ...s,
-        elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined } : el)),
+        elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
       }));
     } else if (existingImg && !existingImg.src) {
       updateSlideAt(safeIdx, s => ({
         ...s,
-        elements: s.elements.map(el => (el.id === existingImg.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined } : el)),
+        elements: s.elements.map(el => (el.id === existingImg.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
       }));
     } else {
       const imgPreset = ELEMENT_PRESETS.find(p => p.id === "imagem")!;
@@ -892,13 +893,13 @@ function StudioInner({
 
   async function cropSelectedImage() {
     if (!selectedElement || selectedElement.type !== "image" || !selectedElement.src) return;
-    const nextCrop = await cropImage(selectedElement.src, selectedElement.crop ?? "");
+    const nextCrop = await cropImage(selectedElement.src, selectedElement.crop ?? "", { frameRatio: frameRatio(selectedElement) });
     if (nextCrop === null) return;
     updateSlideAt(safeIdx, slide => ({
       ...slide,
       elements: slide.elements.map(el =>
         el.id === selectedElement.id && el.type === "image"
-          ? { ...el, crop: nextCrop || undefined }
+          ? { ...el, crop: nextCrop || undefined, focusX: undefined, focusY: undefined, zoom: undefined }
           : el,
       ),
     }));
@@ -1014,7 +1015,7 @@ function StudioInner({
     if (url === null) return;
     updateSlideAt(safeIdx, s => ({
       ...s,
-      elements: s.elements.map(el => (el.id === elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined } : el)),
+      elements: s.elements.map(el => (el.id === elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
     }));
   }
 
@@ -1850,36 +1851,6 @@ function StudioInner({
                           onClick={openBackgroundCutout}
                         >
                           Remover fundo
-                        </button>
-                        <button
-                          type="button"
-                          className={st.softChip}
-                          aria-pressed={selectedElement.tone === "bw"}
-                          onClick={() => {
-                            const elId = selectedElement.id;
-                            const tone = selectedElement.tone === "bw" ? undefined : "bw";
-                            updateSlideAt(safeIdx, s => ({
-                              ...s,
-                              elements: s.elements.map(el => (el.id === elId && el.type === "image" ? { ...el, tone } : el)),
-                            }));
-                          }}
-                        >
-                          Preto e branco
-                        </button>
-                        <button
-                          type="button"
-                          className={st.softChip}
-                          aria-pressed={selectedElement.tone === "duo"}
-                          onClick={() => {
-                            const elId = selectedElement.id;
-                            const tone = selectedElement.tone === "duo" ? undefined : "duo";
-                            updateSlideAt(safeIdx, s => ({
-                              ...s,
-                              elements: s.elements.map(el => (el.id === elId && el.type === "image" ? { ...el, tone } : el)),
-                            }));
-                          }}
-                        >
-                          Duas cores
                         </button>
                         {selectedElement.backgroundOriginalSrc ? (
                           <button type="button" className={st.softChip} onClick={restoreSelectedImageOriginal}>
@@ -3141,7 +3112,7 @@ function StudioInner({
           if (muapiTarget?.mode === "element") {
             updateSlideAt(safeIdx, s => ({
               ...s,
-              elements: s.elements.map(el => (el.id === muapiTarget.elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined } : el)),
+              elements: s.elements.map(el => (el.id === muapiTarget.elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
             }));
           } else {
             insertImageOnSlide(url);
