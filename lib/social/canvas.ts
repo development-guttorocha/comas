@@ -94,7 +94,7 @@ export const STYLE_FAMILIES: ReadonlyArray<{
 export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | `#${string}`;
 export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono" | "script";
 export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic";
-export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight";
+export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble";
 export type CanvasShadow = "none" | "soft" | "hard" | "note";
 
 export type ContentKey =
@@ -142,6 +142,12 @@ export type CanvasTextEl = ElBase & {
   markColor?: CanvasColor;
   /** Espaçamento entre letras em `em` (ex.: 0.05). Sem valor, o render escolhe pelo estilo. */
   letterSpacing?: number;
+  /** Balão de mensagem (`variant: "bubble"`): lado da ponta. Padrão: esquerda. */
+  bubbleSide?: "left" | "right";
+  /** Balão de mensagem: mostra a ponta no canto de baixo (padrão: true). */
+  bubbleTail?: boolean;
+  /** A fonte foi escolhida pela pessoa no editor: o tema da marca não a troca. */
+  fontPicked?: boolean;
 };
 
 export type CanvasShapeEl = ElBase & {
@@ -510,9 +516,9 @@ export function measureTextHeight(
   const plain = stripMarks(rawText).trim();
   const variant = opts.variant ?? "plain";
   const padX =
-    variant === "note" ? 76 : variant === "card" ? 68 : variant === "tarja" || variant === "marker" ? 56 : variant === "pill" ? 52 : variant === "label" ? 44 : variant === "highlight" ? 24 : 8;
+    variant === "note" ? 76 : variant === "card" ? 68 : variant === "bubble" ? 76 : variant === "tarja" || variant === "marker" ? 56 : variant === "pill" ? 52 : variant === "label" ? 44 : variant === "highlight" ? 24 : 8;
   const padY =
-    variant === "note" ? 72 : variant === "card" ? 52 : variant === "tarja" ? 36 : variant === "marker" ? 40 : variant === "pill" ? 26 : variant === "label" ? 26 : variant === "highlight" ? 14 : 8;
+    variant === "note" ? 72 : variant === "card" ? 52 : variant === "bubble" ? 48 : variant === "tarja" ? 36 : variant === "marker" ? 40 : variant === "pill" ? 26 : variant === "label" ? 26 : variant === "highlight" ? 14 : 8;
 
   if (!plain) {
     const emptyH = opts.size + padY;
@@ -520,8 +526,20 @@ export function measureTextHeight(
   }
 
   const font = opts.font ?? "sans";
-  const baseFactor =
-    font === "display" ? 0.62 : font === "hand" || font === "script" ? 0.44 : font === "serif" ? 0.5 : font === "condensed" ? 0.4 : font === "mono" ? 0.62 : 0.51;
+  const factorOf = (f: CanvasFont) =>
+    f === "display" ? 0.62 : f === "hand" || f === "script" ? 0.44 : f === "serif" ? 0.5 : f === "condensed" ? 0.4 : f === "mono" ? 0.62 : 0.51;
+  // Trechos `{fonte|…}` com outra fonte: média ponderada da largura das letras (aproximação).
+  let baseFactor = factorOf(font);
+  const runs = parseMarks(rawText);
+  if (runs.some(r => r.font && r.font !== font)) {
+    let chars = 0;
+    let weighted = 0;
+    for (const r of runs) {
+      chars += r.text.length;
+      weighted += r.text.length * factorOf(r.font ?? font);
+    }
+    if (chars > 0) baseFactor = weighted / chars;
+  }
   const charFactor = Math.max(0.2, (opts.upper ? baseFactor + 0.06 : baseFactor) + (opts.letterSpacing ?? 0));
   const listIndent = opts.list ? opts.size * 1.15 : 0;
   const availW = Math.max(110, opts.w - padX - listIndent);
@@ -5729,6 +5747,28 @@ export const layoutById = (id: string) => {
   return LAYOUTS.find(l => l.id === resolved) ?? LAYOUTS[0]!;
 };
 
+/** Família do layout (sem cair no primeiro layout quando o id não existe). */
+export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | undefined {
+  if (!layoutId) return undefined;
+  const resolved = LEGACY_LAYOUT_ALIASES[layoutId] ?? layoutId;
+  return LAYOUTS.find(l => l.id === resolved)?.family;
+}
+
+/** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+
+/**
+ * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
+ * títulos sem serifa; textos livres, fontes escolhidas pela pessoa e famílias novas ficam como estão.
+ */
+export function renderFont(el: Pick<CanvasTextEl, "font" | "role" | "fontPicked">, layoutId: string | undefined, displayFont?: string): CanvasFont {
+  if (el.font !== "serif" || displayFont !== "sans") return el.font;
+  if (el.role === "free" || el.fontPicked) return el.font;
+  const family = layoutFamilyOf(layoutId);
+  if (family && OWN_TYPE_FAMILIES.has(family)) return el.font;
+  return "sans";
+}
+
 export const layoutsFor = (kind: SlideKind, family: StyleFamily | "all" = "all") => {
   const pool = family === "all" ? LAYOUTS : LAYOUTS.filter(l => l.family === family);
   const fit = pool.filter(l => l.kinds.includes(kind));
@@ -5999,32 +6039,148 @@ export function readCanvas(value: unknown): StudioCanvas | null {
 
 /* ---------------------------------------------------------------- texto */
 
-export type TextRun = { text: string; mark?: boolean; bold?: boolean; italic?: boolean };
+export type TextRun = { text: string; mark?: boolean; bold?: boolean; italic?: boolean; font?: CanvasFont; color?: CanvasColor };
+
+/** Fontes aceitas em `{fonte|trecho}`. */
+export const CANVAS_FONTS: readonly CanvasFont[] = ["serif", "sans", "display", "hand", "condensed", "mono", "script"];
+/** Tokens de cor aceitos em `{cor|trecho}` (além de hex `#rgb`/`#rrggbb`). */
+const MARK_COLOR_TOKENS = new Set([
+  "background", "surface", "primary", "accent", "accentSoft", "muted", "wrong", "right", "white", "black", "note", "contrast",
+]);
+
+/** Lê a chave de `{chave|trecho}`: fonte, cor da paleta ou hex. `null` = não é marca (fica literal). */
+export function styleMarkKey(key: string): { font: CanvasFont } | { color: CanvasColor } | null {
+  const k = key.trim();
+  if ((CANVAS_FONTS as readonly string[]).includes(k)) return { font: k as CanvasFont };
+  if (MARK_COLOR_TOKENS.has(k)) return { color: k as CanvasColor };
+  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(k)) return { color: k.toLowerCase() as CanvasColor };
+  return null;
+}
 
 /**
  * Marcas de texto: `==grifo==` vira marca-texto, `*negrito*` vira negrito e `_itálico_` vira itálico.
  * O `_` só conta fora de palavras (`texto_em_ciclo` continua igual).
+ * `{script|palavra}` troca a fonte do trecho e `{accent|palavra}` / `{#c0392b|palavra}` troca a cor.
+ * Chaves sem `|`, ou com uma chave desconhecida, continuam texto comum.
  */
-const MARKS_RE = /==([^=]+)==|\*([^*\n]+)\*|(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu;
+const MARKS_RE = /\{([^{}|\n]{1,24})\|([^{}\n]+)\}|==([^=]+)==|\*([^*\n]+)\*|(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu;
 
 export function parseMarks(text: string): TextRun[] {
   const runs: TextRun[] = [];
   const re = new RegExp(MARKS_RE.source, MARKS_RE.flags);
   let last = 0;
+  let pending = "";
+  const flush = () => {
+    if (pending) runs.push({ text: pending });
+    pending = "";
+  };
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
-    if (m.index > last) runs.push({ text: text.slice(last, m.index) });
-    if (m[1] !== undefined) runs.push({ text: m[1], mark: true });
-    else if (m[2] !== undefined) runs.push({ text: m[2], bold: true });
-    else runs.push({ text: m[3]!, italic: true });
+    pending += text.slice(last, m.index);
     last = m.index + m[0].length;
+    if (m[1] !== undefined) {
+      const style = styleMarkKey(m[1]);
+      if (!style) {
+        // Chave desconhecida: a abertura `{` fica literal e o resto continua sendo lido.
+        pending += "{";
+        last = m.index + 1;
+        re.lastIndex = last;
+        continue;
+      }
+      flush();
+      for (const inner of parseMarks(m[2]!)) runs.push({ ...inner, ...style });
+      continue;
+    }
+    flush();
+    if (m[3] !== undefined) runs.push({ text: m[3], mark: true });
+    else if (m[4] !== undefined) runs.push({ text: m[4], bold: true });
+    else runs.push({ text: m[5]!, italic: true });
   }
-  if (last < text.length) runs.push({ text: text.slice(last) });
+  pending += text.slice(last);
+  flush();
   return runs;
 }
 
-export const stripMarks = (text: string) =>
-  text.replace(new RegExp(MARKS_RE.source, MARKS_RE.flags), (_all, a?: string, b?: string, c?: string) => a ?? b ?? c ?? "");
+export const stripMarks = (text: string) => parseMarks(text).map(r => r.text).join("");
+
+const STYLE_MARK_RE = /\{([^{}|\n]{1,24})\|([^{}\n]+)\}/g;
+const markKind = (key: string): "font" | "color" | null => {
+  const st = styleMarkKey(key);
+  return !st ? null : "font" in st ? "font" : "color";
+};
+
+/**
+ * Aplica (ou tira) uma marca `{chave|trecho}` no trecho selecionado, como o botão de grifo.
+ * - Com seleção: embrulha o trecho; se ele já tem marca do mesmo tipo, troca a chave
+ *   (ou tira, quando é a mesma chave). `key: null` tira a marca do tipo.
+ * - Sem seleção: com marcas do tipo no texto, a mesma chave as tira e outra chave as troca;
+ *   sem marcas, embrulha a última palavra.
+ */
+export function applyStyleMark(
+  text: string,
+  range: { start: number; end: number } | null,
+  key: string | null,
+  kind: "font" | "color",
+): string {
+  if (key !== null && markKind(key) !== kind) return text;
+  const rewrap = (k: string, inner: string) => (key === null || key === k ? inner : `{${key}|${inner}}`);
+
+  if (range && range.end > range.start) {
+    let start = range.start;
+    let end = range.end;
+    // Seleção só da palavra dentro de `{chave|palavra}`: conta a marca inteira.
+    const open = /\{([^{}|\n]{1,24})\|$/.exec(text.slice(0, start));
+    if (open && text[end] === "}" && markKind(open[1]!) === kind) {
+      start -= open[0].length;
+      end += 1;
+    }
+    const before = text.slice(0, start);
+    let mid = text.slice(start, end);
+    const after = text.slice(end);
+    const whole = /^\{([^{}|\n]{1,24})\|([^{}\n]+)\}$/.exec(mid);
+    if (whole && markKind(whole[1]!) === kind) return `${before}${rewrap(whole[1]!, whole[2]!)}${after}`;
+    if (key === null) {
+      return `${before}${mid.replace(STYLE_MARK_RE, (all, k: string, inner: string) => (markKind(k) === kind ? inner : all))}${after}`;
+    }
+    const lead = mid.match(/^\s*/)![0];
+    const trail = mid.match(/\s*$/)![0];
+    mid = mid.trim();
+    return mid ? `${before}${lead}{${key}|${mid}}${trail}${after}` : text;
+  }
+
+  let found = false;
+  const replaced = text.replace(STYLE_MARK_RE, (all, k: string, inner: string) => {
+    if (markKind(k) !== kind) return all;
+    found = true;
+    return rewrap(k, inner);
+  });
+  if (found || key === null) return replaced;
+  return text.replace(/(\S+?)([.!?…:,;)]*)(\s*)$/, `{${key}|$1}$2$3`);
+}
+
+/** Texto de um balão de mensagem pronto (variante "bubble"), para modelos de conversa e presets. */
+export function bubbleText(
+  role: CanvasRole,
+  text: string,
+  box: Frame,
+  opts: { side?: "left" | "right"; tail?: boolean } & TextOpts = {},
+): CanvasTextEl {
+  const { side = "left", tail = true, ...rest } = opts;
+  const mine = side === "right";
+  return textEl(role, text, box, {
+    variant: "bubble",
+    bubbleSide: side,
+    bubbleTail: tail,
+    fill: mine ? "accent" : "surface",
+    color: "contrast",
+    size: 34,
+    weight: 500,
+    lineHeight: 1.3,
+    align: "left",
+    shadow: "soft",
+    ...rest,
+  });
+}
 
 export function fillPlaceholders(text: string, vars: { handle: string; index: number; total: number }): string {
   const pageNum = String(vars.index + 1).padStart(2, "0");
@@ -6104,6 +6260,16 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "chamas", label: "Chamas rabiscadas", make: a => shapeEl("free", "flames", centerBox(a, 300, 270), "accent", { borderWidth: 7 }) },
   { id: "maos", label: "Mãos rabiscadas", make: a => shapeEl("free", "hands", centerBox(a, 560, 360), "accent", { borderWidth: 6 }) },
   { id: "feixe", label: "Feixe de luz", make: a => shapeEl("free", "beam", centerBox(a, 600, 600), "white", { opacity: 0.92 }) },
+  {
+    id: "balao-recebido",
+    label: "Balão recebido",
+    make: a => bubbleText("free", "Oi! Vi seu post e fiquei com uma dúvida…", centerBox(a, 640, 150), { side: "left" }),
+  },
+  {
+    id: "balao-enviado",
+    label: "Balão enviado",
+    make: a => bubbleText("free", "Bora! Te explico tudo aqui 💬", centerBox(a, 600, 120), { side: "right" }),
+  },
   { id: "grafico", label: "Gráfico subindo", make: a => shapeEl("free", "chart-arrow", centerBox(a, 500, 300), "accent") },
 ];
 
@@ -6130,6 +6296,6 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
   {
     id: "destaques",
     label: "Destaques",
-    presets: ["pilula", "tarja", "etiqueta", "grifo", "manchete-condensada", "aspas", "sticker", "foto-pb"],
+    presets: ["pilula", "tarja", "etiqueta", "grifo", "balao-recebido", "balao-enviado", "manchete-condensada", "aspas", "sticker", "foto-pb"],
   },
 ];

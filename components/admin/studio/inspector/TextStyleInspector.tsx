@@ -40,9 +40,9 @@ const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
 ];
 
 /** Variantes com caixa desenhada (fundo, contorno e sombra fazem efeito). */
-const BOX_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "marker", "label", "highlight"]);
+const BOX_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "marker", "label", "highlight", "bubble"]);
 /** Variantes em que o contorno aparece. */
-const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label"]);
+const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label", "bubble"]);
 
 const round = (v: number, step: number) => Math.round(v / step) * step;
 
@@ -55,6 +55,39 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
 
   return (
     <div style={{ display: "grid", gap: 14, marginTop: 6 }}>
+      {el.variant === "bubble" ? (
+        <div>
+          <span className={st.sectionLabel}>Balão de mensagem</span>
+          <div className={st.pillGrid}>
+            <button
+              type="button"
+              className={st.softChip}
+              aria-pressed={(el.bubbleSide ?? "left") === "left"}
+              onClick={() => patch({ bubbleSide: "left", align: el.align === "right" ? "left" : el.align })}
+            >
+              Balão da esquerda
+            </button>
+            <button
+              type="button"
+              className={st.softChip}
+              aria-pressed={el.bubbleSide === "right"}
+              onClick={() => patch({ bubbleSide: "right" })}
+            >
+              Balão da direita
+            </button>
+            <button
+              type="button"
+              className={st.softChip}
+              aria-pressed={el.bubbleTail !== false}
+              onClick={() => patch({ bubbleTail: el.bubbleTail === false })}
+            >
+              Mostrar ponta
+            </button>
+          </div>
+          <Hint>Esquerda é a mensagem recebida; direita, a enviada. A cor do balão fica em “Cor de fundo da caixa”.</Hint>
+        </div>
+      ) : null}
+
       <SliderField
         label="Tamanho da letra"
         unit="px"

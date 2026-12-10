@@ -37,7 +37,7 @@ export function ElementPresetThumb({ el, palette, slideBg }: { el: CanvasElement
           color: ink,
           background: bg,
           padding: bg ? "2px 4px" : undefined,
-          borderRadius: el.variant === "pill" ? 99 : 3,
+          borderRadius: el.variant === "pill" ? 99 : el.variant === "bubble" ? (el.bubbleSide === "right" ? "8px 8px 2px 8px" : "8px 8px 8px 2px") : 3,
           transform: el.rotation ? `rotate(${Math.max(-8, Math.min(8, el.rotation))}deg)` : undefined,
         }}
       >
