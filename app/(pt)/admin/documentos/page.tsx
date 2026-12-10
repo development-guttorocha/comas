@@ -31,15 +31,10 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         ) : undefined
       }
     >
-      <div className={styles.workspace}>
-        <header className={styles.editorHeader}>
+      <div className={admin.sheet}>
+      <div className={admin.page}>
+        <header className={admin.screenHead}>
           <h1 className={admin.title}>Documentos</h1>
-          {result ? (
-            <div className={styles.actions}>
-              <Link href="/admin/documentos/lixeira" className={admin.button}>Lixeira</Link>
-              <NewDocumentButton />
-            </div>
-          ) : null}
         </header>
 
         {!result ? (
@@ -59,6 +54,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             {result.hasNextPage ? <Link href={`/admin/documentos?pagina=${page + 1}`} className={admin.button}>Próxima</Link> : null}
           </nav>
         ) : null}
+      </div>
       </div>
     </AdminShell>
   );

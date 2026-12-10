@@ -1,0 +1,108 @@
+/**
+ * Grão de impressão como PNG de verdade (em data URL), gerado em código puro e sempre igual.
+ *
+ * O grão das páginas (`GRAIN_URL` em textureCss.ts) é um SVG com `feTurbulence`; na exportação
+ * pelo modern-screenshot o filtro não roda e o grão vira uma camada cinza chapada. Por cima de
+ * foto isso escurece a imagem inteira, então a foto usa este PNG, que sai igual na tela e no
+ * arquivo exportado.
+ */
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff]! ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function adler32(bytes: Uint8Array): number {
+  let a = 1, b = 0;
+  for (const v of bytes) {
+    a = (a + v) % 65521;
+    b = (b + a) % 65521;
+  }
+  return ((b << 16) | a) >>> 0;
+}
+
+const u32 = (n: number) => [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
+
+function chunk(type: string, data: Uint8Array): number[] {
+  const body = new Uint8Array(4 + data.length);
+  for (let i = 0; i < 4; i++) body[i] = type.charCodeAt(i);
+  body.set(data, 4);
+  return [...u32(data.length), ...body, ...u32(crc32(body))];
+}
+
+/** zlib sem compressão (blocos "stored"): simples e suficiente para uma textura pequena. */
+function zlibStored(raw: Uint8Array): Uint8Array {
+  const out: number[] = [0x78, 0x01];
+  for (let i = 0; i < raw.length || i === 0; i += 65535) {
+    const block = raw.subarray(i, Math.min(raw.length, i + 65535));
+    const last = i + 65535 >= raw.length ? 1 : 0;
+    out.push(last, block.length & 0xff, block.length >>> 8, ~block.length & 0xff, (~block.length >>> 8) & 0xff);
+    for (const b of block) out.push(b);
+  }
+  out.push(...u32(adler32(raw)));
+  return Uint8Array.from(out);
+}
+
+/** PNG cinza + alfa (8 bits cada) a partir dos pixels `[cinza, alfa, cinza, alfa, ...]`. */
+export function encodeGrayAlphaPng(width: number, height: number, pixels: Uint8Array): Uint8Array {
+  const raw = new Uint8Array((width * 2 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    raw[y * (width * 2 + 1)] = 0; // filtro "none"
+    raw.set(pixels.subarray(y * width * 2, (y + 1) * width * 2), y * (width * 2 + 1) + 1);
+  }
+  const ihdr = Uint8Array.from([...u32(width), ...u32(height), 8, 4, 0, 0, 0]);
+  return Uint8Array.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ...chunk("IHDR", ihdr),
+    ...chunk("IDAT", zlibStored(raw)),
+    ...chunk("IEND", new Uint8Array(0)),
+  ]);
+}
+
+function base64(bytes: Uint8Array): string {
+  const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i]!, b = bytes[i + 1], c = bytes[i + 2];
+    const n = (a << 16) | ((b ?? 0) << 8) | (c ?? 0);
+    out += abc[(n >>> 18) & 63]! + abc[(n >>> 12) & 63]! + (b === undefined ? "=" : abc[(n >>> 6) & 63]!) + (c === undefined ? "=" : abc[n & 63]!);
+  }
+  return out;
+}
+
+export const GRAIN_TILE = 160;
+
+let cached: string | undefined;
+
+/** `url("data:image/png;base64,...")` com grão claro e escuro, ladrilhável (160 × 160). */
+export function photoGrainUrl(): string {
+  if (cached) return cached;
+  const size = GRAIN_TILE;
+  const px = new Uint8Array(size * size * 2);
+  let seed = 0x2f6b9a1d;
+  const rand = () => {
+    // mulberry32: sempre os mesmos pontos, na tela e na exportação.
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = 0; i < size * size; i++) {
+    const v = (rand() + rand() + rand()) / 3 - 0.5; // concentrado no meio, como grão de filme
+    px[i * 2] = v < 0 ? 0 : 255;
+    px[i * 2 + 1] = Math.min(255, Math.round(Math.abs(v) * 2 * 64));
+  }
+  cached = `url("data:image/png;base64,${base64(encodeGrayAlphaPng(size, size, px))}")`;
+  return cached;
+}

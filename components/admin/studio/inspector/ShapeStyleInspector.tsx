@@ -1,0 +1,214 @@
+"use client";
+
+import type { CanvasShadow, CanvasShapeEl } from "@/lib/social/canvas";
+import { SHAPE_STROKE_WIDTH, shapeStrokeKind, shapeStrokeWidth } from "@/lib/social/canvas";
+import type { SocialPalette } from "@/lib/social/types";
+import st from "../studioEditor.module.css";
+import { ColorField } from "./ColorField";
+
+export type ShapeInspectorProps = {
+  el: CanvasShapeEl;
+  palette: SocialPalette;
+  /** Aplica um patch no elemento selecionado (com histórico de desfazer). */
+  patch: (changes: Partial<CanvasShapeEl>) => void;
+};
+
+/** Opacidade padrão de formas que já nascem transparentes. */
+const DEFAULT_OPACITY: Partial<Record<CanvasShapeEl["shape"], number>> = {
+  frame: 0.16,
+  "notebook-margin": 0.32,
+  tape: 0.8,
+};
+
+/** Formas que já vêm com sombra própria (a escolha do painel substitui). */
+const BUILT_IN_SHADOW = new Set<CanvasShapeEl["shape"]>(["receipt", "ticket", "stamp", "torn", "phone", "badge-star"]);
+
+const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
+  { id: "none", label: "Nenhuma" },
+  { id: "soft", label: "Suave" },
+  { id: "hard", label: "Dura" },
+];
+
+/** Controles de cor, traço, transparência, cantos, sombra, giro e espelho das formas. */
+export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps) {
+  const kind = shapeStrokeKind(el.shape);
+  const opacity = el.opacity ?? DEFAULT_OPACITY[el.shape] ?? 1;
+  const hasRadius = el.shape === "rect" || el.shape === "frame" || el.shape === "phone";
+  const strokeDefault = SHAPE_STROKE_WIDTH[el.shape] ?? 0;
+  const strokeMax = Math.max(24, Math.ceil(strokeDefault), Math.ceil(kind === "stroke" ? shapeStrokeWidth(el) : 0));
+  const shadowValue: CanvasShadow | undefined = el.shadow ?? (BUILT_IN_SHADOW.has(el.shape) ? undefined : "none");
+
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      {kind === "stroke" ? (
+        <>
+          <ColorField label="Cor do traço" value={el.fill} palette={palette} onChange={v => patch({ fill: v ?? "primary" })} />
+          <Slider
+            label="Espessura do traço"
+            value={shapeStrokeWidth(el)}
+            min={1}
+            max={strokeMax}
+            step={el.shape === "notebook-margin" || el.shape === "frame" ? 0.5 : 1}
+            unit="px"
+            onChange={v => patch({ borderWidth: v })}
+          />
+        </>
+      ) : (
+        <ColorField label="Cor de preenchimento" value={el.fill} palette={palette} allowNone onChange={v => patch({ fill: v ?? "transparent" })} />
+      )}
+
+      {kind === "outline" ? (
+        <>
+          <ColorField
+            label="Cor do contorno"
+            value={el.borderColor ?? (el.shape === "badge-star" ? "black" : "primary")}
+            palette={palette}
+            onChange={v => {
+              const changes: Partial<CanvasShapeEl> = { borderColor: v ?? "primary" };
+              // Ao escolher uma cor sem contorno visível, já mostra um contorno fino.
+              if (!el.borderWidth && el.shape !== "badge-star") changes.borderWidth = 3;
+              patch(changes);
+            }}
+          />
+          <Slider
+            label="Espessura do contorno"
+            value={el.borderWidth ?? (el.shape === "badge-star" ? 3.5 : 0)}
+            min={0}
+            max={24}
+            step={1}
+            unit="px"
+            onChange={v => patch({ borderWidth: v })}
+          />
+        </>
+      ) : null}
+
+      <Slider
+        label="Opacidade"
+        value={Math.round(opacity * 100)}
+        min={0}
+        max={100}
+        step={1}
+        unit="%"
+        onChange={v => patch({ opacity: v / 100 })}
+      />
+
+      {hasRadius ? (
+        <Slider
+          label="Cantos arredondados"
+          value={el.radius ?? (el.shape === "frame" ? 22 : el.shape === "phone" ? 68 : 24)}
+          min={0}
+          max={Math.max(40, Math.round(Math.min(el.w, el.h) / 2))}
+          step={1}
+          unit="px"
+          onChange={v => patch({ radius: v })}
+        />
+      ) : null}
+
+      <div>
+        <span className={st.sectionLabel}>Sombra</span>
+        <div className={st.pillGrid}>
+          {SHADOWS.map(s => (
+            <button
+              key={s.id}
+              type="button"
+              className={st.softChip}
+              aria-pressed={shadowValue === s.id}
+              onClick={() => patch({ shadow: s.id })}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <TransformControls el={el} patch={patch} />
+    </div>
+  );
+}
+
+/** Giro em graus + espelhar. Exportado para reaproveitar em ícones. */
+export function TransformControls({
+  el,
+  patch,
+}: {
+  el: Pick<CanvasShapeEl, "rotation" | "flipX" | "flipY">;
+  patch: (changes: { rotation?: number; flipX?: boolean; flipY?: boolean }) => void;
+}) {
+  const rotation = Math.round(el.rotation || 0);
+  return (
+    <div style={{ display: "grid", gap: 8 }}>
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, fontWeight: 600 }}>
+        <span style={{ opacity: 0.75 }}>Girar</span>
+        <input
+          type="number"
+          inputMode="numeric"
+          aria-label="Girar (graus)"
+          value={rotation}
+          min={-180}
+          max={180}
+          step={1}
+          onChange={e => {
+            const n = Number(e.currentTarget.value);
+            if (!Number.isFinite(n)) return;
+            const wrapped = ((((n + 180) % 360) + 360) % 360) - 180;
+            patch({ rotation: wrapped });
+          }}
+          style={{ width: 72, padding: "4px 6px", border: "1px solid #ccc", borderRadius: 6, fontSize: 13 }}
+        />
+        <span style={{ opacity: 0.6, fontWeight: 400 }}>graus</span>
+        {rotation !== 0 ? (
+          <button type="button" className={st.softChip} onClick={() => patch({ rotation: 0 })}>
+            Endireitar
+          </button>
+        ) : null}
+      </label>
+      <div className={st.pillGrid}>
+        <button type="button" className={st.softChip} aria-pressed={!!el.flipX} onClick={() => patch({ flipX: !el.flipX })}>
+          ⇋ Espelhar para o lado
+        </button>
+        <button type="button" className={st.softChip} aria-pressed={!!el.flipY} onClick={() => patch({ flipY: !el.flipY })}>
+          ⇵ Virar de cabeça para baixo
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function Slider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label style={{ display: "grid", gap: 4 }}>
+      <span style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 600 }}>
+        <span style={{ opacity: 0.75 }}>{label}</span>
+        <span style={{ opacity: 0.6, fontVariantNumeric: "tabular-nums" }}>
+          {Number.isInteger(value) ? value : value.toFixed(1)}
+          {unit}
+        </span>
+      </span>
+      <input
+        type="range"
+        aria-label={label}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={e => onChange(Number(e.currentTarget.value))}
+      />
+    </label>
+  );
+}

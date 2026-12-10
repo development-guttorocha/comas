@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
-import { CANVAS_PALETTES, canvasFromCompiled, PRESET_PALETTE, type SlideContent, type StyleFamily } from "./canvas";
+import { canvasFromCompiled, type SlideContent, type StyleFamily } from "./canvas";
+import { palettesForFamily, pickStudioStyle } from "./studioStyle";
 import { compileDocToSlides } from "./compileDoc";
 import { getSocialKnowledgeBase, socialKnowledgePrompt } from "./knowledgeBase";
 import type { StudioAspect } from "./studioTypes";
@@ -588,9 +589,13 @@ ${input.idea.trim()}
       ? parsed.artDirection
       : "notebook");
 
-  const paletteId = input.paletteId ?? PRESET_PALETTE[preset] ?? CANVAS_PALETTES[0]!.id;
+  // Posts come out in the studio's current visual lines (Colagem, Pôster, Zine, Duo, Numerada…),
+  // with a palette that belongs to the family, unless the caller already chose them.
+  const style = pickStudioStyle(preset, 0, Math.floor(Math.random() * 1000));
+  const styleFamily = input.styleFamily ?? style.family;
+  const paletteId = input.paletteId ?? (input.styleFamily ? palettesForFamily(input.styleFamily)[0] : undefined) ?? style.paletteId;
   const compiled = compileDocToSlides(blocks);
-  const canvas = canvasFromCompiled(compiled, aspect, paletteId, input.seed ?? 0, input.styleFamily ?? "all");
+  const canvas = canvasFromCompiled(compiled, aspect, paletteId, input.seed ?? 0, styleFamily);
 
   const now = new Date().toISOString();
   return {
@@ -622,25 +627,19 @@ export async function generateStudioVariations(input: {
   const outputs: StudioOutputKind[] =
     input.outputs && input.outputs.length > 0 ? input.outputs.slice(0, 3) : ["carousel", "single", "story"];
 
-  const primaryPalette = PRESET_PALETTE[preset] ?? CANVAS_PALETTES[0]!.id;
-  const otherPalettes = CANVAS_PALETTES.map(p => p.id).filter(id => id !== primaryPalette);
-  const paletteOrder = [primaryPalette, ...otherPalettes];
-
-  const primaryFamily: StyleFamily =
-    preset === "quick_tip" ? "pop" : preset === "cycle_steps" || preset === "radar_temas" ? "minimal" : "editorial";
-  const allFamilies: StyleFamily[] = ["editorial", "minimal", "pop"];
-  const familyOrder: StyleFamily[] = [primaryFamily, ...allFamilies.filter(f => f !== primaryFamily)];
-
-  const tasks = outputs.map((out, idx) =>
-    generateStudioDocument({
+  // Each option in a different current family, each with one of that family's palettes.
+  const paletteSeed = Math.floor(Math.random() * 1000);
+  const tasks = outputs.map((out, idx) => {
+    const style = pickStudioStyle(preset, idx, paletteSeed + idx);
+    return generateStudioDocument({
       idea: input.idea,
       preset: out === "single" ? "quick_tip" : preset,
       output: out,
-      paletteId: paletteOrder[idx % paletteOrder.length],
-      styleFamily: familyOrder[idx % familyOrder.length],
+      paletteId: style.paletteId,
+      styleFamily: style.family,
       seed: idx * 3 + 1,
-    }),
-  );
+    });
+  });
 
   return Promise.all(tasks);
 }

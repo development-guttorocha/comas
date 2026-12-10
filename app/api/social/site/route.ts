@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
 import { generateSitePageWithAi } from "@/lib/site/ai";
-import type { SitePage, SitePageTemplate } from "@/lib/site/model";
+import { normalizeSitePage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
+import { extractRecentSitePosts } from "@/lib/site/renderData";
 import { createSitePage, deleteSitePage, getSitePage, listSitePages, saveSitePage } from "@/lib/site/store";
 import { hasValidWebhookToken, isSocialAuthenticated } from "@/lib/social/auth";
 import { listSocialState } from "@/lib/social/store";
@@ -32,20 +33,7 @@ export async function GET(request: NextRequest) {
       if (!page) {
         return NextResponse.json({ error: "Página não encontrada." }, { status: 404, headers: NO_STORE });
       }
-      const recentPosts = (social?.posts ?? [])
-        .filter(p => p.format !== "reel")
-        .slice(0, 8)
-        .map(p => ({
-          id: p.id,
-          title: p.title,
-          caption: p.caption,
-          updatedAt: p.updatedAt,
-          coverImage:
-            p.studioDoc?.canvas?.slides?.[0]?.content?.image ||
-            p.studioDoc?.canvas?.slides?.[0]?.elements?.find(e => e.type === "image")?.src ||
-            p.slides?.[0]?.imageUrl ||
-            undefined,
-        }));
+      const recentPosts = extractRecentSitePosts(social?.posts, 8);
       return NextResponse.json(
         { page, theme: social?.theme ?? null, recentPosts },
         { headers: NO_STORE },
@@ -82,11 +70,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (body.action === "generate") {
-      const current = body.page as SitePage | undefined;
+      const rawCurrent = body.page as Partial<SitePage> | undefined;
       const brief = typeof body.brief === "string" ? body.brief : "";
-      if (!current?.slug) {
+      if (!rawCurrent?.slug || typeof rawCurrent.slug !== "string") {
         return NextResponse.json({ error: "Página base ausente." }, { status: 400, headers: NO_STORE });
       }
+      const current = normalizeSitePage(rawCurrent, rawCurrent.slug);
       const generated = await generateSitePageWithAi({
         brief,
         template: current.template,

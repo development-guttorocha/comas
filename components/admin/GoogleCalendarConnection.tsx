@@ -9,6 +9,7 @@ type Calendar = { id: string; name: string; primary: boolean; timeZone: string |
 type Connection = {
   configured: boolean;
   connected: boolean;
+  missing?: string[];
   account?: string;
   calendarId?: string | null;
   calendarName?: string | null;
@@ -23,6 +24,7 @@ const oauthMessages: Record<string, string> = {
   sessao: "A sessão mudou durante a conexão. Entre novamente e tente outra vez.",
   resposta: "O Google não retornou uma autorização válida.",
   falha: "Não foi possível concluir a conexão. Tente novamente.",
+  tabela: "A tabela da conexão não existe no Supabase. Aplique supabase/comas_google_calendar_connections.sql e conecte de novo.",
 };
 
 export default function GoogleCalendarConnection({ oauth }: { oauth?: string }) {
@@ -73,7 +75,8 @@ export default function GoogleCalendarConnection({ oauth }: { oauth?: string }) 
     {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => { setError(""); setRetry(value => value + 1); }}>Tentar novamente</button></p>}
     {!connection ? <p role="status">{error ? "Conexão indisponível no momento." : "Carregando conexão…"}</p> : !connection.configured ? <>
       <h2>Integração ainda não configurada</h2>
-      <p>O calendário editorial do Comas continua funcionando. A conexão será liberada depois da configuração segura do Google e do armazenamento.</p>
+      <p>O calendário editorial do Comas continua funcionando. Para liberar a conexão, crie um cliente OAuth do tipo “Aplicativo web” no Google Cloud com a URI de retorno <code>{typeof window === "undefined" ? "/api/social/google/callback" : `${window.location.origin}/api/social/google/callback`}</code> e cadastre em Conexões (ou nas variáveis da Vercel):</p>
+      {connection.missing?.length ? <ul>{connection.missing.map(name => <li key={name}><code>{name}</code></li>)}</ul> : null}
     </> : !connection.connected ? <>
       <h2>Conectar Google Calendar</h2>
       <p>Autorize o Comas a ver a lista dos seus calendários. Nenhum evento será criado nesta etapa.</p>

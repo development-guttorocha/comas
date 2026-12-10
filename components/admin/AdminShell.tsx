@@ -29,16 +29,15 @@ export type Crumb = { label: string; href?: string };
 
 const NAV: Array<{ href: string; label: string; icon: ReactNode; match: string[] }> = [
   { href: "/admin/inicio", label: "Início", icon: <HomeIcon />, match: ["/admin/inicio"] },
-  { href: "/admin/estudio", label: "Meus posts", icon: <ImagesIcon />, match: ["/admin/estudio", "/admin/carrosseis"] },
+  { href: "/admin/estudio", label: "Meus posts", icon: <ImagesIcon />, match: ["/admin/estudio"] },
+  { href: "/admin/modelos", label: "Modelos", icon: <PagesIcon />, match: ["/admin/modelos"] },
   { href: "/admin/calendario", label: "Calendário", icon: <CalendarIcon />, match: ["/admin/calendario"] },
-  { href: "/admin/documentos", label: "Documentos", icon: <PagesIcon />, match: ["/admin/documentos"] },
-  { href: "/admin/reels", label: "Vídeos", icon: <PlayIcon />, match: ["/admin/reels"] },
-  { href: "/admin/midia", label: "Fotos", icon: <ImageIcon />, match: ["/admin/midia", "/admin/galeria"] },
+  { href: "/admin/biblioteca", label: "Biblioteca", icon: <ImageIcon />, match: ["/admin/biblioteca", "/admin/midia", "/admin/galeria", "/admin/reels", "/admin/documentos"] },
   { href: "/admin/site", label: "Site", icon: <PagesIcon />, match: ["/admin/site", "/admin/paginas"] },
   { href: "/admin/marca", label: "Identidade", icon: <GearIcon />, match: ["/admin/marca"] },
 ];
 
-const MORE_MATCHES = ["/admin/documentos", "/admin/reels", "/admin/midia", "/admin/site", "/admin/marca", "/admin/chaves", "/admin/integracoes"];
+const MORE_MATCHES = ["/admin/modelos", "/admin/biblioteca", "/admin/documentos", "/admin/reels", "/admin/midia", "/admin/galeria", "/admin/site", "/admin/paginas", "/admin/marca", "/admin/chaves", "/admin/integracoes"];
 
 const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 const currentArea = (pathname: string) => NAV.find(item => item.match.some(href => within(pathname, href)))?.href;
@@ -297,7 +296,7 @@ function AdminFrame({ crumbs, actions, immersive, children }: Parameters<typeof 
         <Link
           href="/admin/estudio"
           className={styles.mobileTab}
-          aria-current={within(pathname, "/admin/estudio") || within(pathname, "/admin/carrosseis") ? "page" : undefined}
+          aria-current={within(pathname, "/admin/estudio") ? "page" : undefined}
         >
           <ImagesIcon />
           <span>Posts</span>
@@ -305,12 +304,12 @@ function AdminFrame({ crumbs, actions, immersive, children }: Parameters<typeof 
         <button
           type="button"
           className={styles.mobileCreateFab}
-          aria-label="Criar novo conteúdo"
           aria-haspopup="dialog"
           aria-expanded={createSheetOpen}
           onClick={openCreateSheet}
         >
-          <PlusIcon />
+          <span className={styles.mobileCreateIcon}><PlusIcon /></span>
+          <span>Criar</span>
         </button>
         <Link
           href="/admin/calendario"
@@ -358,10 +357,10 @@ function AdminFrame({ crumbs, actions, immersive, children }: Parameters<typeof 
               <strong>Criar com IA</strong>
               <span>Texto, voz, foto de redação ou link</span>
             </Link>
-            <Link href="/admin/estudio?criar=modelos" className={styles.createActionCard} onClick={closeCreateSheet}>
+            <Link href="/admin/modelos" className={styles.createActionCard} onClick={closeCreateSheet}>
               <span className={styles.createActionIcon}><ImagesIcon /></span>
               <strong>Usar modelo</strong>
-              <span>32+ carrosséis, únicos e stories</span>
+              <span>Carrosséis, posts únicos e stories prontos</span>
             </Link>
             <button type="button" className={styles.createActionCard} disabled={creatingBlank} onClick={() => void quickCreateBlankPost()}>
               <span className={styles.createActionIcon}><PlusIcon /></span>

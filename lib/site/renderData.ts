@@ -3,7 +3,24 @@ import type { SitePostPreview } from "@/components/site/SitePageView";
 import type { SitePage } from "./model";
 import { getSitePage } from "./store";
 import { listSocialState } from "@/lib/social/store";
-import type { SocialTheme } from "@/lib/social/types";
+import type { SocialPost, SocialTheme } from "@/lib/social/types";
+
+export function extractRecentSitePosts(posts: SocialPost[] | undefined, limit = 8): SitePostPreview[] {
+  return (posts ?? [])
+    .filter(p => p.format !== "reel" && p.status === "exported")
+    .slice(0, limit)
+    .map(p => ({
+      id: p.id,
+      title: p.title,
+      caption: p.caption,
+      updatedAt: p.updatedAt,
+      coverImage:
+        p.studioDoc?.canvas?.slides?.[0]?.content?.image ||
+        p.studioDoc?.canvas?.slides?.[0]?.elements?.find(e => e.type === "image")?.src ||
+        p.slides?.[0]?.imageUrl ||
+        undefined,
+    }));
+}
 
 export async function loadPublicSitePageData(slug: string): Promise<{
   page: SitePage | null;
@@ -16,21 +33,7 @@ export async function loadPublicSitePageData(slug: string): Promise<{
   ]);
   if (!page) return { page: null, theme: social?.theme ?? null, recentPosts: [] };
 
-  const recentPosts: SitePostPreview[] = (social?.posts ?? [])
-    .filter(p => p.format !== "reel")
-    .slice(0, Math.max(page.recentPosts.limit, 4))
-    .map(p => ({
-      id: p.id,
-      title: p.title,
-      caption: p.caption,
-      updatedAt: p.updatedAt,
-      coverImage:
-        p.studioDoc?.canvas?.slides?.[0]?.content?.image ||
-        p.studioDoc?.canvas?.slides?.[0]?.elements?.find(e => e.type === "image")?.src ||
-        p.slides?.[0]?.imageUrl ||
-        undefined,
-    }));
-
+  const recentPosts = extractRecentSitePosts(social?.posts, Math.max(page.recentPosts.limit, 4));
   return { page, theme: social?.theme ?? null, recentPosts };
 }
 

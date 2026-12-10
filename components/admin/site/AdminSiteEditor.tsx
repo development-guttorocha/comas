@@ -69,6 +69,7 @@ function SiteEditorInner({
 }) {
   const pickMedia = useMediaPicker();
   const editVersionRef = useRef(0);
+  const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const [page, setPage] = useState<SitePage>(initialPage);
   const [savedSnapshot, setSavedSnapshot] = useState<SitePage>(initialPage);
   const [savedRevision, setSavedRevision] = useState(initialPage.updatedAt);
@@ -91,32 +92,36 @@ function SiteEditorInner({
   }, []);
 
   const save = useCallback(
-    async (override?: SitePage, silent = false): Promise<boolean> => {
+    (override?: SitePage, silent = false): Promise<boolean> => {
       const target = override ?? page;
       const versionAtStart = editVersionRef.current;
-      setSaving(true);
-      setSaveError("");
-      try {
-        const data = await api<{ page: SitePage }>("/api/social/site", {
-          method: "POST",
-          body: { action: "save", page: target },
-        });
-        setSavedSnapshot(data.page);
-        setSavedRevision(data.page.updatedAt);
-        if (editVersionRef.current === versionAtStart) {
-          setPage(data.page);
-          setDirty(false);
+      const run = saveChainRef.current.then(async () => {
+        setSaving(true);
+        setSaveError("");
+        try {
+          const data = await api<{ page: SitePage }>("/api/social/site", {
+            method: "POST",
+            body: { action: "save", page: target },
+          });
+          setSavedSnapshot(data.page);
+          setSavedRevision(data.page.updatedAt);
+          if (editVersionRef.current === versionAtStart) {
+            setPage(data.page);
+            setDirty(false);
+          }
+          if (!silent) show("Página salva!", "good");
+          return true;
+        } catch (err) {
+          const message = err instanceof Error ? err.message : "Erro ao salvar página.";
+          setSaveError(message);
+          if (!silent) show(err);
+          return false;
+        } finally {
+          setSaving(false);
         }
-        if (!silent) show("Página salva!", "good");
-        return true;
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Erro ao salvar página.";
-        setSaveError(message);
-        if (!silent) show(err);
-        return false;
-      } finally {
-        setSaving(false);
-      }
+      });
+      saveChainRef.current = run.catch(() => false);
+      return run;
     },
     [page, show],
   );

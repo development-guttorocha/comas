@@ -1,0 +1,9 @@
+.frame {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--field);
+  pointer-events: none;
+}

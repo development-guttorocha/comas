@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo_Black, Caveat, DM_Sans, Fraunces } from "next/font/google";
+import { Anton, Archivo_Black, Caveat, DM_Sans, Fraunces, Great_Vibes, Space_Mono } from "next/font/google";
 import "@/app/globals.css";
 
 const dmSans = DM_Sans({
@@ -29,6 +29,27 @@ const studioHand = Caveat({
   display: "swap",
 });
 
+const studioCondensed = Anton({
+  variable: "--font-studio-condensed",
+  weight: "400",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const studioMono = Space_Mono({
+  variable: "--font-studio-mono",
+  weight: ["400", "700"],
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const studioScript = Great_Vibes({
+  variable: "--font-studio-script",
+  weight: "400",
+  subsets: ["latin"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Dot Comas · Estúdio",
   description: "Estúdio editorial de criação de posts, vídeos, documentos e calendário.",
@@ -51,7 +72,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="pt-BR"
-      className={`${dmSans.variable} ${studioSerif.variable} ${studioDisplay.variable} ${studioHand.variable}`}
+      className={`${dmSans.variable} ${studioSerif.variable} ${studioDisplay.variable} ${studioHand.variable} ${studioCondensed.variable} ${studioMono.variable} ${studioScript.variable}`}
       suppressHydrationWarning
     >
       <body className="font-sans">{children}</body>

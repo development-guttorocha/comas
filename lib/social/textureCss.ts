@@ -1,0 +1,71 @@
+import type { CSSProperties } from "react";
+import type { CanvasTexture } from "./canvas";
+import { GRAIN_TILE, photoGrainUrl } from "./grainPng";
+
+/** Ruído fotográfico (feTurbulence) usado como grão de impressão nos posts de colagem. */
+export const GRAIN_URL = `url("data:image/svg+xml;utf8,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(#n)' opacity='0.32'/></svg>",
+)}")`;
+
+export function textureCss(texture: CanvasTexture, ink: string): CSSProperties {
+  // Grão em PNG (não feTurbulence): sai igual na tela e no PNG exportado.
+  const grain = photoGrainUrl();
+  const tile = `${GRAIN_TILE}px ${GRAIN_TILE}px`;
+  const faint = `${ink}14`;
+  const soft = `${ink}0E`;
+  const ultraSoft = `${ink}08`;
+  switch (texture) {
+    case "paper":
+      return {
+        backgroundImage: `radial-gradient(circle at 20% 15%, rgba(255,255,255,0.28) 0%, transparent 55%), radial-gradient(${soft} 1px, transparent 0), radial-gradient(${ultraSoft} 1px, transparent 0)`,
+        backgroundSize: "100% 100%, 26px 26px, 26px 26px",
+        backgroundPosition: "0 0, 0 0, 13px 13px",
+      };
+    case "grid":
+      return {
+        backgroundImage: `linear-gradient(to right, ${soft} 1px, transparent 1px), linear-gradient(to bottom, ${soft} 1px, transparent 1px)`,
+        backgroundSize: "52px 52px",
+      };
+    case "lines":
+      return {
+        backgroundImage: `repeating-linear-gradient(to bottom, transparent 0px, transparent 53px, ${faint} 54px)`,
+      };
+    case "dots":
+      return {
+        backgroundImage: `radial-gradient(${faint} 2px, transparent 2px)`,
+        backgroundSize: "34px 34px",
+      };
+    case "grain":
+      return {
+        backgroundImage: `${grain}, radial-gradient(circle at 18% 12%, rgba(255,255,255,0.16) 0%, transparent 60%), radial-gradient(circle at 85% 90%, rgba(0,0,0,0.05) 0%, transparent 55%)`,
+        backgroundSize: `${tile}, 100% 100%, 100% 100%`,
+      };
+    case "plastic":
+      return {
+        backgroundImage: `${grain}, linear-gradient(118deg, transparent 0%, rgba(255,255,255,0.32) 9%, transparent 16%, transparent 34%, rgba(255,255,255,0.22) 41%, transparent 47%, transparent 62%, rgba(255,255,255,0.3) 68%, transparent 73%), linear-gradient(32deg, transparent 0%, rgba(0,0,0,0.08) 18%, transparent 26%, rgba(255,255,255,0.26) 44%, transparent 52%, rgba(0,0,0,0.07) 70%, transparent 80%), linear-gradient(160deg, transparent 20%, rgba(255,255,255,0.18) 30%, transparent 36%, transparent 70%, rgba(255,255,255,0.2) 78%, transparent 84%)`,
+        backgroundSize: `${tile}, 100% 100%, 100% 100%, 100% 100%`,
+      };
+    case "halftone":
+      return {
+        backgroundImage: `${grain}, radial-gradient(${ink}24 2.2px, transparent 2.6px)`,
+        backgroundSize: `${tile}, 14px 14px`,
+      };
+    default:
+      return {};
+  }
+}
+
+/**
+ * Grão e retícula por cima de uma foto: a mesma retícula das páginas e o mesmo tamanho de grão,
+ * mas com o grão em PNG (`photoGrainUrl`) para sair igual na exportação.
+ */
+export function photoTextureCss(texture: "grain" | "halftone"): CSSProperties {
+  const grain = photoGrainUrl();
+  if (texture === "halftone") {
+    return {
+      backgroundImage: `${grain}, radial-gradient(rgba(18,14,26,0.34) 2.2px, transparent 2.6px)`,
+      backgroundSize: `${GRAIN_TILE}px ${GRAIN_TILE}px, 14px 14px`,
+    };
+  }
+  return { backgroundImage: grain, backgroundSize: `${GRAIN_TILE}px ${GRAIN_TILE}px` };
+}

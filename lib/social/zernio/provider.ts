@@ -81,6 +81,16 @@ export class ZernioRestProvider implements PublishingProvider {
     return object(data);
   }
 
+  /** The workspace's default profile (Zernio lists it first), used when ZERNIO_PROFILE_ID is not set. */
+  async defaultProfileId(): Promise<string> {
+    const result = await this.request("/profiles?limit=50");
+    const profiles = Array.isArray(result.profiles) ? result.profiles.map(object) : [];
+    const chosen = profiles.find(profile => profile.isDefault === true) ?? profiles[0];
+    const id = chosen?._id;
+    if (typeof id !== "string" || !OBJECT_ID.test(id)) throw new IntegrationError("provider_profile_missing", 503);
+    return id;
+  }
+
   async listAccounts(): Promise<ConnectedAccount[]> {
     const query = new URLSearchParams({
       profileId: this.profileId, platform: "instagram", status: "connected", excludeHidden: "true", limit: "100",

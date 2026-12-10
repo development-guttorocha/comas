@@ -53,21 +53,28 @@ function ensureHomeFirst(pages: SitePage[]): SitePage[] {
   return [home, ...rest];
 }
 
-export async function listSitePages(): Promise<SitePage[]> {
+async function readSitePagesStrict(): Promise<SitePage[]> {
   const sb = getSupabaseConfig();
   if (!sb) return readLocalPages();
 
+  const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${SETTINGS_ID}&select=theme`, {
+    headers: supabaseHeaders(sb.key),
+    cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Erro ao carregar páginas do Supabase (${res.status}): ${text.slice(0, 160)}`);
+  }
+  const rows = (await res.json()) as Array<{ theme?: { pages?: Partial<SitePage>[] } }>;
+  const rawPages = rows[0]?.theme?.pages;
+  if (!Array.isArray(rawPages) || !rawPages.length) return defaultPages();
+  return ensureHomeFirst(rawPages.map(p => normalizeSitePage(p)));
+}
+
+export async function listSitePages(): Promise<SitePage[]> {
   try {
-    const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${SETTINGS_ID}&select=theme`, {
-      headers: supabaseHeaders(sb.key),
-      cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!res.ok) return defaultPages();
-    const rows = (await res.json()) as Array<{ theme?: { pages?: Partial<SitePage>[] } }>;
-    const rawPages = rows[0]?.theme?.pages;
-    if (!Array.isArray(rawPages) || !rawPages.length) return defaultPages();
-    return ensureHomeFirst(rawPages.map(p => normalizeSitePage(p)));
+    return await readSitePagesStrict();
   } catch {
     return defaultPages();
   }
@@ -105,7 +112,7 @@ export async function getSitePage(slug: string): Promise<SitePage | null> {
 }
 
 export async function saveSitePage(input: Partial<SitePage> & { slug: string }): Promise<SitePage> {
-  const pages = await listSitePages();
+  const pages = await readSitePagesStrict();
   const normalized = normalizeSitePage({ ...input, updatedAt: new Date().toISOString() }, input.slug);
   const next = pages.some(p => p.slug === normalized.slug)
     ? pages.map(p => (p.slug === normalized.slug ? normalized : p))
@@ -119,7 +126,7 @@ export async function createSitePage(input: {
   slug?: string;
   template: SitePageTemplate;
 }): Promise<SitePage> {
-  const pages = await listSitePages();
+  const pages = await readSitePagesStrict();
   const baseSlug = sanitizeSiteSlug(input.slug?.trim() || input.name);
   let slug = baseSlug === "home" ? "nova-pagina" : baseSlug;
   let suffix = 2;
@@ -135,7 +142,7 @@ export async function deleteSitePage(slug: string): Promise<boolean> {
   if (slug === "home") {
     throw new Error("A página principal não pode ser excluída — você pode deixá-la em rascunho.");
   }
-  const pages = await listSitePages();
+  const pages = await readSitePagesStrict();
   const next = pages.filter(p => p.slug !== slug);
   if (next.length === pages.length) return false;
   await persistSitePages(next);

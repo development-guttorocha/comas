@@ -136,6 +136,11 @@ export function AdminLoginScreen({
     e.preventDefault();
     setError("");
     setInfo("");
+    // The button stays dark and clickable; an incomplete code gets a clear message instead.
+    if (codeInput.replace(/\D+/g, "").length !== 6) {
+      setError("Digite os 6 dígitos do código que chegou no seu e-mail.");
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/auth", {
@@ -198,8 +203,9 @@ export function AdminLoginScreen({
               alt="Dot Comas"
               style={{ height: 34, width: "auto", objectFit: "contain", display: "block" }}
             />
-            <span className={styles.hint}>Acesso protegido por código de 6 dígitos</span>
           </div>
+          {/* The studio's own language at the door: condensed headline with a red tarja, like the posts. */}
+          <h1 className={styles.loginTitle}>Entrar no <mark>estúdio</mark></h1>
 
           {!session ? (
             <p className={styles.hint} style={{ margin: 0 }}>
@@ -250,7 +256,7 @@ export function AdminLoginScreen({
           ) : !challengeToken ? (
             <form onSubmit={handleRequestCode} style={{ display: "grid", gap: 12 }}>
               <p className={styles.hint} style={{ margin: 0 }}>
-                Informe seu e-mail autorizado para receber um código de acesso de 6 dígitos.
+                Digite seu e-mail e enviamos um código de 6 dígitos para entrar.
               </p>
               <label className={styles.field}>
                 <span className={styles.label}>E-mail</span>
@@ -271,7 +277,7 @@ export function AdminLoginScreen({
                 type="submit"
                 className={`${styles.button} ${styles.primary}`}
                 aria-busy={busy}
-                disabled={busy || !emailInput.trim()}
+                disabled={busy}
               >
                 {busy ? "Enviando código…" : "Enviar código"}
               </button>
@@ -304,7 +310,7 @@ export function AdminLoginScreen({
                 type="submit"
                 className={`${styles.button} ${styles.primary}`}
                 aria-busy={busy}
-                disabled={busy || codeInput.replace(/\D+/g, "").length !== 6}
+                disabled={busy}
               >
                 {busy ? "Verificando…" : "Entrar no painel"}
               </button>

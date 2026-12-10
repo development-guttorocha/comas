@@ -1,6 +1,7 @@
 import {
   CANVAS_SIZE,
   contrastRatio,
+  measureTextHeight,
   resolveColor,
   stripMarks,
   type CanvasElement,
@@ -20,6 +21,36 @@ export type StudioReviewIssue = {
 
 function isEditableText(el: CanvasElement): el is CanvasTextEl {
   return el.type === "text" && el.role !== "chrome";
+}
+
+/** Menor tamanho que o autoajuste da arte usa (mesmo piso de 38% do CanvasSlideView). */
+export function minAutoFitSize(size: number): number {
+  return Math.max(16, Math.round(size * 0.38));
+}
+
+/** O texto passa da caixa mesmo com a letra no menor tamanho do autoajuste? */
+export function textOverflowsBox(el: CanvasTextEl): boolean {
+  if (!stripMarks(el.text).trim()) return false;
+  const opts = {
+    w: el.w,
+    size: minAutoFitSize(el.size),
+    font: el.font,
+    lineHeight: el.lineHeight,
+    variant: el.variant,
+    upper: el.upper,
+    list: el.list,
+    letterSpacing: el.letterSpacing,
+  };
+  const needed = measureTextHeight(el.text, opts);
+  // Uma linha só nunca some de verdade (a caixa justa de etiquetas e chamadas cresce com ela):
+  // o aviso é para quando sobram linhas inteiras para fora da caixa.
+  const oneLine = measureTextHeight("x", opts);
+  return needed > oneLine && needed > el.h * 1.1 + 4;
+}
+
+function snippet(text: string): string {
+  const plain = stripMarks(text).replace(/\s+/g, " ").trim();
+  return plain.length > 32 ? `${plain.slice(0, 30).trimEnd()}…` : plain;
 }
 
 /**
@@ -61,7 +92,19 @@ export function reviewStudioCanvas(
 
     let lowContrastReported = false;
     let overflowReported = false;
+    let clippedReported = false;
     for (const el of texts) {
+      if (!clippedReported && textOverflowsBox(el)) {
+        clippedReported = true;
+        issues.push({
+          id: `clipped_${slide.id}`,
+          severity: "warn",
+          slideIndex: idx,
+          title: `Texto cortado na página ${idx + 1}`,
+          detail: `O texto "${snippet(el.text)}" não cabe na caixa nem com a letra no menor tamanho. Aumente a caixa, encurte o texto ou divida em duas páginas.`,
+        });
+      }
+
       const surfaceHex = el.fill ? resolveColor(el.fill, palette, bgHex) : bgHex;
       const fgHex = resolveColor(el.color, palette, surfaceHex);
       const ratio = contrastRatio(fgHex, surfaceHex);

@@ -6,7 +6,7 @@ import { assertLeadTime, IntegrationError, parseSchedule, type ProviderPost, typ
 import { makeConnectState, validConnectState } from "./oauth";
 import { ZernioRestProvider } from "./provider";
 import { refreshPost, schedulePost } from "./schedule";
-import { boundedBody, requireSameOrigin, type ZernioConfig } from "./server";
+import { boundedBody, effectiveAccountId, readZernioEnv, requireSameOrigin, type ZernioConfig } from "./server";
 import { SupabaseScheduleStore, type Intent, type ScheduleStore } from "./store";
 import { readPublicationEvent } from "./webhook";
 
@@ -253,4 +253,24 @@ test("signed webhook projects minimal data and uses the signed event ID for dupl
   await store.recordEvent(event);
   await store.recordEvent(event);
   assert.equal(saved.size, 1);
+});
+
+test("the API key alone finds the default profile and the only connected account", async () => {
+  const env = readZernioEnv({ ZERNIO_API_KEY: "k", VERCEL_PROJECT_PRODUCTION_URL: "comas.example" } as unknown as NodeJS.ProcessEnv);
+  assert.equal(env?.profileId, null);
+  assert.equal(env?.origin, "https://comas.example");
+  assert.equal(readZernioEnv({} as NodeJS.ProcessEnv), null);
+  const calls: string[] = [];
+  const provider = new ZernioRestProvider("k", "", async input => {
+    calls.push(String(input));
+    return Response.json({ profiles: [{ _id: "dddddddddddddddddddddddd", isDefault: false }, { _id: profileId, isDefault: true }] });
+  });
+  assert.equal(await provider.defaultProfileId(), profileId);
+  assert.match(calls[0], /\/api\/v1\/profiles\?/);
+  await assert.rejects(new ZernioRestProvider("k", "", async () => Response.json({ profiles: [] })).defaultProfileId(),
+    { code: "provider_profile_missing" });
+  const config: ZernioConfig = { key: "k", profileId, accountId: null, origin: null, connectEnabled: false, schedulingEnabled: true };
+  assert.equal(effectiveAccountId(config, [{ id: accountId }]), accountId);
+  assert.equal(effectiveAccountId(config, [{ id: accountId }, { id: providerId }]), null);
+  assert.equal(effectiveAccountId({ ...config, accountId }, [{ id: providerId }]), null);
 });

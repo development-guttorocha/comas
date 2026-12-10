@@ -22,7 +22,12 @@ type Props = {
 function safeHref(raw?: string): string {
   const val = (raw ?? "").trim();
   if (!val) return "#";
-  if (val.startsWith("#") || val.startsWith("/") || /^https?:\/\//i.test(val) || /^mailto:/i.test(val)) {
+  if (
+    val.startsWith("#") ||
+    (val.startsWith("/") && !val.startsWith("//")) ||
+    /^https?:\/\//i.test(val) ||
+    /^mailto:/i.test(val)
+  ) {
     return val;
   }
   return `https://${val}`;
