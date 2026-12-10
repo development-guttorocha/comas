@@ -7,8 +7,8 @@ export { FEEDBACK_CATEGORIES, type CreatorFeedbackItem, type FeedbackCategory };
 
 const TIMEOUT_MS = 12_000;
 const SETTINGS_ID = "creator_feedback";
-const DEFAULT_AUTH_FROM = "Comas <acesso@guttorocha.com.br>";
-const FALLBACK_RESEND_FROM = "Comas <onboarding@resend.dev>";
+const DEFAULT_AUTH_FROM = "Dot Comas <acesso@guttorocha.com.br>";
+const FALLBACK_RESEND_FROM = "Dot Comas <onboarding@resend.dev>";
 
 function localPath(): string {
   return path.join(process.cwd(), ".data", "creator-feedback.json");
