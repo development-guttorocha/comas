@@ -64,9 +64,11 @@
 
 .app ::selection { background: rgb(25 7 1 / 14%); }
 .app :focus-visible { outline: 2px solid #190701; outline-offset: 2px; }
-/* Zero specificity so a button's own class (dark FABs, tab bar labels) wins. */
-:where(.app) button { font: inherit; color: inherit; cursor: pointer; }
-:where(.app) button:disabled { cursor: default; }
+/* Zero specificity + base layer so Tailwind utilities and button classes (dark FABs, primary buttons) win. */
+@layer base {
+  :where(.app) button { font: inherit; color: inherit; cursor: pointer; }
+  :where(.app) button:disabled { cursor: default; }
+}
 
 /* Side nav: clean, welcoming rail with clear icons and simple names. */
 .rail { grid-row: 1 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-y: auto; padding: 14px 12px; }
