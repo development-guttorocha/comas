@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FONT_WEIGHTS, type CanvasShadow, type CanvasTextEl } from "@/lib/social/canvas";
 import type { SocialPalette } from "@/lib/social/types";
+import { webFontWeights } from "@/lib/social/webFonts";
 import st from "../studioEditor.module.css";
 import { ColorField } from "./ColorField";
 
@@ -48,7 +49,7 @@ const round = (v: number, step: number) => Math.round(v / step) * step;
 
 /** Controles de estilo do texto selecionado no painel do estúdio. */
 export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
-  const weights = FONT_WEIGHTS[el.font] ?? [400];
+  const weights = el.webFont ? webFontWeights(el.webFontStyles) : FONT_WEIGHTS[el.font] ?? [400];
   const singleWeight = weights.length === 1;
   const hasBox = BOX_VARIANTS.has(el.variant);
   const hasBorder = BORDER_VARIANTS.has(el.variant);

@@ -26,6 +26,8 @@ import {
 import { SHAPE_STROKE_WIDTH } from "@/lib/social/canvas";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
 import { textureCss } from "@/lib/social/textureCss";
+import { nearestWeight, webFontStack, webFontWeights } from "@/lib/social/webFonts";
+import { useWebFonts } from "./webFontLoader";
 import { DrawOverlay, PathArtwork, type PenMode } from "./FreehandLayer";
 import type { StudioAspect } from "@/lib/social/studioTypes";
 import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
@@ -952,6 +954,11 @@ export default function CanvasSlideView({
     }
   }, [editingElementId]);
 
+  // Fontes do Google Fonts escolhidas no editor: carregam sob demanda.
+  useWebFonts(
+    slide.elements.flatMap(el => (el.type === "text" && el.webFont ? [{ family: el.webFont, styles: el.webFontStyles }] : [])),
+  );
+
   const slideBg = resolveColor(slide.background, palette);
   const slideContrast = resolveColor("contrast", palette, slideBg);
 
@@ -1119,9 +1126,10 @@ export default function CanvasSlideView({
     const fontSize = autoFitFontSize({ ...el, font: resolvedFont }, resolved || el.text);
     const runColor = (c: CanvasColor) => resolveColor(c, palette, behind);
     const isEditing = interactive && editingElementId === el.id;
-    const isDisplay = resolvedFont === "display" || resolvedFont === "condensed";
+    const isDisplay = !el.webFont && (resolvedFont === "display" || resolvedFont === "condensed");
     // Archivo Black only ships weight 400; never apply synthetic bold smearing.
-    const fontWeight = isDisplay ? 400 : el.weight;
+    // Fonte do Google: o peso mais próximo que a família tem.
+    const fontWeight = el.webFont ? nearestWeight(webFontWeights(el.webFontStyles), el.weight || 400) : isDisplay ? 400 : el.weight;
 
     const tracking =
       el.letterSpacing !== undefined && Number.isFinite(el.letterSpacing)
@@ -1209,7 +1217,7 @@ export default function CanvasSlideView({
                   : {};
 
     const typographyStyle: CSSProperties = {
-      fontFamily: FONT_STACK[resolvedFont],
+      fontFamily: el.webFont ? webFontStack(el.webFont, FONT_STACK[resolvedFont]) : FONT_STACK[resolvedFont],
       fontSize: `${fontSize}px`,
       fontWeight,
       fontStyle: el.italic ? "italic" : "normal",
