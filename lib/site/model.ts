@@ -1,3 +1,5 @@
+import { validateWhatsAppNumber } from "./whatsapp";
+
 export type SitePageTemplate = "landing" | "links" | "course";
 
 export type SiteOfferItem = {
@@ -8,6 +10,7 @@ export type SiteOfferItem = {
   price?: string;
   ctaLabel: string;
   ctaHref: string;
+  whatsappMessage?: string;
   featured?: boolean;
 };
 
@@ -36,8 +39,10 @@ export type SitePage = {
     imageUrl?: string;
     ctaLabel: string;
     ctaHref: string;
+    ctaWhatsappMessage?: string;
     secondaryLabel?: string;
     secondaryHref?: string;
+    secondaryWhatsappMessage?: string;
   };
   manifesto: {
     enabled: boolean;
@@ -72,6 +77,7 @@ export type SitePage = {
   };
   contact: {
     instagramHandle: string;
+    whatsappNumber?: string;
     whatsappUrl: string;
     email: string;
     footerNote: string;
@@ -108,10 +114,15 @@ export function createStarterSitePage(
   template: SitePageTemplate,
   slug: string,
   name?: string,
+  _brandWhatsApp?: string | null,
 ): SitePage {
   const now = new Date().toISOString();
+  void _brandWhatsApp;
 
   if (template === "links") {
+    const heroMsg = "Olá! Vim pelos links da bio e gostaria de falar no WhatsApp.";
+    const offer1Msg = "Olá! Quero entrar na lista de espera da Turma de Redação.";
+    const offer2Msg = "Olá! Gostaria de saber mais sobre a Mentoria Individual de Correção.";
     return {
       slug,
       name: name || "Links da Bio (@textoemciclo)",
@@ -122,7 +133,8 @@ export function createStarterSitePage(
         title: "Professora Renata Romero",
         subtitle: "Redação para ENEM, Fuvest, Unicamp, Vunesp e UERJ. Escrita é processo, não modelo pronto.",
         ctaLabel: "Falar no WhatsApp",
-        ctaHref: "https://wa.me/",
+        ctaHref: "",
+        ctaWhatsappMessage: heroMsg,
       },
       manifesto: {
         enabled: false,
@@ -142,7 +154,8 @@ export function createStarterSitePage(
             badge: "Principal",
             description: "Receba prioridade e condições de abertura da próxima turma.",
             ctaLabel: "Entrar na lista",
-            ctaHref: "https://wa.me/",
+            ctaHref: "",
+            whatsappMessage: offer1Msg,
             featured: true,
           },
           {
@@ -150,7 +163,8 @@ export function createStarterSitePage(
             title: "Mentoria Individual de Correção",
             description: "Acompanhamento semanal com devolutiva detalhada por competência.",
             ctaLabel: "Saber mais",
-            ctaHref: "https://wa.me/",
+            ctaHref: "",
+            whatsappMessage: offer2Msg,
           },
           {
             id: "link-3",
@@ -171,7 +185,8 @@ export function createStarterSitePage(
       },
       contact: {
         instagramHandle: "@textoemciclo",
-        whatsappUrl: "https://wa.me/",
+        whatsappNumber: "",
+        whatsappUrl: "",
         email: "",
         footerNote: "Texto em Ciclo · Professora Renata Romero",
       },
@@ -184,6 +199,9 @@ export function createStarterSitePage(
   }
 
   if (template === "course") {
+    const heroMsg = "Olá! Quero garantir minha vaga na Turma de Redação.";
+    const offer1Msg = "Olá! Quero saber mais sobre as aulas ao vivo e gravadas da Turma de Redação.";
+    const offer2Msg = "Olá! Quero saber mais sobre as correções comentadas.";
     return {
       slug,
       name: name || "Turma de Redação",
@@ -195,7 +213,8 @@ export function createStarterSitePage(
         subtitle:
           "Aprenda a ler a coletânea, estruturar seu projeto de texto e articular repertório produtivo para qualquer banca.",
         ctaLabel: "Quero garantir minha vaga",
-        ctaHref: "https://wa.me/",
+        ctaHref: "",
+        ctaWhatsappMessage: heroMsg,
         secondaryLabel: "Ver grade do curso",
         secondaryHref: "#ofertas",
       },
@@ -217,7 +236,8 @@ export function createStarterSitePage(
             badge: "Semanal",
             description: "Encontros práticos focados em repertório, eixos temáticos e leitura de banca.",
             ctaLabel: "Falar com a equipe",
-            ctaHref: "https://wa.me/",
+            ctaHref: "",
+            whatsappMessage: offer1Msg,
             featured: true,
           },
           {
@@ -226,7 +246,8 @@ export function createStarterSitePage(
             badge: "Detalhadas",
             description: "Devolutiva linha a linha apontando exatamente o que ajustar para subir sua nota.",
             ctaLabel: "Falar com a equipe",
-            ctaHref: "https://wa.me/",
+            ctaHref: "",
+            whatsappMessage: offer2Msg,
           },
         ],
       },
@@ -268,7 +289,8 @@ export function createStarterSitePage(
       },
       contact: {
         instagramHandle: "@textoemciclo",
-        whatsappUrl: "https://wa.me/",
+        whatsappNumber: "",
+        whatsappUrl: "",
         email: "",
         footerNote: "Texto em Ciclo · Professora Renata Romero",
       },
@@ -281,6 +303,10 @@ export function createStarterSitePage(
   }
 
   // Default: Landing principal do Texto em Ciclo
+  const heroSecondaryMsg = "Olá! Gostaria de falar no WhatsApp sobre o Texto em Ciclo.";
+  const offer1Msg = "Olá! Quero entrar na lista de espera da Turma Texto em Ciclo.";
+  const offer2Msg = "Olá! Gostaria de consultar disponibilidade para a Mentoria Individual.";
+  const offer3Msg = "Olá! Gostaria de saber mais sobre o Pacote de Correções Comentadas.";
   return {
     slug,
     name: name || "Página Principal — Texto em Ciclo",
@@ -294,7 +320,8 @@ export function createStarterSitePage(
       ctaLabel: "Conhecer turmas e mentorias",
       ctaHref: "#ofertas",
       secondaryLabel: "Falar no WhatsApp",
-      secondaryHref: "https://wa.me/",
+      secondaryHref: "",
+      secondaryWhatsappMessage: heroSecondaryMsg,
     },
     manifesto: {
       enabled: true,
@@ -315,7 +342,8 @@ export function createStarterSitePage(
           description:
             "Aulas semanais, repertório comentado, oficinas de projeto de texto e correções detalhadas para chegar seguro na prova.",
           ctaLabel: "Entrar na lista de espera",
-          ctaHref: "https://wa.me/",
+          ctaHref: "",
+          whatsappMessage: offer1Msg,
           featured: true,
         },
         {
@@ -325,7 +353,8 @@ export function createStarterSitePage(
           description:
             "Plano sob medida para a sua banca prioritária, diagnóstico de texto e encontros individuais de evolução.",
           ctaLabel: "Consultar disponibilidade",
-          ctaHref: "https://wa.me/",
+          ctaHref: "",
+          whatsappMessage: offer2Msg,
         },
         {
           id: "offer-3",
@@ -333,7 +362,8 @@ export function createStarterSitePage(
           description:
             "Envie suas redações e receba análise criteriosa por competência com orientações práticas de reescrita.",
           ctaLabel: "Quero saber mais",
-          ctaHref: "https://wa.me/",
+          ctaHref: "",
+          whatsappMessage: offer3Msg,
         },
       ],
     },
@@ -385,7 +415,8 @@ export function createStarterSitePage(
     },
     contact: {
       instagramHandle: "@textoemciclo",
-      whatsappUrl: "https://wa.me/",
+      whatsappNumber: "",
+      whatsappUrl: "",
       email: "",
       footerNote: "Texto em Ciclo · Feito no Dot Comas",
     },
@@ -403,13 +434,31 @@ export function normalizeSitePage(raw: Partial<SitePage> | null | undefined, fal
     raw?.template === "links" || raw?.template === "course" ? raw.template : "landing";
   const slug = raw?.slug === "home" ? "home" : sanitizeSiteSlug(raw?.slug || fallbackSlug);
   const base = createStarterSitePage(template, slug, raw?.name);
+  const contact = { ...base.contact, ...(raw?.contact ?? {}) };
+  if (!contact.whatsappNumber && contact.whatsappUrl) {
+    const check = validateWhatsAppNumber(contact.whatsappUrl);
+    if (check.valid) {
+      contact.whatsappNumber = check.digits;
+    }
+  }
+
+  const rawHero = raw?.hero;
+  const hero: SitePage["hero"] = rawHero
+    ? {
+        ...base.hero,
+        ...rawHero,
+        ctaWhatsappMessage: rawHero.ctaWhatsappMessage,
+        secondaryWhatsappMessage: rawHero.secondaryWhatsappMessage,
+      }
+    : base.hero;
+
   return {
     ...base,
     ...raw,
     slug,
     template,
     published: Boolean(raw?.published),
-    hero: { ...base.hero, ...(raw?.hero ?? {}) },
+    hero,
     manifesto: {
       ...base.manifesto,
       ...(raw?.manifesto ?? {}),
@@ -435,7 +484,7 @@ export function normalizeSitePage(raw: Partial<SitePage> | null | undefined, fal
       ...(raw?.recentPosts ?? {}),
       limit: Math.min(8, Math.max(1, Number(raw?.recentPosts?.limit ?? base.recentPosts.limit) || 4)),
     },
-    contact: { ...base.contact, ...(raw?.contact ?? {}) },
+    contact,
     seo: { ...base.seo, ...(raw?.seo ?? {}) },
     updatedAt: typeof raw?.updatedAt === "string" ? raw.updatedAt : base.updatedAt,
   };

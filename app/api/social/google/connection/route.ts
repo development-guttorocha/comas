@@ -1,3 +1,5 @@
+import type { NextRequest } from "next/server";
+import { resolveRequestSiteOrigin } from "@/lib/seo";
 import { getSocialSession } from "@/lib/social/auth";
 import { getSupabaseConfig } from "@/lib/supabase";
 import { sameOrigin } from "@/lib/translations/auth";
@@ -8,28 +10,35 @@ import { deleteGoogleConnection, getGoogleConnection, GoogleStorageMissingError,
 const headers = { "Cache-Control": "no-store" };
 const json = (body: object, status = 200) => Response.json(body, { status, headers });
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const session = await getSocialSession();
   if (!session.authenticated || !session.email) return json({ error: "Entre novamente no Comas." }, 401);
+  const requestOrigin = resolveRequestSiteOrigin(request.headers);
   const config = await loadGoogleConfig();
+  const redirectUri = config?.redirectUri ?? `${requestOrigin}/api/social/google/callback`;
+  const originMismatch = config ? new URL(config.redirectUri).origin !== requestOrigin : false;
+
   if (!config || !getSupabaseConfig()) {
     const missing = [...missingGoogleSettings(), ...(getSupabaseConfig() ? [] : ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"])];
-    return json({ configured: false, connected: false, missing });
+    return json({ configured: false, connected: false, missing, redirectUri, originMismatch });
   }
   try {
     const connection = await getGoogleConnection(session.email);
-    if (!connection) return json({ configured: true, connected: false });
+    if (!connection) return json({ configured: true, connected: false, redirectUri, originMismatch });
     const base = {
       configured: true, connected: true,
       account: connection.google_account,
       calendarId: connection.calendar_id,
       calendarName: connection.calendar_name,
+      redirectUri,
+      originMismatch,
     };
     try {
       const refreshToken = decryptRefreshToken(connection.encrypted_refresh_token, session.email, config.tokenKey);
       const accessToken = await refreshAccessToken(config, refreshToken);
       const calendars = await listWritableCalendars(accessToken);
-      return json({ ...base, state: "ready", calendars });
+      const calendarMissing = Boolean(connection.calendar_id && !calendars.some(item => item.id === connection.calendar_id));
+      return json({ ...base, state: "ready", calendars, calendarMissing });
     } catch (error) {
       return json({ ...base, state: error instanceof GoogleTokenError && error.kind === "invalid" ? "reauthorize" : "unavailable", calendars: [] });
     }

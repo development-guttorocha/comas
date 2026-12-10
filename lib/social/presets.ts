@@ -495,6 +495,7 @@ export const DEFAULT_SOCIAL_THEME: SocialTheme = {
   brandName: "Texto em Ciclo",
   handle: "@textoemciclo",
   tagline: "Escrita é processo · Redação, leitura e repertório",
+  whatsappNumber: "",
   palette: SOCIAL_PALETTE_PRESETS[0]!.palette,
   displayFont: "serif",
   showSlideNumbers: true,

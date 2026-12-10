@@ -13,33 +13,74 @@ type Connection = {
   account?: string;
   calendarId?: string | null;
   calendarName?: string | null;
+  calendarMissing?: boolean;
+  redirectUri?: string;
+  originMismatch?: boolean;
   state?: "ready" | "reauthorize" | "unavailable";
   calendars?: Calendar[];
 };
 
-const oauthMessages: Record<string, string> = {
-  conectado: "Conta Google conectada. Escolha o calendário para as pautas.",
+const oauthSuccessMessages: Record<string, string> = {
+  conectado: "Conta Google conectada. Confira ou altere o calendário escolhido abaixo.",
+};
+
+const oauthErrorMessages: Record<string, string> = {
   cancelado: "A autorização foi cancelada. O calendário do Comas continua disponível.",
+  recusado: "O Google recusou a autorização. Verifique se sua conta tem acesso de teste no aplicativo OAuth.",
   estado: "A tentativa de conexão expirou. Inicie novamente.",
   sessao: "A sessão mudou durante a conexão. Entre novamente e tente outra vez.",
   resposta: "O Google não retornou uma autorização válida.",
-  falha: "Não foi possível concluir a conexão. Tente novamente.",
+  escopo: "A autorização não incluiu permissão completa para ler e criar eventos. Reconecte marcando todas as permissões do Google Calendar.",
+  token: "O Google recusou a troca do código de acesso. Confira o Client Secret e a URI de retorno.",
+  indisponivel: "O Google está temporariamente indisponível para concluir a conexão. Tente novamente em instantes.",
+  origem: "Este endereço não corresponde à URI de retorno configurada para o Google Calendar.",
+  config: "Credenciais do Google Calendar ou banco ainda não configurados.",
   tabela: "A tabela da conexão não existe no Supabase. Aplique supabase/comas_google_calendar_connections.sql e conecte de novo.",
+  falha: "Não foi possível concluir a conexão. Tente novamente.",
 };
 
 export default function GoogleCalendarConnection({ oauth }: { oauth?: string }) {
   const [connection, setConnection] = useState<Connection | null>(null);
+  const [loading, setLoading] = useState(true);
   const [choice, setChoice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState(oauth ? oauthMessages[oauth] ?? "" : "");
+  const [error, setError] = useState(() =>
+    oauth && !oauthSuccessMessages[oauth]
+      ? (oauthErrorMessages[oauth] ?? "Não foi possível concluir a conexão. Tente novamente.")
+      : "",
+  );
+  const [notice, setNotice] = useState(() => (oauth ? oauthSuccessMessages[oauth] ?? "" : ""));
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("oauth")) {
+      url.searchParams.delete("oauth");
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }, []);
+
+  useEffect(() => {
     let active = true;
+    setLoading(true);
     api<Connection>("/api/social/google/connection")
-      .then(result => { if (active) { setConnection(result); setChoice(result.calendarId ?? ""); } })
-      .catch(() => { if (active) setError("Não foi possível consultar a conexão. Tente novamente."); });
+      .then(result => {
+        if (!active) return;
+        setConnection(result);
+        setChoice(result.calendarId ?? "");
+      })
+      .catch(err => {
+        if (!active) return;
+        if ((err as { status?: number })?.status === 401) {
+          window.location.replace("/admin/login?next=%2Fadmin%2Fintegracoes%2Fgoogle");
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Não foi possível consultar a conexão. Tente novamente.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => { active = false; };
   }, [retry]);
 
@@ -50,36 +91,56 @@ export default function GoogleCalendarConnection({ oauth }: { oauth?: string }) 
       const saved = await api<{ calendarId: string; calendarName: string }>("/api/social/google/connection", {
         method: "PATCH", body: { calendarId: choice },
       });
-      setConnection(current => current ? { ...current, calendarId: saved.calendarId, calendarName: saved.calendarName } : current);
-      setNotice("Calendário escolhido. Suas pautas continuam no Comas até você autorizar o envio ao Google em uma próxima etapa.");
-    } catch (error) { setError(error instanceof Error ? error.message : "Não foi possível escolher o calendário."); }
-    finally { setBusy(false); }
+      setConnection(current =>
+        current
+          ? { ...current, calendarId: saved.calendarId, calendarName: saved.calendarName, calendarMissing: false }
+          : current,
+      );
+      setNotice("Calendário salvo! Suas novas datas editoriais e compromissos externos já sincronizam automaticamente.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível escolher o calendário.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function disconnect() {
-    if (!window.confirm("Desconectar a conta Google? Seus posts e datas no Comas permanecem. Eventos enviados futuramente ao Google não serão removidos automaticamente.")) return;
+    if (!window.confirm("Desconectar a conta Google? Seus posts e datas no Comas permanecem. Eventos já sincronizados no Google não serão removidos automaticamente.")) return;
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await api<{ connected: false; revoked?: boolean }>("/api/social/google/connection", { method: "DELETE" });
-      setConnection({ configured: true, connected: false });
+      setConnection(current => ({
+        configured: true,
+        connected: false,
+        redirectUri: current?.redirectUri,
+        originMismatch: current?.originMismatch,
+      }));
       setChoice("");
       setNotice(result.revoked === false
         ? "Conexão removida do Comas. Se desejar, revogue também o acesso nas configurações da sua Conta Google."
         : "Conta Google desconectada. O calendário do Comas permanece disponível.");
-    } catch (error) { setError(error instanceof Error ? error.message : "Não foi possível desconectar."); }
-    finally { setBusy(false); }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível desconectar.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <div className={styles.panel}>
     {notice && <p className={styles.notice} role="status">{notice}</p>}
     {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => { setError(""); setRetry(value => value + 1); }}>Tentar novamente</button></p>}
-    {!connection ? <p role="status">{error ? "Conexão indisponível no momento." : "Carregando conexão…"}</p> : !connection.configured ? <>
+    {connection?.originMismatch && connection.redirectUri ? (
+      <p className={styles.error} role="alert">
+        Atenção: a URI de retorno configurada (<code>{connection.redirectUri}</code>) difere deste endereço (<code>{typeof window === "undefined" ? "" : window.location.origin}</code>). Inicie a conexão pelo domínio configurado.
+      </p>
+    ) : null}
+    {loading && !connection ? <p role="status">Carregando conexão…</p> : !connection ? <p role="status">Conexão indisponível no momento.</p> : !connection.configured ? <>
       <h2>Integração ainda não configurada</h2>
-      <p>O calendário editorial do Comas continua funcionando. Para liberar a conexão, crie um cliente OAuth do tipo “Aplicativo web” no Google Cloud com a URI de retorno <code>{typeof window === "undefined" ? "/api/social/google/callback" : `${window.location.origin}/api/social/google/callback`}</code> e cadastre em Conexões (ou nas variáveis da Vercel):</p>
+      <p>O calendário editorial do Comas continua funcionando. Para liberar a conexão, crie um cliente OAuth do tipo “Aplicativo web” no Google Cloud com a URI de retorno <code>{connection.redirectUri || (typeof window === "undefined" ? "/api/social/google/callback" : `${window.location.origin}/api/social/google/callback`)}</code> e cadastre em Conexões (ou nas variáveis da Vercel):</p>
       {connection.missing?.length ? <ul>{connection.missing.map(name => <li key={name}><code>{name}</code></li>)}</ul> : null}
     </> : !connection.connected ? <>
       <h2>Conectar Google Calendar</h2>
-      <p>Autorize o Comas a ver a lista dos seus calendários. Nenhum evento será criado nesta etapa.</p>
+      <p>Autorize o Comas a ler seus compromissos externos e sincronizar suas pautas editoriais com o Google Calendar.</p>
       <a className={`${admin.button} ${admin.primary}`} href="/api/social/google/connect">Conectar Google</a>
     </> : <>
       <div className={styles.account}>
@@ -87,6 +148,9 @@ export default function GoogleCalendarConnection({ oauth }: { oauth?: string }) 
         <span data-state={connection.state}>{connection.state === "ready" ? "Conectada" : connection.state === "reauthorize" ? "Reautorização necessária" : "Google indisponível"}</span>
       </div>
       <p>Calendário escolhido: <strong>{connection.calendarName ?? "Nenhum"}</strong></p>
+      {connection.calendarMissing ? (
+        <p className={styles.error} role="alert">O calendário selecionado anteriormente não foi encontrado nesta conta. Escolha outro calendário abaixo.</p>
+      ) : null}
       {connection.state === "ready" ? <div className={styles.choice}>
         <label>Escolher calendário para as pautas
           <select value={choice} onChange={event => setChoice(event.target.value)} disabled={busy}>

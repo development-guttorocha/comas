@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { plainSiteText, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
+import { auditSitePageWhatsApp } from "@/lib/site/whatsapp";
+import type { SocialTheme } from "@/lib/social/types";
 import AdminShell from "../AdminShell";
 import { api, Toast, useToast } from "../client";
 import { CloseIcon, ExternalIcon, PlusIcon, TrashIcon } from "../icons";
@@ -30,6 +32,7 @@ const TEMPLATE_LABELS: Record<SitePageTemplate, { label: string; desc: string }>
 export default function AdminSiteList() {
   const router = useRouter();
   const [pages, setPages] = useState<SitePage[] | null>(null);
+  const [theme, setTheme] = useState<SocialTheme | null>(null);
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -41,8 +44,9 @@ export default function AdminSiteList() {
   async function load() {
     setError("");
     try {
-      const data = await api<{ pages: SitePage[] }>("/api/social/site");
+      const data = await api<{ pages: SitePage[]; theme?: SocialTheme | null }>("/api/social/site");
       setPages(data.pages ?? []);
+      setTheme(data.theme ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível carregar as páginas.");
       setPages([]);
@@ -128,6 +132,23 @@ export default function AdminSiteList() {
           </Card>
         ) : null}
 
+        {pages && pages.some(p => auditSitePageWhatsApp(p, theme?.whatsappNumber).hasIssues) ? (
+          <Card className="flex flex-wrap items-center justify-between gap-3 border-amber-300 bg-amber-50 p-4 text-amber-950">
+            <div className="grid gap-0.5">
+              <strong className="text-sm">WhatsApp pendente em páginas do site</strong>
+              <span className="text-xs text-amber-900">
+                Botões de WhatsApp sem número ficam ocultos na página pública para evitar links quebrados. Configure o número padrão na Identidade da Marca ou dentro de cada página.
+              </span>
+            </div>
+            <Link
+              href="/admin/marca"
+              className="inline-flex h-9 items-center rounded-[10px] bg-amber-950 px-3.5 text-xs font-semibold text-white hover:bg-amber-900"
+            >
+              Configurar WhatsApp na Identidade
+            </Link>
+          </Card>
+        ) : null}
+
         {pages === null ? (
           <Skeleton kind="text" label="Carregando páginas do site" />
         ) : (
@@ -135,6 +156,7 @@ export default function AdminSiteList() {
             {pages.map(page => {
               const path = publicPathForPage(page.slug);
               const previewPath = page.published ? path : `${path}?preview=1`;
+              const waAudit = auditSitePageWhatsApp(page, theme?.whatsappNumber);
               return (
                 <Card key={page.slug} className="flex flex-col justify-between gap-4 p-4 transition-shadow hover:shadow-comas-card">
                   <div className="grid gap-2">
@@ -144,6 +166,7 @@ export default function AdminSiteList() {
                           {page.published ? "Publicada" : "Rascunho"}
                         </Badge>
                         <Badge tone="neutral">{TEMPLATE_LABELS[page.template].label}</Badge>
+                        {waAudit.hasIssues ? <Badge tone="warn">WhatsApp pendente</Badge> : null}
                       </div>
                       <code className="rounded-md bg-comas-surface-muted px-2 py-0.5 text-xs font-medium text-comas-ink-soft">
                         {path}

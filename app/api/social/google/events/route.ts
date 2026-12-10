@@ -4,17 +4,23 @@ import { getSocialSession } from "@/lib/social/auth";
 import { isCalendarDate } from "@/lib/social/calendar";
 import { deleteCalendarEvent, listCalendarEvents, upsertCalendarEvent } from "@/lib/social/googleCalendar/client";
 import { decryptRefreshToken, loadGoogleConfig, GoogleTokenError, refreshAccessToken } from "@/lib/social/googleCalendar/oauth";
-import { deleteGoogleEventLink, getGoogleConnection, listGoogleEventLinks, setGoogleEventLink } from "@/lib/social/googleCalendar/store";
+import {
+  deleteGoogleEventLink,
+  getGoogleConnection,
+  GoogleStorageMissingError,
+  listGoogleEventLinks,
+  setGoogleEventLink,
+} from "@/lib/social/googleCalendar/store";
+import { getSupabaseConfig } from "@/lib/supabase";
 
 const headers = { "Cache-Control": "no-store" };
 
 async function resolveGoogleAccess(email: string) {
   const config = await loadGoogleConfig();
-  if (!config) return { state: "unconfigured" as const };
-  const conn = await getGoogleConnection(email).catch(() => null);
-  if (!conn || !conn.calendar_id) {
-    return { state: "disconnected" as const, connected: Boolean(conn), calendarSelected: false };
-  }
+  if (!config || !getSupabaseConfig()) return { state: "unconfigured" as const };
+  const conn = await getGoogleConnection(email);
+  if (!conn) return { state: "disconnected" as const };
+  if (!conn.calendar_id) return { state: "needs_calendar" as const };
   const refresh = decryptRefreshToken(conn.encrypted_refresh_token, email, config.tokenKey);
   const accessToken = await refreshAccessToken(config, refresh);
   return {
@@ -41,9 +47,22 @@ export async function GET(request: NextRequest) {
   try {
     const links = await listGoogleEventLinks().catch(() => ({}));
     const access = await resolveGoogleAccess(session.email);
-    if (access.state !== "ready") {
+    if (access.state === "unconfigured" || access.state === "disconnected") {
       return NextResponse.json({
         connected: false,
+        calendarSelected: false,
+        needsReconnect: false,
+        unavailable: false,
+        events: [],
+        syncedPostIds: Object.keys(links),
+      }, { headers });
+    }
+    if (access.state === "needs_calendar") {
+      return NextResponse.json({
+        connected: true,
+        calendarSelected: false,
+        needsReconnect: false,
+        unavailable: false,
         events: [],
         syncedPostIds: Object.keys(links),
       }, { headers });
@@ -53,8 +72,10 @@ export async function GET(request: NextRequest) {
     if (scopeMissing) {
       return NextResponse.json({
         connected: true,
+        calendarSelected: true,
         calendarName: access.calendarName,
         needsReconnect: true,
+        unavailable: false,
         events: [],
         syncedPostIds: Object.keys(links),
       }, { headers });
@@ -64,21 +85,29 @@ export async function GET(request: NextRequest) {
     const externalEvents = events.filter(ev => !ev.comasPostId && !Object.values(links).some(l => l.eventId === ev.id));
     return NextResponse.json({
       connected: true,
+      calendarSelected: true,
       calendarName: access.calendarName,
       needsReconnect: false,
+      unavailable: false,
       events: externalEvents,
       syncedPostIds: Object.keys(links),
     }, { headers });
   } catch (err) {
+    if (err instanceof GoogleStorageMissingError) {
+      return NextResponse.json({ error: err.message, unavailable: true }, { status: 503, headers });
+    }
     if (err instanceof GoogleTokenError) {
       return NextResponse.json({
-        connected: false,
+        connected: true,
+        calendarSelected: true,
         needsReconnect: err.kind === "invalid",
+        unavailable: err.kind === "unavailable",
+        error: err.message,
         events: [],
         syncedPostIds: [],
       }, { headers });
     }
-    return NextResponse.json({ error: "Não foi possível consultar o Google Calendar." }, { status: 503, headers });
+    return NextResponse.json({ error: "Não foi possível consultar o Google Calendar.", unavailable: true }, { status: 503, headers });
   }
 }
 
@@ -107,11 +136,19 @@ export async function POST(request: NextRequest) {
 
   try {
     const access = await resolveGoogleAccess(session.email);
-    if (access.state !== "ready") {
-      return NextResponse.json({ synced: false, connected: false }, { headers });
+    if (access.state === "unconfigured" || access.state === "disconnected") {
+      return NextResponse.json({ synced: false, connected: false, calendarSelected: false }, { headers });
+    }
+    if (access.state === "needs_calendar") {
+      return NextResponse.json({
+        synced: false,
+        connected: true,
+        calendarSelected: false,
+        error: "Escolha um calendário em Google Calendar para ativar a sincronização.",
+      }, { headers });
     }
 
-    const links = await listGoogleEventLinks();
+    const links = await listGoogleEventLinks({ strict: true });
     const existing = links[postId];
 
     if (plannedDate === null) {
@@ -147,6 +184,17 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ synced: true, eventId: upserted.eventId }, { headers });
   } catch (err) {
+    if (err instanceof GoogleStorageMissingError) {
+      return NextResponse.json({ synced: false, error: err.message }, { status: 503, headers });
+    }
+    if (err instanceof GoogleTokenError) {
+      return NextResponse.json({
+        synced: false,
+        needsReconnect: err.kind === "invalid",
+        unavailable: err.kind === "unavailable",
+        error: err.message,
+      }, { status: err.kind === "invalid" ? 409 : 503, headers });
+    }
     const msg = err instanceof Error ? err.message : "Erro ao sincronizar com o Google Calendar.";
     return NextResponse.json({ synced: false, error: msg }, { status: 502, headers });
   }

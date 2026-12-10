@@ -10,6 +10,34 @@ const VERCEL_PROD_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || VERCEL_PROD_URL || "https://comas-sepia.vercel.app").replace(/\/$/, "");
 export const SITE_NAME = "Dot Comas";
 
+export function resolveRequestSiteOrigin(
+  hdrs?: { get(name: string): string | null } | null,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const forwardedHost = hdrs?.get("x-forwarded-host")?.split(",")[0]?.trim() || "";
+  const directHost = hdrs?.get("host")?.split(",")[0]?.trim() || "";
+  const hostHeader = forwardedHost || directHost;
+
+  if (hostHeader && /^[a-z0-9.-]+(:\d+)?$/i.test(hostHeader)) {
+    const forwardedProto = hdrs?.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+    const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(hostHeader);
+    const proto = forwardedProto === "http" || forwardedProto === "https" ? forwardedProto : isLocalHost ? "http" : "https";
+    return `${proto}://${hostHeader}`;
+  }
+
+  const envSite = env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (envSite && /^https?:\/\/[^/\s]+/i.test(envSite)) {
+    return envSite.replace(/\/+$/, "");
+  }
+
+  const vercelProd = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProd && /^[a-z0-9.-]+$/i.test(vercelProd)) {
+    return `https://${vercelProd}`;
+  }
+
+  return "https://comas-sepia.vercel.app";
+}
+
 /** An address on the site, absolute: what search engines and AI crawlers keep. */
 export const absoluteUrl = (path = "/") => (/^https?:\/\//i.test(path) ? path : `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`);
 

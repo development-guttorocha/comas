@@ -5,6 +5,7 @@ import { BRAND_PALETTE_ID, buildSlide, CANVAS_SIZE, layoutsFor, paletteById, typ
 import { DEFAULT_SOCIAL_THEME, SOCIAL_PALETTE_PRESETS } from "@/lib/social/presets";
 import type { SocialTheme } from "@/lib/social/types";
 import type { FieldDef, Values } from "@/lib/admin/fields";
+import { buildWhatsAppUrl, validateWhatsAppNumber } from "@/lib/site/whatsapp";
 import CanvasSlideView from "@/components/social/CanvasSlideView";
 import AdminShell from "./AdminShell";
 import { Toast, useToast } from "./client";
@@ -17,6 +18,12 @@ const BRAND_FIELDS: FieldDef[] = [
   { key: "brandName", label: "Nome da marca", type: "text" },
   { key: "handle", label: "Arroba (@)", type: "text" },
   { key: "tagline", label: "Assinatura / Tagline", type: "text" },
+  {
+    key: "whatsappNumber",
+    label: "WhatsApp padrão (com DDD)",
+    type: "text",
+    hint: "Usado automaticamente nas páginas do Site. Ex.: (11) 99999-8888 ou 5511999998888.",
+  },
   {
     key: "displayFont",
     label: "Tipografia dos títulos",
@@ -92,18 +99,29 @@ export default function AdminSocialBrand() {
   }, [previewEl]);
 
   async function save(): Promise<boolean> {
+    const waCheck = validateWhatsAppNumber(theme.whatsappNumber);
+    if (!waCheck.empty && !waCheck.valid) {
+      show(waCheck.error ?? "Informe um número de WhatsApp válido.", "bad");
+      return false;
+    }
+    const payloadTheme: SocialTheme = {
+      ...theme,
+      whatsappNumber: waCheck.valid ? waCheck.digits : "",
+    };
     setSaving(true);
     try {
       const res = await fetch("/api/social/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "save_theme", theme }),
+        body: JSON.stringify({ action: "save_theme", theme: payloadTheme }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao salvar tema");
-      setSavedTheme(theme);
+      const saved = (data.theme ?? payloadTheme) as SocialTheme;
+      setTheme(saved);
+      setSavedTheme(saved);
       setDirty(false);
-      show("Identidade visual salva! Já disponível como “Minha Marca” no Estúdio.", "good");
+      show("Identidade visual salva! Já disponível como “Minha Marca” e nas páginas do Site.", "good");
       return true;
     } catch (err) {
       show(err);
@@ -134,10 +152,12 @@ export default function AdminSocialBrand() {
     brandName: theme.brandName,
     handle: theme.handle,
     tagline: theme.tagline,
+    whatsappNumber: theme.whatsappNumber ?? "",
     displayFont: theme.displayFont,
     showSlideNumbers: theme.showSlideNumbers,
     showFooterHandle: theme.showFooterHandle,
   };
+  const whatsappCheck = validateWhatsAppNumber(theme.whatsappNumber);
 
   const sampleSlide = useMemo(
     () =>
@@ -201,6 +221,7 @@ export default function AdminSocialBrand() {
                       brandName: String(next.brandName ?? ""),
                       handle: String(next.handle ?? ""),
                       tagline: String(next.tagline ?? ""),
+                      whatsappNumber: typeof next.whatsappNumber === "string" ? next.whatsappNumber : "",
                       displayFont: next.displayFont === "sans" ? "sans" : "serif",
                       showSlideNumbers: Boolean(next.showSlideNumbers),
                       showFooterHandle: Boolean(next.showFooterHandle),
@@ -208,6 +229,25 @@ export default function AdminSocialBrand() {
                     setDirty(true);
                   }}
                 />
+                {!whatsappCheck.empty ? (
+                  <p
+                    role={whatsappCheck.valid ? "status" : "alert"}
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: 12.5,
+                      fontWeight: 500,
+                      color: whatsappCheck.valid ? "#176440" : "#9e1831",
+                    }}
+                  >
+                    {whatsappCheck.valid
+                      ? `Link gerado: ${buildWhatsAppUrl(whatsappCheck.digits)}`
+                      : whatsappCheck.error}
+                  </p>
+                ) : (
+                  <p className={styles.hint} style={{ margin: "6px 0 0" }}>
+                    Sem número configurado: os botões de WhatsApp das páginas do Site ficam ocultos até informar um número válido.
+                  </p>
+                )}
               </div>
 
               <div className={c.group}>

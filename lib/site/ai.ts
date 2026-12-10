@@ -2,6 +2,7 @@ import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
 import { getConfiguredAiProvider } from "@/lib/social/ai";
 import { getSocialKnowledgeBase } from "@/lib/social/knowledgeBase";
 import { normalizeSitePage, type SitePage, type SitePageTemplate } from "./model";
+import { applyWhatsAppToPage } from "./whatsapp";
 
 async function runPrompt(systemPrompt: string, userPrompt: string): Promise<string> {
   const provider = getConfiguredAiProvider();
@@ -111,6 +112,7 @@ export async function generateSitePageWithAi(input: {
   brief: string;
   template: SitePageTemplate;
   current: SitePage;
+  brandWhatsApp?: string | null;
 }): Promise<SitePage> {
   await hydrateRuntimeKeys();
   const kb = getSocialKnowledgeBase().compact;
@@ -153,7 +155,7 @@ Retorne APENAS um JSON válido com esta estrutura:
     "eyebrow": "COMO ESTUDAR COMIGO",
     "title": "Título da seção de ofertas/links",
     "items": [
-      { "id": "o1", "title": "Nome", "badge": "Selo opcional", "description": "Descrição curta", "ctaLabel": "Botão", "ctaHref": "${input.current.contact.whatsappUrl || "https://wa.me/"}", "featured": true }
+      { "id": "o1", "title": "Nome", "badge": "Selo opcional", "description": "Descrição curta", "ctaLabel": "Botão", "ctaHref": "", "whatsappMessage": "Olá! Gostaria de saber mais sobre Nome.", "featured": true }
     ]
   },
   "testimonials": {
@@ -181,15 +183,15 @@ Retorne APENAS um JSON válido com esta estrutura:
   const raw = await runPrompt(systemPrompt, userPrompt);
   const parsed = parseJsonObject(raw);
 
-  return normalizeSitePage(
+  const normalized = normalizeSitePage(
     {
       ...input.current,
       hero: {
         ...input.current.hero,
         ...((parsed.hero as Partial<SitePage["hero"]>) ?? {}),
         imageUrl: input.current.hero.imageUrl,
-        ctaHref: input.current.hero.ctaHref || "https://wa.me/",
-        secondaryHref: input.current.hero.secondaryHref || "#ofertas",
+        ctaHref: input.current.hero.ctaHref || "",
+        secondaryHref: input.current.hero.secondaryHref || (input.current.hero.secondaryWhatsappMessage !== undefined ? "" : "#ofertas"),
       },
       manifesto: {
         ...input.current.manifesto,
@@ -216,4 +218,5 @@ Retorne APENAS um JSON válido com esta estrutura:
     },
     input.current.slug,
   );
+  return applyWhatsAppToPage(normalized, input.brandWhatsApp);
 }

@@ -205,7 +205,9 @@ export default function AdminEditorialCalendar() {
 
   // G02 + G03 Google Calendar state
   const [googleConnected, setGoogleConnected] = useState(false);
+  const [googleCalendarSelected, setGoogleCalendarSelected] = useState(false);
   const [googleNeedsReconnect, setGoogleNeedsReconnect] = useState(false);
+  const [googleError, setGoogleError] = useState("");
   const [googleCalendarName, setGoogleCalendarName] = useState("");
   const [googleEvents, setGoogleEvents] = useState<GoogleCalendarEvent[]>([]);
   const [syncedPostIds, setSyncedPostIds] = useState<Set<string>>(new Set());
@@ -245,16 +247,28 @@ export default function AdminEditorialCalendar() {
     if (!rangeFrom || !rangeUntil) return;
     // G03 Google Calendar external events + synced IDs
     fetch(`/api/social/google/events?from=${encodeURIComponent(rangeFrom)}&until=${encodeURIComponent(rangeUntil)}`, { cache: "no-store" })
-      .then(r => (r.ok ? r.json() : null))
-      .then(res => {
+      .then(async r => {
+        const res = await r.json().catch(() => null);
+        if (!r.ok) {
+          setGoogleConnected(false);
+          setGoogleCalendarSelected(false);
+          setGoogleNeedsReconnect(false);
+          setGoogleEvents([]);
+          setGoogleError(typeof res?.error === "string" ? res.error : "Não foi possível consultar o Google Calendar.");
+          return;
+        }
         if (!res) return;
         setGoogleConnected(Boolean(res.connected));
+        setGoogleCalendarSelected(Boolean(res.calendarSelected));
         setGoogleNeedsReconnect(Boolean(res.needsReconnect));
+        setGoogleError(typeof res.error === "string" && !res.needsReconnect ? res.error : "");
         setGoogleCalendarName(typeof res.calendarName === "string" ? res.calendarName : "");
         setGoogleEvents(Array.isArray(res.events) ? (res.events as GoogleCalendarEvent[]) : []);
         setSyncedPostIds(new Set(Array.isArray(res.syncedPostIds) ? (res.syncedPostIds as string[]) : []));
       })
-      .catch(() => {});
+      .catch(() => {
+        setGoogleError("Não foi possível consultar o Google Calendar.");
+      });
 
     // Zernio Instagram schedules in visible period
     const fromIso = `${rangeFrom}T00:00:00Z`;
@@ -273,8 +287,12 @@ export default function AdminEditorialCalendar() {
     loadExternalCalendars();
   }, [loadExternalCalendars]);
 
-  async function syncPostToGoogle(post: CalendarPost) {
-    if (!googleConnected || googleNeedsReconnect) return;
+  async function syncPostToGoogle(
+    post: CalendarPost,
+  ): Promise<{ ok: boolean; synced: boolean; needsReconnect?: boolean; error?: string }> {
+    if (!googleConnected || !googleCalendarSelected || googleNeedsReconnect) {
+      return { ok: true, synced: false };
+    }
     try {
       const res = await fetch("/api/social/google/events", {
         method: "POST",
@@ -286,21 +304,28 @@ export default function AdminEditorialCalendar() {
           formatLabel: postFormats[post.format]?.label,
         }),
       });
-      const result = await res.json().catch(() => null);
+      const result = (await res.json().catch(() => null)) as {
+        synced?: boolean;
+        needsReconnect?: boolean;
+        error?: string;
+      } | null;
       if (result?.needsReconnect) {
         setGoogleNeedsReconnect(true);
-        return;
+        return { ok: false, synced: false, needsReconnect: true, error: result.error };
       }
-      if (result?.synced) {
-        setSyncedPostIds(prev => {
-          const next = new Set(prev);
-          if (post.plannedDate) next.add(post.id);
-          else next.delete(post.id);
-          return next;
-        });
+      if (!res.ok || !result?.synced) {
+        const msg = typeof result?.error === "string" ? result.error : "Falha ao sincronizar com o Google Calendar.";
+        return { ok: false, synced: false, error: msg };
       }
+      setSyncedPostIds(prev => {
+        const next = new Set(prev);
+        if (post.plannedDate) next.add(post.id);
+        else next.delete(post.id);
+        return next;
+      });
+      return { ok: true, synced: true };
     } catch {
-      // Non-blocking: Dot Comas calendar already persisted the date.
+      return { ok: false, synced: false, error: "Erro de rede ao sincronizar com o Google Calendar." };
     }
   }
 
@@ -321,13 +346,22 @@ export default function AdminEditorialCalendar() {
       } else {
         unscheduledHeading.current?.focus();
       }
-      void syncPostToGoogle(post);
-      show(
-        post.plannedDate
-          ? (googleConnected && !googleNeedsReconnect ? "Data salva e sincronizada com Google Calendar!" : "Data salva no calendário.")
-          : "Post movido para Sem data.",
-        "good",
-      );
+      const syncResult = await syncPostToGoogle(post);
+      if (!post.plannedDate) {
+        if (syncResult.needsReconnect || syncResult.error) {
+          show(`Post movido para Sem data no Comas, mas não atualizou o Google Calendar: ${syncResult.error || "reconecte sua conta"}.`, "bad");
+        } else {
+          show("Post movido para Sem data.", "good");
+        }
+      } else if (syncResult.synced) {
+        show("Data salva e sincronizada com Google Calendar!", "good");
+      } else if (syncResult.needsReconnect) {
+        show("Data salva no Comas, mas a conexão Google expirou. Reconecte em Google Calendar.", "bad");
+      } else if (syncResult.error) {
+        show(`Data salva no Comas, mas falhou no Google Calendar: ${syncResult.error}`, "bad");
+      } else {
+        show("Data salva no calendário.", "good");
+      }
     } catch (error) {
       show(error);
     } finally {
@@ -445,7 +479,9 @@ export default function AdminEditorialCalendar() {
         <>
           <Link href="/admin/integracoes/zernio" className={styles.button}>Instagram (Zernio)</Link>
           <Link href="/admin/integracoes/google" className={styles.button}>
-            {googleConnected ? `Google: ${googleCalendarName || "Conectado"}` : "Google Calendar"}
+            {googleConnected
+              ? (googleCalendarSelected ? `Google: ${googleCalendarName || "Conectado"}` : "Google: Escolher calendário")
+              : "Google Calendar"}
           </Link>
         </>
       }
@@ -462,6 +498,27 @@ export default function AdminEditorialCalendar() {
               <Link href="/admin/integracoes/google" className={`${styles.button} ${styles.small} ${styles.primary}`}>
                 Reconectar Google →
               </Link>
+            </div>
+          ) : googleConnected && !googleCalendarSelected ? (
+            <div className={styles.panel} style={{ padding: "10px 14px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, background: "#fdf6ea", borderColor: "#f0d7ad" }}>
+              <span style={{ fontSize: 13 }}>
+                Conta Google conectada, mas falta escolher qual calendário usar para exibir compromissos e sincronizar pautas.
+              </span>
+              <Link href="/admin/integracoes/google" className={`${styles.button} ${styles.small} ${styles.primary}`}>
+                Escolher calendário →
+              </Link>
+            </div>
+          ) : googleError ? (
+            <div className={styles.panel} role="alert" style={{ padding: "10px 14px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, background: "#fff0f1", borderColor: "#f0c2c9", color: "#8c182c" }}>
+              <span style={{ fontSize: 13 }}>{googleError}</span>
+              <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => loadExternalCalendars()}>
+                  Tentar novamente
+                </button>
+                <Link href="/admin/integracoes/google" className={`${styles.button} ${styles.small}`}>
+                  Configurar Google →
+                </Link>
+              </span>
             </div>
           ) : null}
 
