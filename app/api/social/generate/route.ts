@@ -179,7 +179,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       post,
-      editUrl: `/admin/carrosseis/${encodeURIComponent(post.id)}`,
+      editUrl: `/admin/estudio/${encodeURIComponent(post.id)}`,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro ao gerar conteúdo com IA.";

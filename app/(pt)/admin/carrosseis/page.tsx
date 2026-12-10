@@ -1,15 +1,6 @@
-import type { Metadata } from "next";
-import AdminSocialPosts from "@/components/admin/AdminSocialPosts";
-import { requireSocialSession } from "@/lib/social/auth";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Carrosséis · Admin · Comas",
-  robots: { index: false, follow: false },
-};
-
-export const dynamic = "force-dynamic";
-
-export default async function AdminCarrosseisPage() {
-  await requireSocialSession("/admin/carrosseis");
-  return <AdminSocialPosts />;
+/** Carrosséis was the old form editor. All posts now live in the Studio ("Meus posts"). */
+export default function AdminCarrosseisPage() {
+  redirect("/admin/estudio");
 }

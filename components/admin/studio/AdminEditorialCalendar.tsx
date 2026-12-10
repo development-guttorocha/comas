@@ -25,8 +25,8 @@ const capitalizeFirst = (text: string) => text.charAt(0).toLocaleUpperCase("pt-B
 const postFormats = {
   studio_doc: { label: "Estúdio", path: "/admin/estudio" },
   reel: { label: "Vídeo", path: "/admin/reels" },
-  carousel: { label: "Carrossel", path: "/admin/carrosseis" },
-  single_card: { label: "Imagem", path: "/admin/carrosseis" },
+  carousel: { label: "Carrossel", path: "/admin/estudio" },
+  single_card: { label: "Imagem", path: "/admin/estudio" },
 } satisfies Record<CalendarPost["format"], { label: string; path: string }>;
 
 const ZERNIO_STATUS_LABELS: Record<string, string> = {
