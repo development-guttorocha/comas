@@ -418,3 +418,27 @@ test("no layout overflows canvas bounds, card containers, or footer chrome even 
     }
   }
 });
+
+test("painel de elementos expõe todas as formas, com grupos válidos", async () => {
+  const { ELEMENT_DOCK_GROUPS, shapeStrokeKind, shapeStrokeWidth } = await import("./canvas");
+  const shapes = [
+    "rect", "circle", "line", "arrow", "tape", "underline", "frame", "notebook-margin", "badge-star", "quote-mark",
+    "burst", "asterisk", "scribble", "squiggle", "crown", "bolt", "strike",
+    "phone", "sparkle", "pixels", "plus", "torn", "bubble", "blob",
+    "receipt", "ticket", "stamp", "dashed",
+    "asterisk-bold", "glyph-grid", "ripples",
+    "hatch", "star-sketch", "zigzag", "chart-arrow",
+  ] as const;
+  const grouped = new Set(ELEMENT_DOCK_GROUPS.flatMap(g => g.presets));
+  const byId = new Map(ELEMENT_PRESETS.map(p => [p.id, p]));
+  for (const id of grouped) assert.ok(byId.has(id), `preset ${id} existe`);
+  const shapesInDock = new Set(
+    [...grouped].map(id => byId.get(id)!.make("carousel")).flatMap(el => (el.type === "shape" ? [el.shape] : [])),
+  );
+  for (const shape of shapes) assert.ok(shapesInDock.has(shape), `forma ${shape} aparece no painel`);
+  // traço editável com espessura padrão igual à de antes
+  assert.equal(shapeStrokeKind("scribble"), "stroke");
+  assert.equal(shapeStrokeKind("rect"), "outline");
+  assert.equal(shapeStrokeWidth({ shape: "arrow", w: 200, h: 80 }), 9);
+  assert.equal(shapeStrokeWidth({ shape: "squiggle", w: 200, h: 80, borderWidth: 12 }), 12);
+});

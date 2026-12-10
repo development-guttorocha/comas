@@ -4,7 +4,12 @@ import type { StudioAspect } from "./studioTypes";
 export type SelectionBounds = { x: number; y: number; w: number; h: number };
 
 export function multiSelectable(el: CanvasElement) {
-  return el.role !== "chrome" && !(el.type === "shape" && (el.shape === "frame" || el.shape === "notebook-margin"));
+  return el.role !== "chrome" && !isPassiveDecor(el);
+}
+
+/** Moldura e margem de caderno dos modelos ficam fora do clique; as colocadas pelo usuário são editáveis. */
+export function isPassiveDecor(el: CanvasElement) {
+  return el.type === "shape" && el.role !== "free" && (el.shape === "frame" || el.shape === "notebook-margin");
 }
 
 export function selectedBounds(elements: CanvasElement[], selectedIds: readonly string[]): SelectionBounds | null {

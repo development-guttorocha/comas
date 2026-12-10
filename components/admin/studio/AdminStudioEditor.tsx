@@ -21,6 +21,7 @@ import {
   cloneSlide,
   contrastRatio,
   DEFAULT_PALETTE_ID,
+  ELEMENT_DOCK_GROUPS,
   ELEMENT_PRESETS,
   iconEl,
   imageEl,
@@ -71,7 +72,7 @@ import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
 import { TextStyleInspector } from "./inspector/TextStyleInspector";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
-import { ShapeStyleInspector } from "./inspector/ShapeStyleInspector";
+import { ShapeStyleInspector, Slider } from "./inspector/ShapeStyleInspector";
 import { move } from "../Fields";
 import {
   ArrowIcon,
@@ -100,6 +101,7 @@ import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
 import StudioResourceLibrary from "./StudioResourceLibrary";
+import { ElementPresetThumb } from "./ElementPresetThumb";
 import EditorBackgroundRemoval from "./EditorBackgroundRemoval";
 
 const SocialDocEditor = dynamic(() => import("./SocialDocEditor"), {
@@ -791,6 +793,13 @@ function StudioInner({
       elements: s.elements.map(e => (e.id === target.id && e.type === "text" ? { ...e, text: nextText } : e)),
     }));
   }
+
+  /** Amostras (uma vez por formato) para as miniaturas do painel "Elementos". */
+  const elementSamples = useMemo(
+    () => new Map(ELEMENT_PRESETS.map(p => [p.id, { label: p.label, el: p.make(aspect) }] as const)),
+    [aspect],
+  );
+  const elementThumbBg = resolveColor(activeSlide.background, palette);
 
   function addPresetElement(presetId: string) {
     const preset = ELEMENT_PRESETS.find(p => p.id === presetId);
@@ -1946,6 +1955,26 @@ function StudioInner({
                             </div>
                           </div>
                         ) : null}
+                        {selectedElement.fillMode !== "fill" ? (
+                          <Slider
+                            label="Espessura do traço"
+                            value={selectedElement.strokeWidth ?? 1.9}
+                            min={0.5}
+                            max={6}
+                            step={0.1}
+                            unit=""
+                            onChange={v => patchSelectedElement(selectedElement.id, { strokeWidth: v })}
+                          />
+                        ) : null}
+                        <Slider
+                          label="Opacidade"
+                          value={Math.round((selectedElement.opacity ?? 1) * 100)}
+                          min={0}
+                          max={100}
+                          step={1}
+                          unit="%"
+                          onChange={v => patchSelectedElement(selectedElement.id, { opacity: v / 100 })}
+                        />
                       </>
                     ) : null}
 
@@ -2281,33 +2310,31 @@ function StudioInner({
                       </div>
                     </div>
 
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Formas e colagem</span>
-                      <div
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          justifyContent: "center",
-                          gap: 8,
-                          padding: 14,
-                          borderRadius: 14,
-                          background: "#dcfce7",
-                        }}
-                      >
-                        <button type="button" className={st.softChip} onClick={() => addPresetElement("fita")}>
-                          🩹 Fita
-                        </button>
-                        <button type="button" className={st.softChip} onClick={() => addPresetElement("estrela")}>
-                          ✦ Selo Pop
-                        </button>
-                        <button type="button" className={st.softChip} onClick={() => addPresetElement("circulo")}>
-                          ⚪ Círculo
-                        </button>
-                        <button type="button" className={st.softChip} onClick={() => addPresetElement("cartao")}>
-                          ▭ Cartão
-                        </button>
+                    {ELEMENT_DOCK_GROUPS.map(group => (
+                      <div key={group.id} className={st.elementBanner}>
+                        <span className={st.sectionLabel}>{group.label}</span>
+                        <div className={st.elementGrid}>
+                          {group.presets.map(id => {
+                            const sample = elementSamples.get(id);
+                            if (!sample) return null;
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                className={st.elementTile}
+                                title={`Colocar ${sample.label.toLowerCase()} na página`}
+                                onClick={() => addPresetElement(id)}
+                              >
+                                <span className={st.elementTileArt} style={{ background: elementThumbBg }}>
+                                  <ElementPresetThumb el={sample.el} palette={palette} slideBg={elementThumbBg} />
+                                </span>
+                                <span className={st.elementTileName}>{sample.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
+                    ))}
                   </>
                 ) : null}
 

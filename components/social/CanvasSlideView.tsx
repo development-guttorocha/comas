@@ -20,9 +20,10 @@ import {
   type CanvasSlide,
   type CanvasTextEl,
 } from "@/lib/social/canvas";
+import { SHAPE_STROKE_WIDTH } from "@/lib/social/canvas";
 import { cropFromText } from "@/lib/mediaCrop";
 import type { StudioAspect } from "@/lib/social/studioTypes";
-import { moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
+import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
 import type { SocialPalette, SocialTheme } from "@/lib/social/types";
 
 type HandleKind = "move" | "rotate" | "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -309,9 +310,64 @@ const DOODLES: Partial<Record<CanvasShapeEl["shape"], { viewBox: string; d: stri
   },
 };
 
-function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
+/** Miniatura de uma forma (a própria arte, em escala) para o painel de elementos. */
+export function ShapeThumb({ el, palette, slideBg, size = 56 }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string; size?: number }) {
+  const scale = Math.min(size / el.w, size / el.h);
+  // Linhas finas sumiriam na miniatura: engrossa só a amostra.
+  const art = el.shape === "line" || el.shape === "dashed" ? { ...el, borderWidth: Math.max(el.borderWidth ?? 0, 2.5 / scale) } : el;
+  return (
+    <span aria-hidden style={{ position: "relative", display: "block", width: size, height: size, overflow: "visible", pointerEvents: "none" }}>
+      <span
+        style={{
+          position: "absolute",
+          left: (size - el.w * scale) / 2,
+          top: (size - el.h * scale) / 2,
+          width: el.w,
+          height: el.h,
+          transform: `scale(${scale})`,
+          transformOrigin: "0 0",
+          display: "block",
+        }}
+      >
+        <ShapeArtwork el={art} palette={palette} slideBg={slideBg} />
+      </span>
+    </span>
+  );
+}
+
+/** Sombra escolhida no painel para formas que não são caixa (rect/circle usam box-shadow). */
+function shapeDropShadow(shadow: CanvasShadow | undefined): string | undefined {
+  if (shadow === "soft") return "drop-shadow(0 18px 30px rgba(18, 14, 26, 0.28))";
+  if (shadow === "hard") return "drop-shadow(8px 8px 0px #120E1A)";
+  if (shadow === "note") return "drop-shadow(0 20px 38px rgba(18, 14, 26, 0.22))";
+  return undefined;
+}
+
+/** Forma + espelhamento e sombra escolhidos no painel. */
+function ShapeArtwork(props: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
+  const { el } = props;
+  const isBox = el.shape === "rect" || el.shape === "circle";
+  const filter = isBox ? undefined : shapeDropShadow(el.shadow);
+  const transform = el.flipX || el.flipY ? `scale(${el.flipX ? -1 : 1}, ${el.flipY ? -1 : 1})` : undefined;
+  if (!filter && !transform) return <ShapeArtworkInner {...props} />;
+  return (
+    <div style={{ width: "100%", height: "100%", transform, filter }}>
+      <ShapeArtworkInner {...props} />
+    </div>
+  );
+}
+
+function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
   const color = resolveColor(el.fill, palette, slideBg);
   const borderHex = el.borderWidth ? resolveColor(el.borderColor ?? "primary", palette, slideBg) : undefined;
+  /** Contorno opcional das formas chapadas (SVG). */
+  const outline =
+    borderHex && el.borderWidth
+      ? { stroke: borderHex, strokeWidth: el.borderWidth, strokeLinejoin: "round" as const, vectorEffect: "non-scaling-stroke" as const }
+      : {};
+  /** Sombra embutida da forma; some quando o usuário escolhe uma sombra no painel. */
+  const builtIn = (css: string) => (el.shadow === undefined ? css : undefined);
+  const opacity = el.opacity ?? 1;
 
   const doodle = DOODLES[el.shape];
   if (doodle) {
@@ -339,7 +395,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
     return (
       <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1, overflow: "visible" }}>
         {[0, 60, 120].map(a => (
-          <path key={a} d="M47 0 H73 L70 120 H50 Z" fill={color} transform={`rotate(${a} 60 60)`} />
+          <path key={a} d="M47 0 H73 L70 120 H50 Z" fill={color} transform={`rotate(${a} 60 60)`} {...outline} />
         ))}
       </svg>
     );
@@ -367,7 +423,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
       <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
         {Array.from({ length: n }, (_, i) => {
           const k = (n - i) / n;
-          return <rect key={i} x={50 - 50 * k} y={50 - 50 * k} width={100 * k} height={100 * k} rx={50 * k} ry={50 * k} fill="none" stroke={color} strokeWidth={2.2} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 26 }} />;
+          return <rect key={i} x={50 - 50 * k} y={50 - 50 * k} width={100 * k} height={100 * k} rx={50 * k} ry={50 * k} fill="none" stroke={color} strokeWidth={2.2} vectorEffect="non-scaling-stroke" style={{ strokeWidth: el.borderWidth ?? SHAPE_STROKE_WIDTH.ripples }} />;
         })}
       </svg>
     );
@@ -382,8 +438,8 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
     for (let x = w; x > 0; x -= 2 * t) d += ` L${Math.max(0, x - t)} ${h} L${Math.max(0, x - 2 * t)} ${h - t}`;
     d += " Z";
     return (
-      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible", filter: "drop-shadow(0 22px 30px rgba(18,14,26,0.3))" }}>
-        <path d={d} fill={color} />
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible", opacity, filter: builtIn("drop-shadow(0 22px 30px rgba(18,14,26,0.3))") }}>
+        <path d={d} fill={color} {...outline} />
       </svg>
     );
   }
@@ -394,8 +450,8 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
     const ny = Math.round(h * 0.74);
     const d = `M0 0 H${w} V${ny - r} A${r} ${r} 0 0 0 ${w} ${ny + r} V${h} H0 V${ny + r} A${r} ${r} 0 0 0 0 ${ny - r} Z`;
     return (
-      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible", filter: "drop-shadow(0 20px 28px rgba(18,14,26,0.32))" }}>
-        <path d={d} fill={color} />
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible", opacity, filter: builtIn("drop-shadow(0 20px 28px rgba(18,14,26,0.32))") }}>
+        <path d={d} fill={color} {...outline} />
       </svg>
     );
   }
@@ -410,7 +466,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
     for (let j = 1; j < ny; j++) holes.push([0, (h * j) / ny], [w, (h * j) / ny]);
     const maskId = `stamp-${el.id}`;
     return (
-      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" aria-hidden style={{ overflow: "visible", filter: "drop-shadow(0 8px 12px rgba(18,14,26,0.25))" }}>
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" aria-hidden style={{ overflow: "visible", opacity, filter: builtIn("drop-shadow(0 8px 12px rgba(18,14,26,0.25))") }}>
         <defs>
           <mask id={maskId}>
             <rect width={w} height={h} fill="#fff" />
@@ -419,14 +475,14 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
             ))}
           </mask>
         </defs>
-        <rect width={w} height={h} fill={color} mask={`url(#${maskId})`} />
+        <rect width={w} height={h} fill={color} mask={`url(#${maskId})`} {...outline} />
         <rect x={16} y={16} width={w - 32} height={h - 32} fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth={3} />
       </svg>
     );
   }
   if (el.shape === "dashed") {
     const horizontal = el.w >= el.h;
-    const thick = Math.max(2, Math.min(el.w, el.h));
+    const thick = el.borderWidth ?? Math.max(2, Math.min(el.w, el.h));
     return (
       <svg width="100%" height="100%" aria-hidden style={{ overflow: "visible", opacity: el.opacity ?? 1 }}>
         <line
@@ -444,14 +500,14 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   if (el.shape === "sparkle") {
     return (
       <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
-        <path d="M50 0 C 54 34, 66 46, 100 50 C 66 54, 54 66, 50 100 C 46 66, 34 54, 0 50 C 34 46, 46 34, 50 0 Z" fill={color} />
+        <path d="M50 0 C 54 34, 66 46, 100 50 C 66 54, 54 66, 50 100 C 46 66, 34 54, 0 50 C 34 46, 46 34, 50 0 Z" fill={color} {...outline} />
       </svg>
     );
   }
   if (el.shape === "plus") {
     return (
       <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
-        <path d="M50 8 V 92 M8 50 H 92" stroke={color} strokeWidth={7} strokeLinecap="square" />
+        <path d="M50 8 V 92 M8 50 H 92" stroke={color} strokeWidth={el.borderWidth ?? SHAPE_STROKE_WIDTH.plus} strokeLinecap="square" />
       </svg>
     );
   }
@@ -466,8 +522,8 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   }
   if (el.shape === "torn") {
     return (
-      <svg viewBox="0 0 400 300" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ filter: "drop-shadow(0 18px 26px rgba(18,14,26,0.28))", overflow: "visible" }}>
-        <path d={TORN_PATH} fill={color} />
+      <svg viewBox="0 0 400 300" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ filter: builtIn("drop-shadow(0 18px 26px rgba(18,14,26,0.28))"), overflow: "visible", opacity }}>
+        <path d={TORN_PATH} fill={color} {...outline} />
       </svg>
     );
   }
@@ -487,7 +543,19 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   }
   if (el.shape === "phone") {
     return (
-      <div style={{ width: "100%", height: "100%", position: "relative", background: color, borderRadius: 68, boxShadow: "0 30px 60px rgba(18,14,26,0.28)" }}>
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          position: "relative",
+          boxSizing: "border-box",
+          background: color,
+          opacity,
+          borderRadius: el.radius ?? 68,
+          border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+          boxShadow: builtIn("0 30px 60px rgba(18,14,26,0.28)"),
+        }}
+      >
         <div style={{ position: "absolute", top: 40, left: "50%", width: 150, height: 40, marginLeft: -75, borderRadius: 40, background: "#08060E", zIndex: 2 }} />
       </div>
     );
@@ -508,7 +576,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   if (el.shape === "burst") {
     return (
       <svg viewBox="0 0 120 120" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
-        <path d={FLAT_BURST_PATH} fill={color} />
+        <path d={FLAT_BURST_PATH} fill={color} {...outline} />
       </svg>
     );
   }
@@ -516,7 +584,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
     return (
       <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
         {[0, 60, 120].map(a => (
-          <rect key={a} x="50" y="4" width="20" height="112" rx="3" fill={color} transform={`rotate(${a} 60 60)`} />
+          <rect key={a} x="50" y="4" width="20" height="112" rx="3" fill={color} transform={`rotate(${a} 60 60)`} {...outline} />
         ))}
       </svg>
     );
@@ -524,7 +592,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
 
   if (el.shape === "arrow") {
     return (
-      <svg viewBox="0 0 220 80" width="100%" height="100%" fill="none" stroke={color} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 220 80" width="100%" height="100%" fill="none" stroke={color} strokeWidth={el.borderWidth ?? SHAPE_STROKE_WIDTH.arrow} strokeLinecap="round" strokeLinejoin="round" style={{ opacity, overflow: "visible" }}>
         <path d="M14 54 C 72 18, 138 18, 198 42" />
         <path d="M168 18 L 202 43 L 166 64" />
       </svg>
@@ -532,27 +600,34 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   }
   if (el.shape === "underline") {
     return (
-      <svg viewBox="0 0 320 26" width="100%" height="100%" fill="none" stroke={color} strokeWidth={9} strokeLinecap="round">
+      <svg viewBox="0 0 320 26" width="100%" height="100%" fill="none" stroke={color} strokeWidth={el.borderWidth ?? SHAPE_STROKE_WIDTH.underline} strokeLinecap="round" style={{ opacity, overflow: "visible" }}>
         <path d="M8 17 Q 162 4 312 15" />
       </svg>
     );
   }
   if (el.shape === "quote-mark") {
     return (
-      <svg viewBox="0 0 120 88" width="100%" height="100%" fill={color} style={{ opacity: el.opacity ?? 1 }}>
-        <path d="M31 84C14 84 4 71 4 53C4 30 20 12 48 4L53 16C34 23 26 34 25 46C27 45 31 44 35 44C47 44 55 52 55 64C55 76 45 84 31 84ZM93 84C76 84 66 71 66 53C66 30 82 12 110 4L115 16C96 23 88 34 87 46C89 45 93 44 97 44C109 44 117 52 117 64C117 76 107 84 93 84Z" />
+      <svg viewBox="0 0 120 88" width="100%" height="100%" fill={color} style={{ opacity: el.opacity ?? 1, overflow: "visible" }}>
+        <path {...outline} d="M31 84C14 84 4 71 4 53C4 30 20 12 48 4L53 16C34 23 26 34 25 46C27 45 31 44 35 44C47 44 55 52 55 64C55 76 45 84 31 84ZM93 84C76 84 66 71 66 53C66 30 82 12 110 4L115 16C96 23 88 34 87 46C89 45 93 44 97 44C109 44 117 52 117 64C117 76 107 84 93 84Z" />
       </svg>
     );
   }
   if (el.shape === "badge-star") {
     return (
-      <svg viewBox="0 0 120 120" width="100%" height="100%" style={{ filter: "drop-shadow(5px 5px 0px #120E1A)" }}>
-        <path d={STARBURST_PATH} fill={color} stroke="#120E1A" strokeWidth={3.5} strokeLinejoin="round" />
+      <svg viewBox="0 0 120 120" width="100%" height="100%" style={{ opacity, overflow: "visible", filter: builtIn("drop-shadow(5px 5px 0px #120E1A)") }}>
+        <path
+          d={STARBURST_PATH}
+          fill={color}
+          stroke={el.borderColor ? resolveColor(el.borderColor, palette, slideBg) : "#120E1A"}
+          strokeWidth={el.borderWidth ?? 3.5}
+          strokeLinejoin="round"
+        />
       </svg>
     );
   }
   if (el.shape === "frame") {
     const r = el.radius ?? 22;
+    const fw = el.borderWidth ?? SHAPE_STROKE_WIDTH.frame!;
     return (
       <div
         style={{
@@ -560,7 +635,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
           height: "100%",
           position: "relative",
           boxSizing: "border-box",
-          border: `2px solid ${color}`,
+          border: `${fw}px solid ${color}`,
           borderRadius: `${r}px`,
           opacity: el.opacity ?? 0.16,
           pointerEvents: "none",
@@ -569,8 +644,8 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
         <div
           style={{
             position: "absolute",
-            inset: 10,
-            border: `1px solid ${color}`,
+            inset: 8 + fw,
+            border: `${Math.max(1, fw / 2)}px solid ${color}`,
             borderRadius: `${Math.max(8, r - 8)}px`,
           }}
         />
@@ -584,14 +659,29 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
           width: "100%",
           height: "100%",
           boxSizing: "border-box",
-          borderLeft: `2.5px solid ${color}`,
-          borderRight: `1px solid ${color}`,
+          borderLeft: `${el.borderWidth ?? SHAPE_STROKE_WIDTH["notebook-margin"]}px solid ${color}`,
+          borderRight: `${el.borderWidth === undefined ? 1 : Math.max(1, el.borderWidth * 0.4)}px solid ${color}`,
           opacity: el.opacity ?? 0.32,
         }}
       />
     );
   }
   if (el.shape === "line") {
+    if (el.borderWidth !== undefined) {
+      const vertical = el.h > el.w;
+      return (
+        <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", opacity }}>
+          <div
+            style={{
+              width: vertical ? Math.max(1, el.borderWidth) : "100%",
+              height: vertical ? "100%" : Math.max(1, el.borderWidth),
+              background: color,
+              borderRadius: 99,
+            }}
+          />
+        </div>
+      );
+    }
     return (
       <div
         style={{
@@ -1311,7 +1401,7 @@ export default function CanvasSlideView({
         const isSelected = interactive && (selectedElementId === el.id || selectedElementIds.includes(el.id));
         const isEditing = interactive && editingElementId === el.id;
         const isFullBleedImg = el.type === "image" && el.x === 0 && el.y === 0 && el.w === W && el.h === H;
-        const isPassiveDecor = el.type === "shape" && (el.shape === "frame" || el.shape === "notebook-margin");
+        const isPassiveDecor = isPassiveDecorEl(el);
 
         return (
           <div

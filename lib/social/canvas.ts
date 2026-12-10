@@ -107,6 +107,10 @@ type ElBase = {
   w: number;
   h: number;
   rotation: number;
+  /** Espelha o elemento na horizontal. */
+  flipX?: boolean;
+  /** Espelha o elemento na vertical. */
+  flipY?: boolean;
 };
 
 export type CanvasTextEl = ElBase & {
@@ -150,6 +154,54 @@ export type CanvasShapeEl = ElBase & {
   borderWidth?: number;
   borderColor?: CanvasColor;
 };
+
+/**
+ * Como a forma usa `borderWidth`/`borderColor`:
+ * - "stroke": a forma é um traço (rabisco, seta, linha…). A cor do traço é `fill`
+ *   e a espessura é `borderWidth` (padrão em `SHAPE_STROKE_WIDTH`).
+ * - "outline": a forma é chapada; `borderWidth`/`borderColor` desenham um contorno opcional.
+ * - "none": a forma não tem traço nem contorno.
+ */
+export type ShapeStrokeKind = "stroke" | "outline" | "none";
+
+/** Espessura padrão do traço das formas "stroke" (undefined = calculada pelo tamanho da forma). */
+export const SHAPE_STROKE_WIDTH: Partial<Record<CanvasShapeEl["shape"], number>> = {
+  hatch: 7,
+  "star-sketch": 5,
+  zigzag: 6,
+  "chart-arrow": 10,
+  scribble: 6,
+  squiggle: 26,
+  crown: 6,
+  bolt: 9,
+  strike: 9,
+  arrow: 9,
+  underline: 9,
+  plus: 7,
+  bubble: 5,
+  frame: 2,
+  "notebook-margin": 2.5,
+  ripples: 26,
+};
+
+const STROKE_SHAPES = new Set<CanvasShapeEl["shape"]>([
+  ...(Object.keys(SHAPE_STROKE_WIDTH) as CanvasShapeEl["shape"][]),
+  "line",
+  "dashed",
+]);
+const PLAIN_SHAPES = new Set<CanvasShapeEl["shape"]>(["pixels", "blob", "tape", "glyph-grid"]);
+
+export function shapeStrokeKind(shape: CanvasShapeEl["shape"]): ShapeStrokeKind {
+  if (STROKE_SHAPES.has(shape)) return "stroke";
+  if (PLAIN_SHAPES.has(shape)) return "none";
+  return "outline";
+}
+
+/** Espessura efetiva do traço de uma forma "stroke". */
+export function shapeStrokeWidth(el: Pick<CanvasShapeEl, "shape" | "w" | "h" | "borderWidth">): number {
+  if (el.borderWidth !== undefined) return el.borderWidth;
+  return SHAPE_STROKE_WIDTH[el.shape] ?? Math.max(2, Math.min(el.w, el.h));
+}
 
 export type CanvasImageEl = ElBase & {
   type: "image";
@@ -5624,4 +5676,57 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "raio", label: "Raio rabiscado", make: a => ({ ...shapeEl("free", "bolt", centerBox(a, 120, 260), "accent"), rotation: -12 }) },
   { id: "rasura", label: "Rasura", make: a => shapeEl("free", "strike", centerBox(a, 520, 50), "accent") },
   { id: "foto-pb", label: "Foto P&B recortada", make: a => imageEl("free", "", centerBox(a, 560, 640), { tone: "bw" }) },
+  { id: "linha", label: "Linha", make: a => shapeEl("free", "line", centerBox(a, 600, 6), "contrast") },
+  { id: "tracejado", label: "Linha tracejada", make: a => shapeEl("free", "dashed", centerBox(a, 600, 6), "contrast") },
+  { id: "moldura", label: "Moldura", make: a => shapeEl("free", "frame", centerBox(a, 760, 900), "contrast", { opacity: 0.6 }) },
+  {
+    id: "margem",
+    label: "Margem de caderno",
+    make: a => shapeEl("free", "notebook-margin", { x: 120, y: 0, w: 24, h: CANVAS_SIZE[a].height }, "accent", { opacity: 0.6 }),
+  },
+  { id: "aspas", label: "Aspas", make: a => shapeEl("free", "quote-mark", centerBox(a, 200, 146), "accent") },
+  { id: "celular", label: "Celular", make: a => shapeEl("free", "phone", centerBox(a, 520, 1000), "black") },
+  { id: "brilho", label: "Brilho", make: a => shapeEl("free", "sparkle", centerBox(a, 140, 140), "accent") },
+  { id: "pixels", label: "Pixels", make: a => shapeEl("free", "pixels", centerBox(a, 200, 200), "accent") },
+  { id: "mais", label: "Sinal de mais", make: a => shapeEl("free", "plus", centerBox(a, 120, 120), "contrast") },
+  { id: "papel-rasgado", label: "Papel rasgado", make: a => ({ ...shapeEl("free", "torn", centerBox(a, 700, 420), "white"), rotation: -2 }) },
+  { id: "balao", label: "Balão de fala", make: a => ({ ...shapeEl("free", "bubble", centerBox(a, 330, 200), "accent"), rotation: -6 }) },
+  { id: "mancha", label: "Mancha de cor", make: a => shapeEl("free", "blob", centerBox(a, 600, 600), "accent", { opacity: 0.9 }) },
+  { id: "recibo", label: "Recibo", make: a => ({ ...shapeEl("free", "receipt", centerBox(a, 560, 760), "white"), rotation: 2 }) },
+  { id: "ingresso", label: "Ingresso", make: a => ({ ...shapeEl("free", "ticket", centerBox(a, 640, 360), "accent"), rotation: -3 }) },
+  { id: "selo-postal", label: "Selo postal", make: a => ({ ...shapeEl("free", "stamp", centerBox(a, 300, 360), "accent"), rotation: 5 }) },
+  { id: "asterisco-grosso", label: "Asterisco grosso", make: a => shapeEl("free", "asterisk-bold", centerBox(a, 200, 200), "accent") },
+  { id: "padrao-simbolos", label: "Padrão de símbolos", make: a => shapeEl("free", "glyph-grid", centerBox(a, 600, 400), "accentSoft", { glyph: "*" }) },
+  { id: "ondas", label: "Ondas", make: a => shapeEl("free", "ripples", centerBox(a, 500, 500), "accent", { opacity: 0.85 }) },
+  { id: "hachura", label: "Hachura", make: a => shapeEl("free", "hatch", centerBox(a, 150, 100), "accent") },
+  { id: "estrela-rabiscada", label: "Estrela rabiscada", make: a => ({ ...shapeEl("free", "star-sketch", centerBox(a, 160, 160), "accent"), rotation: 8 }) },
+  { id: "zigue-zague", label: "Zigue-zague", make: a => shapeEl("free", "zigzag", centerBox(a, 400, 80), "accent") },
+  { id: "grafico", label: "Gráfico subindo", make: a => shapeEl("free", "chart-arrow", centerBox(a, 500, 300), "accent") },
+];
+
+/** Grupos do painel "Elementos" (ids de ELEMENT_PRESETS). */
+export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: string[] }> = [
+  {
+    id: "formas",
+    label: "Formas",
+    presets: ["retangulo", "circulo", "explosao", "estrela", "asterisco", "asterisco-grosso", "brilho", "mais", "pixels", "mancha", "ondas", "padrao-simbolos"],
+  },
+  {
+    id: "rabiscos",
+    label: "Rabiscos e marcações",
+    presets: [
+      "seta", "sublinhado", "rabisco", "fita-sinuosa", "rasura", "coroa", "raio", "estrela-rabiscada",
+      "hachura", "zigue-zague", "grafico", "balao", "linha", "tracejado",
+    ],
+  },
+  {
+    id: "papelaria",
+    label: "Papelaria",
+    presets: ["post-it", "fita", "papel-rasgado", "recibo", "ingresso", "selo-postal", "cartao", "moldura", "margem", "celular"],
+  },
+  {
+    id: "destaques",
+    label: "Destaques",
+    presets: ["pilula", "tarja", "etiqueta", "grifo", "manchete-condensada", "aspas", "sticker", "foto-pb"],
+  },
 ];
