@@ -233,7 +233,8 @@
   .bottomSheetDialog .brand { display: none; }
 }
 
-.top { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 20px 0 8px; }
+/* Own layer so the mobile "…" actions menu opens above the page sheet. */
+.top { position: relative; z-index: 5; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 20px 0 8px; }
 .skipLink { position: fixed; top: 10px; left: 10px; z-index: 90; padding: 8px 12px; border-radius: 8px; background: var(--ink); color: #ffffff; font-size: 13px; font-weight: 500; text-decoration: none; transform: translateY(-200%); }
 .skipLink:focus { transform: none; }
 .main:focus { outline: none; }
