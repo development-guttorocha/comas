@@ -19,6 +19,8 @@ const dayLabel = new Intl.DateTimeFormat("pt-BR", {
 const weekLabel = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", dateStyle: "medium" });
 const monthLabel = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", month: "long", year: "numeric" });
 const weekdayLabel = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "short" });
+/** pt-BR dates take a capital on the first letter only ("Quinta-feira, 10 de dezembro"). */
+const capitalizeFirst = (text: string) => text.charAt(0).toLocaleUpperCase("pt-BR") + text.slice(1);
 
 const postFormats = {
   studio_doc: { label: "Estúdio", path: "/admin/estudio" },
@@ -412,7 +414,7 @@ export default function AdminEditorialCalendar() {
     || day === selectedDay,
   );
   const period = selectedDate && days.length
-    ? view === "month" ? monthLabel.format(new Date(`${selectedDate.slice(0, 7)}-01`))
+    ? view === "month" ? capitalizeFirst(monthLabel.format(new Date(`${selectedDate.slice(0, 7)}-01`)))
       : weekLabel.formatRange(new Date(days[0]), new Date(days[6]))
     : "";
 
@@ -589,7 +591,7 @@ export default function AdminEditorialCalendar() {
                       const dayGoogle = googleEvents.filter(ev => ev.date === day);
                       return (
                         <section key={day} className={calendar.agendaDay}>
-                          <button type="button" onClick={() => openDay(day)}>{dayLabel.format(new Date(day))} <span>＋</span></button>
+                          <button type="button" onClick={() => openDay(day)}>{capitalizeFirst(dayLabel.format(new Date(day)))} <span>＋</span></button>
                           {(dayItems.length > 0 || dayGoogle.length > 0) ? (
                             <ul className={calendar.chips}>
                               {dayItems.map(post => (

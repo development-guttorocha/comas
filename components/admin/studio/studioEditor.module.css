@@ -271,7 +271,7 @@
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.backBtn svg { width: 18px; height: 18px; transform: rotate(180deg); }
+.backBtn svg { width: 18px; height: 18px; }
 
 .backBtn:hover {
   background: #ede9e5;
