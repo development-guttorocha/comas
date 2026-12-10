@@ -1,4 +1,4 @@
-import { blocksFromCanvas, canvasFromCompiled } from "./canvas";
+import { blocksFromCanvas, CANVAS_SIZE, canvasFromCompiled, imageEl, type CanvasSlide } from "./canvas";
 import type { CompiledSlide } from "./studioTypes";
 import type { SocialPost, SocialSlide } from "./types";
 
@@ -49,11 +49,26 @@ function seedFromId(id: string): number {
   return hash;
 }
 
+/**
+ * The old editor let any slide carry a photo, drawn full-bleed under a wash of the background
+ * colour. Studio layouts only place a photo on covers and image slides, so on the other kinds
+ * the photo goes back in as the bottom layer, faded the same way (a 0.78 wash leaves 22% of it).
+ */
+function keepLegacyPhoto(slide: CanvasSlide, legacy: SocialSlide | undefined): CanvasSlide {
+  const src = legacy?.imageUrl?.trim();
+  if (!src || slide.elements.some(el => el.type === "image" && el.src === src)) return slide;
+  const { width, height } = CANVAS_SIZE.carousel;
+  const wash = typeof legacy?.imageOverlay === "number" ? legacy.imageOverlay : 0.78;
+  const photo = imageEl("image", src, { x: 0, y: 0, w: width, h: height }, { opacity: Math.max(0.12, Math.min(1, 1 - wash)) });
+  return { ...slide, elements: [photo, ...slide.elements] };
+}
+
 /** The same post as a Studio document in the Colagem Editorial line, with every slide's text. */
 export function studioViewOfLegacyPost(post: SocialPost): SocialPost {
   if (!isLegacySlidesPost(post)) return post;
   const compiled = post.slides.map(compiledFromLegacy);
-  const canvas = canvasFromCompiled(compiled, "carousel", LEGACY_POST_PALETTE, seedFromId(post.id), "colagem");
+  const built = canvasFromCompiled(compiled, "carousel", LEGACY_POST_PALETTE, seedFromId(post.id), "colagem");
+  const canvas = { ...built, slides: built.slides.map((slide, i) => keepLegacyPhoto(slide, post.slides[i])) };
   return {
     ...post,
     format: "studio_doc",

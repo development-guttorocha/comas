@@ -32,3 +32,14 @@ test("Studio documents and reels are left as they are", () => {
   const reel = { ...STARTER_POSTS[0]!, format: "reel" as const };
   assert.equal(studioViewOfLegacyPost(reel), reel);
 });
+
+test("photos on any old slide stay on the Studio canvas", () => {
+  const post = STARTER_POSTS[0]!;
+  const src = "https://example.com/foto-antiga.jpg";
+  const slides = post.slides.map(slide => ({ ...slide, imageUrl: src }));
+  const canvas = studioViewOfLegacyPost({ ...post, slides }).studioDoc?.canvas;
+  for (const slide of canvas?.slides ?? []) {
+    const photos = slide.elements.filter(el => el.type === "image" && el.src === src);
+    assert.equal(photos.length, 1, slide.layoutId);
+  }
+});
