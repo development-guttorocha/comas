@@ -12,7 +12,7 @@ import {
   type StudioOutputKind,
 } from "@/lib/social/ai";
 import { hasValidWebhookToken, isSocialAuthenticated } from "@/lib/social/auth";
-import type { SlideContent } from "@/lib/social/canvas";
+import { STYLE_FAMILIES, type SlideContent, type StyleFamily } from "@/lib/social/canvas";
 import { uploadSocialMedia } from "@/lib/social/media";
 import { saveSocialPost } from "@/lib/social/store";
 import type { ArtDirection } from "@/lib/social/studioTypes";
@@ -85,6 +85,7 @@ export async function POST(request: NextRequest) {
     instruction?: string;
     slideCount?: number;
     save?: boolean;
+    styleFamily?: StyleFamily;
   } | null;
 
   try {
@@ -137,6 +138,7 @@ export async function POST(request: NextRequest) {
         preset,
         output: body.output,
         paletteId: body.paletteId,
+        styleFamily: STYLE_FAMILIES.some(f => f.id === body.styleFamily) ? body.styleFamily : undefined,
       });
       if (body.save) await saveSocialPost(post);
       return NextResponse.json({

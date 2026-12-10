@@ -27,6 +27,7 @@ import {
   iconEl,
   imageEl,
   layoutById,
+  layoutFamilyOf,
   isSlicedHeadline,
   layoutsFor,
   markEditedElements,
@@ -131,6 +132,7 @@ type StudioPanel = DockTool | "propriedades" | "mais";
 type RoteiroSubTab = "paginas" | "completo" | "legenda";
 type EditorMenu = "options" | "download" | "page";
 const compactEditor = "(max-width: 700px), (max-width: 950px) and (max-height: 540px) and (pointer: coarse)";
+const inspectorRail = "(min-width: 1024px)";
 const extraMobileTools = new Set<DockTool>(["recursos", "cores", "roteiro", "ia"]);
 
 const STICKER_EMOJIS = ["✍️", "💡", "📌", "🎯", "📚", "❤️", "⭐", "🤔"];
@@ -421,7 +423,16 @@ function StudioInner({
   // Active tool & panels
   const [activeTool, setActiveTool] = useState<StudioPanel>("modelos");
   const [modelFamily, setModelFamily] = useState<StyleFamily | "all">("all");
-  const [panelOpen, setPanelOpen] = useState(() => typeof window !== "undefined" && !window.matchMedia(compactEditor).matches);
+  // Telas largas: os ajustes da seleção ficam numa coluna fixa à direita da arte, e o painel da esquerda só abre quando se pede uma ferramenta.
+  const [railInspector, setRailInspector] = useState(() => typeof window !== "undefined" && window.matchMedia(inspectorRail).matches);
+  const [panelOpen, setPanelOpen] = useState(() => typeof window !== "undefined" && !window.matchMedia(compactEditor).matches && !window.matchMedia(inspectorRail).matches);
+  useEffect(() => {
+    const rail = window.matchMedia(inspectorRail);
+    const sync = () => setRailInspector(rail.matches);
+    sync();
+    rail.addEventListener("change", sync);
+    return () => rail.removeEventListener("change", sync);
+  }, []);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [roteiroTab, setRoteiroTab] = useState<RoteiroSubTab>("paginas");
   const [roteiroRevision, setRoteiroRevision] = useState(0);
@@ -1727,6 +1738,396 @@ function StudioInner({
     }));
   }
 
+  // O inspetor da seleção: à direita da arte em telas largas, dentro do painel de ferramentas no resto.
+  const selectionInspector = (
+    <>
+      {/* Seleção múltipla (ou grupo): composição — alinhar, distribuir, agrupar, travar */}
+      {selectedCount > 1 && (railInspector || (activeTool !== "recursos" && activeTool !== "mais")) ? (
+        <div className={`${st.inspectorBox}${activeTool === "propriedades" || activeTool === "camadas" ? "" : " " + st.desktopOnly}`}>
+          <strong style={{ fontSize: 12.5 }}>
+            {selectionIsOneGroup ? `Grupo com ${selectedCount} elementos` : `${selectedCount} elementos selecionados`}
+          </strong>
+          {compositionBar}
+        </div>
+      ) : null}
+      {/* Se houver elemento selecionado, mostra controles simples e diretos no topo */}
+      {selectedElement && (railInspector || (activeTool !== "recursos" && activeTool !== "mais")) ? (
+        <div className={`${st.inspectorBox}${activeTool === "texto" || activeTool === "propriedades" ? "" : " " + st.desktopOnly}`}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <strong style={{ fontSize: 12.5 }}>
+              {ROLE_LABELS[selectedElement.role] ? `Selecionado: ${ROLE_LABELS[selectedElement.role]}` : selectedElement.type === "text"
+                ? "Texto selecionado"
+                : selectedElement.type === "image"
+                  ? "Foto selecionada"
+                  : selectedElement.type === "icon"
+                    ? selectedElement.label || "Ícone / Ilustração"
+                    : selectedElement.type === "path"
+                      ? "Desenho selecionado"
+                      : "Elemento selecionado"}
+            </strong>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.ghost} ${styles.small}`}
+              style={{ color: "#d9383a" }}
+              aria-label="Excluir elemento selecionado"
+              title="Excluir elemento selecionado"
+              onClick={removeSelectedElement}
+            >
+              <TrashIcon /> Excluir elemento
+            </button>
+          </div>
+
+          {selectedElement.type === "text" ? (
+            <>
+              {isSlicedHeadline(activeSlide, selectedElement.role) ? (
+                <SlicedHeadlineField
+                  key={`${activeSlide.id}_${selectedElement.role}`}
+                  text={activeSlide.content[selectedElement.role] ?? ""}
+                  onCommit={text => {
+                    const role = selectedElement.role;
+                    if (!isSlicedHeadline(activeSlide, role)) return;
+                    updateSlideAt(safeIdx, s => resliceRole(s, role, aspect, text), true, undefined, false);
+                  }}
+                />
+              ) : null}
+              <label className={st.inspectorField}>
+                <span>Editar texto na arte</span>
+                <textarea
+                  key={selectedElement.id}
+                  className={styles.textarea}
+                  rows={3}
+                  value={selectedElement.text}
+                  onFocus={() => {
+                    inspectorTextChanged.current = false;
+                    setInspectorEditing(true);
+                  }}
+                  onBlur={() => {
+                    setInspectorEditing(false);
+                    if (inspectorTextChanged.current) resliceAfterEdit(selectedElement.id);
+                  }}
+                  onSelect={event => {
+                    const field = event.currentTarget;
+                    setSelectionRange({ elementId: selectedElement.id, start: field.selectionStart, end: field.selectionEnd });
+                  }}
+                  onChange={event => {
+                    const text = event.currentTarget.value;
+                    updateSlideAt(safeIdx, slide => ({
+                      ...slide,
+                      elements: slide.elements.map(el => el.id === selectedElement.id && el.type === "text" ? { ...el, text } : el),
+                    }), !inspectorTextChanged.current);
+                    inspectorTextChanged.current = true;
+                  }}
+                />
+              </label>
+              <div className={st.pillGrid}>
+                <button type="button" className={st.softChip} onClick={handleHighlight}>
+                  🖍 Grifar palavra
+                </button>
+                <button
+                  type="button"
+                  className={st.softChip}
+                  title="Selecione uma palavra no texto e toque aqui. Também dá para escrever _assim_."
+                  onClick={() => toggleTextMark("_")}
+                  style={{ fontStyle: "italic" }}
+                >
+                  Itálico na palavra
+                </button>
+                <button
+                  type="button"
+                  className={st.softChip}
+                  title="Selecione uma palavra e toque aqui para escrevê-la em letra cursiva. Também dá para escrever {script|assim}."
+                  onClick={() => applyWordStyle("script", "font")}
+                  style={{ fontFamily: FONT_STACK.script, fontSize: 15 }}
+                >
+                  Cursiva na palavra
+                </button>
+                <button
+                  type="button"
+                  className={st.softChip}
+                  title="Selecione uma palavra e escolha a cor dela. Também dá para escrever {accent|assim}."
+                  aria-expanded={wordColorOpen}
+                  aria-pressed={wordColorOpen}
+                  onClick={() => setWordColorOpen(o => !o)}
+                >
+                  🎨 Cor na palavra
+                </button>
+                <button
+                  type="button"
+                  className={st.softChip}
+                  onClick={() =>
+                    updateSlideAt(safeIdx, s => ({
+                      ...s,
+                      elements: s.elements.map(el =>
+                        el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.max(12, Math.round(el.size / 1.08) - 2) } : el,
+                      ),
+                    }))
+                  }
+                >
+                  A−
+                </button>
+                <button
+                  type="button"
+                  className={st.softChip}
+                  onClick={() =>
+                    updateSlideAt(safeIdx, s => ({
+                      ...s,
+                      elements: s.elements.map(el =>
+                        el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.min(1200, Math.round(el.size * 1.08) + 2) } : el,
+                      ),
+                    }))
+                  }
+                >
+                  A+
+                </button>
+              </div>
+              {wordColorOpen ? (
+                <div style={{ display: "grid", gap: 6, padding: 10, border: "1px solid #e2e5f1", borderRadius: 12 }}>
+                  <ColorField
+                    label="Cor da palavra selecionada"
+                    value={undefined}
+                    palette={palette}
+                    onChange={color => {
+                      if (color && color !== "transparent") applyWordStyle(color, "color");
+                    }}
+                  />
+                  <div className={st.pillGrid}>
+                    <button type="button" className={st.softChip} onClick={() => applyWordStyle(null, "color")}>
+                      Tirar cor
+                    </button>
+                    <button type="button" className={st.softChip} onClick={() => setWordColorOpen(false)}>
+                      Fechar
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div>
+                <span className={st.sectionLabel}>Tipo de letra</span>
+                <div className={st.pillGrid}>
+                  {(
+                    [
+                      { id: "serif", label: "Livro" },
+                      { id: "sans", label: "Limpa" },
+                      { id: "display", label: "Forte" },
+                      { id: "hand", label: "Manuscrita" },
+                      { id: "condensed", label: "Condensada" },
+                      { id: "mono", label: "Máquina" },
+                      { id: "script", label: "Cursiva" },
+                    ] as Array<{ id: CanvasFont; label: string }>
+                  ).map(f => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={st.softChip}
+                      aria-pressed={selectedElement.font === f.id}
+                      onClick={() =>
+                        updateSlideAt(safeIdx, s => ({
+                          ...s,
+                          elements: s.elements.map(el =>
+                            el.id === selectedElement.id && el.type === "text" ? { ...el, font: f.id, fontPicked: true } : el,
+                          ),
+                        }))
+                      }
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <span className={st.sectionLabel}>Formato da caixa</span>
+                <div className={st.pillGrid}>
+                  {(
+                    [
+                      { id: "plain", label: "Livre" },
+                      { id: "pill", label: "Pílula" },
+                      { id: "tarja", label: "Tarja" },
+                      { id: "note", label: "Post-it" },
+                      { id: "card", label: "Cartão" },
+                      { id: "marker", label: "Marcador" },
+                      { id: "label", label: "Etiqueta" },
+                      { id: "highlight", label: "Destaque" },
+                      { id: "bubble", label: "Balão de mensagem" },
+                    ] as Array<{ id: TextVariant; label: string }>
+                  ).map(v => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      className={st.softChip}
+                      aria-pressed={selectedElement.variant === v.id}
+                      onClick={() =>
+                        updateSlideAt(safeIdx, s => ({
+                          ...s,
+                          elements: s.elements.map(el =>
+                            el.id === selectedElement.id && el.type === "text"
+                              ? {
+                                  ...el,
+                                  variant: v.id,
+                                  fill: v.id === "note" ? "note" : v.id === "plain" ? undefined : el.fill ?? (v.id === "highlight" ? "accentSoft" : v.id === "bubble" ? "surface" : "accent"),
+                                  color: v.id === "note" ? "black" : "contrast",
+                                }
+                              : el,
+                          ),
+                        }))
+                      }
+                    >
+                      {v.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <ColorField
+                label="Cor do texto"
+                value={selectedElement.color}
+                palette={palette}
+                extra={[{ id: "contrast", label: "Automático" }]}
+                onChange={color => patchSelectedElement(selectedElement.id, { color: color ?? "contrast" })}
+              />
+            </>
+          ) : null}
+
+          {selectedElement.type === "image" ? (
+            <div className={st.pillGrid}>
+              <button
+                type="button"
+                className={st.softChip}
+                onClick={() => void handlePickElementImage(selectedElement.id, selectedElement.src)}
+              >
+                Trocar foto
+              </button>
+              <button
+                type="button"
+                className={st.softChip}
+                disabled={!selectedElement.src || saving || Boolean(busyLabel)}
+                onClick={() => void cropSelectedImage()}
+              >
+                {selectedElement.crop ? "Ajustar recorte" : "Recortar foto"}
+              </button>
+              <button
+                type="button"
+                className={st.softChip}
+                disabled={!selectedElement.src || saving || Boolean(busyLabel)}
+                onClick={openBackgroundCutout}
+              >
+                Remover fundo
+              </button>
+              {selectedElement.backgroundOriginalSrc ? (
+                <button type="button" className={st.softChip} onClick={restoreSelectedImageOriginal}>
+                  Restaurar original
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className={st.softChip}
+                onClick={() => setMuapiTarget({ mode: "element", elementId: selectedElement.id })}
+              >
+                <SparkIcon />Criar com IA
+              </button>
+            </div>
+          ) : null}
+
+          {selectedElement.type === "icon" ? (
+            <>
+              <div>
+                <span className={st.sectionLabel}>Cor do ícone / traço</span>
+                <div className={st.pillGrid}>
+                  {TEXT_COLORS.map(c => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={st.softChip}
+                      aria-pressed={selectedElement.color === c.id}
+                      onClick={() =>
+                        updateSlideAt(safeIdx, s => ({
+                          ...s,
+                          elements: s.elements.map(el =>
+                            el.id === selectedElement.id && el.type === "icon" ? { ...el, color: c.id } : el,
+                          ),
+                        }))
+                      }
+                    >
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {selectedElement.accentPaths?.length ? (
+                <div>
+                  <span className={st.sectionLabel}>Cor de detalhe</span>
+                  <div className={st.pillGrid}>
+                    {TEXT_COLORS.map(c => (
+                      <button
+                        key={`acc_${c.id}`}
+                        type="button"
+                        className={st.softChip}
+                        aria-pressed={(selectedElement.accentColor ?? "accent") === c.id}
+                        onClick={() =>
+                          updateSlideAt(safeIdx, s => ({
+                            ...s,
+                            elements: s.elements.map(el =>
+                              el.id === selectedElement.id && el.type === "icon" ? { ...el, accentColor: c.id } : el,
+                            ),
+                          }))
+                        }
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              {selectedElement.fillMode !== "fill" ? (
+                <Slider
+                  label="Espessura do traço"
+                  value={selectedElement.strokeWidth ?? 1.9}
+                  min={0.5}
+                  max={6}
+                  step={0.1}
+                  unit=""
+                  onChange={v => patchSelectedElement(selectedElement.id, { strokeWidth: v })}
+                />
+              ) : null}
+              <Slider
+                label="Opacidade"
+                value={Math.round((selectedElement.opacity ?? 1) * 100)}
+                min={0}
+                max={100}
+                step={1}
+                unit="%"
+                onChange={v => patchSelectedElement(selectedElement.id, { opacity: v / 100 })}
+              />
+            </>
+          ) : null}
+
+          {selectedElement.type === "text" ? (
+            <TextStyleInspector
+              el={selectedElement}
+              palette={palette}
+              patch={(changes, opts) => patchSelectedElement(selectedElement.id, changes, opts?.history ?? true)}
+            />
+          ) : null}
+          {selectedElement.type === "image" ? (
+            <ImageStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+          ) : null}
+          {selectedElement.type === "shape" ? (
+            <ShapeStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+          ) : null}
+          {selectedElement.type === "path" ? (
+            <PathStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+          ) : null}
+          <details>
+            <summary style={{ cursor: "pointer", fontSize: 12.5, fontWeight: 600, padding: "6px 0" }}>
+              Duplicar, travar e alinhar
+            </summary>
+            {compositionBar}
+          </details>
+        </div>
+      ) : null}
+    </>
+  );
+
   return (
     <>
       <div className={st.veedShell} onKeyDown={event => {
@@ -1898,7 +2299,7 @@ function StudioInner({
         <div className={st.editorNotice}>{leaveGuard.note}</div>
 
         {/* ==================== CORPO CENTRAL (DOCK + CARTÃO + PALCO) ==================== */}
-        <div className={st.veedBody} data-panel={panelOpen ? "open" : "closed"}>
+        <div className={st.veedBody} data-panel={panelOpen ? "open" : "closed"} data-rail={railInspector || undefined}>
           {/* ZONA B: COLUNA DE FERRAMENTAS */}
           <nav className={st.toolDock} aria-label="Ferramentas de criação">
             {DOCK_ITEMS.map(item => (
@@ -1968,390 +2369,7 @@ function StudioInner({
                     </select>
                   </label>
                 ) : null}
-                {/* Seleção múltipla (ou grupo): composição — alinhar, distribuir, agrupar, travar */}
-                {selectedCount > 1 && activeTool !== "recursos" && activeTool !== "mais" ? (
-                  <div className={`${st.inspectorBox}${activeTool === "propriedades" || activeTool === "camadas" ? "" : " " + st.desktopOnly}`}>
-                    <strong style={{ fontSize: 12.5 }}>
-                      {selectionIsOneGroup ? `Grupo com ${selectedCount} elementos` : `${selectedCount} elementos selecionados`}
-                    </strong>
-                    {compositionBar}
-                  </div>
-                ) : null}
-                {/* Se houver elemento selecionado, mostra controles simples e diretos no topo */}
-                {selectedElement && activeTool !== "recursos" && activeTool !== "mais" ? (
-                  <div className={`${st.inspectorBox}${activeTool === "texto" || activeTool === "propriedades" ? "" : " " + st.desktopOnly}`}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <strong style={{ fontSize: 12.5 }}>
-                        {selectedElement.type === "text"
-                          ? "Texto selecionado"
-                          : selectedElement.type === "image"
-                            ? "Foto selecionada"
-                            : selectedElement.type === "icon"
-                              ? selectedElement.label || "Ícone / Ilustração"
-                              : selectedElement.type === "path"
-                                ? "Desenho selecionado"
-                                : "Elemento selecionado"}
-                      </strong>
-                      <button
-                        type="button"
-                        className={`${styles.button} ${styles.ghost} ${styles.small}`}
-                        style={{ color: "#d9383a" }}
-                        aria-label="Excluir elemento selecionado"
-                        title="Excluir elemento selecionado"
-                        onClick={removeSelectedElement}
-                      >
-                        <TrashIcon /> Excluir elemento
-                      </button>
-                    </div>
-
-                    {selectedElement.type === "text" ? (
-                      <>
-                        {isSlicedHeadline(activeSlide, selectedElement.role) ? (
-                          <SlicedHeadlineField
-                            key={`${activeSlide.id}_${selectedElement.role}`}
-                            text={activeSlide.content[selectedElement.role] ?? ""}
-                            onCommit={text => {
-                              const role = selectedElement.role;
-                              if (!isSlicedHeadline(activeSlide, role)) return;
-                              updateSlideAt(safeIdx, s => resliceRole(s, role, aspect, text), true, undefined, false);
-                            }}
-                          />
-                        ) : null}
-                        <label className={st.inspectorField}>
-                          <span>Editar texto na arte</span>
-                          <textarea
-                            key={selectedElement.id}
-                            className={styles.textarea}
-                            rows={3}
-                            value={selectedElement.text}
-                            onFocus={() => {
-                              inspectorTextChanged.current = false;
-                              setInspectorEditing(true);
-                            }}
-                            onBlur={() => {
-                              setInspectorEditing(false);
-                              if (inspectorTextChanged.current) resliceAfterEdit(selectedElement.id);
-                            }}
-                            onSelect={event => {
-                              const field = event.currentTarget;
-                              setSelectionRange({ elementId: selectedElement.id, start: field.selectionStart, end: field.selectionEnd });
-                            }}
-                            onChange={event => {
-                              const text = event.currentTarget.value;
-                              updateSlideAt(safeIdx, slide => ({
-                                ...slide,
-                                elements: slide.elements.map(el => el.id === selectedElement.id && el.type === "text" ? { ...el, text } : el),
-                              }), !inspectorTextChanged.current);
-                              inspectorTextChanged.current = true;
-                            }}
-                          />
-                        </label>
-                        <div className={st.pillGrid}>
-                          <button type="button" className={st.softChip} onClick={handleHighlight}>
-                            🖍 Grifar palavra
-                          </button>
-                          <button
-                            type="button"
-                            className={st.softChip}
-                            title="Selecione uma palavra no texto e toque aqui. Também dá para escrever _assim_."
-                            onClick={() => toggleTextMark("_")}
-                            style={{ fontStyle: "italic" }}
-                          >
-                            Itálico na palavra
-                          </button>
-                          <button
-                            type="button"
-                            className={st.softChip}
-                            title="Selecione uma palavra e toque aqui para escrevê-la em letra cursiva. Também dá para escrever {script|assim}."
-                            onClick={() => applyWordStyle("script", "font")}
-                            style={{ fontFamily: FONT_STACK.script, fontSize: 15 }}
-                          >
-                            Cursiva na palavra
-                          </button>
-                          <button
-                            type="button"
-                            className={st.softChip}
-                            title="Selecione uma palavra e escolha a cor dela. Também dá para escrever {accent|assim}."
-                            aria-expanded={wordColorOpen}
-                            aria-pressed={wordColorOpen}
-                            onClick={() => setWordColorOpen(o => !o)}
-                          >
-                            🎨 Cor na palavra
-                          </button>
-                          <button
-                            type="button"
-                            className={st.softChip}
-                            onClick={() =>
-                              updateSlideAt(safeIdx, s => ({
-                                ...s,
-                                elements: s.elements.map(el =>
-                                  el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.max(12, Math.round(el.size / 1.08) - 2) } : el,
-                                ),
-                              }))
-                            }
-                          >
-                            A−
-                          </button>
-                          <button
-                            type="button"
-                            className={st.softChip}
-                            onClick={() =>
-                              updateSlideAt(safeIdx, s => ({
-                                ...s,
-                                elements: s.elements.map(el =>
-                                  el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.min(1200, Math.round(el.size * 1.08) + 2) } : el,
-                                ),
-                              }))
-                            }
-                          >
-                            A+
-                          </button>
-                        </div>
-                        {wordColorOpen ? (
-                          <div style={{ display: "grid", gap: 6, padding: 10, border: "1px solid #e2e5f1", borderRadius: 12 }}>
-                            <ColorField
-                              label="Cor da palavra selecionada"
-                              value={undefined}
-                              palette={palette}
-                              onChange={color => {
-                                if (color && color !== "transparent") applyWordStyle(color, "color");
-                              }}
-                            />
-                            <div className={st.pillGrid}>
-                              <button type="button" className={st.softChip} onClick={() => applyWordStyle(null, "color")}>
-                                Tirar cor
-                              </button>
-                              <button type="button" className={st.softChip} onClick={() => setWordColorOpen(false)}>
-                                Fechar
-                              </button>
-                            </div>
-                          </div>
-                        ) : null}
-
-                        <div>
-                          <span className={st.sectionLabel}>Tipo de letra</span>
-                          <div className={st.pillGrid}>
-                            {(
-                              [
-                                { id: "serif", label: "Livro" },
-                                { id: "sans", label: "Limpa" },
-                                { id: "display", label: "Forte" },
-                                { id: "hand", label: "Manuscrita" },
-                                { id: "condensed", label: "Condensada" },
-                                { id: "mono", label: "Máquina" },
-                                { id: "script", label: "Cursiva" },
-                              ] as Array<{ id: CanvasFont; label: string }>
-                            ).map(f => (
-                              <button
-                                key={f.id}
-                                type="button"
-                                className={st.softChip}
-                                aria-pressed={selectedElement.font === f.id}
-                                onClick={() =>
-                                  updateSlideAt(safeIdx, s => ({
-                                    ...s,
-                                    elements: s.elements.map(el =>
-                                      el.id === selectedElement.id && el.type === "text" ? { ...el, font: f.id, fontPicked: true } : el,
-                                    ),
-                                  }))
-                                }
-                              >
-                                {f.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div>
-                          <span className={st.sectionLabel}>Formato da caixa</span>
-                          <div className={st.pillGrid}>
-                            {(
-                              [
-                                { id: "plain", label: "Livre" },
-                                { id: "pill", label: "Pílula" },
-                                { id: "tarja", label: "Tarja" },
-                                { id: "note", label: "Post-it" },
-                                { id: "card", label: "Cartão" },
-                                { id: "marker", label: "Marcador" },
-                                { id: "label", label: "Etiqueta" },
-                                { id: "highlight", label: "Destaque" },
-                                { id: "bubble", label: "Balão de mensagem" },
-                              ] as Array<{ id: TextVariant; label: string }>
-                            ).map(v => (
-                              <button
-                                key={v.id}
-                                type="button"
-                                className={st.softChip}
-                                aria-pressed={selectedElement.variant === v.id}
-                                onClick={() =>
-                                  updateSlideAt(safeIdx, s => ({
-                                    ...s,
-                                    elements: s.elements.map(el =>
-                                      el.id === selectedElement.id && el.type === "text"
-                                        ? {
-                                            ...el,
-                                            variant: v.id,
-                                            fill: v.id === "note" ? "note" : v.id === "plain" ? undefined : el.fill ?? (v.id === "highlight" ? "accentSoft" : v.id === "bubble" ? "surface" : "accent"),
-                                            color: v.id === "note" ? "black" : "contrast",
-                                          }
-                                        : el,
-                                    ),
-                                  }))
-                                }
-                              >
-                                {v.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <ColorField
-                          label="Cor do texto"
-                          value={selectedElement.color}
-                          palette={palette}
-                          extra={[{ id: "contrast", label: "Automático" }]}
-                          onChange={color => patchSelectedElement(selectedElement.id, { color: color ?? "contrast" })}
-                        />
-                      </>
-                    ) : null}
-
-                    {selectedElement.type === "image" ? (
-                      <div className={st.pillGrid}>
-                        <button
-                          type="button"
-                          className={st.softChip}
-                          onClick={() => void handlePickElementImage(selectedElement.id, selectedElement.src)}
-                        >
-                          Trocar foto
-                        </button>
-                        <button
-                          type="button"
-                          className={st.softChip}
-                          disabled={!selectedElement.src || saving || Boolean(busyLabel)}
-                          onClick={() => void cropSelectedImage()}
-                        >
-                          {selectedElement.crop ? "Ajustar recorte" : "Recortar foto"}
-                        </button>
-                        <button
-                          type="button"
-                          className={st.softChip}
-                          disabled={!selectedElement.src || saving || Boolean(busyLabel)}
-                          onClick={openBackgroundCutout}
-                        >
-                          Remover fundo
-                        </button>
-                        {selectedElement.backgroundOriginalSrc ? (
-                          <button type="button" className={st.softChip} onClick={restoreSelectedImageOriginal}>
-                            Restaurar original
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className={st.softChip}
-                          onClick={() => setMuapiTarget({ mode: "element", elementId: selectedElement.id })}
-                        >
-                          <SparkIcon />Criar com IA
-                        </button>
-                      </div>
-                    ) : null}
-
-                    {selectedElement.type === "icon" ? (
-                      <>
-                        <div>
-                          <span className={st.sectionLabel}>Cor do ícone / traço</span>
-                          <div className={st.pillGrid}>
-                            {TEXT_COLORS.map(c => (
-                              <button
-                                key={c.id}
-                                type="button"
-                                className={st.softChip}
-                                aria-pressed={selectedElement.color === c.id}
-                                onClick={() =>
-                                  updateSlideAt(safeIdx, s => ({
-                                    ...s,
-                                    elements: s.elements.map(el =>
-                                      el.id === selectedElement.id && el.type === "icon" ? { ...el, color: c.id } : el,
-                                    ),
-                                  }))
-                                }
-                              >
-                                {c.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        {selectedElement.accentPaths?.length ? (
-                          <div>
-                            <span className={st.sectionLabel}>Cor de detalhe</span>
-                            <div className={st.pillGrid}>
-                              {TEXT_COLORS.map(c => (
-                                <button
-                                  key={`acc_${c.id}`}
-                                  type="button"
-                                  className={st.softChip}
-                                  aria-pressed={(selectedElement.accentColor ?? "accent") === c.id}
-                                  onClick={() =>
-                                    updateSlideAt(safeIdx, s => ({
-                                      ...s,
-                                      elements: s.elements.map(el =>
-                                        el.id === selectedElement.id && el.type === "icon" ? { ...el, accentColor: c.id } : el,
-                                      ),
-                                    }))
-                                  }
-                                >
-                                  {c.label}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        ) : null}
-                        {selectedElement.fillMode !== "fill" ? (
-                          <Slider
-                            label="Espessura do traço"
-                            value={selectedElement.strokeWidth ?? 1.9}
-                            min={0.5}
-                            max={6}
-                            step={0.1}
-                            unit=""
-                            onChange={v => patchSelectedElement(selectedElement.id, { strokeWidth: v })}
-                          />
-                        ) : null}
-                        <Slider
-                          label="Opacidade"
-                          value={Math.round((selectedElement.opacity ?? 1) * 100)}
-                          min={0}
-                          max={100}
-                          step={1}
-                          unit="%"
-                          onChange={v => patchSelectedElement(selectedElement.id, { opacity: v / 100 })}
-                        />
-                      </>
-                    ) : null}
-
-                    {selectedElement.type === "text" ? (
-                      <TextStyleInspector
-                        el={selectedElement}
-                        palette={palette}
-                        patch={(changes, opts) => patchSelectedElement(selectedElement.id, changes, opts?.history ?? true)}
-                      />
-                    ) : null}
-                    {selectedElement.type === "image" ? (
-                      <ImageStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
-                    ) : null}
-                    {selectedElement.type === "shape" ? (
-                      <ShapeStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
-                    ) : null}
-                    {selectedElement.type === "path" ? (
-                      <PathStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
-                    ) : null}
-                    <details>
-                      <summary style={{ cursor: "pointer", fontSize: 12.5, fontWeight: 600, padding: "6px 0" }}>
-                        Duplicar, travar e alinhar
-                      </summary>
-                      {compositionBar}
-                    </details>
-                  </div>
-                ) : null}
+                {railInspector ? null : selectionInspector}
 
                 {activeTool === "propriedades" ? (
                   selectedCount === 1 ? (
@@ -3178,7 +3196,7 @@ function StudioInner({
                     <button type="button" className={styles.button} onClick={() => scaleGroup(1.1)}>+ 10%</button>
                   </>
                 ) : null}
-                {selectedElement ? (
+                {selectedElement && !railInspector ? (
                   <button type="button" className={styles.button} onClick={event => selectTool("texto", event.currentTarget, false)}>
                     {selectedElement.type === "text" ? "Editar texto" : "Propriedades"}
                   </button>
@@ -3198,7 +3216,7 @@ function StudioInner({
                     Restaurar original
                   </button>
                 ) : null}
-                {selectedElement ? (
+                {selectedElement && !railInspector ? (
                   <button
                     type="button"
                     className={st.deleteAction}
@@ -3301,6 +3319,48 @@ function StudioInner({
               ) : null}
             </div>
           </div>
+          {railInspector ? (
+            <aside className={st.inspectorRail} aria-label={selectedCount ? "Ajustes da seleção" : "Ajustes da página"}>
+              {selectedCount ? selectionInspector : (
+                <div className={st.railPage}>
+                  <div className={st.railHead}>
+                    <span>Esta página</span>
+                    <strong>Página {safeIdx + 1} de {slides.length}</strong>
+                  </div>
+                  <section className={st.railSection} aria-label="Estilo da página">
+                    <span className={st.sectionLabel}>Estilo</span>
+                    <div className={st.railRow}>
+                      <span className={st.railValue}>
+                        <strong>{STYLE_FAMILIES.find(f => f.id === layoutFamilyOf(activeSlide.layoutId))?.shortLabel ?? "Livre"}</strong>
+                        <small>{activeSlide.layoutId ? layoutById(activeSlide.layoutId)?.label ?? "" : ""}</small>
+                      </span>
+                      <button type="button" className={`${styles.button} ${styles.small}`} aria-controls="studio-tool-panel" aria-expanded={panelOpen && activeTool === "modelos"}
+                        onClick={event => selectTool("modelos", event.currentTarget)}>Trocar</button>
+                    </div>
+                  </section>
+                  <section className={st.railSection} aria-label="Cores do post">
+                    <span className={st.sectionLabel}>Cores do post</span>
+                    <div className={st.railRow}>
+                      <span className={st.swatches} aria-hidden>
+                        {[palette.background, palette.primary, palette.accent, palette.surface].map((c, i) => <i key={i} className={st.swatchDot} style={{ background: c }} />)}
+                      </span>
+                      <button type="button" className={`${styles.button} ${styles.small}`} aria-controls="studio-tool-panel" aria-expanded={panelOpen && activeTool === "cores"}
+                        onClick={event => selectTool("cores", event.currentTarget)}>Trocar</button>
+                    </div>
+                  </section>
+                  <section className={st.railSection} aria-label="Adicionar à página">
+                    <span className={st.sectionLabel}>Adicionar</span>
+                    <div className={st.railAdd}>
+                      <button type="button" className={st.railAddBtn} onClick={() => addPresetElement("texto")}>Texto</button>
+                      <button type="button" className={st.railAddBtn} onClick={event => selectTool("fotos", event.currentTarget)}>Foto</button>
+                      <button type="button" className={st.railAddBtn} onClick={event => selectTool("elementos", event.currentTarget)}>Forma</button>
+                    </div>
+                  </section>
+                  <p className={st.railHint}>Clique num texto, numa foto ou numa forma da arte para ajustar aqui.</p>
+                </div>
+              )}
+            </aside>
+          ) : null}
           {selectedCount > 0 || multiSelectMode ? (
             <div className={`${st.mobileOnly} ${st.mobileSelection}`} role="group" aria-label="Ações rápidas da seleção">
               <span role="status">{multiSelectMode || selectedCount > 1 ? `${selectedCount} sel.` : selectionName}</span>
