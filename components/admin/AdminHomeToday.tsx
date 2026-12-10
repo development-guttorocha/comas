@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { blankSlide, canvasFromCompiled, DEFAULT_PALETTE_ID, type StyleFamily } from "@/lib/social/canvas";
 import { compileDocToSlides } from "@/lib/social/compileDoc";
-import { familyPaletteId, familyTemplates, PACK_FAMILIES, packName, templateWithTitle } from "@/lib/social/familyPreview";
+import { familyTemplates, PACK_FAMILIES, packName, templateWithTitle } from "@/lib/social/familyPreview";
 import type { TemplateFormatKind } from "@/lib/social/starterTemplates";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import type { CalendarPost } from "@/lib/social/calendar";
@@ -156,7 +156,7 @@ export default function AdminHomeToday() {
         const res = await fetch("/api/social/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: "studio_doc", idea: text, output: format, styleFamily: family, paletteId: familyPaletteId(family), save: true }),
+          body: JSON.stringify({ kind: "studio_doc", idea: text, output: format, styleFamily: family, save: true }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Não foi possível criar o post.");
