@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
       }, { headers });
     }
 
-    const links = await listGoogleEventLinks();
+    const links = await listGoogleEventLinks({ strict: true });
     const existing = links[postId];
 
     if (plannedDate === null) {

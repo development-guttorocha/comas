@@ -37,12 +37,13 @@ async function loadGoogleCardStatus(email?: string): Promise<GoogleCardStatus> {
     };
   } catch (err) {
     if (err instanceof GoogleStorageMissingError) {
-      return { configured: true, connected: false, storageError: err.message };
+      return { configured: true, connected: false, storageError: err.message, storageMissing: true };
     }
     return {
       configured: true,
       connected: false,
       storageError: "Não foi possível consultar a conexão do Google Calendar no banco.",
+      storageMissing: false,
     };
   }
 }

@@ -18,6 +18,7 @@ export type GoogleCardStatus = {
   calendarName?: string | null;
   missing?: string[];
   storageError?: string;
+  storageMissing?: boolean;
 };
 
 function expiryChip(expires?: string) {
@@ -203,7 +204,9 @@ export default function AdminKeys({
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                     {googleStatus ? (
                       googleStatus.storageError ? (
-                        <span className={styles.chip} data-tone="bad">Tabela ausente</span>
+                        <span className={styles.chip} data-tone="bad">
+                          {googleStatus.storageMissing ? "Tabela ausente" : "Erro de banco"}
+                        </span>
                       ) : !googleStatus.configured ? (
                         <span className={styles.chip} data-tone="warn">Credenciais pendentes</span>
                       ) : googleStatus.connected && googleStatus.calendarName ? (
@@ -216,7 +219,7 @@ export default function AdminKeys({
                     ) : null}
                     <span className={`${styles.button} ${styles.small}`}>
                       {googleStatus?.storageError
-                        ? "Ver instruções →"
+                        ? (googleStatus.storageMissing ? "Ver instruções →" : "Verificar →")
                         : googleStatus && !googleStatus.configured
                           ? "Ver configuração →"
                           : googleStatus?.connected && googleStatus.calendarName

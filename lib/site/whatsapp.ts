@@ -1,4 +1,4 @@
-import type { SitePage } from "./model";
+import type { SiteOfferItem, SitePage } from "./model";
 
 export type WhatsAppValidation = {
   valid: boolean;
@@ -138,6 +138,72 @@ export function resolveEffectiveWhatsAppNumber(
   return "";
 }
 
+export function isDynamicWhatsAppCta(href?: string | null, whatsappMessage?: string): boolean {
+  const trimmed = (href ?? "").trim();
+  return isBrokenWhatsAppHref(trimmed) || (!trimmed && whatsappMessage !== undefined);
+}
+
+export function isWhatsAppCta(href?: string | null, whatsappMessage?: string): boolean {
+  return isWhatsAppUrl(href) || isDynamicWhatsAppCta(href, whatsappMessage);
+}
+
+export function updateCtaHrefValue(
+  prev: { href?: string; whatsappMessage?: string },
+  nextHref: string,
+): { href: string; whatsappMessage?: string } {
+  const trimmed = nextHref.trim();
+  if (isWhatsAppUrl(trimmed)) {
+    const urlMsg = extractWhatsAppMessageFromUrl(trimmed);
+    if (urlMsg) {
+      return { href: nextHref, whatsappMessage: urlMsg };
+    }
+    return {
+      href: nextHref,
+      ...(prev.whatsappMessage !== undefined ? { whatsappMessage: prev.whatsappMessage } : {}),
+    };
+  }
+
+  if (!trimmed) {
+    if (prev.whatsappMessage !== undefined) {
+      return { href: "", whatsappMessage: prev.whatsappMessage };
+    }
+    if (isWhatsAppUrl(prev.href)) {
+      return { href: "", whatsappMessage: extractWhatsAppMessageFromUrl(prev.href) };
+    }
+    return { href: "", whatsappMessage: undefined };
+  }
+
+  return { href: nextHref, whatsappMessage: undefined };
+}
+
+export function updateCtaWhatsAppMessage(
+  prev: { href?: string; whatsappMessage?: string },
+  nextMessage: string,
+): { href: string; whatsappMessage: string } {
+  const trimmedHref = (prev.href ?? "").trim();
+  if (isWhatsAppUrl(trimmedHref)) {
+    const own = validateWhatsAppNumber(trimmedHref);
+    if (own.valid) {
+      return {
+        href: buildWhatsAppUrl(own.digits, nextMessage),
+        whatsappMessage: nextMessage,
+      };
+    }
+  }
+  return { href: "", whatsappMessage: nextMessage };
+}
+
+export function linkCtaToWhatsApp(defaultMessage: string): { href: string; whatsappMessage: string } {
+  return { href: "", whatsappMessage: defaultMessage };
+}
+
+export function unlinkCtaFromWhatsApp(prevHref?: string): { href: string; whatsappMessage: undefined } {
+  return {
+    href: isWhatsAppUrl(prevHref) ? "" : (prevHref ?? ""),
+    whatsappMessage: undefined,
+  };
+}
+
 export function resolveSiteCtaHref(input: {
   href?: string;
   whatsappMessage?: string;
@@ -145,13 +211,14 @@ export function resolveSiteCtaHref(input: {
   effectiveWhatsApp?: string;
 }): string | null {
   const raw = (input.href ?? "").trim();
-  const customMessage = input.whatsappMessage?.trim();
-  const hasWhatsAppIntent = isBrokenWhatsAppHref(raw) || (!raw && Boolean(customMessage));
+  const hasExplicitMessage = input.whatsappMessage !== undefined;
+  const customMessage = input.whatsappMessage?.trim() ?? "";
+  const defaultMessage = input.defaultMessage?.trim() ?? "";
 
-  if (hasWhatsAppIntent) {
+  if (isDynamicWhatsAppCta(raw, input.whatsappMessage)) {
     const effective = validateWhatsAppNumber(input.effectiveWhatsApp);
     if (!effective.valid) return null;
-    const msg = extractWhatsAppMessageFromUrl(raw) || customMessage || input.defaultMessage?.trim() || "";
+    const msg = customMessage || extractWhatsAppMessageFromUrl(raw) || defaultMessage;
     return buildWhatsAppUrl(effective.digits, msg);
   }
 
@@ -160,7 +227,8 @@ export function resolveSiteCtaHref(input: {
   if (isWhatsAppUrl(raw)) {
     const own = validateWhatsAppNumber(raw);
     if (!own.valid) return null;
-    const msg = extractWhatsAppMessageFromUrl(raw) || customMessage || input.defaultMessage?.trim() || "";
+    const urlMessage = extractWhatsAppMessageFromUrl(raw);
+    const msg = customMessage || (hasExplicitMessage ? "" : urlMessage) || defaultMessage;
     return buildWhatsAppUrl(own.digits, msg);
   }
 
@@ -208,26 +276,21 @@ export function auditSitePageWhatsApp(
   if (!effectiveNumber) {
     if (
       page.hero.ctaLabel.trim() &&
-      (isBrokenWhatsAppHref(page.hero.ctaHref) ||
-        (!page.hero.ctaHref.trim() && Boolean(page.hero.ctaWhatsappMessage?.trim())))
+      isDynamicWhatsAppCta(page.hero.ctaHref, page.hero.ctaWhatsappMessage)
     ) {
       unconfiguredLocations.push("Botão principal da capa");
     }
 
     if (
       page.hero.secondaryLabel?.trim() &&
-      (isBrokenWhatsAppHref(page.hero.secondaryHref) ||
-        (!page.hero.secondaryHref?.trim() && Boolean(page.hero.secondaryWhatsappMessage?.trim())))
+      isDynamicWhatsAppCta(page.hero.secondaryHref, page.hero.secondaryWhatsappMessage)
     ) {
       unconfiguredLocations.push("Botão secundário da capa");
     }
 
     if (page.offers.enabled) {
       for (const item of page.offers.items) {
-        if (
-          isBrokenWhatsAppHref(item.ctaHref) ||
-          (!item.ctaHref.trim() && Boolean(item.whatsappMessage?.trim()))
-        ) {
+        if (isDynamicWhatsAppCta(item.ctaHref, item.whatsappMessage)) {
           const label = stripItalicMarks(item.title) || "sem título";
           unconfiguredLocations.push(`Oferta "${label}"`);
         }
@@ -250,14 +313,12 @@ export function auditSitePageWhatsApp(
 
 export function applyWhatsAppToPage(
   page: SitePage,
-  brandWhatsApp?: string | null,
+  _brandWhatsApp?: string | null,
   options?: { overwriteExistingWhatsApp?: boolean },
 ): SitePage {
   const pageNumCheck = validateWhatsAppNumber(page.contact.whatsappNumber);
   const pageUrlCheck = validateWhatsAppNumber(page.contact.whatsappUrl);
   const pageDigits = pageNumCheck.valid ? pageNumCheck.digits : pageUrlCheck.valid ? pageUrlCheck.digits : "";
-  const brandCheck = validateWhatsAppNumber(brandWhatsApp);
-  const effectiveNumber = pageDigits || (brandCheck.valid ? brandCheck.digits : "");
   const brandContext = stripItalicMarks(page.seo.title || page.name || "do site");
   const overwrite = Boolean(options?.overwriteExistingWhatsApp);
 
@@ -269,24 +330,34 @@ export function applyWhatsAppToPage(
     const trimmedHref = (href ?? "").trim();
     const broken = isBrokenWhatsAppHref(trimmedHref);
     const existingWa = isWhatsAppUrl(trimmedHref);
-    const hasIntent = broken || (!trimmedHref && Boolean(whatsappMessage?.trim())) || (overwrite && existingWa);
+    const hasExplicitMessage = whatsappMessage !== undefined;
+    const trimmedMessage = whatsappMessage?.trim();
+    const urlMsg = extractWhatsAppMessageFromUrl(trimmedHref);
 
-    if (!hasIntent) {
+    if (broken || (!trimmedHref && hasExplicitMessage) || (overwrite && existingWa)) {
+      const msg = hasExplicitMessage ? (trimmedMessage ?? "") : urlMsg || defaultMessage;
       return {
-        href: trimmedHref,
-        ...(whatsappMessage?.trim() ? { whatsappMessage: whatsappMessage.trim() } : {}),
+        href: "",
+        whatsappMessage: msg,
       };
     }
 
-    const msg =
-      extractWhatsAppMessageFromUrl(trimmedHref) ||
-      whatsappMessage?.trim() ||
-      defaultMessage;
+    if (existingWa) {
+      const own = validateWhatsAppNumber(trimmedHref);
+      if (!own.valid) {
+        return {
+          href: "",
+          whatsappMessage: trimmedMessage || defaultMessage,
+        };
+      }
+      const msg = hasExplicitMessage ? (trimmedMessage ?? "") : urlMsg;
+      return {
+        href: buildWhatsAppUrl(own.digits, msg),
+        ...(hasExplicitMessage ? { whatsappMessage: trimmedMessage ?? "" } : {}),
+      };
+    }
 
-    return {
-      href: effectiveNumber ? buildWhatsAppUrl(effectiveNumber, msg) : "",
-      whatsappMessage: msg,
-    };
+    return { href: trimmedHref };
   };
 
   const primary = resolveField(
@@ -300,34 +371,45 @@ export function applyWhatsAppToPage(
     "Olá! Gostaria de falar no WhatsApp.",
   );
 
-  const nextItems = page.offers.items.map(item => {
+  const nextHero: SitePage["hero"] = {
+    ...page.hero,
+    ctaHref: primary.href,
+    secondaryHref: secondary.href,
+  };
+  if (primary.whatsappMessage !== undefined) {
+    nextHero.ctaWhatsappMessage = primary.whatsappMessage;
+  } else {
+    delete nextHero.ctaWhatsappMessage;
+  }
+  if (secondary.whatsappMessage !== undefined) {
+    nextHero.secondaryWhatsappMessage = secondary.whatsappMessage;
+  } else {
+    delete nextHero.secondaryWhatsappMessage;
+  }
+
+  const nextItems: SiteOfferItem[] = page.offers.items.map(item => {
     const resolved = resolveField(
       item.ctaHref,
       item.whatsappMessage,
       buildOfferWhatsAppMessage(item.title, brandContext),
     );
-    return {
+    const nextItem: SiteOfferItem = {
       ...item,
       ctaHref: resolved.href,
-      ...(resolved.whatsappMessage ? { whatsappMessage: resolved.whatsappMessage } : {}),
     };
+    if (resolved.whatsappMessage !== undefined) {
+      nextItem.whatsappMessage = resolved.whatsappMessage;
+    } else {
+      delete nextItem.whatsappMessage;
+    }
+    return nextItem;
   });
 
-  const nextContactUrl = pageDigits
-    ? buildWhatsAppUrl(pageDigits)
-    : isBrokenWhatsAppHref(page.contact.whatsappUrl)
-      ? ""
-      : (page.contact.whatsappUrl ?? "").trim();
+  const nextContactUrl = pageDigits ? buildWhatsAppUrl(pageDigits) : "";
 
   return {
     ...page,
-    hero: {
-      ...page.hero,
-      ctaHref: primary.href,
-      ...(primary.whatsappMessage ? { ctaWhatsappMessage: primary.whatsappMessage } : {}),
-      secondaryHref: secondary.href,
-      ...(secondary.whatsappMessage ? { secondaryWhatsappMessage: secondary.whatsappMessage } : {}),
-    },
+    hero: nextHero,
     offers: {
       ...page.offers,
       items: nextItems,

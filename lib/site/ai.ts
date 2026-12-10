@@ -2,7 +2,7 @@ import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
 import { getConfiguredAiProvider } from "@/lib/social/ai";
 import { getSocialKnowledgeBase } from "@/lib/social/knowledgeBase";
 import { normalizeSitePage, type SitePage, type SitePageTemplate } from "./model";
-import { applyWhatsAppToPage, buildWhatsAppUrl, resolveEffectiveWhatsAppNumber } from "./whatsapp";
+import { applyWhatsAppToPage } from "./whatsapp";
 
 async function runPrompt(systemPrompt: string, userPrompt: string): Promise<string> {
   const provider = getConfiguredAiProvider();
@@ -116,8 +116,6 @@ export async function generateSitePageWithAi(input: {
 }): Promise<SitePage> {
   await hydrateRuntimeKeys();
   const kb = getSocialKnowledgeBase().compact;
-  const effectiveWa = resolveEffectiveWhatsAppNumber(input.current, input.brandWhatsApp);
-  const sampleOfferHref = effectiveWa ? buildWhatsAppUrl(effectiveWa, "Olá! Gostaria de saber mais.") : "";
 
   const systemPrompt = `Você é a estrategista editorial e copywriter da professora Renata Romero (@textoemciclo).
 Escreva em português do Brasil claro, acolhedor, autoral e sem clichês de marketing agressivo.
@@ -157,7 +155,7 @@ Retorne APENAS um JSON válido com esta estrutura:
     "eyebrow": "COMO ESTUDAR COMIGO",
     "title": "Título da seção de ofertas/links",
     "items": [
-      { "id": "o1", "title": "Nome", "badge": "Selo opcional", "description": "Descrição curta", "ctaLabel": "Botão", "ctaHref": "${sampleOfferHref}", "whatsappMessage": "Olá! Gostaria de saber mais sobre Nome.", "featured": true }
+      { "id": "o1", "title": "Nome", "badge": "Selo opcional", "description": "Descrição curta", "ctaLabel": "Botão", "ctaHref": "", "whatsappMessage": "Olá! Gostaria de saber mais sobre Nome.", "featured": true }
     ]
   },
   "testimonials": {
@@ -193,7 +191,7 @@ Retorne APENAS um JSON válido com esta estrutura:
         ...((parsed.hero as Partial<SitePage["hero"]>) ?? {}),
         imageUrl: input.current.hero.imageUrl,
         ctaHref: input.current.hero.ctaHref || "",
-        secondaryHref: input.current.hero.secondaryHref || "#ofertas",
+        secondaryHref: input.current.hero.secondaryHref || (input.current.hero.secondaryWhatsappMessage !== undefined ? "" : "#ofertas"),
       },
       manifesto: {
         ...input.current.manifesto,

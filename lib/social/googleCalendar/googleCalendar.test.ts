@@ -6,7 +6,14 @@ import {
   encryptRefreshToken, exchangeCode, getGoogleConfig, GoogleScopeError, GoogleTokenError, missingGoogleSettings, refreshAccessToken, verifyOAuthState,
   type GoogleConfig,
 } from "./oauth";
-import { deleteGoogleConnection, getGoogleConnection, saveGoogleConnection, selectGoogleCalendar } from "./store";
+import {
+  deleteGoogleConnection,
+  deleteGoogleEventLink,
+  getGoogleConnection,
+  saveGoogleConnection,
+  selectGoogleCalendar,
+  setGoogleEventLink,
+} from "./store";
 
 const key = Buffer.alloc(32, 7);
 const config: GoogleConfig = {
@@ -213,6 +220,38 @@ test("saveGoogleConnection persists pre-selected or preserved calendar fields", 
     const body = capturedBody as Record<string, unknown> | null;
     assert.equal(body?.calendar_id, "cal-1");
     assert.equal(body?.calendar_name, "Pautas");
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = previousKey;
+  }
+});
+
+test("setGoogleEventLink and deleteGoogleEventLink abort without overwriting links on transient read failure", async () => {
+  const previousUrl = process.env.SUPABASE_URL;
+  const previousKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const previousFetch = globalThis.fetch;
+  const methods: string[] = [];
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
+  globalThis.fetch = async (_input, init) => {
+    const method = init?.method ?? "GET";
+    methods.push(method);
+    return new Response("Service Unavailable", { status: 503 });
+  };
+
+  try {
+    await assert.rejects(
+      setGoogleEventLink({
+        postId: "post-1",
+        eventId: "ev-1",
+        calendarId: "primary",
+        date: "2026-12-20",
+        syncedAt: "2026-12-10T20:00:00.000Z",
+      }),
+    );
+    await assert.rejects(deleteGoogleEventLink("post-1"));
+    assert.deepEqual(methods, ["GET", "GET"]);
   } finally {
     globalThis.fetch = previousFetch;
     if (previousUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previousUrl;

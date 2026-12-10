@@ -231,6 +231,12 @@ export default function SitePageView({
   /* Links da bio: one narrow column, big tappable rows.                 */
   /* ------------------------------------------------------------------ */
   if (isLinks) {
+    const visibleLinkOffers = page.offers.enabled
+      ? page.offers.items
+          .map(item => ({ item, href: resolveOfferHref(item) }))
+          .filter(({ href }) => Boolean(href) || isEditorPreview)
+      : [];
+
     return (
       <div className="@container min-h-dvh w-full [color-scheme:light]" style={vars}>
         {banner}
@@ -260,11 +266,9 @@ export default function SitePageView({
             ) : null}
           </section>
 
-          {page.offers.enabled && page.offers.items.length > 0 ? (
+          {visibleLinkOffers.length > 0 ? (
             <section data-site-section="offers" className="grid gap-3">
-              {page.offers.items.map(item => {
-                const href = resolveOfferHref(item);
-                if (!href && !isEditorPreview) return null;
+              {visibleLinkOffers.map(({ item, href }) => {
                 if (!href) {
                   return (
                     <div

@@ -17,7 +17,14 @@ import {
   auditSitePageWhatsApp,
   buildOfferWhatsAppMessage,
   buildWhatsAppUrl,
+  extractWhatsAppMessageFromUrl,
+  isDynamicWhatsAppCta,
+  isWhatsAppCta,
   isWhatsAppUrl,
+  linkCtaToWhatsApp,
+  unlinkCtaFromWhatsApp,
+  updateCtaHrefValue,
+  updateCtaWhatsAppMessage,
   validateWhatsAppNumber,
 } from "@/lib/site/whatsapp";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
@@ -187,6 +194,68 @@ function ItemCard({
       {children}
     </div>
   );
+}
+
+function WhatsAppCtaControls({
+  href,
+  whatsappMessage,
+  defaultMessage,
+  effectiveWhatsApp,
+  messageAriaLabel,
+  onUpdate,
+  onLink,
+}: {
+  href?: string;
+  whatsappMessage?: string;
+  defaultMessage: string;
+  effectiveWhatsApp: string;
+  messageAriaLabel: string;
+  onUpdate: (next: { href: string; whatsappMessage?: string }) => void;
+  onLink?: () => void;
+}) {
+  if (isWhatsAppCta(href, whatsappMessage)) {
+    const hasExplicitValidNumber = isWhatsAppUrl(href) && validateWhatsAppNumber(href).valid;
+    return (
+      <>
+        <Text
+          ariaLabel={messageAriaLabel}
+          value={whatsappMessage ?? extractWhatsAppMessageFromUrl(href)}
+          onChange={v => onUpdate(updateCtaWhatsAppMessage({ href, whatsappMessage }, v))}
+          placeholder={defaultMessage}
+        />
+        {hasExplicitValidNumber ? (
+          <p className={se.fieldGood}>Usando número próprio definido no link acima.</p>
+        ) : effectiveWhatsApp ? (
+          <p className={se.fieldGood}>WhatsApp automático pronto com esta mensagem.</p>
+        ) : (
+          <p className={se.fieldWarn}>
+            WhatsApp não configurado: este botão fica oculto até informar um número em Contato ou <Link href="/admin/marca">Marca</Link>.
+          </p>
+        )}
+        <button
+          type="button"
+          className={`${styles.button} ${styles.small} ${styles.ghost}`}
+          onClick={() => onUpdate(unlinkCtaFromWhatsApp(href))}
+        >
+          Desvincular WhatsApp
+        </button>
+      </>
+    );
+  }
+
+  if (!(href ?? "").trim()) {
+    return (
+      <button
+        type="button"
+        className={`${styles.button} ${styles.small}`}
+        onClick={() => (onLink ? onLink() : onUpdate(linkCtaToWhatsApp(defaultMessage)))}
+      >
+        Vincular ao WhatsApp
+      </button>
+    );
+  }
+
+  return null;
 }
 
 function SiteEditorInner({
@@ -462,42 +531,66 @@ function SiteEditorInner({
             <div className={se.group}>
               <span className={se.label}>Botão principal</span>
               <Text ariaLabel="Texto do botão principal" value={page.hero.ctaLabel} onChange={v => patch("hero", { ctaLabel: v })} placeholder="Texto do botão" />
-              <Text ariaLabel="Link do botão principal" value={page.hero.ctaHref} onChange={v => patch("hero", { ctaHref: v })} placeholder="#ofertas ou link externo (vazio usa WhatsApp)" />
-              {isWhatsAppUrl(page.hero.ctaHref) || (!page.hero.ctaHref.trim() && Boolean(page.hero.ctaWhatsappMessage)) ? (
-                <>
-                  <Text
-                    ariaLabel="Mensagem do WhatsApp do botão principal"
-                    value={page.hero.ctaWhatsappMessage ?? ""}
-                    onChange={v => patch("hero", { ctaWhatsappMessage: v })}
-                    placeholder="Mensagem inicial no WhatsApp"
-                  />
-                  {!effectiveWhatsApp ? (
-                    <p className={se.fieldWarn}>
-                      WhatsApp não configurado: este botão fica oculto até informar um número em Contato ou <Link href="/admin/marca">Marca</Link>.
-                    </p>
-                  ) : null}
-                </>
-              ) : null}
+              <Text
+                ariaLabel="Link do botão principal"
+                value={page.hero.ctaHref}
+                onChange={v => {
+                  const next = updateCtaHrefValue(
+                    { href: page.hero.ctaHref, whatsappMessage: page.hero.ctaWhatsappMessage },
+                    v,
+                  );
+                  patch("hero", { ctaHref: next.href, ctaWhatsappMessage: next.whatsappMessage });
+                }}
+                placeholder={
+                  isDynamicWhatsAppCta(page.hero.ctaHref, page.hero.ctaWhatsappMessage)
+                    ? "Automático (WhatsApp da página/marca) ou cole um link"
+                    : "#ofertas ou link externo"
+                }
+              />
+              <WhatsAppCtaControls
+                href={page.hero.ctaHref}
+                whatsappMessage={page.hero.ctaWhatsappMessage}
+                defaultMessage="Olá! Vim pelo site e gostaria de mais informações."
+                effectiveWhatsApp={effectiveWhatsApp}
+                messageAriaLabel="Mensagem do WhatsApp do botão principal"
+                onUpdate={next => patch("hero", { ctaHref: next.href, ctaWhatsappMessage: next.whatsappMessage })}
+              />
             </div>
             <div className={se.group}>
               <span className={se.label}>Botão secundário (opcional)</span>
               <Text ariaLabel="Texto do botão secundário" value={page.hero.secondaryLabel ?? ""} onChange={v => patch("hero", { secondaryLabel: v })} placeholder="Texto do botão" />
-              <Text ariaLabel="Link do botão secundário" value={page.hero.secondaryHref ?? ""} onChange={v => patch("hero", { secondaryHref: v })} placeholder="Link (vazio usa WhatsApp se houver mensagem)" />
-              {isWhatsAppUrl(page.hero.secondaryHref) || (!page.hero.secondaryHref?.trim() && Boolean(page.hero.secondaryWhatsappMessage)) ? (
-                <>
-                  <Text
-                    ariaLabel="Mensagem do WhatsApp do botão secundário"
-                    value={page.hero.secondaryWhatsappMessage ?? ""}
-                    onChange={v => patch("hero", { secondaryWhatsappMessage: v })}
-                    placeholder="Mensagem inicial no WhatsApp"
-                  />
-                  {!effectiveWhatsApp ? (
-                    <p className={se.fieldWarn}>
-                      WhatsApp não configurado: este botão fica oculto até informar um número em Contato ou <Link href="/admin/marca">Marca</Link>.
-                    </p>
-                  ) : null}
-                </>
-              ) : null}
+              <Text
+                ariaLabel="Link do botão secundário"
+                value={page.hero.secondaryHref ?? ""}
+                onChange={v => {
+                  const next = updateCtaHrefValue(
+                    { href: page.hero.secondaryHref, whatsappMessage: page.hero.secondaryWhatsappMessage },
+                    v,
+                  );
+                  patch("hero", { secondaryHref: next.href, secondaryWhatsappMessage: next.whatsappMessage });
+                }}
+                placeholder={
+                  isDynamicWhatsAppCta(page.hero.secondaryHref, page.hero.secondaryWhatsappMessage)
+                    ? "Automático (WhatsApp da página/marca) ou cole um link"
+                    : "Link externo ou #secao"
+                }
+              />
+              <WhatsAppCtaControls
+                href={page.hero.secondaryHref}
+                whatsappMessage={page.hero.secondaryWhatsappMessage}
+                defaultMessage="Olá! Gostaria de falar no WhatsApp."
+                effectiveWhatsApp={effectiveWhatsApp}
+                messageAriaLabel="Mensagem do WhatsApp do botão secundário"
+                onUpdate={next => patch("hero", { secondaryHref: next.href, secondaryWhatsappMessage: next.whatsappMessage })}
+                onLink={() => {
+                  const next = linkCtaToWhatsApp("Olá! Gostaria de falar no WhatsApp.");
+                  patch("hero", {
+                    secondaryHref: next.href,
+                    secondaryWhatsappMessage: next.whatsappMessage,
+                    ...(!page.hero.secondaryLabel?.trim() ? { secondaryLabel: "Falar no WhatsApp" } : {}),
+                  });
+                }}
+              />
             </div>
           </>
         );
@@ -558,46 +651,31 @@ function SiteEditorInner({
                 </div>
                 <div className={se.pair}>
                   <Text ariaLabel="Texto do botão" value={item.ctaLabel} onChange={v => setItem(idx, { ctaLabel: v })} placeholder="Texto do botão" />
-                  <Text ariaLabel="Link do botão" value={item.ctaHref} onChange={v => setItem(idx, { ctaHref: v })} placeholder="Link (vazio usa WhatsApp)" />
-                </div>
-                {isWhatsAppUrl(item.ctaHref) || (!item.ctaHref.trim() && Boolean(item.whatsappMessage)) ? (
-                  <>
-                    <Text
-                      ariaLabel="Mensagem do WhatsApp"
-                      value={item.whatsappMessage ?? ""}
-                      onChange={v =>
-                        setItem(idx, {
-                          whatsappMessage: v,
-                          ...(effectiveWhatsApp && (!item.ctaHref.trim() || isWhatsAppUrl(item.ctaHref))
-                            ? { ctaHref: buildWhatsAppUrl(effectiveWhatsApp, v) }
-                            : {}),
-                        })
-                      }
-                      placeholder={buildOfferWhatsAppMessage(item.title, page.name)}
-                    />
-                    {!effectiveWhatsApp ? (
-                      <p className={se.fieldWarn}>Botão oculto até configurar um número de WhatsApp em Contato ou Marca.</p>
-                    ) : (
-                      <p className={se.fieldGood}>
-                        WhatsApp pronto com mensagem da oferta.
-                      </p>
-                    )}
-                  </>
-                ) : !item.ctaHref.trim() ? (
-                  <button
-                    type="button"
-                    className={`${styles.button} ${styles.small}`}
-                    onClick={() => {
-                      const msg = buildOfferWhatsAppMessage(item.title, page.name);
-                      setItem(idx, {
-                        whatsappMessage: msg,
-                        ctaHref: effectiveWhatsApp ? buildWhatsAppUrl(effectiveWhatsApp, msg) : "",
-                      });
+                  <Text
+                    ariaLabel="Link do botão"
+                    value={item.ctaHref}
+                    onChange={v => {
+                      const next = updateCtaHrefValue(
+                        { href: item.ctaHref, whatsappMessage: item.whatsappMessage },
+                        v,
+                      );
+                      setItem(idx, { ctaHref: next.href, whatsappMessage: next.whatsappMessage });
                     }}
-                  >
-                    Vincular ao WhatsApp
-                  </button>
-                ) : null}
+                    placeholder={
+                      isDynamicWhatsAppCta(item.ctaHref, item.whatsappMessage)
+                        ? "Automático (WhatsApp da página/marca)"
+                        : "Link externo ou /pagina"
+                    }
+                  />
+                </div>
+                <WhatsAppCtaControls
+                  href={item.ctaHref}
+                  whatsappMessage={item.whatsappMessage}
+                  defaultMessage={buildOfferWhatsAppMessage(item.title, page.name)}
+                  effectiveWhatsApp={effectiveWhatsApp}
+                  messageAriaLabel="Mensagem do WhatsApp"
+                  onUpdate={next => setItem(idx, { ctaHref: next.href, whatsappMessage: next.whatsappMessage })}
+                />
                 <label className={se.check}>
                   <input type="checkbox" checked={Boolean(item.featured)} onChange={e => setItem(idx, { featured: e.target.checked })} />
                   Destacar (cartão escuro)
@@ -615,7 +693,7 @@ function SiteEditorInner({
                   title,
                   description: "",
                   ctaLabel: "Saber mais",
-                  ctaHref: effectiveWhatsApp ? buildWhatsAppUrl(effectiveWhatsApp, msg) : "",
+                  ctaHref: "",
                   whatsappMessage: msg,
                 };
                 patch("offers", { items: [...items, nextItem] });
@@ -784,10 +862,10 @@ function SiteEditorInner({
                 className={`${styles.button} ${styles.small}`}
                 onClick={() => {
                   updatePage(p => applyWhatsAppToPage(p, theme.whatsappNumber, { overwriteExistingWhatsApp: true }));
-                  show("Links de WhatsApp atualizados com o número e mensagens das ofertas.", "good");
+                  show("Botões de WhatsApp atualizados para usar o número padrão da página/marca.", "good");
                 }}
               >
-                Aplicar WhatsApp em todos os botões de oferta
+                Usar WhatsApp padrão em todos os botões
               </button>
             ) : null}
             <Field label="E-mail (opcional)">

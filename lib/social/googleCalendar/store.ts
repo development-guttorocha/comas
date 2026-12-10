@@ -91,27 +91,35 @@ async function writeLocalLinks(map: Record<string, GoogleEventLink>): Promise<vo
   await fs.writeFile(LOCAL_LINKS_FILE, `${JSON.stringify(map, null, 2)}\n`, "utf8");
 }
 
-export async function listGoogleEventLinks(): Promise<Record<string, GoogleEventLink>> {
+export async function readGoogleEventLinksStrict(): Promise<Record<string, GoogleEventLink>> {
   const sb = getSupabaseConfig();
   if (sb) {
-    try {
-      const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${LINKS_SETTINGS_ID}&select=theme`, {
-        headers: supabaseHeaders(sb.key),
-        cache: "no-store",
-        signal: AbortSignal.timeout(8_000),
-      });
-      if (res.ok) {
-        const list = (await res.json()) as Array<{ theme?: { links?: Record<string, GoogleEventLink> } }>;
-        if (list[0]?.theme?.links && typeof list[0].theme.links === "object") {
-          return list[0].theme.links;
-        }
-        return {};
-      }
-    } catch {
-      // fall through to local
+    const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${LINKS_SETTINGS_ID}&select=theme`, {
+      headers: supabaseHeaders(sb.key),
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) {
+      throw new Error("Não foi possível consultar os vínculos do Google Calendar no banco.");
     }
+    const list = (await res.json()) as Array<{ theme?: { links?: Record<string, GoogleEventLink> } }>;
+    if (list[0]?.theme?.links && typeof list[0].theme.links === "object") {
+      return list[0].theme.links;
+    }
+    return {};
   }
   return readLocalLinks();
+}
+
+export async function listGoogleEventLinks(options?: { strict?: boolean }): Promise<Record<string, GoogleEventLink>> {
+  if (options?.strict) {
+    return readGoogleEventLinksStrict();
+  }
+  try {
+    return await readGoogleEventLinksStrict();
+  } catch {
+    return {};
+  }
 }
 
 async function persistGoogleEventLinks(links: Record<string, GoogleEventLink>): Promise<void> {
@@ -132,13 +140,13 @@ async function persistGoogleEventLinks(links: Record<string, GoogleEventLink>): 
 }
 
 export async function setGoogleEventLink(link: GoogleEventLink): Promise<void> {
-  const links = await listGoogleEventLinks();
+  const links = await readGoogleEventLinksStrict();
   links[link.postId] = link;
   await persistGoogleEventLinks(links);
 }
 
 export async function deleteGoogleEventLink(postId: string): Promise<void> {
-  const links = await listGoogleEventLinks();
+  const links = await readGoogleEventLinksStrict();
   if (!(postId in links)) return;
   delete links[postId];
   await persistGoogleEventLinks(links);

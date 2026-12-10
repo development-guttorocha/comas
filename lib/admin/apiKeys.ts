@@ -41,13 +41,15 @@ export const PRESET_PROVIDERS: KeyProvider[] = [
   { id: "google-oauth-client-secret", label: "Google Calendar (Client Secret OAuth)", env: "GOOGLE_OAUTH_CLIENT_SECRET", console: "https://console.cloud.google.com/apis/credentials", preset: true, kind: "service" },
 ];
 
-type Meta = { expires?: string; notes?: string; model?: string; reasoning?: string };
+export type KeyMeta = { expires?: string; notes?: string; model?: string; reasoning?: string };
+type Meta = KeyMeta;
 
-type Store = {
+export type KeyStore = {
   custom: KeyProvider[];
-  meta: Record<string, Meta>;
+  meta: Record<string, KeyMeta>;
   values?: Record<string, string | null>;
 };
+type Store = KeyStore;
 
 type CloudPayload = {
   version: 1;
@@ -297,6 +299,53 @@ function applyRuntimeVar(name: string, value: string | null | undefined) {
   }
 }
 
+function mergeMeta(fallback: Meta | undefined, primary: Meta | undefined): Meta | undefined {
+  if (!fallback && !primary) return undefined;
+  const expires = primary?.expires ?? fallback?.expires;
+  const notes = primary?.notes ?? fallback?.notes;
+  const model = primary?.model ?? fallback?.model;
+  const reasoning = primary?.reasoning ?? fallback?.reasoning;
+  const merged: Meta = {};
+  if (expires !== undefined) merged.expires = expires;
+  if (notes !== undefined) merged.notes = notes;
+  if (model !== undefined) merged.model = model;
+  if (reasoning !== undefined) merged.reasoning = reasoning;
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
+/** Removes custom entries whose env is already covered by presets or an earlier custom entry, migrating metadata. */
+export function reconcileKeyStore(store: KeyStore): KeyStore {
+  const presetByEnv = new Map(PRESET_PROVIDERS.map(p => [p.env, p]));
+  const meta: Record<string, Meta> = { ...store.meta };
+  const keptByEnv = new Map<string, KeyProvider>();
+
+  for (const item of store.custom) {
+    const preset = presetByEnv.get(item.env);
+    if (preset) {
+      const merged = mergeMeta(meta[item.id], meta[preset.id]);
+      if (merged) meta[preset.id] = merged;
+      if (item.id !== preset.id) delete meta[item.id];
+      continue;
+    }
+
+    const existing = keptByEnv.get(item.env);
+    if (existing) {
+      const merged = mergeMeta(meta[item.id], meta[existing.id]);
+      if (merged) meta[existing.id] = merged;
+      if (item.id !== existing.id) delete meta[item.id];
+      continue;
+    }
+
+    keptByEnv.set(item.env, item);
+  }
+
+  return {
+    custom: [...keptByEnv.values()],
+    meta,
+    values: { ...(store.values ?? {}) },
+  };
+}
+
 async function readCombinedState(): Promise<{ store: Store; localEnv: Record<string, string> }> {
   const [cloud, local, localEnv] = await Promise.all([
     readSupabaseStore().then(s => s ?? readBlobStore()),
@@ -313,7 +362,7 @@ async function readCombinedState(): Promise<{ store: Store; localEnv: Record<str
   const values: Record<string, string | null> = { ...(local.values ?? {}), ...(cloud?.values ?? {}) };
 
   return {
-    store: { custom: [...customMap.values()], meta, values },
+    store: reconcileKeyStore({ custom: [...customMap.values()], meta, values }),
     localEnv,
   };
 }
