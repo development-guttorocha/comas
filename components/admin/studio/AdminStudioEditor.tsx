@@ -826,6 +826,18 @@ function StudioInner({
     const preset = ELEMENT_PRESETS.find(p => p.id === presetId);
     if (!preset) return;
     const made = preset.make(aspect);
+    if (made.type === "image" && !made.src) {
+      // Foto pronta (imagem, círculo, arco, celular…): escolhe a foto antes de colocar na página.
+      void (async () => {
+        const url = await pickMedia("");
+        if (url === null) return;
+        const withPhoto = { ...made, src: url };
+        updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, withPhoto] }));
+        setSelectedElementId(withPhoto.id);
+        closeCompactPanel();
+      })();
+      return;
+    }
     updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, made] }));
     setSelectedElementId(made.id);
     closeCompactPanel();

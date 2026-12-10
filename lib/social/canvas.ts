@@ -242,7 +242,17 @@ export type CanvasImageEl = ElBase & {
   /** Contorno desenhado em volta da foto (ex.: polaroide), em px. */
   borderWidth?: number;
   borderColor?: CanvasColor;
+  /**
+   * Foto dentro de uma forma (lib/social/photoMask.ts). Sem máscara, a foto é um retângulo
+   * (com `radius`). Em `"phone"`, a foto vira a tela de um celular cuja moldura usa `borderColor`
+   * e, se houver, `borderWidth` como espessura.
+   */
+  mask?: PhotoMask;
+  /** Textura por cima da foto (só onde há foto): grão de impressão ou retícula. */
+  texture?: "grain" | "halftone";
 };
+
+export type PhotoMask = "circle" | "oval" | "arch" | "blob" | "torn" | "star" | "burst" | "heart" | "phone";
 
 export type CanvasIconEl = ElBase & {
   type: "icon";
@@ -6104,11 +6114,19 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "chamas", label: "Chamas rabiscadas", make: a => shapeEl("free", "flames", centerBox(a, 300, 270), "accent", { borderWidth: 7 }) },
   { id: "maos", label: "Mãos rabiscadas", make: a => shapeEl("free", "hands", centerBox(a, 560, 360), "accent", { borderWidth: 6 }) },
   { id: "feixe", label: "Feixe de luz", make: a => shapeEl("free", "beam", centerBox(a, 600, 600), "white", { opacity: 0.92 }) },
+  { id: "foto-circulo", label: "Foto em círculo", make: a => imageEl("free", "", centerBox(a, 560, 560), { mask: "circle", shadow: "soft" }) },
+  { id: "foto-arco", label: "Foto em arco", make: a => imageEl("free", "", centerBox(a, 520, 700), { mask: "arch", shadow: "soft" }) },
+  { id: "celular-foto", label: "Celular com foto", make: a => imageEl("free", "", centerBox(a, 480, 960), { mask: "phone", borderColor: "black", shadow: "soft" }) },
   { id: "grafico", label: "Gráfico subindo", make: a => shapeEl("free", "chart-arrow", centerBox(a, 500, 300), "accent") },
 ];
 
 /** Grupos do painel "Elementos" (ids de ELEMENT_PRESETS). */
 export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: string[] }> = [
+  {
+    id: "fotos",
+    label: "Fotos",
+    presets: ["foto-circulo", "foto-arco", "celular-foto"],
+  },
   {
     id: "formas",
     label: "Formas",

@@ -20,7 +20,8 @@ import {
   type CanvasTextEl,
 } from "@/lib/social/canvas";
 import { SHAPE_STROKE_WIDTH } from "@/lib/social/canvas";
-import { CanvasImageArt } from "./CanvasImageArt";
+import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
+import { textureCss } from "@/lib/social/textureCss";
 import type { StudioAspect } from "@/lib/social/studioTypes";
 import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
 import type { SocialPalette, SocialTheme } from "@/lib/social/types";
@@ -37,56 +38,6 @@ const HANDLES: Array<{ id: Exclude<HandleKind, "move" | "rotate">; left: string;
   { id: "sw", left: "0%", top: "100%", cursor: "nesw-resize" },
   { id: "w", left: "0%", top: "50%", cursor: "ew-resize" },
 ];
-
-/** Ruído fotográfico (feTurbulence) usado como grão de impressão nos posts de colagem. */
-const GRAIN_URL = `url("data:image/svg+xml;utf8,${encodeURIComponent(
-  "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(#n)' opacity='0.32'/></svg>",
-)}")`;
-
-function textureCss(texture: CanvasSlide["texture"], ink: string): CSSProperties {
-  const faint = `${ink}14`;
-  const soft = `${ink}0E`;
-  const ultraSoft = `${ink}08`;
-  switch (texture) {
-    case "paper":
-      return {
-        backgroundImage: `radial-gradient(circle at 20% 15%, rgba(255,255,255,0.28) 0%, transparent 55%), radial-gradient(${soft} 1px, transparent 0), radial-gradient(${ultraSoft} 1px, transparent 0)`,
-        backgroundSize: "100% 100%, 26px 26px, 26px 26px",
-        backgroundPosition: "0 0, 0 0, 13px 13px",
-      };
-    case "grid":
-      return {
-        backgroundImage: `linear-gradient(to right, ${soft} 1px, transparent 1px), linear-gradient(to bottom, ${soft} 1px, transparent 1px)`,
-        backgroundSize: "52px 52px",
-      };
-    case "lines":
-      return {
-        backgroundImage: `repeating-linear-gradient(to bottom, transparent 0px, transparent 53px, ${faint} 54px)`,
-      };
-    case "dots":
-      return {
-        backgroundImage: `radial-gradient(${faint} 2px, transparent 2px)`,
-        backgroundSize: "34px 34px",
-      };
-    case "grain":
-      return {
-        backgroundImage: `${GRAIN_URL}, radial-gradient(circle at 18% 12%, rgba(255,255,255,0.16) 0%, transparent 60%), radial-gradient(circle at 85% 90%, rgba(0,0,0,0.05) 0%, transparent 55%)`,
-        backgroundSize: "320px 320px, 100% 100%, 100% 100%",
-      };
-    case "plastic":
-      return {
-        backgroundImage: `${GRAIN_URL}, linear-gradient(118deg, transparent 0%, rgba(255,255,255,0.32) 9%, transparent 16%, transparent 34%, rgba(255,255,255,0.22) 41%, transparent 47%, transparent 62%, rgba(255,255,255,0.3) 68%, transparent 73%), linear-gradient(32deg, transparent 0%, rgba(0,0,0,0.08) 18%, transparent 26%, rgba(255,255,255,0.26) 44%, transparent 52%, rgba(0,0,0,0.07) 70%, transparent 80%), linear-gradient(160deg, transparent 20%, rgba(255,255,255,0.18) 30%, transparent 36%, transparent 70%, rgba(255,255,255,0.2) 78%, transparent 84%)`,
-        backgroundSize: "320px 320px, 100% 100%, 100% 100%, 100% 100%",
-      };
-    case "halftone":
-      return {
-        backgroundImage: `${GRAIN_URL}, radial-gradient(${ink}24 2.2px, transparent 2.6px)`,
-        backgroundSize: "320px 320px, 14px 14px",
-      };
-    default:
-      return {};
-  }
-}
 
 function shadowCss(shadow: CanvasShadow | undefined, fallback?: string): string | undefined {
   if (shadow === "none") return undefined;
@@ -1316,6 +1267,7 @@ export default function CanvasSlideView({
   }
 
   function renderImageElement(el: CanvasImageEl) {
+    if (!el.src && el.mask) return <MaskedPhotoPlaceholder el={el} palette={palette} interactive={Boolean(interactive)} ink={slideContrast} />;
     if (!el.src) {
       if (!interactive) {
         return (
