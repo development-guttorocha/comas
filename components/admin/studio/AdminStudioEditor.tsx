@@ -11,6 +11,8 @@ import type { MediaFile } from "@/lib/admin/caseStore";
 import {
   applyFamilyToCanvas,
   applyLayout,
+  applyStyleMark,
+  FONT_STACK,
   blankSlide,
   blocksFromCanvas,
   BRAND_PALETTE_ID,
@@ -407,6 +409,7 @@ function StudioInner({
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [editingElementId, setEditingElementId] = useState<string | null>(null);
   const [inspectorEditing, setInspectorEditing] = useState(false);
+  const [wordColorOpen, setWordColorOpen] = useState(false);
   const [selectionRange, setSelectionRange] = useState<TextSelectionRange | null>(null);
   const [stageFitWidth, setStageFitWidth] = useState(400);
   const [zoom, setZoom] = useState(1);
@@ -809,6 +812,27 @@ function StudioInner({
       ...s,
       elements: s.elements.map(e => (e.id === target.id && e.type === "text" ? { ...e, text: nextText } : e)),
     }));
+  }
+
+  /** Troca a fonte (`{script|…}`) ou a cor (`{accent|…}`) do trecho selecionado, ou da última palavra. */
+  function applyWordStyle(key: string | null, kind: "font" | "color") {
+    const target =
+      selectedElement?.type === "text"
+        ? selectedElement
+        : (activeSlide.elements.find(e => e.type === "text" && e.role !== "chrome" && e.role !== "decor") as CanvasTextEl | undefined);
+    if (!target) {
+      show(kind === "font" ? "Clique em um texto na página para pôr uma palavra em letra cursiva." : "Clique em um texto na página para mudar a cor de uma palavra.");
+      return;
+    }
+    const range = selectionRange && selectionRange.elementId === target.id ? selectionRange : null;
+    const nextText = applyStyleMark(target.text, range, key, kind);
+    if (nextText === target.text) return;
+    updateSlideAt(safeIdx, s => ({
+      ...s,
+      elements: s.elements.map(e => (e.id === target.id && e.type === "text" ? { ...e, text: nextText } : e)),
+    }));
+    // A seleção antiga não vale mais depois de mexer no texto.
+    setSelectionRange(null);
   }
 
   /** Amostras (uma vez por formato) para as miniaturas do painel "Elementos". */
@@ -1751,6 +1775,25 @@ function StudioInner({
                           <button
                             type="button"
                             className={st.softChip}
+                            title="Selecione uma palavra e toque aqui para escrevê-la em letra cursiva. Também dá para escrever {script|assim}."
+                            onClick={() => applyWordStyle("script", "font")}
+                            style={{ fontFamily: FONT_STACK.script, fontSize: 15 }}
+                          >
+                            Cursiva na palavra
+                          </button>
+                          <button
+                            type="button"
+                            className={st.softChip}
+                            title="Selecione uma palavra e escolha a cor dela. Também dá para escrever {accent|assim}."
+                            aria-expanded={wordColorOpen}
+                            aria-pressed={wordColorOpen}
+                            onClick={() => setWordColorOpen(o => !o)}
+                          >
+                            🎨 Cor na palavra
+                          </button>
+                          <button
+                            type="button"
+                            className={st.softChip}
                             onClick={() =>
                               updateSlideAt(safeIdx, s => ({
                                 ...s,
@@ -1777,6 +1820,26 @@ function StudioInner({
                             A+
                           </button>
                         </div>
+                        {wordColorOpen ? (
+                          <div style={{ display: "grid", gap: 6, padding: 10, border: "1px solid #e2e5f1", borderRadius: 12 }}>
+                            <ColorField
+                              label="Cor da palavra selecionada"
+                              value={undefined}
+                              palette={palette}
+                              onChange={color => {
+                                if (color && color !== "transparent") applyWordStyle(color, "color");
+                              }}
+                            />
+                            <div className={st.pillGrid}>
+                              <button type="button" className={st.softChip} onClick={() => applyWordStyle(null, "color")}>
+                                Tirar cor
+                              </button>
+                              <button type="button" className={st.softChip} onClick={() => setWordColorOpen(false)}>
+                                Fechar
+                              </button>
+                            </div>
+                          </div>
+                        ) : null}
 
                         <div>
                           <span className={st.sectionLabel}>Tipo de letra</span>
@@ -1801,7 +1864,7 @@ function StudioInner({
                                   updateSlideAt(safeIdx, s => ({
                                     ...s,
                                     elements: s.elements.map(el =>
-                                      el.id === selectedElement.id && el.type === "text" ? { ...el, font: f.id } : el,
+                                      el.id === selectedElement.id && el.type === "text" ? { ...el, font: f.id, fontPicked: true } : el,
                                     ),
                                   }))
                                 }
@@ -1825,6 +1888,7 @@ function StudioInner({
                                 { id: "marker", label: "Marcador" },
                                 { id: "label", label: "Etiqueta" },
                                 { id: "highlight", label: "Destaque" },
+                                { id: "bubble", label: "Balão de mensagem" },
                               ] as Array<{ id: TextVariant; label: string }>
                             ).map(v => (
                               <button
@@ -1840,7 +1904,7 @@ function StudioInner({
                                         ? {
                                             ...el,
                                             variant: v.id,
-                                            fill: v.id === "note" ? "note" : v.id === "plain" ? undefined : el.fill ?? (v.id === "highlight" ? "accentSoft" : "accent"),
+                                            fill: v.id === "note" ? "note" : v.id === "plain" ? undefined : el.fill ?? (v.id === "highlight" ? "accentSoft" : v.id === "bubble" ? "surface" : "accent"),
                                             color: v.id === "note" ? "black" : "contrast",
                                           }
                                         : el,

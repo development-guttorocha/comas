@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import {
   CANVAS_MARGIN,
   CANVAS_SIZE,
@@ -8,9 +8,12 @@ import {
   contrastRatio,
   fillPlaceholders,
   FONT_STACK,
+  FONT_WEIGHTS,
   parseMarks,
+  renderFont,
   resolveColor,
   stripMarks,
+  type CanvasColor,
   type CanvasElement,
   type CanvasIconEl,
   type CanvasImageEl,
@@ -52,9 +55,9 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
   if (!plain) return el.size;
   const padX =
-    el.variant === "note" ? 80 : el.variant === "card" ? 72 : el.variant === "tarja" || el.variant === "marker" ? 60 : el.variant === "pill" ? 56 : el.variant === "label" ? 44 : el.variant === "highlight" ? 26 : 8;
+    el.variant === "note" ? 80 : el.variant === "card" ? 72 : el.variant === "bubble" ? 80 : el.variant === "tarja" || el.variant === "marker" ? 60 : el.variant === "pill" ? 56 : el.variant === "label" ? 44 : el.variant === "highlight" ? 26 : 8;
   const padY =
-    el.variant === "note" ? 76 : el.variant === "card" ? 56 : el.variant === "tarja" ? 38 : el.variant === "marker" ? 42 : el.variant === "pill" ? 24 : el.variant === "label" ? 24 : el.variant === "highlight" ? 12 : 6;
+    el.variant === "note" ? 76 : el.variant === "card" ? 56 : el.variant === "bubble" ? 48 : el.variant === "tarja" ? 38 : el.variant === "marker" ? 42 : el.variant === "pill" ? 24 : el.variant === "label" ? 24 : el.variant === "highlight" ? 12 : 6;
   const baseFactor =
     el.font === "display" ? 0.68 : el.font === "hand" ? 0.48 : el.font === "serif" ? 0.56 : el.font === "condensed" ? 0.44 : el.font === "mono" ? 0.64 : 0.55;
   const charFactor = Math.max(0.2, (el.upper ? baseFactor + 0.06 : baseFactor) + (el.letterSpacing ?? 0));
@@ -131,12 +134,45 @@ function resolveParentSurface(
  */
 const FAUX_BOLD: CSSProperties = { fontWeight: 400, WebkitTextStroke: "0.028em currentColor" };
 
-function RichRuns({ text, markBg, markInk, isDisplay }: { text: string; markBg: string; markInk: string; isDisplay: boolean }) {
+function RichRuns({
+  text,
+  markBg,
+  markInk,
+  isDisplay,
+  runColor,
+}: {
+  text: string;
+  markBg: string;
+  markInk: string;
+  isDisplay: boolean;
+  /** Resolve a cor de um trecho `{cor|…}` (token da paleta ou hex). */
+  runColor?: (color: CanvasColor) => string;
+}) {
   const runs = parseMarks(text);
-  const bold: CSSProperties = isDisplay ? FAUX_BOLD : { fontWeight: 800 };
   return (
     <>
       {runs.map((run, idx) => {
+        // Trecho com outra fonte: fontes de peso único (Archivo Black, Anton, Great Vibes) ficam em 400.
+        const runDisplay = run.font ? run.font === "display" || run.font === "condensed" : isDisplay;
+        const singleWeight = run.font ? (FONT_WEIGHTS[run.font] ?? [400]).length === 1 : isDisplay;
+        const own: CSSProperties = {};
+        if (run.font) {
+          own.fontFamily = FONT_STACK[run.font];
+          if (singleWeight) own.fontWeight = 400;
+          // Cursiva e letra de mão são miúdas: um pouco maiores para acompanhar a frase.
+          if (run.font === "script") {
+            own.fontSize = "1.22em";
+            own.lineHeight = 0.9;
+            own.letterSpacing = "0";
+            own.textTransform = "none";
+          } else if (run.font === "hand") {
+            own.fontSize = "1.1em";
+          }
+        }
+        if (run.color && runColor) {
+          const hex = runColor(run.color);
+          if (hex !== "transparent") own.color = hex;
+        }
         if (run.mark) {
           return (
             <mark
@@ -148,7 +184,8 @@ function RichRuns({ text, markBg, markInk, isDisplay }: { text: string; markBg: 
                 borderRadius: "0.18em",
                 boxDecorationBreak: "clone",
                 WebkitBoxDecorationBreak: "clone",
-                fontWeight: isDisplay ? 400 : 800,
+                fontWeight: runDisplay || singleWeight ? 400 : 800,
+                ...own,
               }}
             >
               {run.text}
@@ -156,22 +193,82 @@ function RichRuns({ text, markBg, markInk, isDisplay }: { text: string; markBg: 
           );
         }
         if (run.bold) {
+          const bold: CSSProperties = runDisplay ? FAUX_BOLD : singleWeight ? { fontWeight: 400 } : { fontWeight: 800 };
           return (
-            <strong key={idx} style={bold}>
+            <strong key={idx} style={{ ...own, ...bold }}>
               {run.text}
             </strong>
           );
         }
         if (run.italic) {
           return (
-            <em key={idx} style={{ fontStyle: "italic" }}>
+            <em key={idx} style={{ ...own, fontStyle: "italic" }}>
               {run.text}
             </em>
           );
         }
-        return <span key={idx}>{run.text}</span>;
+        return (
+          <span key={idx} style={run.font || run.color ? own : undefined}>
+            {run.text}
+          </span>
+        );
       })}
     </>
+  );
+}
+
+/** Largura reservada para a ponta do balão de mensagem. */
+const BUBBLE_TAIL = 24;
+
+/**
+ * Contorno do balão de mensagem: caixa arredondada com a ponta no canto de baixo do lado escolhido.
+ * A ponta fica dentro da caixa do elemento (o corpo encolhe `BUBBLE_TAIL` do lado dela).
+ */
+function bubblePath(w: number, h: number, side: "left" | "right", tail: boolean): string {
+  const r = Math.max(8, Math.min(40, h / 2 - 1, (w - BUBBLE_TAIL) / 2 - 1));
+  const x0 = tail ? BUBBLE_TAIL : 0;
+  const x1 = w;
+  const fx = (x: number) => (side === "left" ? x : w - x);
+  const P = (x: number, y: number) => `${fx(x).toFixed(1)},${y.toFixed(1)}`;
+  if (!tail) {
+    return [
+      `M${P(x0 + r, 0)}`, `L${P(x1 - r, 0)}`, `Q${P(x1, 0)} ${P(x1, r)}`, `L${P(x1, h - r)}`, `Q${P(x1, h)} ${P(x1 - r, h)}`,
+      `L${P(x0 + r, h)}`, `Q${P(x0, h)} ${P(x0, h - r)}`, `L${P(x0, r)}`, `Q${P(x0, 0)} ${P(x0 + r, 0)}`, "Z",
+    ].join(" ");
+  }
+  const tailTop = Math.max(r, h - Math.min(44, h * 0.5));
+  return [
+    `M${P(x0 + r, 0)}`, `L${P(x1 - r, 0)}`, `Q${P(x1, 0)} ${P(x1, r)}`, `L${P(x1, h - r)}`, `Q${P(x1, h)} ${P(x1 - r, h)}`,
+    `L${P(x0 + 22, h)}`,
+    // ponta: sai pela base, faz a curva para fora e volta pela lateral
+    `C${P(x0 + 8, h)} ${P(6, h + 1)} ${P(0, h)}`,
+    `C${P(x0 * 0.6, h - 6)} ${P(x0, h - 16)} ${P(x0, tailTop)}`,
+    `L${P(x0, r)}`, `Q${P(x0, 0)} ${P(x0 + r, 0)}`, "Z",
+  ].join(" ");
+}
+
+function bubbleShadowFilter(shadow: CanvasShadow | undefined): string | undefined {
+  if (shadow === "hard") return "drop-shadow(8px 8px 0px #120E1A)";
+  if (shadow === "soft") return "drop-shadow(0 14px 22px rgba(18,14,26,0.14)) drop-shadow(0 3px 6px rgba(18,14,26,0.06))";
+  if (shadow === "note") return "drop-shadow(0 16px 20px rgba(18,14,26,0.22))";
+  return undefined;
+}
+
+function BubbleBack({ el, fill, border }: { el: CanvasTextEl; fill: string; border?: string }) {
+  const side = el.bubbleSide ?? "left";
+  const tail = el.bubbleTail !== false;
+  const bw = el.borderWidth && border ? el.borderWidth : 0;
+  const d = bubblePath(el.w, el.h, side, tail);
+  return (
+    <svg
+      aria-hidden
+      width={el.w}
+      height={el.h}
+      viewBox={`0 0 ${el.w} ${el.h}`}
+      style={{ position: "absolute", inset: 0, overflow: "visible", pointerEvents: "none", filter: bubbleShadowFilter(el.shadow) }}
+    >
+      <path d={d} fill={fill} stroke={bw ? border : "none"} strokeWidth={bw} strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -1003,9 +1100,9 @@ export default function CanvasSlideView({
     const markBg = customMark && customMark !== "transparent" ? customMark : onYellow ? "#120E1A" : "#F5C836";
     const markInk = customMark && customMark !== "transparent" ? resolveColor("contrast", palette, customMark) : onYellow ? "#FFFFFF" : "#120E1A";
 
-    const resolvedFont =
-      el.font === "serif" && theme?.displayFont === "sans" && el.role !== "free" ? "sans" : el.font;
+    const resolvedFont = renderFont(el, slide.layoutId, theme?.displayFont);
     const fontSize = autoFitFontSize({ ...el, font: resolvedFont }, resolved || el.text);
+    const runColor = (c: CanvasColor) => resolveColor(c, palette, behind);
     const isEditing = interactive && editingElementId === el.id;
     const isDisplay = resolvedFont === "display" || resolvedFont === "condensed";
     // Archivo Black only ships weight 400; never apply synthetic bold smearing.
@@ -1068,6 +1165,16 @@ export default function CanvasSlideView({
                   border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
                   boxShadow: shadowCss(el.shadow),
                 }
+              : el.variant === "bubble"
+                ? {
+                    position: "relative",
+                    padding:
+                      el.bubbleTail === false
+                        ? "22px 30px"
+                        : (el.bubbleSide ?? "left") === "left"
+                          ? `22px 30px 22px ${30 + BUBBLE_TAIL}px`
+                          : `22px ${30 + BUBBLE_TAIL}px 22px 30px`,
+                  }
               : el.variant === "marker"
                 ? {
                     background: fillHex,
@@ -1168,12 +1275,23 @@ export default function CanvasSlideView({
           >
             <span>
               {el.prefix ? <span style={{ marginRight: 6 }}>{el.prefix}</span> : null}
-              <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} />
+              <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
             </span>
           </div>
         </div>
       );
     }
+
+    // Balão de mensagem: o desenho fica atrás da caixa de texto, fora do `overflow: hidden` (a sombra não é cortada).
+    const withBubble = (content: ReactNode) =>
+      el.variant === "bubble" ? (
+        <div style={{ position: "relative", width: "100%", height: "100%" }}>
+          <BubbleBack el={el} fill={fillHex} border={borderHex} />
+          <div style={{ position: "absolute", inset: 0 }}>{content}</div>
+        </div>
+      ) : (
+        content
+      );
 
     const boxStyle: CSSProperties = {
       width: "100%",
@@ -1183,7 +1301,7 @@ export default function CanvasSlideView({
       display: "flex",
       flexDirection: "column",
       justifyContent:
-        el.variant === "pill" || el.variant === "tarja" || el.variant === "card" || el.variant === "note" || el.variant === "marker" || el.variant === "label"
+        el.variant === "pill" || el.variant === "tarja" || el.variant === "card" || el.variant === "note" || el.variant === "marker" || el.variant === "label" || el.variant === "bubble"
           ? "center"
           : "flex-start",
       alignItems: el.align === "center" ? "center" : el.align === "right" ? "flex-end" : "stretch",
@@ -1200,7 +1318,7 @@ export default function CanvasSlideView({
         contrastRatio(resolveColor("accent", palette, behind), behind) >= 3.2
           ? resolveColor("accent", palette, behind)
           : textHex;
-      return (
+      return withBubble(
         <div style={{ ...boxStyle, justifyContent: "center", gap: `${Math.round(fontSize * 0.34)}px` }}>
           {lines.map((line, li) => (
             <div key={li} style={{ display: "flex", alignItems: "flex-start", gap: "16px", textAlign: "left" }}>
@@ -1214,11 +1332,11 @@ export default function CanvasSlideView({
                 {el.list === "check" ? "✓" : el.list === "number" ? `${li + 1}.` : "•"}
               </span>
               <span style={{ flex: 1 }}>
-                <RichRuns text={line} markBg={markBg} markInk={markInk} isDisplay={isDisplay} />
+                <RichRuns text={line} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
               </span>
             </div>
           ))}
-        </div>
+        </div>,
       );
     }
 
@@ -1235,17 +1353,17 @@ export default function CanvasSlideView({
             }}
           >
             {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
-            <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} />
+            <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
           </span>
         </div>
       );
     }
 
-    return (
+    const body = (
       <div style={boxStyle}>
         <span>
           {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
-          <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} />
+          <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
         </span>
         {el.variant === "note" ? (
           <span
@@ -1264,6 +1382,7 @@ export default function CanvasSlideView({
         ) : null}
       </div>
     );
+    return withBubble(body);
   }
 
   function renderImageElement(el: CanvasImageEl) {
