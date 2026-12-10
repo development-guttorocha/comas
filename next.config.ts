@@ -1,15 +1,7 @@
 import type { NextConfig } from "next";
-import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
-const nextConfig = (phase: string): NextConfig => ({
-  /**
-   * Legacy portfolio admin routes (`*.local.tsx` / `*.local.ts`) remain local-dev only;
-   * `/admin` and `/admin/social` deploy to production protected by Resend email OTP.
-   */
-  pageExtensions:
-    phase === PHASE_DEVELOPMENT_SERVER
-      ? ["tsx", "ts", "jsx", "js", "local.tsx", "local.ts"]
-      : ["tsx", "ts", "jsx", "js"],
+const nextConfig = (): NextConfig => ({
+  pageExtensions: ["tsx", "ts", "jsx", "js"],
   experimental: { globalNotFound: true, proxyClientMaxBodySize: "300mb" },
   turbopack: {
     root: process.cwd(),
