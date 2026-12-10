@@ -34,10 +34,11 @@ const NAV: Array<{ href: string; label: string; icon: ReactNode; match: string[]
   { href: "/admin/documentos", label: "Documentos", icon: <PagesIcon />, match: ["/admin/documentos"] },
   { href: "/admin/reels", label: "Vídeos", icon: <PlayIcon />, match: ["/admin/reels"] },
   { href: "/admin/midia", label: "Fotos", icon: <ImageIcon />, match: ["/admin/midia", "/admin/galeria"] },
+  { href: "/admin/site", label: "Site", icon: <PagesIcon />, match: ["/admin/site", "/admin/paginas"] },
   { href: "/admin/marca", label: "Identidade", icon: <GearIcon />, match: ["/admin/marca"] },
 ];
 
-const MORE_MATCHES = ["/admin/documentos", "/admin/reels", "/admin/midia", "/admin/marca", "/admin/chaves", "/admin/integracoes"];
+const MORE_MATCHES = ["/admin/documentos", "/admin/reels", "/admin/midia", "/admin/site", "/admin/marca", "/admin/chaves", "/admin/integracoes"];
 
 const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 const currentArea = (pathname: string) => NAV.find(item => item.match.some(href => within(pathname, href)))?.href;

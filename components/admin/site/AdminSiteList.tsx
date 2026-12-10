@@ -1,0 +1,286 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
+import AdminShell from "../AdminShell";
+import { api, Toast, useToast } from "../client";
+import { CloseIcon, ExternalIcon, PlusIcon, TrashIcon } from "../icons";
+import Skeleton from "../Skeleton";
+import { Badge } from "../ui/Badge";
+import { Button } from "../ui/Button";
+import { Card } from "../ui/Card";
+
+const TEMPLATE_LABELS: Record<SitePageTemplate, { label: string; desc: string }> = {
+  landing: {
+    label: "Página institucional",
+    desc: "Capa, método, cursos, depoimentos, FAQ e posts recentes.",
+  },
+  course: {
+    label: "Turma / Curso",
+    desc: "Página focada em inscrições, grade, resultados e dúvidas.",
+  },
+  links: {
+    label: "Links da Bio",
+    desc: "Cartão rápido estilo link-in-bio para o perfil @textoemciclo.",
+  },
+};
+
+export default function AdminSiteList() {
+  const router = useRouter();
+  const [pages, setPages] = useState<SitePage[] | null>(null);
+  const [error, setError] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newSlug, setNewSlug] = useState("");
+  const [newTemplate, setNewTemplate] = useState<SitePageTemplate>("course");
+  const [creating, setCreating] = useState(false);
+  const { toast, show, clear } = useToast();
+
+  async function load() {
+    setError("");
+    try {
+      const data = await api<{ pages: SitePage[] }>("/api/social/site");
+      setPages(data.pages ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível carregar as páginas.");
+      setPages([]);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newName.trim()) {
+      show("Informe um nome para a página.");
+      return;
+    }
+    setCreating(true);
+    try {
+      const data = await api<{ page: SitePage }>("/api/social/site", {
+        method: "POST",
+        body: {
+          action: "create",
+          name: newName.trim(),
+          slug: newSlug.trim() || undefined,
+          template: newTemplate,
+        },
+      });
+      setCreateOpen(false);
+      router.push(`/admin/site/${encodeURIComponent(data.page.slug)}`);
+    } catch (err) {
+      show(err);
+      setCreating(false);
+    }
+  }
+
+  async function handleDelete(page: SitePage) {
+    if (page.slug === "home") return;
+    if (!window.confirm(`Excluir permanentemente a página "${page.name}" (${publicPathForPage(page.slug)})?`)) return;
+    try {
+      await api(`/api/social/site?slug=${encodeURIComponent(page.slug)}`, { method: "DELETE" });
+      setPages(prev => (prev ? prev.filter(p => p.slug !== page.slug) : prev));
+      show("Página excluída.", "good");
+    } catch (err) {
+      show(err);
+    }
+  }
+
+  function copyPublicUrl(page: SitePage) {
+    const path = publicPathForPage(page.slug);
+    const full = typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+    navigator.clipboard?.writeText(full).then(
+      () => show(`Link copiado: ${path}`, "good"),
+      () => show(`Endereço: ${path}`),
+    );
+  }
+
+  return (
+    <AdminShell
+      crumbs={[{ label: "Site" }]}
+      actions={
+        <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
+          <PlusIcon />
+          Nova página
+        </Button>
+      }
+    >
+      <div className="mx-auto grid w-full max-w-5xl gap-5 pb-12">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="grid gap-1">
+            <h1 className="m-0 text-2xl font-bold tracking-tight text-comas-ink">Site & Páginas</h1>
+            <p className="m-0 text-sm text-comas-ink-muted">
+              Edite a página principal do Texto em Ciclo (<code className="rounded bg-comas-surface-muted px-1.5 py-0.5 text-xs">/</code>) e crie páginas extras como cursos ou links da bio (<code className="rounded bg-comas-surface-muted px-1.5 py-0.5 text-xs">/p/slug</code>).
+            </p>
+          </div>
+        </div>
+
+        {error ? (
+          <Card className="flex flex-wrap items-center justify-between gap-3 border-comas-danger/30 bg-comas-danger-soft p-4">
+            <span className="text-sm font-medium text-comas-danger">{error}</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Tentar novamente
+            </Button>
+          </Card>
+        ) : null}
+
+        {pages === null ? (
+          <Skeleton kind="text" label="Carregando páginas do site" />
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {pages.map(page => {
+              const path = publicPathForPage(page.slug);
+              const previewPath = page.published ? path : `${path}?preview=1`;
+              return (
+                <Card key={page.slug} className="flex flex-col justify-between gap-4 p-4 transition-shadow hover:shadow-comas-card">
+                  <div className="grid gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone={page.published ? "good" : "warn"}>
+                          {page.published ? "Publicada" : "Rascunho"}
+                        </Badge>
+                        <Badge tone="neutral">{TEMPLATE_LABELS[page.template].label}</Badge>
+                      </div>
+                      <code className="rounded-md bg-comas-surface-muted px-2 py-0.5 text-xs font-medium text-comas-ink-soft">
+                        {path}
+                      </code>
+                    </div>
+
+                    <div className="grid gap-1">
+                      <h2 className="m-0 text-base font-bold text-comas-ink">{page.name}</h2>
+                      <p className="m-0 line-clamp-2 text-xs leading-relaxed text-comas-ink-muted">
+                        {page.hero.title}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-comas-border pt-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        href={`/admin/site/${encodeURIComponent(page.slug)}`}
+                        className="inline-flex h-9 items-center justify-center rounded-[10px] bg-comas-ink px-3.5 text-[13px] font-medium text-comas-surface hover:bg-comas-ink/90"
+                      >
+                        Editar página
+                      </Link>
+                      <a
+                        href={previewPath}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-comas-border bg-comas-surface px-3 text-[13px] font-medium text-comas-ink hover:bg-comas-surface-hover"
+                      >
+                        <ExternalIcon />
+                        {page.published ? "Abrir" : "Prévia"}
+                      </a>
+                      <Button variant="ghost" size="sm" onClick={() => copyPublicUrl(page)}>
+                        Copiar link
+                      </Button>
+                    </div>
+
+                    {page.slug !== "home" ? (
+                      <Button
+                        variant="danger"
+                        size="icon"
+                        aria-label={`Excluir ${page.name}`}
+                        title="Excluir página"
+                        onClick={() => void handleDelete(page)}
+                      >
+                        <TrashIcon />
+                      </Button>
+                    ) : null}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {createOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-site-page-title"
+          onClick={() => !creating && setCreateOpen(false)}
+          className="fixed inset-0 z-50 grid place-items-center bg-comas-ink/45 p-4 backdrop-blur-[5px]"
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            className="w-full max-w-[480px] overflow-hidden rounded-2xl border border-comas-border bg-comas-surface shadow-comas-float"
+          >
+            <div className="flex items-center justify-between border-b border-comas-border bg-comas-surface-muted px-4 py-3">
+              <h2 id="create-site-page-title" className="m-0 text-base font-bold text-comas-ink">
+                Criar nova página
+              </h2>
+              <Button variant="ghost" size="icon" aria-label="Fechar" onClick={() => setCreateOpen(false)}>
+                <CloseIcon />
+              </Button>
+            </div>
+            <form onSubmit={handleCreate} className="grid gap-4 p-4">
+              <label className="grid gap-1.5">
+                <span className="text-xs font-semibold text-comas-ink-soft">Nome da página</span>
+                <input
+                  required
+                  value={newName}
+                  onChange={e => setNewName(e.target.value)}
+                  placeholder="Ex.: Turma ENEM 2026"
+                  className="h-10 rounded-xl border border-comas-border bg-comas-bg px-3 text-sm text-comas-ink outline-none focus:border-comas-ink focus:bg-comas-surface"
+                />
+              </label>
+
+              <label className="grid gap-1.5">
+                <span className="text-xs font-semibold text-comas-ink-soft">Endereço opcional (/p/...)</span>
+                <input
+                  value={newSlug}
+                  onChange={e => setNewSlug(e.target.value)}
+                  placeholder="Ex.: turma-enem (gerado automaticamente se vazio)"
+                  className="h-10 rounded-xl border border-comas-border bg-comas-bg px-3 text-sm text-comas-ink outline-none focus:border-comas-ink focus:bg-comas-surface"
+                />
+              </label>
+
+              <fieldset className="m-0 grid gap-2 border-0 p-0">
+                <legend className="mb-1 text-xs font-semibold text-comas-ink-soft">Modelo inicial</legend>
+                {(Object.keys(TEMPLATE_LABELS) as SitePageTemplate[]).map(key => (
+                  <label
+                    key={key}
+                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                      newTemplate === key
+                        ? "border-comas-ink bg-comas-surface-muted"
+                        : "border-comas-border bg-comas-surface hover:bg-comas-bg"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="template"
+                      checked={newTemplate === key}
+                      onChange={() => setNewTemplate(key)}
+                      className="mt-1 accent-comas-ink"
+                    />
+                    <span className="grid gap-0.5">
+                      <strong className="text-sm text-comas-ink">{TEMPLATE_LABELS[key].label}</strong>
+                      <span className="text-xs text-comas-ink-muted">{TEMPLATE_LABELS[key].desc}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+
+              <div className="flex justify-end gap-2 border-t border-comas-border pt-3">
+                <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={creating}>
+                  Cancelar
+                </Button>
+                <Button type="submit" variant="primary" disabled={creating}>
+                  {creating ? "Criando…" : "Criar e editar"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      <Toast toast={toast} onClose={clear} />
+    </AdminShell>
+  );
+}
