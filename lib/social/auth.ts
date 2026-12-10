@@ -240,7 +240,7 @@ export function buildSocialSessionFromToken(
 export function getRequestSocialSession(request: Request): SocialSession {
   const cookieHeader = request.headers.get("cookie");
   const token =
-    readCookieFromHeader(cookieHeader, SOCIAL_COOKIE_NAME) ??
+    readCookieFromHeader(cookieHeader, SOCIAL_COOKIE_NAME) ||
     readCookieFromHeader(cookieHeader, LEGACY_SOCIAL_COOKIE_NAME);
   return buildSocialSessionFromToken(token, { allowColdInvited: true });
 }
@@ -252,8 +252,8 @@ export function isRequestSocialAuthenticated(request: Request): boolean {
 export async function getSocialSession(): Promise<SocialSession> {
   const store = await cookies();
   const token =
-    store.get(SOCIAL_COOKIE_NAME)?.value ??
-    store.get(LEGACY_SOCIAL_COOKIE_NAME)?.value ??
+    store.get(SOCIAL_COOKIE_NAME)?.value ||
+    store.get(LEGACY_SOCIAL_COOKIE_NAME)?.value ||
     "";
   if (token && peekTokenInvited(token)) {
     const { hydrateExtraAdminEmails } = await import("@/lib/admin/apiKeys");
