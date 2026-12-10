@@ -444,6 +444,51 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
       right: "#174A2E",
     },
   },
+  {
+    id: "datilo_cinza_vermelho",
+    label: "Cinza, Preto & Vermelho",
+    description: "Cinza-claro de papel, tinta preta de máquina e vermelho vivo de caneta.",
+    palette: {
+      background: "#E2E2DE",
+      surface: "#F1F0EB",
+      primary: "#0F0F0F",
+      accent: "#E3120B",
+      accentSoft: "#F3B5AE",
+      muted: "#3B3B3B",
+      wrong: "#B00D08",
+      right: "#1D4D2E",
+    },
+  },
+  {
+    id: "datilo_preto_vermelho",
+    label: "Preto & Vermelho",
+    description: "Fundo preto granulado, tarjas claras e vermelho vivo.",
+    palette: {
+      background: "#121212",
+      surface: "#262626",
+      primary: "#EFEEE9",
+      accent: "#E3120B",
+      accentSoft: "#5C1512",
+      muted: "#CFCFCA",
+      wrong: "#FF6B5E",
+      right: "#8FD19E",
+    },
+  },
+  {
+    id: "datilo_papel_vermelho",
+    label: "Papel, Preto & Vermelho",
+    description: "Papel amarelado de máquina de escrever, preto e vermelho de revisão.",
+    palette: {
+      background: "#ECE6D9",
+      surface: "#F8F4EB",
+      primary: "#161616",
+      accent: "#D3221A",
+      accentSoft: "#F0B9A9",
+      muted: "#4A4136",
+      wrong: "#A3160F",
+      right: "#1F4D30",
+    },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {

@@ -302,6 +302,24 @@ const DOODLES: Partial<Record<CanvasShapeEl["shape"], { viewBox: string; d: stri
     width: 9,
     d: ["M58 6 L 24 70 L 70 82 L 22 150 L 74 160 L 34 214"],
   },
+  flames: {
+    viewBox: "0 0 200 180",
+    width: 6,
+    d: [
+      "M40 172 C 8 132, 28 100, 46 70 C 50 100, 62 104, 66 90 C 72 60, 60 40, 70 8 C 98 50, 112 92, 96 132 C 90 152, 70 172, 40 172 Z",
+      "M112 172 C 90 140, 100 110, 122 78 C 126 104, 138 108, 142 94 C 154 120, 174 142, 162 162 C 152 174, 128 178, 112 172 Z",
+      "M58 160 C 54 140, 64 126, 74 114 C 78 132, 90 136, 92 152",
+      "M140 30 C 150 46, 156 58, 150 72",
+    ],
+  },
+  hands: {
+    viewBox: "0 0 400 300",
+    width: 6,
+    d: [
+      "M40 300 L 60 170 L 40 90 C 36 76, 56 72, 60 86 L 80 150 L 76 50 C 76 36, 96 36, 96 50 L 100 140 L 110 40 C 112 26, 132 28, 130 42 L 124 145 L 140 70 C 144 56, 164 60, 160 74 L 144 170 L 150 300",
+      "M250 300 L 256 170 L 240 74 C 236 60, 256 56, 260 70 L 276 145 L 270 42 C 268 28, 288 26, 290 40 L 300 140 L 304 50 C 304 36, 324 36, 324 50 L 320 150 L 340 86 C 344 72, 364 76, 360 90 L 340 170 L 360 300",
+    ],
+  },
   strike: {
     viewBox: "0 0 400 60",
     width: 9,
@@ -313,6 +331,16 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   const color = resolveColor(el.fill, palette, slideBg);
   const borderHex = el.borderWidth ? resolveColor(el.borderColor ?? "primary", palette, slideBg) : undefined;
 
+  if (el.shape === "beam") {
+    return (
+      <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ opacity: el.opacity ?? 1, overflow: "visible" }}>
+        <polygon points="10,82 50,-2 102,-2 102,32" fill={color} />
+        <polygon points="10,82 42,-2 46,-2" fill={color} opacity={0.55} />
+        <polygon points="10,82 102,37 102,41" fill={color} opacity={0.5} />
+        <polygon points="10,82 102,46 102,47.5" fill={color} opacity={0.35} />
+      </svg>
+    );
+  }
   const doodle = DOODLES[el.shape];
   if (doodle) {
     return (
