@@ -83,6 +83,9 @@ import { api, Toast, useToast } from "../client";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
 import { TextStyleInspector } from "./inspector/TextStyleInspector";
+import { GoogleFontPicker } from "./inspector/GoogleFontPicker";
+import { ensureWebFont } from "@/components/social/webFontLoader";
+import { canvasFontFor, nearestWeight, webFontWeights } from "@/lib/social/webFonts";
 import { SlicedHeadlineField } from "./SlicedHeadlineField";
 import { ColorField } from "./inspector/ColorField";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
@@ -1443,6 +1446,14 @@ function StudioInner({
     }
     // Número da página e @ do rodapé.
     combos.add(`normal 700 48px ${family("sans")}`);
+    // Fontes do Google Fonts: a folha CSS precisa estar na página antes de fotografar.
+    const webFonts = new Map<string, string | undefined>();
+    for (const slide of slides) {
+      for (const el of slide.elements) {
+        if (el.type === "text" && el.webFont) webFonts.set(el.webFont, el.webFontStyles);
+      }
+    }
+    await Promise.all([...webFonts].map(([fam, styles]) => ensureWebFont(fam, styles).catch(() => {})));
     await Promise.all([...combos].map(font => {
       try {
         return document.fonts.load(font).catch(() => []);
@@ -1919,12 +1930,14 @@ function StudioInner({
                       key={f.id}
                       type="button"
                       className={st.softChip}
-                      aria-pressed={selectedElement.font === f.id}
+                      aria-pressed={!selectedElement.webFont && selectedElement.font === f.id}
                       onClick={() =>
                         updateSlideAt(safeIdx, s => ({
                           ...s,
                           elements: s.elements.map(el =>
-                            el.id === selectedElement.id && el.type === "text" ? { ...el, font: f.id, fontPicked: true } : el,
+                            el.id === selectedElement.id && el.type === "text"
+                              ? { ...el, font: f.id, fontPicked: true, webFont: undefined, webFontStyles: undefined }
+                              : el,
                           ),
                         }))
                       }
@@ -1933,6 +1946,28 @@ function StudioInner({
                     </button>
                   ))}
                 </div>
+                <GoogleFontPicker
+                  value={selectedElement.webFont}
+                  onPick={font =>
+                    updateSlideAt(safeIdx, s => ({
+                      ...s,
+                      elements: s.elements.map(el =>
+                        el.id === selectedElement.id && el.type === "text"
+                          ? font
+                            ? {
+                                ...el,
+                                font: canvasFontFor(font.category),
+                                fontPicked: true,
+                                webFont: font.family,
+                                webFontStyles: font.styles,
+                                weight: nearestWeight(webFontWeights(font.styles), el.weight || 400),
+                              }
+                            : { ...el, webFont: undefined, webFontStyles: undefined }
+                          : el,
+                      ),
+                    }))
+                  }
+                />
               </div>
 
               <div>

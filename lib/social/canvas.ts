@@ -157,6 +157,13 @@ export type CanvasTextEl = ElBase & {
   bubbleTail?: boolean;
   /** A fonte foi escolhida pela pessoa no editor: o tema da marca não a troca. */
   fontPicked?: boolean;
+  /**
+   * Família do Google Fonts escolhida no editor (ex.: "Playfair Display"). Desenhada no lugar de
+   * `font`, que fica como reserva da mesma categoria. Ver `lib/social/webFonts.ts`.
+   */
+  webFont?: string;
+  /** Estilos que a família `webFont` tem no Google Fonts, ex.: "400,400i,700". */
+  webFontStyles?: string;
 };
 
 export type CanvasShapeEl = ElBase & {
@@ -5876,7 +5883,7 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
 /* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
 
 /** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
-export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked"] as const;
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles"] as const;
 /** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
 export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity"] as const;
 const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
