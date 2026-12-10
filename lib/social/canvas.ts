@@ -191,6 +191,8 @@ export const SHAPE_STROKE_WIDTH: Partial<Record<CanvasShapeEl["shape"], number>>
   frame: 2,
   "notebook-margin": 2.5,
   ripples: 26,
+  flames: 6,
+  hands: 6,
 };
 
 const STROKE_SHAPES = new Set<CanvasShapeEl["shape"]>([
@@ -198,7 +200,7 @@ const STROKE_SHAPES = new Set<CanvasShapeEl["shape"]>([
   "line",
   "dashed",
 ]);
-const PLAIN_SHAPES = new Set<CanvasShapeEl["shape"]>(["pixels", "blob", "tape", "glyph-grid"]);
+const PLAIN_SHAPES = new Set<CanvasShapeEl["shape"]>(["pixels", "blob", "tape", "glyph-grid", "beam"]);
 
 export function shapeStrokeKind(shape: CanvasShapeEl["shape"]): ShapeStrokeKind {
   if (STROKE_SHAPES.has(shape)) return "stroke";
@@ -6099,6 +6101,9 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "hachura", label: "Hachura", make: a => shapeEl("free", "hatch", centerBox(a, 150, 100), "accent") },
   { id: "estrela-rabiscada", label: "Estrela rabiscada", make: a => ({ ...shapeEl("free", "star-sketch", centerBox(a, 160, 160), "accent"), rotation: 8 }) },
   { id: "zigue-zague", label: "Zigue-zague", make: a => shapeEl("free", "zigzag", centerBox(a, 400, 80), "accent") },
+  { id: "chamas", label: "Chamas rabiscadas", make: a => shapeEl("free", "flames", centerBox(a, 300, 270), "accent", { borderWidth: 7 }) },
+  { id: "maos", label: "Mãos rabiscadas", make: a => shapeEl("free", "hands", centerBox(a, 560, 360), "accent", { borderWidth: 6 }) },
+  { id: "feixe", label: "Feixe de luz", make: a => shapeEl("free", "beam", centerBox(a, 600, 600), "white", { opacity: 0.92 }) },
   { id: "grafico", label: "Gráfico subindo", make: a => shapeEl("free", "chart-arrow", centerBox(a, 500, 300), "accent") },
 ];
 
@@ -6107,14 +6112,14 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
   {
     id: "formas",
     label: "Formas",
-    presets: ["retangulo", "circulo", "explosao", "estrela", "asterisco", "asterisco-grosso", "brilho", "mais", "pixels", "mancha", "ondas", "padrao-simbolos"],
+    presets: ["retangulo", "circulo", "explosao", "estrela", "asterisco", "asterisco-grosso", "brilho", "mais", "pixels", "mancha", "ondas", "padrao-simbolos", "feixe"],
   },
   {
     id: "rabiscos",
     label: "Rabiscos e marcações",
     presets: [
       "seta", "sublinhado", "rabisco", "fita-sinuosa", "rasura", "coroa", "raio", "estrela-rabiscada",
-      "hachura", "zigue-zague", "grafico", "balao", "linha", "tracejado",
+      "hachura", "zigue-zague", "chamas", "maos", "grafico", "balao", "linha", "tracejado",
     ],
   },
   {

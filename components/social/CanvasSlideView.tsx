@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- rendered directly into PNG via modern-screenshot; next/image breaks DOM capture. */
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
@@ -21,7 +20,6 @@ import {
   type CanvasTextEl,
 } from "@/lib/social/canvas";
 import { SHAPE_STROKE_WIDTH } from "@/lib/social/canvas";
-import { cropFromText } from "@/lib/mediaCrop";
 import { CanvasImageArt } from "./CanvasImageArt";
 import type { StudioAspect } from "@/lib/social/studioTypes";
 import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
