@@ -14,7 +14,6 @@ import {
   blankSlide,
   blocksFromCanvas,
   BRAND_PALETTE_ID,
-  buildSlide,
   CANVAS_PALETTES,
   CANVAS_SIZE,
   canvasFromCompiled,
@@ -26,11 +25,15 @@ import {
   iconEl,
   imageEl,
   layoutById,
+  isSlicedHeadline,
   layoutsFor,
+  markEditedElements,
   paletteById,
   readCanvas,
   reflowCanvas,
+  rebuildSlide,
   remixLayoutId,
+  resliceRole,
   resolveColor,
   stripMarks,
   STYLE_FAMILIES,
@@ -71,6 +74,7 @@ import { api, Toast, useToast } from "../client";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
 import { TextStyleInspector } from "./inspector/TextStyleInspector";
+import { SlicedHeadlineField } from "./SlicedHeadlineField";
 import { ColorField } from "./inspector/ColorField";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
 import { ShapeStyleInspector, Slider } from "./inspector/ShapeStyleInspector";
@@ -360,6 +364,8 @@ function StudioInner({
   const panelOpenerRef = useRef<HTMLButtonElement | null>(null);
   const focusPanelRef = useRef(false);
   const inspectorTextChanged = useRef(false);
+  /** Texto do elemento quando a edição direto na arte começou (para saber se mudou). */
+  const editStartText = useRef<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const gestureRef = useRef<{
@@ -547,8 +553,13 @@ function StudioInner({
   );
 
   const updateSlideAt = useCallback(
-    (idx: number, updater: (slide: CanvasSlide) => CanvasSlide, recordHistory = true) => {
-      const nextSlides = slides.map((s, i) => (i === idx ? syncContent(updater(s)) : s));
+    (idx: number, updater: (slide: CanvasSlide) => CanvasSlide, recordHistory = true, markEdits = true) => {
+      // Estilo/posição/foto mexidos pelo usuário ficam marcados (`edited`) para sobreviver à troca de layout.
+      const nextSlides = slides.map((s, i) => {
+        if (i !== idx) return s;
+        const next = updater(s);
+        return syncContent(markEdits ? markEditedElements(s, next) : next);
+      });
       commitCanvas({ ...canvas, slides: nextSlides }, { recordHistory });
     },
     [canvas, commitCanvas, slides],
@@ -579,6 +590,17 @@ function StudioInner({
       }), recordHistory);
     },
     [safeIdx, updateSlideAt],
+  );
+
+  /** Manchete fatiada em linhas: depois de editar uma parte, refaz a quebra das linhas do título inteiro. */
+  const resliceAfterEdit = useCallback(
+    (elementId: string | null) => {
+      const el = elementId ? activeSlide?.elements.find(e => e.id === elementId) : undefined;
+      if (!el || el.type !== "text" || !activeSlide || !isSlicedHeadline(activeSlide, el.role)) return;
+      const role = el.role;
+      updateSlideAt(safeIdx, s => resliceRole(s, role, aspect), false, false);
+    },
+    [activeSlide, aspect, safeIdx, updateSlideAt],
   );
 
   const removeSelectedElement = useCallback(() => {
@@ -1064,8 +1086,7 @@ function StudioInner({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao ajustar página");
-      const freeEls = activeSlide.elements.filter(e => e.role === "free");
-      const rebuilt = buildSlide(data.content, activeSlide.layoutId, aspect, freeEls, activeSlide.id);
+      const rebuilt = rebuildSlide(activeSlide, { layoutId: activeSlide.layoutId, fromAspect: aspect, toAspect: aspect, content: data.content });
       const nextSlides = slides.map((s, i) => (i === safeIdx ? rebuilt : s));
       commitCanvas({ ...canvas, slides: nextSlides });
       setCustomAiPrompt("");
@@ -1323,11 +1344,9 @@ function StudioInner({
     [activeSlide.content.kind, modelFamily],
   );
   const previewAlternatives = useMemo(() => {
-    const synced = syncContent(activeSlide);
-    const freeEls = activeSlide.elements.filter(e => e.role === "free");
     return candidateLayouts.map(l => ({
       layout: l,
-      slide: buildSlide(synced.content, l.id, aspect, freeEls, `preview_${l.id}`),
+      slide: { ...applyLayout(activeSlide, l.id, aspect), id: `preview_${l.id}` },
     }));
   }, [activeSlide, aspect, candidateLayouts]);
 
@@ -1697,6 +1716,17 @@ function StudioInner({
 
                     {selectedElement.type === "text" ? (
                       <>
+                        {isSlicedHeadline(activeSlide, selectedElement.role) ? (
+                          <SlicedHeadlineField
+                            key={`${activeSlide.id}_${selectedElement.role}`}
+                            text={activeSlide.content[selectedElement.role] ?? ""}
+                            onCommit={text => {
+                              const role = selectedElement.role;
+                              if (!isSlicedHeadline(activeSlide, role)) return;
+                              updateSlideAt(safeIdx, s => resliceRole(s, role, aspect, text), true, false);
+                            }}
+                          />
+                        ) : null}
                         <label className={st.inspectorField}>
                           <span>Editar texto na arte</span>
                           <textarea
@@ -1708,7 +1738,10 @@ function StudioInner({
                               inspectorTextChanged.current = false;
                               setInspectorEditing(true);
                             }}
-                            onBlur={() => setInspectorEditing(false)}
+                            onBlur={() => {
+                              setInspectorEditing(false);
+                              if (inspectorTextChanged.current) resliceAfterEdit(selectedElement.id);
+                            }}
                             onSelect={event => {
                               const field = event.currentTarget;
                               setSelectionRange({ elementId: selectedElement.id, start: field.selectionStart, end: field.selectionEnd });
@@ -2864,9 +2897,15 @@ function StudioInner({
                     onStartEditing={elId => {
                       if (selectedCount > 1 || multiSelectMode) return;
                       setSelectedElementId(elId);
+                      const startEl = activeSlide.elements.find(e => e.id === elId);
+                      editStartText.current = startEl?.type === "text" ? startEl.text : null;
                       if (!window.matchMedia("(pointer: coarse)").matches) setEditingElementId(elId);
                     }}
-                    onStopEditing={() => setEditingElementId(null)}
+                    onStopEditing={() => {
+                      const editing = activeSlide.elements.find(e => e.id === editingElementId);
+                      if (editing?.type === "text" && editing.text !== editStartText.current) resliceAfterEdit(editingElementId);
+                      setEditingElementId(null);
+                    }}
                     onSelectionRange={setSelectionRange}
                     onPickImage={(elId, src) => void handlePickElementImage(elId, src)}
                     onChangeSelection={(elements, recordHistory) => {
