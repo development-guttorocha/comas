@@ -8,6 +8,8 @@ import styles from "../admin.module.css";
 type ZernioAccountsResponse = {
   state?: "unconfigured" | "disconnected" | "connected";
   canSchedule?: boolean;
+  accountId?: string | null;
+  error?: string;
   accounts?: Array<{ id: string; username?: string }>;
 };
 
@@ -49,10 +51,14 @@ export default function ZernioScheduleDialog({
     setError("");
     setLoading(true);
     fetch("/api/social/zernio/accounts", { cache: "no-store" })
-      .then(async r => (r.ok ? ((await r.json()) as ZernioAccountsResponse) : null))
+      .then(async r => {
+        const data = (await r.json().catch(() => null)) as ZernioAccountsResponse | null;
+        return r.ok ? data : { error: data?.error ?? "integration_error" };
+      })
       .then(data => {
         setStatus(data);
-        if (data?.accounts?.[0]?.id) setAccountId(data.accounts[0].id);
+        const preferred = data?.accountId ?? data?.accounts?.[0]?.id;
+        if (preferred) setAccountId(preferred);
       })
       .catch(() => setStatus(null))
       .finally(() => setLoading(false));
@@ -159,7 +165,9 @@ export default function ZernioScheduleDialog({
           ) : !canSchedule ? (
             <div style={{ display: "grid", gap: 10 }}>
               <p style={{ margin: 0, fontSize: 14 }}>
-                {status?.state === "unconfigured"
+                {status?.error
+                  ? `A Zernio recusou a consulta (${status.error}). Abra a página da integração para ver o motivo.`
+                  : status?.state === "unconfigured"
                   ? "A integração com a Zernio ainda não está configurada neste ambiente."
                   : status?.state === "connected" && status?.canSchedule === false
                     ? "Conta conectada, mas o agendamento automático está desativado nas variáveis do servidor."

@@ -7,16 +7,17 @@ import type { StudioOutputKind } from "@/lib/social/ai";
 import {
   applyLayout,
   blankSlide,
-  CANVAS_PALETTES,
   CANVAS_SIZE,
   canvasFromCompiled,
   DEFAULT_PALETTE_ID,
+  layoutById,
   paletteById,
   readCanvas,
   remixLayoutId,
   type StudioCanvas,
 } from "@/lib/social/canvas";
 import { compileDocToSlides } from "@/lib/social/compileDoc";
+import { nextPaletteInFamily } from "@/lib/social/studioStyle";
 import type { CustomStudioTemplate } from "@/lib/social/customTemplates";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { familyTemplates, PACK_FAMILIES, packName } from "@/lib/social/familyPreview";
@@ -416,11 +417,12 @@ export default function AdminStudioList() {
         const doc = post.studioDoc ?? STARTER_STUDIO_DOC;
         const canvas = ensurePostCanvas(post);
         const aspect = doc.aspect || "carousel";
-        const paletteIdx = CANVAS_PALETTES.findIndex(p => p.id === canvas.paletteId);
-        const nextPalette = CANVAS_PALETTES[(paletteIdx + 1) % CANVAS_PALETTES.length]!.id;
+        // Other compositions and another palette of the same family, so the option keeps its visual line.
+        const family = canvas.slides[0] ? layoutById(canvas.slides[0].layoutId).family : undefined;
+        const nextPalette = nextPaletteInFamily(family, canvas.paletteId);
         let lastLayout = "";
         const nextSlides = canvas.slides.map(s => {
-          const lid = remixLayoutId(s, Math.random, lastLayout ? [lastLayout] : []);
+          const lid = remixLayoutId(s, Math.random, lastLayout ? [lastLayout] : [], family ?? "all");
           lastLayout = lid;
           return applyLayout(s, lid, aspect);
         });

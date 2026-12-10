@@ -2,7 +2,7 @@ import { readForm, UploadError } from "@/lib/admin/form";
 import { IntegrationError, MAX_FORM_BYTES, parseSchedule } from "@/lib/social/zernio/contracts";
 import { schedulePost } from "@/lib/social/zernio/schedule";
 import {
-  boundedBody, createProvider, createStore, getZernioConfig, json, reportError,
+  boundedBody, createProvider, createStore, effectiveAccountId, loadZernioConfig, json, reportError,
   requireConfig, requireSameOrigin, requireZernioOwner,
 } from "@/lib/social/zernio/server";
 
@@ -14,7 +14,7 @@ function dateParam(value: string | null): number {
 export async function GET(request: Request) {
   try {
     await requireZernioOwner();
-    const config = getZernioConfig();
+    const config = await loadZernioConfig();
     if (!config) return json({ state: "unconfigured", schedules: [], truncated: false });
     const query = new URL(request.url).searchParams;
     const from = dateParam(query.get("from"));
@@ -33,17 +33,18 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     await requireZernioOwner();
-    const config = requireConfig();
+    const config = await requireConfig();
     requireSameOrigin(request, config);
-    if (!config.schedulingEnabled || !config.accountId) {
-      throw new IntegrationError("scheduling_disabled", 403);
-    }
+    if (!config.schedulingEnabled) throw new IntegrationError("scheduling_disabled", 403);
+    const provider = createProvider(config);
+    const accountId = effectiveAccountId(config, await provider.listAccounts());
+    if (!accountId) throw new IntegrationError("scheduling_disabled", 403);
     const body = await boundedBody(request, MAX_FORM_BYTES);
     const form = await readForm(new Request(request.url, {
       method: "POST", headers: request.headers, body: new Uint8Array(body),
     }), { maxMb: 25 });
     const input = parseSchedule(form);
-    const status = await schedulePost(input, createProvider(config), createStore(config.profileId), config.accountId);
+    const status = await schedulePost(input, provider, createStore(config.profileId), accountId);
     return json(status);
   } catch (error) {
     return reportError("schedule", error instanceof UploadError ? new IntegrationError("invalid_upload", error.status) : error);

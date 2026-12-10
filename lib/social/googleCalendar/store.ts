@@ -19,6 +19,13 @@ export type GoogleEventLink = {
   syncedAt: string;
 };
 
+/** PostgREST answers 404 when the table was never created in Supabase. */
+export class GoogleStorageMissingError extends Error {
+  constructor() {
+    super("A tabela comas_google_calendar_connections não existe no Supabase. Aplique supabase/comas_google_calendar_connections.sql no SQL Editor.");
+  }
+}
+
 const LINKS_SETTINGS_ID = "google_event_links";
 const LOCAL_LINKS_FILE = path.join(process.cwd(), ".social-studio", "google-event-links.json");
 
@@ -30,6 +37,7 @@ async function rows<T>(query: Record<string, string>, method = "GET", body?: obj
     headers: supabaseHeaders(config.key, { Prefer: method === "POST" ? "resolution=merge-duplicates,return=representation" : "return=representation" }),
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (response.status === 404) throw new GoogleStorageMissingError();
   if (!response.ok) throw new Error("Armazenamento da conexão indisponível.");
   return await response.json() as T[];
 }
