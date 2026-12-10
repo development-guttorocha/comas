@@ -2,8 +2,8 @@ import { getSocialSession } from "@/lib/social/auth";
 import { getSupabaseConfig } from "@/lib/supabase";
 import { sameOrigin } from "@/lib/translations/auth";
 import { listWritableCalendars } from "@/lib/social/googleCalendar/client";
-import { decryptRefreshToken, getGoogleConfig, GoogleTokenError, refreshAccessToken, revokeRefreshToken } from "@/lib/social/googleCalendar/oauth";
-import { deleteGoogleConnection, getGoogleConnection, selectGoogleCalendar } from "@/lib/social/googleCalendar/store";
+import { decryptRefreshToken, loadGoogleConfig, GoogleTokenError, missingGoogleSettings, refreshAccessToken, revokeRefreshToken } from "@/lib/social/googleCalendar/oauth";
+import { deleteGoogleConnection, getGoogleConnection, GoogleStorageMissingError, selectGoogleCalendar } from "@/lib/social/googleCalendar/store";
 
 const headers = { "Cache-Control": "no-store" };
 const json = (body: object, status = 200) => Response.json(body, { status, headers });
@@ -11,8 +11,11 @@ const json = (body: object, status = 200) => Response.json(body, { status, heade
 export async function GET() {
   const session = await getSocialSession();
   if (!session.authenticated || !session.email) return json({ error: "Entre novamente no Comas." }, 401);
-  const config = getGoogleConfig();
-  if (!config || !getSupabaseConfig()) return json({ configured: false, connected: false });
+  const config = await loadGoogleConfig();
+  if (!config || !getSupabaseConfig()) {
+    const missing = [...missingGoogleSettings(), ...(getSupabaseConfig() ? [] : ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"])];
+    return json({ configured: false, connected: false, missing });
+  }
   try {
     const connection = await getGoogleConnection(session.email);
     if (!connection) return json({ configured: true, connected: false });
@@ -30,7 +33,8 @@ export async function GET() {
     } catch (error) {
       return json({ ...base, state: error instanceof GoogleTokenError && error.kind === "invalid" ? "reauthorize" : "unavailable", calendars: [] });
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof GoogleStorageMissingError) return json({ error: error.message }, 503);
     return json({ error: "Não foi possível consultar a conexão Google." }, 503);
   }
 }
@@ -44,7 +48,7 @@ export async function PATCH(request: Request) {
   let id: unknown;
   try { id = JSON.parse(new TextDecoder().decode(raw))?.calendarId; } catch { return json({ error: "Escolha um calendário válido." }, 400); }
   if (typeof id !== "string" || !id || id.length > 1024) return json({ error: "Escolha um calendário válido." }, 400);
-  const config = getGoogleConfig();
+  const config = await loadGoogleConfig();
   if (!config) return json({ error: "Integração Google ainda não configurada." }, 503);
   try {
     const connection = await getGoogleConnection(session.email);
@@ -65,7 +69,7 @@ export async function DELETE(request: Request) {
   const session = await getSocialSession();
   if (!session.authenticated || !session.email) return json({ error: "Entre novamente no Comas." }, 401);
   if (!sameOrigin(request)) return json({ error: "Origem inválida." }, 403);
-  const config = getGoogleConfig();
+  const config = await loadGoogleConfig();
   try {
     const connection = await getGoogleConnection(session.email);
     if (!connection) return json({ connected: false });

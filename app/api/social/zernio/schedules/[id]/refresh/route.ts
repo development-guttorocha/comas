@@ -6,7 +6,7 @@ import {
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requireZernioOwner();
-    const config = requireConfig();
+    const config = await requireConfig();
     requireSameOrigin(request, config);
     const id = operationId((await params).id);
     return json(await refreshPost(id, createProvider(config), createStore(config.profileId)));

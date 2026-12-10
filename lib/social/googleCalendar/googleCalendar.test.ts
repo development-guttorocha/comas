@@ -3,7 +3,7 @@ import test from "node:test";
 import { listWritableCalendars } from "./client";
 import {
   authorizationUrl, CALENDAR_SCOPES, createOAuthState, decryptRefreshToken,
-  encryptRefreshToken, getGoogleConfig, GoogleTokenError, refreshAccessToken, verifyOAuthState,
+  encryptRefreshToken, getGoogleConfig, GoogleTokenError, missingGoogleSettings, refreshAccessToken, verifyOAuthState,
   type GoogleConfig,
 } from "./oauth";
 import { deleteGoogleConnection, getGoogleConnection, selectGoogleCalendar } from "./store";
@@ -116,4 +116,26 @@ test("connection storage scopes reads, changes and deletion to the signed owner"
     if (previousUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previousUrl;
     if (previousKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = previousKey;
   }
+});
+
+test("client ID and secret are enough on Vercel: return URI and token key come from the deployment", () => {
+  const env = {
+    GOOGLE_OAUTH_CLIENT_ID: "id", GOOGLE_OAUTH_CLIENT_SECRET: "secret",
+    VERCEL_PROJECT_PRODUCTION_URL: "comas.example", RESEND_API_KEY: "re_session_secret",
+  } as unknown as NodeJS.ProcessEnv;
+  const derived = getGoogleConfig(env);
+  assert.ok(derived);
+  assert.equal(derived.redirectUri, "https://comas.example/api/social/google/callback");
+  assert.equal(derived.tokenKey.length, 32);
+  assert.deepEqual(getGoogleConfig(env)?.tokenKey, derived.tokenKey);
+  assert.deepEqual(missingGoogleSettings(env), []);
+  assert.deepEqual(missingGoogleSettings({ RESEND_API_KEY: "x" } as unknown as NodeJS.ProcessEnv),
+    ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_URI"]);
+  assert.equal(getGoogleConfig({ ...env, GOOGLE_CALENDAR_TOKEN_KEY: "short" }), null);
+});
+
+test("a token encrypted with another key asks for a new consent", () => {
+  const sealed = encryptRefreshToken("refresh", "autora@example.com", key);
+  assert.throws(() => decryptRefreshToken(sealed, "autora@example.com", Buffer.alloc(32, 9)),
+    (error: unknown) => error instanceof GoogleTokenError && error.kind === "invalid");
 });

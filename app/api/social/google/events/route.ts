@@ -3,13 +3,13 @@ import { sameOrigin } from "@/lib/translations/auth";
 import { getSocialSession } from "@/lib/social/auth";
 import { isCalendarDate } from "@/lib/social/calendar";
 import { deleteCalendarEvent, listCalendarEvents, upsertCalendarEvent } from "@/lib/social/googleCalendar/client";
-import { decryptRefreshToken, getGoogleConfig, GoogleTokenError, refreshAccessToken } from "@/lib/social/googleCalendar/oauth";
+import { decryptRefreshToken, loadGoogleConfig, GoogleTokenError, refreshAccessToken } from "@/lib/social/googleCalendar/oauth";
 import { deleteGoogleEventLink, getGoogleConnection, listGoogleEventLinks, setGoogleEventLink } from "@/lib/social/googleCalendar/store";
 
 const headers = { "Cache-Control": "no-store" };
 
 async function resolveGoogleAccess(email: string) {
-  const config = getGoogleConfig();
+  const config = await loadGoogleConfig();
   if (!config) return { state: "unconfigured" as const };
   const conn = await getGoogleConnection(email).catch(() => null);
   if (!conn || !conn.calendar_id) {

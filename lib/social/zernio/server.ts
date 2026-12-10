@@ -1,27 +1,60 @@
 import { randomUUID } from "node:crypto";
+import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
 import { getSocialSession, isEnvAllowedEmail } from "@/lib/social/auth";
 import { getSupabaseConfig } from "@/lib/supabase";
 import { IntegrationError, OBJECT_ID, OPERATION_ID } from "./contracts";
 import { ZernioRestProvider } from "./provider";
 import { SupabaseScheduleStore } from "./store";
 
-export function getZernioConfig() {
-  const key = process.env.ZERNIO_API_KEY?.trim();
-  const profileId = process.env.ZERNIO_PROFILE_ID?.trim();
-  if (!key || !profileId || !OBJECT_ID.test(profileId)) return null;
-  const accountId = process.env.ZERNIO_INSTAGRAM_ACCOUNT_ID?.trim();
-  const rawOrigin = process.env.ZERNIO_APP_ORIGIN?.trim();
+/** Reads the Zernio settings. Without ZERNIO_PROFILE_ID the profile is found later from the key (see loadZernioConfig). */
+export function readZernioEnv(env: NodeJS.ProcessEnv = process.env) {
+  const key = env.ZERNIO_API_KEY?.trim();
+  if (!key) return null;
+  const rawProfile = env.ZERNIO_PROFILE_ID?.trim();
+  const accountId = env.ZERNIO_INSTAGRAM_ACCOUNT_ID?.trim();
+  const host = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const rawOrigin = env.ZERNIO_APP_ORIGIN?.trim() || (host && /^[a-z0-9.-]+$/i.test(host) ? `https://${host}` : "");
   const origin = rawOrigin && URL.canParse(rawOrigin) ? new URL(rawOrigin) : null;
   return {
-    key, profileId,
+    key,
+    profileId: rawProfile && OBJECT_ID.test(rawProfile) ? rawProfile : null,
+    invalidProfileId: Boolean(rawProfile && !OBJECT_ID.test(rawProfile)),
     accountId: accountId && OBJECT_ID.test(accountId) ? accountId : null,
     origin: origin && origin.protocol === "https:" && rawOrigin === origin.origin ? origin.origin : null,
-    connectEnabled: process.env.ZERNIO_CONNECT_ENABLED === "true",
-    schedulingEnabled: process.env.ZERNIO_SCHEDULING_ENABLED === "true",
+    connectEnabled: env.ZERNIO_CONNECT_ENABLED === "true",
+    schedulingEnabled: env.ZERNIO_SCHEDULING_ENABLED === "true",
   };
 }
 
-export type ZernioConfig = NonNullable<ReturnType<typeof getZernioConfig>>;
+export type ZernioConfig = {
+  key: string;
+  profileId: string;
+  accountId: string | null;
+  origin: string | null;
+  connectEnabled: boolean;
+  schedulingEnabled: boolean;
+};
+
+const discoveredProfiles = new Map<string, string>();
+
+/**
+ * Settings for a request: keys saved in Conexões are loaded first, and when ZERNIO_PROFILE_ID is absent the
+ * workspace's default profile is asked from Zernio with the key, so the key alone is enough to connect.
+ */
+export async function loadZernioConfig(fetcher: typeof fetch = fetch): Promise<ZernioConfig | null> {
+  await hydrateRuntimeKeys().catch(() => {});
+  const env = readZernioEnv();
+  if (!env) return null;
+  if (env.invalidProfileId) throw new IntegrationError("invalid_profile_id", 503);
+  let profileId = env.profileId ?? discoveredProfiles.get(env.key) ?? null;
+  if (!profileId) {
+    profileId = await new ZernioRestProvider(env.key, "", fetcher).defaultProfileId();
+    discoveredProfiles.set(env.key, profileId);
+  }
+  const { invalidProfileId: _ignored, ...rest } = env;
+  return { ...rest, profileId };
+}
+
 export const NO_STORE = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 
 export async function requireZernioOwner() {
@@ -31,8 +64,8 @@ export async function requireZernioOwner() {
   return session.email;
 }
 
-export function requireConfig() {
-  const config = getZernioConfig();
+export async function requireConfig() {
+  const config = await loadZernioConfig();
   if (!config) throw new IntegrationError("integration_unconfigured", 503);
   return config;
 }
@@ -100,16 +133,27 @@ export function reportError(operation: string, failure: unknown): Response {
   });
 }
 
+/** The configured account, or the only connected Instagram account when ZERNIO_INSTAGRAM_ACCOUNT_ID is unset. */
+export function effectiveAccountId(config: ZernioConfig, accounts: { id: string }[]) {
+  if (config.accountId) return accounts.some(account => account.id === config.accountId) ? config.accountId : null;
+  return accounts.length === 1 ? accounts[0].id : null;
+}
+
 export async function connectionStatus(config: ZernioConfig | null) {
   if (!config) return {
     state: "unconfigured" as const, accounts: [], canConnect: false, canSchedule: false,
+    connectEnabled: false, schedulingEnabled: false, originConfigured: false, accountId: null,
   };
   const accounts = await createProvider(config).listAccounts();
+  const accountId = effectiveAccountId(config, accounts);
   return {
     state: accounts.length ? "connected" as const : "disconnected" as const,
     accounts,
+    accountId,
+    connectEnabled: config.connectEnabled,
+    schedulingEnabled: config.schedulingEnabled,
+    originConfigured: Boolean(config.origin),
     canConnect: Boolean(config.origin && config.connectEnabled && accounts.length === 0),
-    canSchedule: Boolean(config.origin && config.schedulingEnabled &&
-      accounts.some(account => account.id === config.accountId)),
+    canSchedule: Boolean(config.origin && config.schedulingEnabled && accountId),
   };
 }
