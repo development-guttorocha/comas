@@ -70,7 +70,7 @@ export function scaleSelectedElements(
       ...(el.radius !== undefined ? { radius: Math.round(el.radius * factor) } : {}),
       ...(el.borderWidth ? { borderWidth: Math.max(1, el.borderWidth * factor) } : {}),
     };
-    if (el.type === "icon") return {
+    if (el.type === "icon" || el.type === "path") return {
       ...el, ...box,
     };
     return {

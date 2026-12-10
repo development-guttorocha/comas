@@ -17,6 +17,7 @@ import {
   type CanvasElement,
   type CanvasIconEl,
   type CanvasImageEl,
+  type CanvasPathEl,
   type CanvasShadow,
   type CanvasShapeEl,
   type CanvasSlide,
@@ -25,6 +26,7 @@ import {
 import { SHAPE_STROKE_WIDTH } from "@/lib/social/canvas";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
 import { textureCss } from "@/lib/social/textureCss";
+import { DrawOverlay, PathArtwork, type PenMode } from "./FreehandLayer";
 import type { StudioAspect } from "@/lib/social/studioTypes";
 import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
 import type { SocialPalette, SocialTheme } from "@/lib/social/types";
@@ -881,6 +883,8 @@ export default function CanvasSlideView({
   onChangeElement,
   onPickImage,
   onSelectionRange,
+  drawMode = null,
+  onDrawPath,
 }: {
   slide: CanvasSlide;
   index: number;
@@ -903,6 +907,10 @@ export default function CanvasSlideView({
   onChangeElement?: (id: string, patch: Partial<CanvasElement>, recordHistory: boolean) => void;
   onPickImage?: (id: string, currentSrc: string) => void;
   onSelectionRange?: (range: TextSelectionRange | null) => void;
+  /** Caneta ativa: arrastar na arte desenha um traço em vez de mover elementos. */
+  drawMode?: PenMode | null;
+  /** Recebe cada traço desenhado (um traço = um passo de desfazer). */
+  onDrawPath?: (el: CanvasPathEl) => void;
 }) {
   const { width: W, height: H } = CANVAS_SIZE[aspect];
   const rootRef = useRef<HTMLDivElement>(null);
@@ -1461,6 +1469,8 @@ export default function CanvasSlideView({
         const isEditing = interactive && editingElementId === el.id;
         const isFullBleedImg = el.type === "image" && el.x === 0 && el.y === 0 && el.w === W && el.h === H;
         const isPassiveDecor = isPassiveDecorEl(el);
+        // Traço não selecionado: só a linha recebe clique (o miolo de um círculo não tapa o que está embaixo).
+        const strokeOnlyHit = el.type === "path" && !isSelected;
 
         return (
           <div
@@ -1484,7 +1494,7 @@ export default function CanvasSlideView({
               transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
               transformOrigin: "center center",
               zIndex: isFullBleedImg ? 0 : zIdx + 1,
-              pointerEvents: isPassiveDecor ? "none" : undefined,
+              pointerEvents: isPassiveDecor || strokeOnlyHit ? "none" : undefined,
               cursor: !interactive ? "default" : isEditing ? "text" : isFullBleedImg ? "pointer" : "grab",
               touchAction: interactive && !isEditing ? "none" : undefined,
               outline: isSelected ? "3px dashed #FFFFFF" : undefined,
@@ -1494,6 +1504,8 @@ export default function CanvasSlideView({
           >
             {el.type === "shape" ? (
               <ShapeArtwork el={el} palette={palette} slideBg={slideBg} />
+            ) : el.type === "path" ? (
+              <PathArtwork el={el} palette={palette} slideBg={slideBg} hitArea={interactive && strokeOnlyHit} />
             ) : el.type === "icon" ? (
               <IconArtwork el={el} palette={palette} slideBg={slideBg} />
             ) : el.type === "image" ? (
@@ -1601,6 +1613,10 @@ export default function CanvasSlideView({
             }}
           />
         </div>
+      ) : null}
+
+      {interactive && drawMode && onDrawPath ? (
+        <DrawOverlay width={W} height={H} pen={drawMode} palette={palette} slideBg={slideBg} onStroke={onDrawPath} />
       ) : null}
 
       {guidesVisible ? (
