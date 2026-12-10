@@ -71,6 +71,7 @@ import { api, Toast, useToast } from "../client";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
 import { TextStyleInspector } from "./inspector/TextStyleInspector";
+import { ColorField } from "./inspector/ColorField";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
 import { ShapeStyleInspector, Slider } from "./inspector/ShapeStyleInspector";
 import { move } from "../Fields";
@@ -569,11 +570,11 @@ function StudioInner({
 
   /** Patch genérico de um elemento da página ativa (usado pelos inspectors em ./inspector). */
   const patchSelectedElement = useCallback(
-    (elementId: string, changes: Partial<CanvasElement>) => {
+    (elementId: string, changes: Partial<CanvasElement>, recordHistory = true) => {
       updateSlideAt(safeIdx, s => ({
         ...s,
         elements: s.elements.map(el => (el.id === elementId ? ({ ...el, ...changes } as CanvasElement) : el)),
-      }));
+      }), recordHistory);
     },
     [safeIdx, updateSlideAt],
   );
@@ -766,26 +767,40 @@ function StudioInner({
     markDirty();
   }
 
-  function handleHighlight() {
+  /** Liga/desliga uma marca (`==grifo==` ou `_itálico_`) na seleção do texto, ou na última palavra. */
+  function toggleTextMark(marker: "==" | "_") {
     const target =
       selectedElement?.type === "text"
         ? selectedElement
         : (activeSlide.elements.find(e => e.type === "text" && e.role !== "chrome" && e.role !== "decor") as CanvasTextEl | undefined);
     if (!target) {
-      show("Clique em um texto na página para destacar uma palavra.");
+      show(marker === "==" ? "Clique em um texto na página para destacar uma palavra." : "Clique em um texto na página para pôr uma palavra em itálico.");
       return;
     }
+
+    const n = marker.length;
+    const esc = marker === "==" ? "==" : "_";
+    const wrapped = new RegExp(`^${esc}[\\s\\S]*${esc}$`);
+    const any = marker === "==" ? /==([^=]+)==/g : /(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu;
 
     let nextText = target.text;
     if (selectionRange && selectionRange.elementId === target.id && selectionRange.end > selectionRange.start) {
       const before = target.text.slice(0, selectionRange.start);
-      const mid = target.text.slice(selectionRange.start, selectionRange.end);
+      let mid = target.text.slice(selectionRange.start, selectionRange.end);
       const after = target.text.slice(selectionRange.end);
-      nextText = /^==.*==$/.test(mid) ? `${before}${mid.slice(2, -2)}${after}` : `${before}==${mid}==${after}`;
-    } else if (/==[^=]+==/.test(target.text)) {
-      nextText = target.text.replace(/==([^=]+)==/g, "$1");
+      if (mid.length > n * 2 && wrapped.test(mid)) {
+        nextText = `${before}${mid.slice(n, -n)}${after}`;
+      } else {
+        // Espaços nas pontas ficam fora da marca (senão `_` não fecha a palavra).
+        const lead = mid.match(/^\s*/)![0];
+        const trail = mid.match(/\s*$/)![0];
+        mid = mid.trim();
+        nextText = mid ? `${before}${lead}${marker}${mid}${marker}${trail}${after}` : target.text;
+      }
+    } else if (new RegExp(any.source, any.flags).test(target.text)) {
+      nextText = target.text.replace(new RegExp(any.source, any.flags), "$1");
     } else {
-      nextText = target.text.replace(/(\S+)(\s*[.!?…:)]*)$/, "==$1==$2");
+      nextText = target.text.replace(/(\S+?)([.!?…:,;)]*)(\s*)$/, `${marker}$1${marker}$2$3`);
     }
 
     updateSlideAt(safeIdx, s => ({
@@ -800,6 +815,10 @@ function StudioInner({
     [aspect],
   );
   const elementThumbBg = resolveColor(activeSlide.background, palette);
+
+  function handleHighlight() {
+    toggleTextMark("==");
+  }
 
   function addPresetElement(presetId: string) {
     const preset = ELEMENT_PRESETS.find(p => p.id === presetId);
@@ -1709,6 +1728,15 @@ function StudioInner({
                           <button
                             type="button"
                             className={st.softChip}
+                            title="Selecione uma palavra no texto e toque aqui. Também dá para escrever _assim_."
+                            onClick={() => toggleTextMark("_")}
+                            style={{ fontStyle: "italic" }}
+                          >
+                            Itálico na palavra
+                          </button>
+                          <button
+                            type="button"
+                            className={st.softChip}
                             onClick={() =>
                               updateSlideAt(safeIdx, s => ({
                                 ...s,
@@ -1780,6 +1808,9 @@ function StudioInner({
                                 { id: "tarja", label: "Tarja" },
                                 { id: "note", label: "Post-it" },
                                 { id: "card", label: "Cartão" },
+                                { id: "marker", label: "Marcador" },
+                                { id: "label", label: "Etiqueta" },
+                                { id: "highlight", label: "Destaque" },
                               ] as Array<{ id: TextVariant; label: string }>
                             ).map(v => (
                               <button
@@ -1795,7 +1826,7 @@ function StudioInner({
                                         ? {
                                             ...el,
                                             variant: v.id,
-                                            fill: v.id === "note" ? "note" : v.id === "plain" ? undefined : el.fill ?? "accent",
+                                            fill: v.id === "note" ? "note" : v.id === "plain" ? undefined : el.fill ?? (v.id === "highlight" ? "accentSoft" : "accent"),
                                             color: v.id === "note" ? "black" : "contrast",
                                           }
                                         : el,
@@ -1809,29 +1840,13 @@ function StudioInner({
                           </div>
                         </div>
 
-                        <div>
-                          <span className={st.sectionLabel}>Cor do texto</span>
-                          <div className={st.pillGrid}>
-                            {TEXT_COLORS.map(c => (
-                              <button
-                                key={c.id}
-                                type="button"
-                                className={st.softChip}
-                                aria-pressed={selectedElement.color === c.id}
-                                onClick={() =>
-                                  updateSlideAt(safeIdx, s => ({
-                                    ...s,
-                                    elements: s.elements.map(el =>
-                                      el.id === selectedElement.id && el.type === "text" ? { ...el, color: c.id } : el,
-                                    ),
-                                  }))
-                                }
-                              >
-                                {c.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                        <ColorField
+                          label="Cor do texto"
+                          value={selectedElement.color}
+                          palette={palette}
+                          extra={[{ id: "contrast", label: "Automático" }]}
+                          onChange={color => patchSelectedElement(selectedElement.id, { color: color ?? "contrast" })}
+                        />
                       </>
                     ) : null}
 
@@ -1979,7 +1994,11 @@ function StudioInner({
                     ) : null}
 
                     {selectedElement.type === "text" ? (
-                      <TextStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+                      <TextStyleInspector
+                        el={selectedElement}
+                        palette={palette}
+                        patch={(changes, opts) => patchSelectedElement(selectedElement.id, changes, opts?.history ?? true)}
+                      />
                     ) : null}
                     {selectedElement.type === "image" ? (
                       <ImageStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
