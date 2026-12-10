@@ -477,11 +477,12 @@ export default function AdminStudioList() {
         const doc = post.studioDoc ?? STARTER_STUDIO_DOC;
         const canvas = ensurePostCanvas(post);
         const aspect = doc.aspect || "carousel";
-        // Another palette of the same family, so the option keeps its visual line.
-        const nextPalette = nextPaletteInFamily(layoutById(canvas.slides[0]?.layoutId ?? "")?.family, canvas.paletteId);
+        // Other compositions and another palette of the same family, so the option keeps its visual line.
+        const family = canvas.slides[0] ? layoutById(canvas.slides[0].layoutId).family : undefined;
+        const nextPalette = nextPaletteInFamily(family, canvas.paletteId);
         let lastLayout = "";
         const nextSlides = canvas.slides.map(s => {
-          const lid = remixLayoutId(s, Math.random, lastLayout ? [lastLayout] : []);
+          const lid = remixLayoutId(s, Math.random, lastLayout ? [lastLayout] : [], family ?? "all");
           lastLayout = lid;
           return applyLayout(s, lid, aspect);
         });
