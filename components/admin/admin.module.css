@@ -331,7 +331,8 @@
 
 /* Lists: a table inside a card. Rows of 64px, a 1px line between them, the whole row a link. */
 .headerRow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.title { margin: 0; font-size: 24px; font-weight: 500; line-height: 1.2; letter-spacing: -.02em; }
+/* The one page title: every screen of the studio uses this size and weight. */
+.title { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -.025em; }
 .subtitle { margin: 4px 0 0; color: var(--muted); }
 .search { display: flex; align-items: center; gap: 8px; width: min(260px, 44vw); height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--field); color: var(--muted); transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .search:focus-within { border-color: #190701; background: var(--panel); box-shadow: 0 0 0 3px rgb(25 7 1 / 12%); }

@@ -1502,9 +1502,10 @@
 .workspaceTitle {
   margin: 0;
   color: #190701;
-  font-size: clamp(20px, 2.2vw, 25px);
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.025em;
+  line-height: 1.2;
+  letter-spacing: -.025em;
 }
 
 .workspaceActions {

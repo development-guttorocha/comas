@@ -289,21 +289,13 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
               <h1 className={g.workspaceTitle}>Vídeos</h1>
               {reels ? <span className={g.sectionCount}>{reels.length}</span> : null}
             </div>
-            <div className={g.workspaceActions}>
-              <button type="button" className={`${styles.button} ${styles.primary}`} onClick={openCreateModal}>
-                <SparkIcon />Criar roteiro com IA
-              </button>
-              <button type="button" className={styles.button} onClick={() => void createBlankReel()}>
-                <PlusIcon />Em branco
-              </button>
-            </div>
           </header>
 
           {/* GALERIA DE VÍDEOS SALVOS — LOGO NO TOPO */}
           <section className={g.gallerySection} aria-labelledby="recent-reels-title">
             <div className={styles.toolbar}>
               <h2 id="recent-reels-title" className={g.sectionHeading}>
-                Seus vídeos {reels ? <span className={g.sectionCountInline}>({reels.length})</span> : null}
+                Seus vídeos
               </h2>
               {(reels?.length ?? 0) > 1 ? (
                 <label className={styles.search}>
@@ -324,7 +316,7 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
               <div className={styles.emptyBody}>
                 <p style={{ margin: 0 }}>Nenhum vídeo criado ainda.</p>
                 <button type="button" className={`${styles.button} ${styles.primary}`} onClick={openCreateModal}>
-                  <SparkIcon />Criar roteiro com IA
+                  <SparkIcon />Criar com IA
                 </button>
                 <button type="button" className={styles.button} onClick={() => void createBlankReel()}>
                   <PlusIcon />Começar em branco
@@ -494,7 +486,7 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
               <PlusIcon />Em branco
             </button>
             <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => void createWithAI()}>
-              <SparkIcon />Criar roteiro com IA
+              <SparkIcon />Criar com IA
             </button>
           </div>
         </div>

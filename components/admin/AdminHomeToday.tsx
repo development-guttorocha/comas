@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { blankSlide, DEFAULT_PALETTE_ID } from "@/lib/social/canvas";
+import { STARTER_TEMPLATES } from "@/lib/social/starterTemplates";
 import type { CalendarPost } from "@/lib/social/calendar";
 import type { SocialPost } from "@/lib/social/types";
 import AdminShell from "./AdminShell";
@@ -225,7 +226,7 @@ export default function AdminHomeToday() {
             </Link>
             <Link href="/admin/estudio?criar=modelos" className={h.quickTile}>
               <span className={h.quickTileIcon}><ImagesIcon /></span>
-              <strong>32+ Modelos</strong>
+              <strong>{STARTER_TEMPLATES.length} modelos</strong>
               <small>Carrossel, único e stories</small>
             </Link>
             <Link href="/admin/reels" className={h.quickTile}>
