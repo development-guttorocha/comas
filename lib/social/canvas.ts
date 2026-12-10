@@ -117,6 +117,11 @@ type ElBase = {
   flipX?: boolean;
   /** Espelha o elemento na vertical. */
   flipY?: boolean;
+  /**
+   * O usuário mexeu no estilo, na posição ou (fotos) na imagem deste elemento de conteúdo.
+   * Ao trocar layout, família ou formato, o que ele mudou é levado para o novo elemento.
+   */
+  edited?: true;
 };
 
 export type CanvasTextEl = ElBase & {
@@ -5823,10 +5828,9 @@ export function buildSlide(
   };
 }
 
-/** Troca a composição: reconstrói os elementos do layout a partir do conteúdo e mantém os livres. */
+/** Troca a composição: reconstrói os elementos do layout a partir do conteúdo, mantém os livres e as edições. */
 export function applyLayout(slide: CanvasSlide, layoutId: string, aspect: StudioAspect): CanvasSlide {
-  const synced = syncContent(slide);
-  return buildSlide(synced.content, layoutId, aspect, slide.elements.filter(e => e.role === "free"), slide.id);
+  return rebuildSlide(slide, { layoutId, fromAspect: aspect, toAspect: aspect });
 }
 
 /** Um layout diferente do atual, entre os que combinam com o tipo do slide (e família opcional). */
@@ -5865,6 +5869,235 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
   return { ...slide, content };
 }
 
+/* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
+
+/** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight"] as const;
+/** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
+export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark"] as const;
+const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
+
+const isContentRole = (role: CanvasRole): role is ContentKey => role !== "chrome" && role !== "decor" && role !== "free";
+
+function propsDiffer(a: CanvasElement, b: CanvasElement, keys: readonly string[]): boolean {
+  const ra = a as unknown as Record<string, unknown>;
+  const rb = b as unknown as Record<string, unknown>;
+  return keys.some(k => (ra[k] ?? undefined) !== (rb[k] ?? undefined));
+}
+
+/**
+ * Marca como `edited` os elementos de conteúdo cujo estilo, posição ou foto mudou entre `prev` e `next`
+ * (mesmo id). Mudança só de texto não conta: o texto já vai para `slide.content`.
+ */
+export function markEditedElements(prev: CanvasSlide, next: CanvasSlide): CanvasSlide {
+  const before = new Map(prev.elements.map(e => [e.id, e]));
+  let changed = false;
+  const elements = next.elements.map(el => {
+    if (el.edited || !isContentRole(el.role)) return el;
+    const old = before.get(el.id);
+    if (!old || old.type !== el.type) return el;
+    if (el.type === "text" && old.type === "text" && el.text !== old.text) return el;
+    const keys: readonly string[] =
+      el.type === "text"
+        ? [...TEXT_STYLE_KEYS, ...GEOMETRY_KEYS]
+        : el.type === "image"
+          ? ["src", ...IMAGE_KEEP_KEYS, ...GEOMETRY_KEYS]
+          : GEOMETRY_KEYS;
+    if (!propsDiffer(old, el, keys)) return el;
+    changed = true;
+    return { ...el, edited: true as const };
+  });
+  return changed ? { ...next, elements } : next;
+}
+
+const partOf = (el: CanvasElement) => el.part ?? 0;
+
+/** Elemento equivalente (mesmo papel, tipo e parte; senão a primeira parte do papel). */
+function counterpart<T extends CanvasElement>(pool: CanvasElement[], el: CanvasElement): T | undefined {
+  const same = pool.filter(e => e.role === el.role && e.type === el.type);
+  return (same.find(e => partOf(e) === partOf(el)) ?? same[0]) as T | undefined;
+}
+
+/** O que o usuário mudou em `edited` em relação ao elemento que o layout de origem criaria (`ref`). */
+function editedProps(edited: CanvasElement, ref: CanvasElement | undefined, keys: readonly string[]): Record<string, unknown> | null {
+  if (!ref) return null;
+  const e = edited as unknown as Record<string, unknown>;
+  const r = ref as unknown as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of keys) if ((e[k] ?? undefined) !== (r[k] ?? undefined)) out[k] = e[k];
+  return out;
+}
+
+function withProps<T extends CanvasElement>(el: T, props: Record<string, unknown>): T {
+  const next = { ...el } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined) delete next[k];
+    else next[k] = v;
+  }
+  return next as T;
+}
+
+/** Leva as edições de estilo/foto de `source` (comparado com `reference`, a montagem original) para `built`. */
+function carryEdits(built: CanvasElement[], source: CanvasElement[], reference: CanvasElement[]): CanvasElement[] {
+  const edited = source.filter(e => e.edited && isContentRole(e.role));
+  if (!edited.length) return built;
+  return built.map(el => {
+    if (!isContentRole(el.role)) return el;
+    const candidates = edited.filter(e => e.role === el.role && e.type === el.type);
+    if (!candidates.length) return el;
+    const src = candidates.find(e => partOf(e) === partOf(el)) ?? candidates[0]!;
+    const keys = el.type === "text" ? TEXT_STYLE_KEYS : el.type === "image" ? IMAGE_KEEP_KEYS : [];
+    const props = editedProps(src, counterpart(reference, src), keys);
+    if (!props) return el;
+    return withProps({ ...el, edited: true as const }, props);
+  });
+}
+
+function decorSignature(el: CanvasElement): string {
+  const what = el.type === "shape" ? el.shape : el.type === "icon" ? el.iconId : el.type === "text" ? el.text : el.type;
+  return `${el.role}|${el.type}|${what}`;
+}
+
+/**
+ * Quais decorações (role `decor`/`chrome`) da montagem `reference` o usuário apagou da página `current`:
+ * devolve, por assinatura, os índices de ocorrência que sumiram.
+ */
+function removedDecor(current: CanvasElement[], reference: CanvasElement[]): Map<string, Set<number>> {
+  const isDecor = (e: CanvasElement) => e.role === "decor" || e.role === "chrome";
+  const refBySig = new Map<string, CanvasElement[]>();
+  for (const e of reference.filter(isDecor)) refBySig.set(decorSignature(e), [...(refBySig.get(decorSignature(e)) ?? []), e]);
+  const curBySig = new Map<string, CanvasElement[]>();
+  for (const e of current.filter(isDecor)) curBySig.set(decorSignature(e), [...(curBySig.get(decorSignature(e)) ?? []), e]);
+  const out = new Map<string, Set<number>>();
+  for (const [sig, refs] of refBySig) {
+    const curs = curBySig.get(sig) ?? [];
+    if (curs.length >= refs.length) continue;
+    const free = new Set(refs.map((_, i) => i));
+    for (const c of curs) {
+      let best = -1;
+      let bestD = Infinity;
+      for (const i of free) {
+        const r = refs[i]!;
+        const d = Math.hypot(r.x + r.w / 2 - (c.x + c.w / 2), r.y + r.h / 2 - (c.y + c.h / 2));
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+      if (best >= 0) free.delete(best);
+    }
+    out.set(sig, free);
+  }
+  return out;
+}
+
+export type RebuildOptions = {
+  layoutId: string;
+  fromAspect: StudioAspect;
+  toAspect: StudioAspect;
+  /** Conteúdo novo (ex.: reescrito pela IA). Sem ele, usa o texto que está na arte. */
+  content?: SlideContent;
+};
+
+/**
+ * Remonta a página num layout/formato, sem jogar fora o que o usuário fez:
+ * - o texto vem de `slide.content` (sincronizado com a arte);
+ * - estilos editados (fonte, cor, fundo, variante…) passam para o novo elemento do mesmo papel,
+ *   na posição e tamanho do novo layout;
+ * - a foto leva recorte, enquadramento, zoom e tratamento; se o novo layout não tem foto e a
+ *   foto tinha sido trocada, ela fica na página como elemento livre;
+ * - decorações apagadas continuam apagadas quando o layout é o mesmo (troca de formato);
+ * - elementos livres ficam (reposicionados na proporção quando o formato muda).
+ */
+export function rebuildSlide(slide: CanvasSlide, opts: RebuildOptions): CanvasSlide {
+  const synced = syncContent(slide);
+  const content: SlideContent = { ...(opts.content ?? synced.content) };
+  const sameLayout = layoutById(opts.layoutId).id === layoutById(slide.layoutId).id;
+  const ratio = CANVAS_SIZE[opts.toAspect].height / CANVAS_SIZE[opts.fromAspect].height;
+  const scaleY = <T extends CanvasElement>(e: T): T => (ratio === 1 ? e : { ...e, y: Math.round(e.y * ratio) });
+
+  const needsReference = sameLayout || slide.elements.some(e => e.edited && isContentRole(e.role));
+  const reference = needsReference ? buildSlide(synced.content, slide.layoutId, opts.fromAspect, [], slide.id).elements : [];
+
+  const built = buildSlide(content, opts.layoutId, opts.toAspect, [], slide.id);
+  let elements = carryEdits(built.elements, slide.elements, reference);
+
+  if (sameLayout) {
+    const removed = removedDecor(slide.elements, reference);
+    if (removed.size) {
+      const seen = new Map<string, number>();
+      elements = elements.filter(e => {
+        if (e.role !== "decor" && e.role !== "chrome") return true;
+        const sig = decorSignature(e);
+        const k = seen.get(sig) ?? 0;
+        seen.set(sig, k + 1);
+        return !removed.get(sig)?.has(k);
+      });
+    }
+  }
+
+  const keep = slide.elements.filter(e => e.role === "free").map(scaleY);
+  const behind: CanvasElement[] = [];
+  const oldPhoto = slide.elements.find((e): e is CanvasImageEl => e.type === "image" && e.role === "image" && Boolean(e.edited) && Boolean(e.src));
+  if (oldPhoto && !elements.some(e => e.type === "image" && e.role === "image")) {
+    const { edited: _edited, part: _part, ...rest } = oldPhoto;
+    void _edited;
+    void _part;
+    // Fica no fundo da pilha, para não cobrir os textos do layout novo.
+    behind.push(scaleY({ ...rest, role: "free" }));
+    delete content.image;
+  }
+
+  return { ...built, content, elements: [...behind, ...elements, ...keep] };
+}
+
+/** Papéis cuja frase o layout fatia em linhas (as listas e parágrafos em linhas ficam de fora). */
+export const SLICED_HEADLINE_ROLES: ReadonlyArray<ContentKey> = ["title", "quote"];
+
+/** A manchete deste papel está dividida em várias caixas (uma por linha)? */
+export function isSlicedHeadline(slide: CanvasSlide, role: CanvasRole): role is ContentKey {
+  if (!SLICED_HEADLINE_ROLES.includes(role as ContentKey)) return false;
+  const parts = slide.elements.filter(e => e.role === role && e.type === "text");
+  return parts.length > 1 && parts.some(e => e.part !== undefined);
+}
+
+/**
+ * Manchete fatiada (`part`): junta o texto das partes de `role` (ou usa `text`), quebra de novo pelas
+ * regras do layout e troca só esses elementos. A primeira linha fica onde estava; ids e estilos
+ * editados são mantidos. Devolve a mesma página se nada muda.
+ */
+export function resliceRole(slide: CanvasSlide, role: ContentKey, aspect: StudioAspect, text?: string): CanvasSlide {
+  if (!isSlicedHeadline(slide, role)) return slide;
+  const current = slide.elements.filter((e): e is CanvasTextEl => e.role === role && e.type === "text");
+  const synced = syncContent(slide);
+  const content: SlideContent = { ...synced.content };
+  if (text !== undefined) content[role] = text;
+  const rebuilt = buildSlide(content, slide.layoutId, aspect, [], slide.id).elements.filter(
+    (e): e is CanvasTextEl => e.role === role && e.type === "text",
+  );
+  if (!rebuilt.length) return slide;
+  const ordered = [...current].sort((a, b) => partOf(a) - partOf(b));
+  if (rebuilt.length === ordered.length && rebuilt.every((e, i) => e.text === ordered[i]!.text)) {
+    return text === undefined ? slide : { ...slide, content };
+  }
+  const reference = buildSlide(synced.content, slide.layoutId, aspect, [], slide.id).elements;
+  const anchorNow = ordered[0]!;
+  const anchorNew = rebuilt[0]!;
+  const dx = anchorNow.x - anchorNew.x;
+  const dy = anchorNow.y - anchorNew.y;
+  const carried = carryEdits(rebuilt, slide.elements, reference) as CanvasTextEl[];
+  const fresh: CanvasElement[] = carried.map((e, i) => ({
+    ...e,
+    id: ordered[i]?.id ?? e.id,
+    x: e.x + dx,
+    y: e.y + dy,
+  }));
+  const firstIdx = slide.elements.findIndex(e => e.role === role && e.type === "text");
+  const rest = slide.elements.filter(e => !(e.role === role && e.type === "text"));
+  const before = slide.elements.slice(0, firstIdx).filter(e => !(e.role === role && e.type === "text")).length;
+  return { ...slide, content, elements: [...rest.slice(0, before), ...fresh, ...rest.slice(before)] };
+}
+
 /** Uma prancheta vazia de texto livre. */
 export function blankSlide(aspect: StudioAspect, layoutId = "impacto"): CanvasSlide {
   return buildSlide({ kind: "free", title: "Escreva aqui" }, layoutId, aspect);
@@ -5882,13 +6115,9 @@ export function cloneSlide(slide: CanvasSlide): CanvasSlide {
 /** Reposiciona todos os slides para outro formato (4:5 ↔ 9:16), preservando os livres proporcionalmente. */
 export function reflowCanvas(canvas: StudioCanvas, from: StudioAspect, to: StudioAspect): StudioCanvas {
   if (from === to) return canvas;
-  const ratio = CANVAS_SIZE[to].height / CANVAS_SIZE[from].height;
   return {
     ...canvas,
-    slides: canvas.slides.map(s => {
-      const free = s.elements.filter(e => e.role === "free").map(e => ({ ...e, y: Math.round(e.y * ratio) }));
-      return buildSlide(syncContent(s).content, s.layoutId, to, free, s.id);
-    }),
+    slides: canvas.slides.map(s => rebuildSlide(s, { layoutId: s.layoutId, fromAspect: from, toAspect: to })),
   };
 }
 
@@ -5973,9 +6202,7 @@ export function applyFamilyToCanvas(
   const familyPool = LAYOUTS.filter(l => l.family === family);
 
   const nextSlides = canvas.slides.map((raw, i) => {
-    const synced = syncContent(raw);
-    const content = synced.content;
-    const freeEls = raw.elements.filter(e => e.role === "free");
+    const content = syncContent(raw).content;
     const needsImage = (id: string) => IMAGE_REQUIRED_LAYOUTS.has(id) && !content.image;
     const fitKind = familyPool.filter(l => l.kinds.includes(content.kind) && l.id !== prev);
     const fitNoImg = fitKind.filter(l => !needsImage(l.id));
@@ -5987,7 +6214,7 @@ export function applyFamilyToCanvas(
     const layout = least[(seed + i) % least.length] ?? familyPool[0]!;
     prev = layout.id;
     usage.set(layout.id, (usage.get(layout.id) ?? 0) + 1);
-    return buildSlide(content, layout.id, aspect, freeEls, raw.id);
+    return rebuildSlide(raw, { layoutId: layout.id, fromAspect: aspect, toAspect: aspect });
   });
 
   return { ...canvas, slides: nextSlides };
