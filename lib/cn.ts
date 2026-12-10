@@ -1,6 +1,7 @@
-/** Junta classes; sem merge de conflitos Tailwind (mantém variantes explícitas nos primitivos). */
-export function cn(
-  ...parts: Array<string | undefined | false | null>
-): string {
-  return parts.filter(Boolean).join(" ");
+import { type ClassValue, clsx } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+/** Merges conditional class names and resolves conflicting Tailwind utilities. */
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
 }

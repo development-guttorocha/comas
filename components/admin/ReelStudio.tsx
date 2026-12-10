@@ -15,18 +15,19 @@ import { REEL_DISPLAYS, type ReelAspect, type ReelDisplay, type ReelDoc, type Re
 import BusyOverlay from "./BusyOverlay";
 import { api } from "./client";
 import { Fields } from "./Fields";
-import { ClockIcon, CloseIcon, CopyIcon, GearIcon, GridIcon, PlusIcon, SparkIcon, TrashIcon } from "./icons";
+import { ClockIcon, CloseIcon, CopyIcon, GearIcon, GridIcon, ImageIcon, PlayIcon, PlusIcon, SparkIcon, TrashIcon } from "./icons";
 import ReelEditor from "./ReelEditor";
+import { StudioDock } from "./ui/StudioShell";
 import { useReelPlayback } from "./useReelPlayback";
 import styles from "./admin.module.css";
 import s from "./studio.module.css";
 
 const ACCENT_SWATCHES = [
-  { name: "Roxo", hex: "#3E2A8D" },
-  { name: "Mostarda", hex: "#E5B314" },
+  { name: "Expresso", hex: "#190701" },
   { name: "Bordô", hex: "#7F1C21" },
-  { name: "Rosa", hex: "#D94B82" },
   { name: "Terracota", hex: "#C93B17" },
+  { name: "Marinho", hex: "#1E3A5F" },
+  { name: "Musgo", hex: "#2F5E4E" },
 ] as const;
 
 // The video tab's simple editor: a big preview with its controls, the open scene's texts and
@@ -460,6 +461,8 @@ export default function ReelStudio({
   socialMode,
   detailedMode = false,
   onDetailedModeChange,
+  onGenerateImage,
+  onGenerateClip,
   fullScreen = false,
 }: {
   slug: string;
@@ -482,6 +485,8 @@ export default function ReelStudio({
   /** Controls social Reel editing mode from outside the studio workspace. */
   detailedMode?: boolean;
   onDetailedModeChange?: (detailed: boolean) => void;
+  onGenerateImage?: () => void;
+  onGenerateClip?: () => void;
   fullScreen?: boolean;
 }) {
   const [caseMode, setCaseMode] = useState<"simple" | "advanced">("simple");
@@ -681,7 +686,19 @@ export default function ReelStudio({
           </button>
         </div>
       ) : null}
-      <Studio key={proposal && viewing === "proposal" ? proposal.at : "current"} reel={showing!} tracks={tracks} socialMode={socialMode} fullScreen={fullScreen} onChange={edit} onGenerate={() => setAsking(true)} onUpload={uploadTrack} onLibrary={openLibrary} />
+      <Studio
+        key={proposal && viewing === "proposal" ? proposal.at : "current"}
+        reel={showing!}
+        tracks={tracks}
+        socialMode={socialMode}
+        fullScreen={fullScreen}
+        onChange={edit}
+        onGenerate={() => setAsking(true)}
+        onGenerateImage={onGenerateImage}
+        onGenerateClip={onGenerateClip}
+        onUpload={uploadTrack}
+        onLibrary={openLibrary}
+      />
       {busy}
     </>
   );
@@ -747,7 +764,7 @@ function TransitionPicker({ scene, left, onChange, onPlay, onClose }: { scene: R
   );
 }
 
-function Studio({ reel, tracks, socialMode, fullScreen, onChange, onGenerate, onUpload, onLibrary }: { reel: ReelDoc; tracks: ReelTrack[]; socialMode?: boolean; fullScreen?: boolean; onChange: (reel: ReelDoc | null) => void; onGenerate: () => void; onUpload: (file: File) => Promise<ReelTrack | null>; onLibrary: () => Promise<ReelTrack | null> }) {
+function Studio({ reel, tracks, socialMode, fullScreen, onChange, onGenerate, onGenerateImage, onGenerateClip, onUpload, onLibrary }: { reel: ReelDoc; tracks: ReelTrack[]; socialMode?: boolean; fullScreen?: boolean; onChange: (reel: ReelDoc | null) => void; onGenerate: () => void; onGenerateImage?: () => void; onGenerateClip?: () => void; onUpload: (file: File) => Promise<ReelTrack | null>; onLibrary: () => Promise<ReelTrack | null> }) {
   const track = tracks.find((t) => t.id === reel.track) ?? tracks[0];
   const aspect: ReelAspect = reel.aspect ?? (socialMode ? "9:16" : "16:9");
   const { w: stageW, h: stageH } = STAGE_SIZE[aspect];
@@ -976,34 +993,80 @@ function Studio({ reel, tracks, socialMode, fullScreen, onChange, onGenerate, on
       }}
     >
       {socialMode ? (
-        <nav className={s.socialDock} aria-label="Ferramentas do Estúdio de vídeo">
-          <button type="button" className={s.socialDockButton}
-            aria-controls="video-scene-panel" aria-expanded={activeTool === "scenes"}
-            onClick={() => selectVideoTool("scenes")}>
-            <GridIcon /><span>Cenas</span>
-          </button>
-          <button type="button" className={s.socialDockButton}
-            aria-controls="video-tool-panel" aria-expanded={activeTool === "audio"}
-            onClick={() => selectVideoTool("audio")}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 18V5l10-2v13M10 8l10-2" /><ellipse cx="7" cy="19" rx="3" ry="2" /><ellipse cx="17" cy="17" rx="3" ry="2" /></svg>
-            <span>Música</span>
-          </button>
-          <button type="button" className={s.socialDockButton}
-            aria-controls="video-tool-panel" aria-expanded={activeTool === "settings"}
-            onClick={() => selectVideoTool("settings")}>
-            <GearIcon /><span>Ajustes</span>
-          </button>
-          <button type="button" className={s.socialDockButton}
-            aria-label="Gerar ou ajustar roteiro com inteligência artificial"
-            onClick={onGenerate}>
-            <SparkIcon /><span>IA</span>
-          </button>
-          <button type="button" className={s.socialDockButton}
-            aria-pressed={timelineOpen} aria-controls="video-timeline"
-            onClick={() => setTimelineOpen(open => !open)}>
-            <ClockIcon /><span>Timeline</span>
-          </button>
-        </nav>
+        <div className="fixed bottom-[calc(14px+env(safe-area-inset-bottom))] left-1/2 z-30 -translate-x-1/2 min-[781px]:static min-[781px]:row-span-2 min-[781px]:translate-x-0 min-[781px]:self-start min-[781px]:p-3">
+          <StudioDock
+            ariaLabel="Ferramentas do Estúdio de vídeo"
+            items={[
+              {
+                id: "scenes",
+                label: "Cenas",
+                icon: <GridIcon />,
+                active: activeTool === "scenes",
+                ariaControls: "video-scene-panel",
+                onClick: () => selectVideoTool("scenes"),
+              },
+              {
+                id: "audio",
+                label: "Música",
+                icon: (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M10 18V5l10-2v13M10 8l10-2" />
+                    <ellipse cx="7" cy="19" rx="3" ry="2" />
+                    <ellipse cx="17" cy="17" rx="3" ry="2" />
+                  </svg>
+                ),
+                active: activeTool === "audio",
+                ariaControls: "video-tool-panel",
+                onClick: () => selectVideoTool("audio"),
+              },
+              {
+                id: "settings",
+                label: "Ajustes",
+                icon: <GearIcon />,
+                active: activeTool === "settings",
+                ariaControls: "video-tool-panel",
+                onClick: () => selectVideoTool("settings"),
+              },
+              ...(onGenerateImage
+                ? [
+                    {
+                      id: "ai-image",
+                      label: "Img IA",
+                      icon: <ImageIcon />,
+                      ariaLabel: "Gerar imagem com IA para cena",
+                      onClick: onGenerateImage,
+                    },
+                  ]
+                : []),
+              ...(onGenerateClip
+                ? [
+                    {
+                      id: "ai-clip",
+                      label: "Clipe IA",
+                      icon: <PlayIcon />,
+                      ariaLabel: "Gerar clipe 9:16 com IA",
+                      onClick: onGenerateClip,
+                    },
+                  ]
+                : []),
+              {
+                id: "ai-script",
+                label: "Roteiro",
+                icon: <SparkIcon />,
+                ariaLabel: "Gerar ou ajustar roteiro com inteligência artificial",
+                onClick: onGenerate,
+              },
+              {
+                id: "timeline",
+                label: "Fita",
+                icon: <ClockIcon />,
+                active: timelineOpen,
+                ariaControls: "video-timeline",
+                onClick: () => setTimelineOpen(open => !open),
+              },
+            ]}
+          />
+        </div>
       ) : null}
       <div id={socialMode ? "video-tool-panel" : undefined} className={s.toolbar}
         hidden={Boolean(socialMode && activeTool !== "audio" && activeTool !== "settings")}

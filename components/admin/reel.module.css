@@ -39,10 +39,10 @@
   position: absolute; top: 0; height: 100%; padding: 0 6px; overflow: hidden;
   border-right: 1px solid var(--bg); color: var(--muted); font-size: 10px; line-height: 22px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap;
 }
-.section[data-tone="calm"] { background: #eef0f7; color: #5e637d; }
+.section[data-tone="calm"] { background: #efebe6; color: #4a403a; }
 .section[data-tone="build"] { background: #fef3d6; color: #8a5600; }
-.section[data-tone="drop"] { background: #fce8f1; color: #b01858; }
-.section[data-tone="break"] { background: #e8edff; color: #3c28a8; }
+.section[data-tone="drop"] { background: #f9e7e3; color: #a2262e; }
+.section[data-tone="break"] { background: #e8e2db; color: #190701; }
 .segment {
   position: absolute; top: 0; height: 100%; padding: 0 6px; overflow: hidden;
   border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); color: var(--muted);

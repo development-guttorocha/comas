@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 /* Colours, type scale, grid and radii come from the Sobre page. */
 @import './design-tokens.css';
+@import './comas-tokens.css';
 
 /**
  * Classes só definidas em `lib/*.ts` (ex. `caseTypography.ts`) precisam deste scan

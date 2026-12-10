@@ -1,0 +1,36 @@
+/* ==========================================================================
+   Dot Comas Design System — Tailwind v4 Semantic Tokens
+   Escopado com prefixo `comas-*` para coexistir com o portfólio público.
+   ========================================================================== */
+@theme {
+  /* Superfícies & Fundos (Linho quente & Papel) */
+  --color-comas-bg: #f7f5f3;
+  --color-comas-surface: #ffffff;
+  --color-comas-surface-muted: #f2eee9;
+  --color-comas-surface-hover: #ede9e5;
+  --color-comas-stage: #efebe6;
+
+  /* Tipografia & Tinta (Café-expresso) */
+  --color-comas-ink: #190701;
+  --color-comas-ink-soft: #4a403a;
+  --color-comas-ink-muted: #6e635c;
+  --color-comas-ink-faint: #8f847c;
+
+  /* Bordas & Divisores */
+  --color-comas-border: #e6e0da;
+  --color-comas-border-strong: #d5cdc6;
+
+  /* Estados semânticos (WCAG AA sobre fundo claro) */
+  --color-comas-good: #15805c;
+  --color-comas-good-soft: #e6f5ef;
+  --color-comas-warn: #9a5d00;
+  --color-comas-warn-soft: #fef3d6;
+  --color-comas-danger: #a2262e;
+  --color-comas-danger-soft: #fce9ea;
+
+  /* Sombras & Raios */
+  --shadow-comas-sm: 0 1px 3px rgb(25 7 1 / 6%);
+  --shadow-comas-card: 0 10px 30px -12px rgb(25 7 1 / 12%), 0 0 0 1px rgb(25 7 1 / 5%);
+  --shadow-comas-float: 0 16px 42px -12px rgb(25 7 1 / 20%), 0 0 0 1px rgb(25 7 1 / 6%);
+  --shadow-comas-stage: 0 24px 52px -20px rgb(25 7 1 / 38%), 0 0 0 1px rgb(25 7 1 / 8%);
+}

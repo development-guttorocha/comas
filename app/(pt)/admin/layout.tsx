@@ -7,5 +7,9 @@ export const viewport: Viewport = {
 };
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return children;
+  return (
+    <div className="min-h-dvh bg-comas-bg text-comas-ink [color-scheme:light]">
+      {children}
+    </div>
+  );
 }

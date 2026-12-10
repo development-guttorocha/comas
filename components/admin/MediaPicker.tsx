@@ -30,7 +30,7 @@ export function MediaProvider({
   children,
 }: {
   slug: string;
-  folder?: "cases" | "articles" | "estudio" | "carrosseis" | "reels";
+  folder?: "cases" | "articles" | "estudio" | "carrosseis" | "reels" | "site";
   source?: "admin" | "social";
   children: ReactNode;
 }) {
