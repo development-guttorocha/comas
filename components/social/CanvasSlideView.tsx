@@ -883,6 +883,9 @@ export default function CanvasSlideView({
     moved: boolean;
   } | null>(null);
   const selectionBox = interactive ? selectedBounds(slide.elements, selectedElementIds) : null;
+  const selectionGroupId = slide.elements.find(el => el.id === selectedElementIds[0])?.groupId;
+  const selectionIsGroup = Boolean(selectionGroupId) && selectedElementIds.length > 1
+    && selectedElementIds.every(id => slide.elements.find(el => el.id === id)?.groupId === selectionGroupId);
 
   useEffect(() => {
     textChanged.current = false;
@@ -905,7 +908,11 @@ export default function CanvasSlideView({
       onSelectElement?.(el.id, { toggle: true });
       return;
     }
-    const inGroup = selectedElementIds.length > 1 && selectedElementIds.includes(el.id) && kind === "move";
+    // Um membro de grupo arrasta o grupo todo, mesmo antes de a seleção ser atualizada.
+    const members = el.groupId ? slide.elements.filter(x => x.groupId === el.groupId).map(x => x.id) : [el.id];
+    const inSelection = selectedElementIds.length > 1 && selectedElementIds.includes(el.id);
+    const inGroup = kind === "move" && (inSelection || members.length > 1);
+    const dragIds = inSelection ? [...new Set([...selectedElementIds, ...members])] : members;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     onSelectElement?.(el.id, { keepGroup: inGroup });
     dragRef.current = {
@@ -917,7 +924,7 @@ export default function CanvasSlideView({
       fullBleed: el.type === "image" && el.x === 0 && el.y === 0 && el.w === W && el.h === H,
       moved: false,
       groupBase: inGroup ? slide.elements : undefined,
-      groupIds: inGroup ? [...selectedElementIds] : undefined,
+      groupIds: inGroup ? dragIds : undefined,
     };
     setDragging(true);
   }
@@ -1390,17 +1397,22 @@ export default function CanvasSlideView({
         const isEditing = interactive && editingElementId === el.id;
         const isFullBleedImg = el.type === "image" && el.x === 0 && el.y === 0 && el.w === W && el.h === H;
         const isPassiveDecor = isPassiveDecorEl(el);
+        // Travado: o clique atravessa (só se escolhe pela lista de camadas) e nada o arrasta.
+        const isLocked = interactive && Boolean(el.locked);
+        const oneGroupSelected = Boolean(el.groupId) && selectedElementIds.length > 1
+          && selectedElementIds.every(id => slide.elements.find(x => x.id === id)?.groupId === el.groupId);
 
         return (
           <div
             key={el.id}
-            onPointerDown={isPassiveDecor ? undefined : e => beginDrag(e, el, "move")}
-            onPointerMove={isPassiveDecor ? undefined : moveDrag}
-            onPointerUp={isPassiveDecor ? undefined : e => endDrag(e, el)}
+            data-locked={isLocked ? "" : undefined}
+            onPointerDown={isPassiveDecor || isLocked ? undefined : e => beginDrag(e, el, "move")}
+            onPointerMove={isPassiveDecor || isLocked ? undefined : moveDrag}
+            onPointerUp={isPassiveDecor || isLocked ? undefined : e => endDrag(e, el)}
             onDoubleClick={e => {
-              if (!interactive || isPassiveDecor) return;
+              if (!interactive || isPassiveDecor || isLocked) return;
               e.stopPropagation();
-              if (multiSelectMode || selectedElementIds.length > 1) return;
+              if (multiSelectMode || (selectedElementIds.length > 1 && !oneGroupSelected)) return;
               if (el.type === "text" && el.role !== "chrome") onStartEditing?.(el.id);
               if (el.type === "image") onPickImage?.(el.id, el.src);
             }}
@@ -1413,7 +1425,7 @@ export default function CanvasSlideView({
               transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
               transformOrigin: "center center",
               zIndex: isFullBleedImg ? 0 : zIdx + 1,
-              pointerEvents: isPassiveDecor ? "none" : undefined,
+              pointerEvents: isPassiveDecor || isLocked ? "none" : undefined,
               cursor: !interactive ? "default" : isEditing ? "text" : isFullBleedImg ? "pointer" : "grab",
               touchAction: interactive && !isEditing ? "none" : undefined,
               outline: isSelected ? "3px dashed #FFFFFF" : undefined,
@@ -1431,7 +1443,23 @@ export default function CanvasSlideView({
               renderTextElement(el, zIdx)
             )}
 
-            {isSelected && selectedElementIds.length <= 1 && !isEditing && !isFullBleedImg ? (
+            {isSelected && isLocked ? (
+              <span
+                aria-label="Elemento travado"
+                style={{
+                  position: "absolute", right: 12, top: 12,
+                  background: "#190701", color: "#FFFFFF", borderRadius: 999,
+                  border: "3px solid #FFFFFF", padding: "6px 14px",
+                  fontFamily: FONT_STACK.sans, fontWeight: 700,
+                  fontSize: Math.min(44, Math.max(18, 13 / (scale || 1))),
+                  whiteSpace: "nowrap", boxShadow: "0 2px 8px rgba(0,0,0,.3)",
+                }}
+              >
+                Travado
+              </span>
+            ) : null}
+
+            {isSelected && !isLocked && selectedElementIds.length <= 1 && !isEditing && !isFullBleedImg ? (
               <>
                 <div
                   onPointerDown={e => beginDrag(e, el, "rotate")}
@@ -1511,7 +1539,7 @@ export default function CanvasSlideView({
             fontWeight: 700, padding: "5px 10px",
             fontSize: Math.min(52, Math.max(16, 12 / (scale || 1))),
             whiteSpace: "nowrap",
-          }}>{selectedElementIds.length} selecionados</span>
+          }}>{selectionIsGroup ? "Grupo" : `${selectedElementIds.length} selecionados`}</span>
           <button type="button" title="Redimensionar elementos proporcionalmente"
             aria-label="Redimensionar seleção proporcionalmente"
             onPointerDown={startGroupResize}

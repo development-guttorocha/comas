@@ -12,10 +12,10 @@ export function isPassiveDecor(el: CanvasElement) {
   return el.type === "shape" && el.role !== "free" && (el.shape === "frame" || el.shape === "notebook-margin");
 }
 
-export function selectedBounds(elements: CanvasElement[], selectedIds: readonly string[]): SelectionBounds | null {
+export function selectedBounds(elements: CanvasElement[], selectedIds: readonly string[], min = 2): SelectionBounds | null {
   const ids = new Set(selectedIds);
   const chosen = elements.filter(el => ids.has(el.id) && multiSelectable(el));
-  if (chosen.length < 2) return null;
+  if (chosen.length < min || !chosen.length) return null;
   const left = Math.min(...chosen.map(el => el.x));
   const top = Math.min(...chosen.map(el => el.y));
   const right = Math.max(...chosen.map(el => el.x + el.w));
@@ -27,14 +27,16 @@ export function selectedBounds(elements: CanvasElement[], selectedIds: readonly 
 export function moveSelectedElements(
   all: CanvasElement[], ids: readonly string[], dx: number, dy: number, aspect: StudioAspect,
 ): CanvasElement[] {
-  const bounds = selectedBounds(all, ids);
-  if (!bounds || !Number.isFinite(dx) || !Number.isFinite(dy)) return all;
+  if (!selectedBounds(all, ids) || !Number.isFinite(dx) || !Number.isFinite(dy)) return all;
+  // Travados ficam parados; o bloco é limitado pelos que se movem.
+  const bounds = selectedBounds(all, ids.filter(id => all.some(el => el.id === id && !el.locked)), 1);
+  if (!bounds) return all;
   const { width, height } = CANVAS_SIZE[aspect];
   // Clamp the whole group, not individual elements, so they never drift apart.
   const mx = Math.round(Math.min(Math.max(dx, -bounds.x), Math.max(-bounds.x, width - bounds.x - bounds.w)));
   const my = Math.round(Math.min(Math.max(dy, -bounds.y), Math.max(-bounds.y, height - bounds.y - bounds.h)));
   const chosen = new Set(ids);
-  return all.map(el => chosen.has(el.id) && multiSelectable(el) ? { ...el, x: el.x + mx, y: el.y + my } : el);
+  return all.map(el => chosen.has(el.id) && multiSelectable(el) && !el.locked ? { ...el, x: el.x + mx, y: el.y + my } : el);
 }
 
 /**
@@ -44,8 +46,10 @@ export function moveSelectedElements(
 export function scaleSelectedElements(
   all: CanvasElement[], ids: readonly string[], requestedFactor: number, aspect: StudioAspect,
 ): CanvasElement[] {
-  const bounds = selectedBounds(all, ids);
-  if (!bounds || !Number.isFinite(requestedFactor) || requestedFactor <= 0) return all;
+  if (!selectedBounds(all, ids) || !Number.isFinite(requestedFactor) || requestedFactor <= 0) return all;
+  ids = ids.filter(id => all.some(el => el.id === id && !el.locked));
+  const bounds = selectedBounds(all, ids, 1);
+  if (!bounds) return all;
   const { width, height } = CANVAS_SIZE[aspect];
   const maxW = bounds.w ? (width - bounds.x) / bounds.w : 1;
   const maxH = bounds.h ? (height - bounds.y) / bounds.h : 1;
