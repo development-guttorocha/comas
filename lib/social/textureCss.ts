@@ -8,6 +8,9 @@ export const GRAIN_URL = `url("data:image/svg+xml;utf8,${encodeURIComponent(
 )}")`;
 
 export function textureCss(texture: CanvasTexture, ink: string): CSSProperties {
+  // Grão em PNG (não feTurbulence): sai igual na tela e no PNG exportado.
+  const grain = photoGrainUrl();
+  const tile = `${GRAIN_TILE}px ${GRAIN_TILE}px`;
   const faint = `${ink}14`;
   const soft = `${ink}0E`;
   const ultraSoft = `${ink}08`;
@@ -34,18 +37,18 @@ export function textureCss(texture: CanvasTexture, ink: string): CSSProperties {
       };
     case "grain":
       return {
-        backgroundImage: `${GRAIN_URL}, radial-gradient(circle at 18% 12%, rgba(255,255,255,0.16) 0%, transparent 60%), radial-gradient(circle at 85% 90%, rgba(0,0,0,0.05) 0%, transparent 55%)`,
-        backgroundSize: "320px 320px, 100% 100%, 100% 100%",
+        backgroundImage: `${grain}, radial-gradient(circle at 18% 12%, rgba(255,255,255,0.16) 0%, transparent 60%), radial-gradient(circle at 85% 90%, rgba(0,0,0,0.05) 0%, transparent 55%)`,
+        backgroundSize: `${tile}, 100% 100%, 100% 100%`,
       };
     case "plastic":
       return {
-        backgroundImage: `${GRAIN_URL}, linear-gradient(118deg, transparent 0%, rgba(255,255,255,0.32) 9%, transparent 16%, transparent 34%, rgba(255,255,255,0.22) 41%, transparent 47%, transparent 62%, rgba(255,255,255,0.3) 68%, transparent 73%), linear-gradient(32deg, transparent 0%, rgba(0,0,0,0.08) 18%, transparent 26%, rgba(255,255,255,0.26) 44%, transparent 52%, rgba(0,0,0,0.07) 70%, transparent 80%), linear-gradient(160deg, transparent 20%, rgba(255,255,255,0.18) 30%, transparent 36%, transparent 70%, rgba(255,255,255,0.2) 78%, transparent 84%)`,
-        backgroundSize: "320px 320px, 100% 100%, 100% 100%, 100% 100%",
+        backgroundImage: `${grain}, linear-gradient(118deg, transparent 0%, rgba(255,255,255,0.32) 9%, transparent 16%, transparent 34%, rgba(255,255,255,0.22) 41%, transparent 47%, transparent 62%, rgba(255,255,255,0.3) 68%, transparent 73%), linear-gradient(32deg, transparent 0%, rgba(0,0,0,0.08) 18%, transparent 26%, rgba(255,255,255,0.26) 44%, transparent 52%, rgba(0,0,0,0.07) 70%, transparent 80%), linear-gradient(160deg, transparent 20%, rgba(255,255,255,0.18) 30%, transparent 36%, transparent 70%, rgba(255,255,255,0.2) 78%, transparent 84%)`,
+        backgroundSize: `${tile}, 100% 100%, 100% 100%, 100% 100%`,
       };
     case "halftone":
       return {
-        backgroundImage: `${GRAIN_URL}, radial-gradient(${ink}24 2.2px, transparent 2.6px)`,
-        backgroundSize: "320px 320px, 14px 14px",
+        backgroundImage: `${grain}, radial-gradient(${ink}24 2.2px, transparent 2.6px)`,
+        backgroundSize: `${tile}, 14px 14px`,
       };
     default:
       return {};
