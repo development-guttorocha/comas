@@ -10,7 +10,9 @@ import admin from "./admin.module.css";
  * proporção. Responde com o recorte em texto, "" para o arquivo inteiro, ou null se cancelar.
  */
 
-type Crop = (src: string, crop: string) => Promise<string | null>;
+/** `frameRatio`: proporção (largura / altura) da moldura onde o arquivo vai aparecer; o recorte abre travado nela. */
+export type CropOptions = { frameRatio?: number };
+type Crop = (src: string, crop: string, options?: CropOptions) => Promise<string | null>;
 const CropContext = createContext<Crop>(async () => null);
 export const useCropper = () => useContext(CropContext);
 
@@ -21,6 +23,7 @@ const RATIOS: { label: string; value: number | null }[] = [
   { label: "4:5", value: 4 / 5 }, { label: "9:16", value: 9 / 16 }, { label: "21:9", value: 21 / 9 },
 ];
 const MIN = 4;
+const FRAME_LABEL = "Moldura";
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 type Handle = (typeof HANDLES)[number] | "move";
 const isVideo = (url: string) => /\.(mp4|webm|mov)(\?|$)/i.test(url);
@@ -35,6 +38,14 @@ function fitRatio(box: Box, ratio: number, size: { w: number; h: number }): Box 
   return { w, h, x: clamp(cx - w / 2, 0, 100 - w), y: clamp(cy - h / 2, 0, 100 - h) };
 }
 
+/** The largest box of `ratio` inside `box`, centred: what a frame of that ratio showed of it. */
+function fitInside(box: Box, ratio: number, size: { w: number; h: number }): Box {
+  const pct = ratio * size.h / size.w;
+  let w = box.w, h = w / pct;
+  if (h > box.h) { h = box.h; w = h * pct; }
+  return { w, h, x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2 };
+}
+
 export function CropProvider({ children }: { children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const resolver = useRef<((value: string | null) => void) | null>(null);
@@ -43,13 +54,18 @@ export function CropProvider({ children }: { children: ReactNode }) {
   const [box, setBox] = useState<Box>(FULL);
   const [ratio, setRatio] = useState<number | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [frame, setFrame] = useState<number | null>(null);
+  const hadCrop = useRef(false);
   const drag = useRef<{ handle: Handle; start: Box; x: number; y: number } | null>(null);
 
-  const open = useCallback<Crop>((url, text) => {
+  const open = useCallback<Crop>((url, text, options) => {
     const crop = cropFromText(text);
+    const lock = options?.frameRatio && Number.isFinite(options.frameRatio) && options.frameRatio > 0 ? options.frameRatio : null;
+    hadCrop.current = Boolean(crop);
     setSrc(url);
     setSize(null);
-    setRatio(null);
+    setFrame(lock);
+    setRatio(lock);
     setBox(crop ? { x: crop.x, y: crop.y, w: crop.w, h: crop.h } : FULL);
     dialog.current?.showModal();
     return new Promise(resolve => { resolver.current = resolve; });
@@ -61,6 +77,12 @@ export function CropProvider({ children }: { children: ReactNode }) {
     dialog.current?.close();
   };
   useEffect(() => () => resolver.current?.(null), []);
+
+  /** Once the file's size is known, a ratio chosen on opening shapes the box. */
+  function loaded(next: { w: number; h: number }) {
+    setSize(next);
+    if (ratio) setBox(b => (hadCrop.current ? fitInside(b, ratio, next) : fitRatio(b, ratio, next)));
+  }
 
   function chooseRatio(value: number | null) {
     setRatio(value);
@@ -108,16 +130,17 @@ export function CropProvider({ children }: { children: ReactNode }) {
         <div className={admin.dialogHead}>
           <h2>Recortar</h2>
           <div className={styles.ratios} role="radiogroup" aria-label="Proporção">
-            {RATIOS.map(r => <button key={r.label} type="button" role="radio" aria-checked={ratio === r.value} className={styles.ratio} onClick={() => chooseRatio(r.value)}>{r.label}</button>)}
+            {frame ? <button type="button" role="radio" aria-checked={ratio === frame} className={styles.ratio} title="Mesma proporção da moldura: a foto não fica esticada" onClick={() => chooseRatio(frame)}>{FRAME_LABEL}</button> : null}
+            {RATIOS.map(r => <button key={r.label} type="button" role="radio" aria-checked={ratio === r.value && ratio !== frame} className={styles.ratio} onClick={() => chooseRatio(r.value)}>{r.label}</button>)}
           </div>
         </div>
         <div className={styles.body}>
           {src ? (
             <div ref={stage} className={styles.stage} onPointerMove={onPointerMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
               {isVideo(src)
-                ? <video className={styles.media} src={src} muted loop autoPlay playsInline onLoadedMetadata={e => setSize({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight })} />
+                ? <video className={styles.media} src={src} muted loop autoPlay playsInline onLoadedMetadata={e => loaded({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight })} />
                 // eslint-disable-next-line @next/next/no-img-element -- the file as it is, to draw on
-                : <img className={styles.media} src={src} alt="" onLoad={e => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />}
+                : <img className={styles.media} src={src} alt="" onLoad={e => loaded({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />}
               <div className={styles.box} style={{ left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%` }} onPointerDown={e => startDrag("move", e)}>
                 <span className={styles.thirds} aria-hidden />
                 {HANDLES.filter(h => !ratio || h.length === 2).map(h => <span key={h} className={styles.handle} data-handle={h} onPointerDown={e => startDrag(h, e)} aria-hidden />)}

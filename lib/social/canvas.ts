@@ -219,9 +219,18 @@ export type CanvasImageEl = ElBase & {
   duoLight?: CanvasColor;
   /** Duotone: cor das sombras (padrão `primary`). */
   duoDark?: CanvasColor;
-  radius?: number;
+  /** Enquadramento dentro da moldura: ponto da foto que fica à vista, 0–100 (padrão 50 = centro). */
+  focusX?: number;
+  focusY?: number;
+  /** Aproximação dentro da moldura, 1–4 (padrão 1 = foto inteira cobrindo a moldura). */
+  zoom?: number;
+  /** Escurecimento por cima da foto, 0–0.9. */
   overlay?: number;
+  /** Opacidade da foto, 0–1 (padrão 1). */
+  opacity?: number;
+  radius?: number;
   shadow?: CanvasShadow;
+  /** Contorno desenhado em volta da foto (ex.: polaroide), em px. */
   borderWidth?: number;
   borderColor?: CanvasColor;
 };

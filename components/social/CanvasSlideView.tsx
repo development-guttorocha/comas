@@ -22,6 +22,7 @@ import {
 } from "@/lib/social/canvas";
 import { SHAPE_STROKE_WIDTH } from "@/lib/social/canvas";
 import { cropFromText } from "@/lib/mediaCrop";
+import { CanvasImageArt } from "./CanvasImageArt";
 import type { StudioAspect } from "@/lib/social/studioTypes";
 import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
 import type { SocialPalette, SocialTheme } from "@/lib/social/types";
@@ -1329,62 +1330,7 @@ export default function CanvasSlideView({
       );
     }
 
-    const crop = el.crop ? cropFromText(el.crop) : null;
-    const isRemote = /^https?:\/\//i.test(el.src);
-    const imgStyle: CSSProperties = crop
-      ? {
-          position: "absolute",
-          width: `${(10000 / Math.max(1, crop.w)).toFixed(3)}%`,
-          height: `${(10000 / Math.max(1, crop.h)).toFixed(3)}%`,
-          left: `${(-crop.x * 100 / Math.max(1, crop.w)).toFixed(3)}%`,
-          top: `${(-crop.y * 100 / Math.max(1, crop.h)).toFixed(3)}%`,
-          objectFit: "fill",
-          display: "block",
-          maxWidth: "none",
-        }
-      : { width: "100%", height: "100%", objectFit: el.fit ?? "cover", display: "block" };
-    if (el.tone === "bw") imgStyle.filter = "grayscale(1) contrast(1.35) brightness(1.04)";
-    const duo = el.tone === "duo";
-    if (duo) {
-      imgStyle.filter = "grayscale(1) contrast(1.25) brightness(1.06)";
-      imgStyle.mixBlendMode = "multiply";
-    }
-
-    return (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          position: "relative",
-          overflow: "hidden",
-          borderRadius: el.radius ?? 0,
-          boxShadow: shadowCss(el.shadow),
-          background: duo ? resolveColor(el.duoLight ?? "accent", palette) : undefined,
-          isolation: duo ? "isolate" : undefined,
-        }}
-      >
-        <img
-          src={el.src}
-          alt=""
-          draggable={false}
-          crossOrigin={isRemote ? "anonymous" : undefined}
-          style={imgStyle}
-        />
-        {duo ? (
-          <div style={{ position: "absolute", inset: 0, background: resolveColor(el.duoDark ?? "primary", palette), mixBlendMode: "lighten", pointerEvents: "none" }} />
-        ) : null}
-        {el.overlay ? (
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background: `linear-gradient(180deg, rgba(14,12,24,${(el.overlay * 0.65).toFixed(2)}) 0%, rgba(14,12,24,${Math.min(0.75, el.overlay * 1.45).toFixed(2)}) 100%)`,
-              pointerEvents: "none",
-            }}
-          />
-        ) : null}
-      </div>
-    );
+    return <CanvasImageArt el={el} palette={palette} />;
   }
 
   const guidesVisible = interactive && (showSafeGuides || dragging);
