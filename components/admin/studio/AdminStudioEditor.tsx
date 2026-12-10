@@ -74,6 +74,8 @@ import { TextStyleInspector } from "./inspector/TextStyleInspector";
 import { ColorField } from "./inspector/ColorField";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
 import { ShapeStyleInspector, Slider } from "./inspector/ShapeStyleInspector";
+import { PathStyleInspector } from "./inspector/PathStyleInspector";
+import { DEFAULT_PEN, PenToolbar, penMode, type PenSettings } from "./PenToolbar";
 import { frameRatio } from "@/lib/social/imageFrame";
 
 import { move } from "../Fields";
@@ -405,6 +407,21 @@ function StudioInner({
   // Legacy single-element controls and the inspector keep using the same setter.
   const setSelectedElementId = useCallback((id: string | null) => setSelectedElementIds(id ? [id] : []), [setSelectedElementIds]);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
+  // Caneta de desenho livre (modo próprio: arrastar na arte desenha em vez de mover).
+  const [drawing, setDrawing] = useState(false);
+  const [pen, setPen] = useState<PenSettings>(DEFAULT_PEN);
+  const lastDrawnIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!drawing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setDrawing(false);
+      if (lastDrawnIdRef.current) setSelectedElementIds([lastDrawnIdRef.current]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawing]);
   const [editingElementId, setEditingElementId] = useState<string | null>(null);
   const [inspectorEditing, setInspectorEditing] = useState(false);
   const [selectionRange, setSelectionRange] = useState<TextSelectionRange | null>(null);
@@ -829,6 +846,20 @@ function StudioInner({
     updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, made] }));
     setSelectedElementId(made.id);
     closeCompactPanel();
+  }
+
+  function startDrawing() {
+    lastDrawnIdRef.current = null;
+    setSelectedElementIds([]);
+    setEditingElementId(null);
+    setMultiSelectMode(false);
+    setDrawing(true);
+    closeCompactPanel();
+  }
+
+  function finishDrawing() {
+    setDrawing(false);
+    if (lastDrawnIdRef.current) setSelectedElementId(lastDrawnIdRef.current);
   }
 
   function addEmojiSticker(emoji: string) {
@@ -1397,7 +1428,7 @@ function StudioInner({
   const stripThumbW = aspect === "story" ? 44 : 58;
   const stripThumbScale = stripThumbW / W;
 
-  const selectionName = selectedElement?.type === "text" ? "Texto" : selectedElement?.type === "image" ? "Imagem" : "Forma";
+  const selectionName = selectedElement?.type === "text" ? "Texto" : selectedElement?.type === "image" ? "Imagem" : selectedElement?.type === "path" ? "Desenho" : "Forma";
   const toolTitle = activeTool === "propriedades" ? `Editar ${selectionName.toLocaleLowerCase("pt-BR")}`
     : DOCK_ITEMS.find(d => d.id === activeTool)?.title ?? "Ferramentas";
   const selectableElements = activeSlide.elements.filter(multiSelectable);
@@ -1664,7 +1695,7 @@ function StudioInner({
                       <option value="">Selecionar elemento</option>
                       {selectableElements.map((el, idx) => (
                         <option key={el.id} value={el.id}>
-                          {idx + 1}. {el.type === "text" ? stripMarks(el.text).trim().slice(0, 55) || "Texto sem conteúdo" : el.type === "image" ? "Foto" : "Forma"}
+                          {idx + 1}. {el.type === "text" ? stripMarks(el.text).trim().slice(0, 55) || "Texto sem conteúdo" : el.type === "image" ? "Foto" : el.type === "path" ? "Desenho" : "Forma"}
                         </option>
                       ))}
                     </select>
@@ -1681,7 +1712,9 @@ function StudioInner({
                             ? "Foto selecionada"
                             : selectedElement.type === "icon"
                               ? selectedElement.label || "Ícone / Ilustração"
-                              : "Elemento selecionado"}
+                              : selectedElement.type === "path"
+                                ? "Desenho selecionado"
+                                : "Elemento selecionado"}
                       </strong>
                       <button
                         type="button"
@@ -1978,6 +2011,9 @@ function StudioInner({
                     {selectedElement.type === "shape" ? (
                       <ShapeStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
                     ) : null}
+                    {selectedElement.type === "path" ? (
+                      <PathStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -2020,14 +2056,16 @@ function StudioInner({
                             ? "Imagem"
                             : el.type === "icon"
                               ? el.label || "Ícone"
-                              : "Forma";
+                              : el.type === "path"
+                                ? "Desenho"
+                                : "Forma";
                         return (
                           <button type="button" key={el.id}
                             className={st.layerRow} aria-pressed={active}
                             onClick={event => toggleLayerSelection(el.id, multiSelectMode || event.shiftKey || event.metaKey || event.ctrlKey)}>
                             <span className={st.layerCheck} aria-hidden>{active ? "✓" : ""}</span>
                             <span className={st.layerSymbol} aria-hidden>
-                              {el.type === "image" ? "▧" : el.type === "text" ? "T" : el.type === "icon" ? "✦" : "◇"}
+                              {el.type === "image" ? "▧" : el.type === "text" ? "T" : el.type === "icon" ? "✦" : el.type === "path" ? "✎" : "◇"}
                             </span>
                             <span className={st.layerName}>{label}</span>
                             <span className={st.layerOrder} aria-label={index === 0 ? "Na frente" : undefined}>{index === 0 ? "Topo" : ""}</span>
@@ -2218,6 +2256,21 @@ function StudioInner({
                 {/* 3. ABA ELEMENTOS (cartões ilustrados como em image_2.png) */}
                 {activeTool === "elementos" ? (
                   <>
+                    <div className={st.elementBanner}>
+                      <span className={st.sectionLabel}>Desenhar à mão</span>
+                      <button
+                        type="button"
+                        className={st.elementShowcase}
+                        aria-pressed={drawing}
+                        style={{ background: "#f4f1ec", color: "#181926" }}
+                        onClick={() => (drawing ? finishDrawing() : startDrawing())}
+                      >
+                        <svg viewBox="0 0 120 40" width="96" height="32" aria-hidden fill="none" stroke="#d9383a" strokeWidth="3.5" strokeLinecap="round">
+                          <path d="M8 26c14-16 26-18 30-6s16 10 26-4 22-10 26 2 14 8 22 0" />
+                        </svg>
+                        <span style={{ fontWeight: 700 }}>{drawing ? "Desenhando… (toque para sair)" : "✎ Desenhar"}</span>
+                      </button>
+                    </div>
                     <div className={st.elementBanner}>
                       <span className={st.sectionLabel}>Post-it de caderno</span>
                       <button
@@ -2751,7 +2804,7 @@ function StudioInner({
                 if (e.touches.length < 2) gestureRef.current.pinchDist = null;
                 return;
               }
-              if (editingElementId || selectedCount > 0 || slides.length < 2) return;
+              if (drawing || editingElementId || selectedCount > 0 || slides.length < 2) return;
               const touch = e.changedTouches[0];
               if (!touch) return;
               const dx = touch.clientX - gestureRef.current.startX;
@@ -2763,6 +2816,9 @@ function StudioInner({
             }}
           >
             <div className={st.stageWork}>
+              {drawing ? (
+                <PenToolbar pen={pen} palette={palette} onChange={setPen} onDone={finishDrawing} />
+              ) : null}
               <div className={st.stageActions}>
                 <button type="button" className={styles.button}
                   aria-pressed={multiSelectMode}
@@ -2846,6 +2902,11 @@ function StudioInner({
                     theme={theme}
                     scale={scale}
                     interactive
+                    drawMode={drawing ? penMode(pen) : null}
+                    onDrawPath={el => {
+                      lastDrawnIdRef.current = el.id;
+                      updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, el] }));
+                    }}
                     selectedElementId={selectedElementId}
                     selectedElementIds={activeSelectionIds}
                     multiSelectMode={multiSelectMode}

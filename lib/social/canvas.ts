@@ -260,7 +260,23 @@ export type CanvasIconEl = ElBase & {
   opacity?: number;
 };
 
-export type CanvasElement = CanvasTextEl | CanvasShapeEl | CanvasImageEl | CanvasIconEl;
+/**
+ * Traço à mão livre (caneta). `d` é um path SVG normalizado num viewBox 0..1000
+ * relativo à caixa x/y/w/h: o traço escala com a caixa, a espessura não.
+ */
+export type CanvasPathEl = ElBase & {
+  type: "path";
+  d: string;
+  color: CanvasColor;
+  /** Espessura do traço em px do slide (não escala com a caixa). */
+  strokeWidth: number;
+  /** Opacidade do traço, 0–1 (padrão 1). Marcador usa ~0.5. */
+  opacity?: number;
+  /** Tremor do traço, 0 = liso. */
+  roughness?: number;
+};
+
+export type CanvasElement = CanvasTextEl | CanvasShapeEl | CanvasImageEl | CanvasIconEl | CanvasPathEl;
 
 export type CanvasSlide = {
   id: string;
