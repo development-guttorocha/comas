@@ -368,6 +368,37 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
       right: "#0F4F2E",
     },
   },
+  /* ---- Linha "Manchete Numerada & Recorte" (referência de dez/2026) ---- */
+  {
+    id: "creme_tomate_azul",
+    label: "Creme, Tomate & Azul",
+    description: "Papel creme, laranja-tomate e azul royal, com manchetes pretas e recortes P&B.",
+    palette: {
+      background: "#EFE6D6",
+      surface: "#F8F3EA",
+      primary: "#111111",
+      accent: "#F2552C",
+      accentSoft: "#5C86FF",
+      muted: "#3A332B",
+      wrong: "#A3270E",
+      right: "#14532D",
+    },
+  },
+  {
+    id: "rosa_verde_amarelo",
+    label: "Rosa, Verde & Amarelo",
+    description: "Rosa chiclete, verde bandeira e amarelo, com papel creme e tinta preta.",
+    palette: {
+      background: "#EE5DAA",
+      surface: "#F3ECDF",
+      primary: "#111111",
+      accent: "#1F9A5B",
+      accentSoft: "#F7D23E",
+      muted: "#2B1A22",
+      wrong: "#8F1208",
+      right: "#0F4F2E",
+    },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {

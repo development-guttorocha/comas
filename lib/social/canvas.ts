@@ -15,7 +15,7 @@ import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "colagem" | "poster" | "zine" | "duo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "colagem" | "poster" | "zine" | "duo" | "numerada" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -46,6 +46,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
     label: "Duotone Elétrico",
     shortLabel: "Duotone Elétrico",
     description: "Rosa-magenta e azul-elétrico, fotos tingidas em duas cores, asteriscos gigantes, manchetes em caixas, números enormes sobre padrões, ondas e textura de plástico.",
+  },
+  {
+    id: "numerada",
+    label: "Manchete Numerada & Recorte",
+    shortLabel: "Numerada & Recorte",
+    description: "Fundos chapados que mudam a cada página, manchete curta numerada em caixa-alta, recorte P&B com círculo, explosão ou papel rasgado atrás e rabiscos à mão.",
   },
   {
     id: "editorial",
@@ -127,7 +133,8 @@ export type CanvasShapeEl = ElBase & {
     | "burst" | "asterisk" | "scribble" | "squiggle" | "crown" | "bolt" | "strike"
     | "phone" | "sparkle" | "pixels" | "plus" | "torn" | "bubble" | "blob"
     | "receipt" | "ticket" | "stamp" | "dashed"
-    | "asterisk-bold" | "glyph-grid" | "ripples";
+    | "asterisk-bold" | "glyph-grid" | "ripples"
+    | "hatch" | "star-sketch" | "zigzag" | "chart-arrow";
   fill: CanvasColor;
   /** Caractere repetido pelo padrão `glyph-grid` (ex.: "*", "?", "$"). */
   glyph?: string;
@@ -560,6 +567,65 @@ function boxedLines(
     y += lineH + 4;
   });
   return y;
+}
+
+/** Manchete numerada da família Numerada: "1." numa linha e a frase curta em caixa-alta pesada logo abaixo. */
+function numHeadline(els: CanvasElement[], c: SlideContent, ctx: LayoutCtx, wFrac: number): number {
+  const { f } = ctx;
+  const head = first(c.title, c.quote, c.body) || "Uma ideia por vez";
+  const role: ContentKey = c.title ? "title" : c.quote ? "quote" : "body";
+  const w = Math.round(f.w * wFrac);
+  let y = f.y - 20;
+  if (c.eyebrow) {
+    els.push(textEl("eyebrow", c.eyebrow, { x: f.x, y, w, h: 34 }, { font: "mono", size: 20, weight: 700, upper: true, lineHeight: 1.2 }));
+    y += 44;
+  }
+  let size = head.length <= 18 ? 120 : head.length <= 34 ? 100 : head.length <= 60 ? 78 : 60;
+  const longest = Math.max(4, ...head.split(/\s+/).map(word => word.length));
+  size = Math.max(40, Math.min(size, Math.floor(w / (longest * 0.8))));
+  let h = measureTextHeight(head, { w, size, font: "display", upper: true, lineHeight: 0.98, minH: 60 });
+  while (size > 40 && h > f.h * 0.4) {
+    size -= 4;
+    h = measureTextHeight(head, { w, size, font: "display", upper: true, lineHeight: 0.98, minH: 50 });
+  }
+  if (c.step) {
+    const n = `${c.step.replace(/^0+(?=\d)/, "")}.`;
+    els.push(textEl("step", n, { x: f.x, y, w, h: Math.round(size * 1.05) }, { font: "display", size, weight: 400, lineHeight: 1 }));
+    y += Math.round(size * 1.05);
+  }
+  els.push(textEl(role, head, { x: f.x, y, w, h }, { font: "display", size, weight: 400, upper: true, lineHeight: 0.98, markColor: "accent" }));
+  return y + h;
+}
+
+/** Área do recorte (foto ou objeto) abaixo da manchete, sem invadir o rodapé. */
+function numVisualBox(ctx: LayoutCtx, top: number, wFrac: number, align: "left" | "right" | "center"): Frame {
+  const { W, H, aspect } = ctx;
+  const bottom = H - (aspect === "story" ? 250 : 130);
+  const y = Math.min(top + 40, bottom - 320);
+  const w = Math.round(W * wFrac);
+  const x = align === "right" ? W - w - 20 : align === "left" ? 20 : Math.round((W - w) / 2);
+  return { x, y, w, h: bottom - y };
+}
+
+/** Recorte P&B (quando há foto) ou objeto desenhado do catálogo. */
+function numVisual(els: CanvasElement[], c: SlideContent, vb: Frame) {
+  if (c.image || c.kind === "image") {
+    els.push(imageEl("image", c.image ?? "", vb, { tone: "bw", fit: "contain" }));
+    return;
+  }
+  const art = pickIllustration(`${first(c.title, c.quote, c.body)} ${c.subtitle ?? ""}`);
+  const s = Math.min(vb.w, vb.h);
+  els.push(iconEl("decor", art.id, art.paths, { x: vb.x + Math.round((vb.w - s) / 2), y: vb.y + vb.h - s, w: s, h: s }, { color: "contrast", accentColor: "surface", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.4 }));
+}
+
+/** Linha de apoio miúda numa tarja, no pé da página. */
+function numSub(c: SlideContent, ctx: LayoutCtx, fill: CanvasColor = "surface"): CanvasElement[] {
+  const head = first(c.title, c.quote, c.body);
+  const sub = first(c.subtitle, c.body !== head ? c.body : undefined, c.author, c.cta, c.note);
+  if (!sub) return [];
+  const role: ContentKey = c.subtitle ? "subtitle" : c.body && c.body !== head ? "body" : c.author ? "author" : c.cta ? "cta" : "note";
+  const { f } = ctx;
+  return [textEl(role, sub, { x: f.x, y: f.y + f.h - 56, w: Math.round(f.w * 0.7), h: 56 }, { font: "mono", size: 22, weight: 700, upper: true, variant: "label", hug: true, fill, lineHeight: 1.15 })];
 }
 
 const WEAK_TAIL = /^(o|a|os|as|de|da|do|dos|das|em|na|no|nos|nas|um|uma|e|é|com|por|sem)$/i;
@@ -2503,6 +2569,201 @@ export const LAYOUTS: LayoutDef[] = [
         els.push(textEl(c.subtitle ? "subtitle" : c.cta ? "cta" : "author", sub, { x: f.x - 30, y: f.y + f.h - 64, w: f.w, h: 64 }, { font: "mono", size: 26, weight: 700, variant: "label", hug: true, fill: "surface", lineHeight: 1.15 }));
       }
       return { background: "primary", texture: "grain", elements: [...els, ...colagemChrome(ctx)] };
+    },
+  },
+
+  /* ========================================================================
+     FAMÍLIA 0d: MANCHETE NUMERADA & RECORTE (8 layouts)
+     Fundos chapados que mudam a cada página, manchete curta numerada em
+     caixa-alta preta no topo, recorte de foto P&B com forma de cor atrás
+     (círculo, explosão, papel rasgado, mancha), rabiscos, coroas, estrelas
+     desenhadas à mão e textura de papel.
+     ======================================================================== */
+  {
+    id: "num-circulo",
+    family: "numerada",
+    label: "Numerada & Círculo",
+    hint: "Manchete numerada no topo e recorte P&B na frente de um círculo de cor",
+    kinds: ["step", "cover", "quote", "free", "image"],
+    build: (c, ctx) => {
+      const { W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const top = numHeadline(els, c, ctx, 0.82);
+      const vb = numVisualBox(ctx, top, 0.66, "right");
+      const d = Math.round(vb.w * 0.82);
+      els.push(shapeEl("decor", "circle", { x: vb.x + vb.w - d + 30, y: vb.y - 20, w: d, h: d }, "accent"));
+      numVisual(els, c, vb);
+      els.push({ ...shapeEl("decor", "crown", { x: vb.x + Math.round(vb.w * 0.3), y: vb.y - 90, w: 130, h: 86 }, "contrast"), rotation: -8 });
+      els.push({ ...shapeEl("decor", "hatch", { x: 60, y: Math.round(H * 0.66), w: 150, h: 110 }, "contrast"), rotation: 0 });
+      void W;
+      return { background: "background", texture: "paper", elements: [...els, ...numSub(c, ctx), ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "num-explosao",
+    family: "numerada",
+    label: "Numerada & Explosão",
+    hint: "Explosão de cor estourando no canto, manchete numerada e recorte P&B embaixo",
+    kinds: ["step", "cover", "cta", "free", "image"],
+    build: (c, ctx) => {
+      const { W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const b = Math.round(W * 0.62);
+      els.push({ ...shapeEl("decor", "burst", { x: W - Math.round(b * 0.78), y: -Math.round(b * 0.18), w: b, h: b }, "accent"), rotation: 12 });
+      const top = numHeadline(els, c, ctx, 0.66);
+      const vb = numVisualBox(ctx, top, 0.62, "center");
+      numVisual(els, c, vb);
+      els.push({ ...shapeEl("decor", "crown", { x: W - 300, y: Math.round(H * 0.08), w: 120, h: 80 }, "contrast"), rotation: 10 });
+      els.push({ ...shapeEl("decor", "scribble", { x: 50, y: Math.round(H * 0.62), w: 170, h: 120 }, "contrast"), rotation: -14 });
+      return { background: "surface", texture: "paper", elements: [...els, ...numSub(c, ctx), ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "num-rasgado",
+    family: "numerada",
+    label: "Numerada & Papel Rasgado",
+    hint: "Pedaço de papel rasgado atrás do recorte, estrela desenhada e traços à mão",
+    kinds: ["step", "quote", "free", "cover", "image"],
+    build: (c, ctx) => {
+      const { W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const top = numHeadline(els, c, ctx, 0.8);
+      const vb = numVisualBox(ctx, top, 0.62, "left");
+      els.push({ ...shapeEl("decor", "torn", { x: vb.x - 30, y: vb.y + Math.round(vb.h * 0.12), w: Math.round(vb.w * 0.95), h: Math.round(vb.h * 0.7) }, "accentSoft"), rotation: -6 });
+      numVisual(els, c, vb);
+      els.push({ ...shapeEl("decor", "star-sketch", { x: W - 260, y: Math.round(H * 0.5), w: 150, h: 150 }, "contrast"), rotation: 8 });
+      els.push({ ...shapeEl("decor", "hatch", { x: W - 220, y: Math.round(H * 0.72), w: 140, h: 100 }, "contrast"), rotation: 0 });
+      return { background: "accent", texture: "paper", elements: [...els, ...numSub(c, ctx), ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "num-foto-cheia",
+    family: "numerada",
+    label: "Numerada sobre Foto",
+    hint: "Foto P&B de ponta a ponta, manchete numerada em caixas claras e coroa desenhada",
+    kinds: ["image", "cover", "step", "quote", "free"],
+    build: (c, ctx) => {
+      const { f, W, H } = ctx;
+      const els: CanvasElement[] = [];
+      if (c.image || c.kind === "image") {
+        els.push(imageEl("image", c.image ?? "", { x: 0, y: 0, w: W, h: H }, { tone: "bw", overlay: 0.25 }));
+      } else {
+        const art = pickIllustration(first(c.title, c.quote, c.body));
+        els.push(shapeEl("decor", "circle", { x: Math.round(W * 0.2), y: Math.round(H * 0.34), w: Math.round(W * 0.7), h: Math.round(W * 0.7) }, "accent"));
+        els.push(iconEl("decor", art.id, art.paths, { x: Math.round(W * 0.16), y: Math.round(H * 0.3), w: Math.round(W * 0.78), h: Math.round(W * 0.78) }, { color: "contrast", accentColor: "surface", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.2 }));
+      }
+      const head = first(c.title, c.quote, c.body) || "Pensar também é agir";
+      const role: ContentKey = c.title ? "title" : c.quote ? "quote" : "body";
+      const text = c.step ? `${c.step.replace(/^0+(?=\d)/, "")}. ${head}` : head;
+      const size = text.length > 44 ? 56 : 70;
+      const maxChars = Math.max(6, Math.floor((f.w * 0.8 - 44) / (size * 0.72)));
+      const lines = splitChunks(text, maxChars, 5);
+      const lineH = Math.round(size * 1.05 + 26);
+      let y = f.y - 20;
+      lines.forEach((ln, i) => {
+        els.push(textEl(role, ln, { x: f.x - 30, y, w: Math.round(f.w * 0.86), h: lineH }, { part: i, font: "display", size, weight: 400, upper: true, variant: "label", hug: true, fill: "surface", lineHeight: 1.0 }));
+        y += lineH + 2;
+      });
+      els.push({ ...shapeEl("decor", "crown", { x: f.x + Math.round(f.w * 0.62), y: y + 10, w: 130, h: 86 }, "accent"), rotation: 8 });
+      return { background: "primary", texture: "grain", elements: [...els, ...numSub(c, ctx, "surface"), ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "num-objeto",
+    family: "numerada",
+    label: "Numerada & Objeto",
+    hint: "Objeto grande desenhado sobre mancha de cor, manchete numerada e brilhos à mão",
+    kinds: ["step", "cover", "free", "quote", "cta"],
+    build: (c, ctx) => {
+      const { W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const top = numHeadline(els, c, ctx, 0.78);
+      const vb = numVisualBox(ctx, top, 0.78, "center");
+      const cd = Math.round(Math.min(vb.w, vb.h) * 0.92);
+      els.push(shapeEl("decor", "circle", { x: vb.x + Math.round((vb.w - cd) / 2) + 40, y: vb.y + vb.h - cd - 10, w: cd, h: cd }, "accent"));
+      const art = pickIllustration(`${first(c.title, c.quote, c.body)} ${c.subtitle ?? ""}`);
+      const s = Math.min(vb.w, vb.h);
+      els.push(iconEl("decor", art.id, art.paths, { x: vb.x + Math.round((vb.w - s) / 2), y: vb.y + Math.round((vb.h - s) / 2), w: s, h: s }, { color: "contrast", accentColor: "surface", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.4 }));
+      els.push(shapeEl("decor", "sparkle", { x: W - 200, y: Math.round(H * 0.4), w: 90, h: 90 }, "contrast"));
+      els.push({ ...shapeEl("decor", "zigzag", { x: 60, y: Math.round(H * 0.48), w: 180, h: 70 }, "contrast"), rotation: -10 });
+      return { background: "accentSoft", texture: "paper", elements: [...els, ...numSub(c, ctx), ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "num-grafico",
+    family: "numerada",
+    label: "Numerada & Seta de Gráfico",
+    hint: "Manchete numerada, seta de gráfico subindo em zigue-zague e recorte P&B atrás",
+    kinds: ["step", "cover", "free", "cta", "image"],
+    build: (c, ctx) => {
+      const { W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const top = numHeadline(els, c, ctx, 0.7);
+      const vb = numVisualBox(ctx, top, 0.6, "right");
+      els.push(shapeEl("decor", "circle", { x: vb.x + Math.round(vb.w * 0.25), y: vb.y - 40, w: Math.round(vb.w * 0.6), h: Math.round(vb.w * 0.6) }, "surface", { opacity: 0.9 }));
+      numVisual(els, c, vb);
+      els.push(shapeEl("decor", "chart-arrow", { x: 30, y: Math.round(vb.y + vb.h * 0.05), w: Math.round(W * 0.86), h: Math.round(vb.h * 0.6) }, "accentSoft"));
+      void H;
+      return { background: "accent", texture: "paper", elements: [...els, ...numSub(c, ctx), ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "num-retrato",
+    family: "numerada",
+    label: "Numerada & Foto Impressa",
+    hint: "Foto impressa com borda branca, inclinada sobre um círculo de cor, e rabiscos",
+    kinds: ["image", "step", "quote", "cover", "free"],
+    build: (c, ctx) => {
+      const { W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const top = numHeadline(els, c, ctx, 0.8);
+      const vb = numVisualBox(ctx, top, 0.7, "center");
+      const d = Math.round(vb.w * 0.6);
+      els.push(shapeEl("decor", "circle", { x: vb.x + vb.w - d + 20, y: vb.y - 30, w: d, h: d }, "accent"));
+      const pw = Math.round(vb.w * 0.86);
+      const ph = Math.min(vb.h - 20, Math.round(pw * 0.78));
+      const px = vb.x + Math.round((vb.w - pw) / 2);
+      const py = vb.y + Math.round((vb.h - ph) / 2);
+      els.push({ ...shapeEl("decor", "rect", { x: px, y: py, w: pw, h: ph }, "white", { radius: 4, shadow: "soft" }), rotation: -5 });
+      const inner: Frame = { x: px + 22, y: py + 22, w: pw - 44, h: ph - 44 };
+      if (c.image || c.kind === "image") {
+        els.push({ ...imageEl("image", c.image ?? "", inner, { tone: "bw" }), rotation: -5 });
+      } else {
+        els.push({ ...shapeEl("decor", "rect", inner, "accentSoft", { radius: 0 }), rotation: -5 });
+        const art = pickIllustration(first(c.title, c.quote, c.body));
+        const s = Math.min(inner.w, inner.h) - 40;
+        els.push({ ...iconEl("decor", art.id, art.paths, { x: inner.x + Math.round((inner.w - s) / 2), y: inner.y + 20, w: s, h: s }, { color: "contrast", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.2 }), rotation: -5 });
+      }
+      els.push({ ...shapeEl("decor", "squiggle", { x: Math.round(W * 0.5), y: Math.min(H - 220, py + ph + 10), w: 260, h: 70 }, "contrast"), rotation: -6 });
+      return { background: "surface", texture: "paper", elements: [...els, ...numSub(c, ctx), ...colagemChrome(ctx)] };
+    },
+  },
+
+  {
+    id: "num-pixels",
+    family: "numerada",
+    label: "Numerada & Pixels",
+    hint: "Cascata de quadradinhos coloridos, manchete numerada e recorte P&B no canto",
+    kinds: ["step", "cover", "free", "quote", "image"],
+    build: (c, ctx) => {
+      const { W, H } = ctx;
+      const els: CanvasElement[] = [];
+      const top = numHeadline(els, c, ctx, 0.82);
+      const vb = numVisualBox(ctx, top, 0.6, "left");
+      const fills: CanvasColor[] = ["accent", "accentSoft", "primary", "surface"];
+      for (let i = 0; i < 10; i++) {
+        const s = 46 + (i % 3) * 18;
+        els.push({ ...shapeEl("decor", "rect", { x: Math.round(W * 0.56 + ((i * 53) % 260)), y: Math.round(vb.y + i * (vb.h / 11)), w: s, h: s }, fills[i % fills.length]!, { radius: 0 }), rotation: (i % 2 ? 6 : -4) });
+      }
+      numVisual(els, c, vb);
+      els.push({ ...shapeEl("decor", "hatch", { x: W - 200, y: Math.round(H * 0.3), w: 130, h: 90 }, "contrast"), rotation: 0 });
+      return { background: "background", texture: "paper", elements: [...els, ...numSub(c, ctx), ...colagemChrome(ctx)] };
     },
   },
 

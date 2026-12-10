@@ -260,6 +260,26 @@ const TORN_PATH = (() => {
 
 /** Desenhos à mão livre (rabisco, coroa, raio etc.) usados como camada de colagem. */
 const DOODLES: Partial<Record<CanvasShapeEl["shape"], { viewBox: string; d: string[]; width: number }>> = {
+  hatch: {
+    viewBox: "0 0 150 100",
+    width: 7,
+    d: ["M14 70 L46 22", "M50 84 L86 30", "M88 76 L128 18"],
+  },
+  "star-sketch": {
+    viewBox: "0 0 120 120",
+    width: 5,
+    d: ["M60 8 L74 46 L114 48 L82 72 L94 112 L60 88 L26 112 L38 72 L6 48 L46 46 Z M58 16 L70 50"],
+  },
+  zigzag: {
+    viewBox: "0 0 200 60",
+    width: 6,
+    d: ["M6 40 L30 16 L54 42 L78 14 L102 44 L126 16 L150 42 L174 14 L194 34"],
+  },
+  "chart-arrow": {
+    viewBox: "0 0 400 240",
+    width: 10,
+    d: ["M8 220 L80 150 L130 182 L200 96 L250 128 L336 34", "M296 30 L340 30 L340 76"],
+  },
   scribble: {
     viewBox: "0 0 300 200",
     width: 6,
