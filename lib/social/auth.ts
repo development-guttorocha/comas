@@ -3,12 +3,13 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
 
-export const SOCIAL_COOKIE_NAME = "texto_em_ciclo_session";
+export const SOCIAL_COOKIE_NAME = "comas_session";
+const LEGACY_SOCIAL_COOKIE_NAME = "texto_em_ciclo_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 const CODE_TTL_MS = 1000 * 60 * 10; // 10 minutes
-const DEFAULT_AUTH_FROM = "Comas <oi@guttorocha.com.br>";
-const FALLBACK_RESEND_FROM = "Comas <onboarding@resend.dev>";
+const DEFAULT_AUTH_FROM = "Dot Comas <oi@guttorocha.com.br>";
+const FALLBACK_RESEND_FROM = "Dot Comas <onboarding@resend.dev>";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export type AuthMode = "email" | "unconfigured";
@@ -237,7 +238,10 @@ export function buildSocialSessionFromToken(
 }
 
 export function getRequestSocialSession(request: Request): SocialSession {
-  const token = readCookieFromHeader(request.headers.get("cookie"), SOCIAL_COOKIE_NAME);
+  const cookieHeader = request.headers.get("cookie");
+  const token =
+    readCookieFromHeader(cookieHeader, SOCIAL_COOKIE_NAME) ||
+    readCookieFromHeader(cookieHeader, LEGACY_SOCIAL_COOKIE_NAME);
   return buildSocialSessionFromToken(token, { allowColdInvited: true });
 }
 
@@ -247,7 +251,10 @@ export function isRequestSocialAuthenticated(request: Request): boolean {
 
 export async function getSocialSession(): Promise<SocialSession> {
   const store = await cookies();
-  const token = store.get(SOCIAL_COOKIE_NAME)?.value ?? "";
+  const token =
+    store.get(SOCIAL_COOKIE_NAME)?.value ||
+    store.get(LEGACY_SOCIAL_COOKIE_NAME)?.value ||
+    "";
   if (token && peekTokenInvited(token)) {
     const { hydrateExtraAdminEmails } = await import("@/lib/admin/apiKeys");
     await hydrateExtraAdminEmails(false);
@@ -277,7 +284,9 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
 
 export async function requireSocialSession(currentPath = "/admin/estudio"): Promise<SocialSession> {
   const store = await cookies();
-  const hadCookie = Boolean(store.get(SOCIAL_COOKIE_NAME)?.value);
+  const hadCookie = Boolean(
+    store.get(SOCIAL_COOKIE_NAME)?.value || store.get(LEGACY_SOCIAL_COOKIE_NAME)?.value,
+  );
   const session = await getSocialSession();
   if (!session.authenticated) {
     const safeNext = sanitizeNextPath(currentPath);
@@ -301,14 +310,16 @@ export function setSessionCookie(res: NextResponse, email: string): void {
 }
 
 export function clearSessionCookie(res: NextResponse): void {
-  res.cookies.set(SOCIAL_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-    expires: new Date(0),
-  });
+  for (const name of [SOCIAL_COOKIE_NAME, LEGACY_SOCIAL_COOKIE_NAME]) {
+    res.cookies.set(name, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 0,
+      expires: new Date(0),
+    });
+  }
 }
 
 async function postResendOtpEmail({

@@ -223,3 +223,37 @@ test("invited emails in EXTRA_ADMIN_EMAILS authenticate, pass cold-start proxy, 
     },
   );
 });
+
+test("legacy texto_em_ciclo_session cookie falls back cleanly in proxy and clears on ?revoked=1", async () => {
+  await withEnv(
+    {
+      AUTH_SECRET: "legacy-cookie-secret",
+      RESEND_API_KEY: "re_legacy_test",
+      ALLOWED_ADMIN_EMAILS: "owner@guttorocha.com.br",
+    },
+    () => {
+      const legacyToken = makeSessionToken("owner@guttorocha.com.br");
+
+      const legacyOnlyReq = new NextRequest("https://comas-sepia.vercel.app/admin/estudio", {
+        headers: { cookie: `texto_em_ciclo_session=${legacyToken}` },
+      });
+      assert.equal(isRequestSocialAuthenticated(legacyOnlyReq), true);
+      assert.equal(proxy(legacyOnlyReq).headers.get("x-middleware-next"), "1");
+
+      const emptyPrimaryReq = new NextRequest("https://comas-sepia.vercel.app/admin/estudio", {
+        headers: { cookie: `${SOCIAL_COOKIE_NAME}=; texto_em_ciclo_session=${legacyToken}` },
+      });
+      assert.equal(isRequestSocialAuthenticated(emptyPrimaryReq), true);
+      assert.equal(proxy(emptyPrimaryReq).headers.get("x-middleware-next"), "1");
+
+      const revokedReq = new NextRequest("https://comas-sepia.vercel.app/admin/login?revoked=1", {
+        headers: { cookie: `texto_em_ciclo_session=${legacyToken}` },
+      });
+      const revokedRes = proxy(revokedReq);
+      assert.equal(revokedRes.headers.get("x-middleware-next"), "1");
+      const setCookies = revokedRes.headers.getSetCookie().join("; ");
+      assert.match(setCookies, new RegExp(`${SOCIAL_COOKIE_NAME}=;.*Max-Age=0`, "i"));
+      assert.match(setCookies, /texto_em_ciclo_session=;.*Max-Age=0/i);
+    },
+  );
+});

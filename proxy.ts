@@ -1,20 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { clearSessionCookie, isRequestSocialAuthenticated, sanitizeNextPath } from "@/lib/social/auth";
-import { adminNotFound, translationAdminRequestAvailable } from "@/lib/translations/access";
 
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const isComasAdminApi = ["/api/admin/keys", "/api/admin/documents"].some(path => pathname === path || pathname.startsWith(`${path}/`));
-  const legacyLocalOnly =
-    !isComasAdminApi &&
-    (pathname.startsWith("/api/admin/") ||
-      pathname === "/api/admin" ||
-      pathname.startsWith("/api/translations/") ||
-      pathname === "/api/translations");
-
-  if (legacyLocalOnly && !translationAdminRequestAvailable(request)) {
-    return adminNotFound();
-  }
 
   if (pathname === "/admin/login") {
     if (request.nextUrl.searchParams.get("revoked") === "1") {
@@ -44,5 +32,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next|.*\\..*).*)", "/api/admin/:path*", "/api/translations/:path*"],
+  matcher: ["/((?!api|_next|.*\\..*).*)"],
 };

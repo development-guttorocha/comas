@@ -3,8 +3,12 @@ import { experience, skills } from "@/lib/curriculum";
 import { LINKEDIN_URL, INSTAGRAM_URL, DRIBBBLE_URL } from "@/lib/social";
 import type { SiteLocale } from "@/lib/siteLocale";
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.guttorocha.com.br").replace(/\/$/, "");
-export const SITE_NAME = "Gutto Rocha";
+const VERCEL_PROD_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+  : "";
+
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || VERCEL_PROD_URL || "https://comas-sepia.vercel.app").replace(/\/$/, "");
+export const SITE_NAME = "Dot Comas";
 
 /** An address on the site, absolute: what search engines and AI crawlers keep. */
 export const absoluteUrl = (path = "/") => (/^https?:\/\//i.test(path) ? path : `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`);

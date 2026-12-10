@@ -1,15 +1,25 @@
-import type { Metadata } from "next";
-import SiteRootLayout, { siteViewport } from "@/components/SiteRootLayout";
+import type { Metadata, Viewport } from "next";
+import "@/app/globals.css";
 import NotFound from "@/app/(pt)/not-found";
 
-/** Addresses no route matches: with two root layouts (pt, en) there is no single layout to hold them. */
-export const metadata: Metadata = { title: "Página não encontrada · Gutto Rocha", robots: { index: false, follow: true } };
-export const viewport = siteViewport;
+export const metadata: Metadata = {
+  title: "Página não encontrada · Dot Comas",
+  robots: { index: false, follow: true },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#f7f5f3",
+};
 
 export default function GlobalNotFound() {
   return (
-    <SiteRootLayout locale="pt">
-      <NotFound />
-    </SiteRootLayout>
+    <html lang="pt-BR" suppressHydrationWarning>
+      <body className="font-sans">
+        <NotFound />
+      </body>
+    </html>
   );
 }
