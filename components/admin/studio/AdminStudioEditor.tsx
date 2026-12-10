@@ -69,6 +69,9 @@ import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
+import { TextStyleInspector } from "./inspector/TextStyleInspector";
+import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
+import { ShapeStyleInspector } from "./inspector/ShapeStyleInspector";
 import { move } from "../Fields";
 import {
   ArrowIcon,
@@ -562,6 +565,17 @@ function StudioInner({
     commitCanvas(next, { recordHistory: false });
   }, [future, canvas, commitCanvas]);
 
+  /** Patch genérico de um elemento da página ativa (usado pelos inspectors em ./inspector). */
+  const patchSelectedElement = useCallback(
+    (elementId: string, changes: Partial<CanvasElement>) => {
+      updateSlideAt(safeIdx, s => ({
+        ...s,
+        elements: s.elements.map(el => (el.id === elementId ? ({ ...el, ...changes } as CanvasElement) : el)),
+      }));
+    },
+    [safeIdx, updateSlideAt],
+  );
+
   const removeSelectedElement = useCallback(() => {
     const selection = new Set(selectedElementIds);
     if (!activeSlide.elements.some(el => selection.has(el.id))) return;
@@ -803,12 +817,12 @@ function StudioInner({
     if (selectedElement?.type === "image") {
       updateSlideAt(safeIdx, s => ({
         ...s,
-        elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
+        elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined } : el)),
       }));
     } else if (existingImg && !existingImg.src) {
       updateSlideAt(safeIdx, s => ({
         ...s,
-        elements: s.elements.map(el => (el.id === existingImg.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
+        elements: s.elements.map(el => (el.id === existingImg.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined } : el)),
       }));
     } else {
       const imgPreset = ELEMENT_PRESETS.find(p => p.id === "imagem")!;
@@ -1000,7 +1014,7 @@ function StudioInner({
     if (url === null) return;
     updateSlideAt(safeIdx, s => ({
       ...s,
-      elements: s.elements.map(el => (el.id === elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
+      elements: s.elements.map(el => (el.id === elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined } : el)),
     }));
   }
 
@@ -1690,7 +1704,7 @@ function StudioInner({
                               updateSlideAt(safeIdx, s => ({
                                 ...s,
                                 elements: s.elements.map(el =>
-                                  el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.max(20, el.size - 6) } : el,
+                                  el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.max(12, Math.round(el.size / 1.08) - 2) } : el,
                                 ),
                               }))
                             }
@@ -1704,7 +1718,7 @@ function StudioInner({
                               updateSlideAt(safeIdx, s => ({
                                 ...s,
                                 elements: s.elements.map(el =>
-                                  el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.min(240, el.size + 6) } : el,
+                                  el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.min(1200, Math.round(el.size * 1.08) + 2) } : el,
                                 ),
                               }))
                             }
@@ -1933,6 +1947,16 @@ function StudioInner({
                           </div>
                         ) : null}
                       </>
+                    ) : null}
+
+                    {selectedElement.type === "text" ? (
+                      <TextStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+                    ) : null}
+                    {selectedElement.type === "image" ? (
+                      <ImageStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+                    ) : null}
+                    {selectedElement.type === "shape" ? (
+                      <ShapeStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
                     ) : null}
                   </div>
                 ) : null}
@@ -3117,7 +3141,7 @@ function StudioInner({
           if (muapiTarget?.mode === "element") {
             updateSlideAt(safeIdx, s => ({
               ...s,
-              elements: s.elements.map(el => (el.id === muapiTarget.elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
+              elements: s.elements.map(el => (el.id === muapiTarget.elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined } : el)),
             }));
           } else {
             insertImageOnSlide(url);
