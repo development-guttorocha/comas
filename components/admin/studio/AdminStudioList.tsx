@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StudioOutputKind } from "@/lib/social/ai";
 import {
   applyLayout,
@@ -73,6 +73,15 @@ export default function AdminStudioList() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const aiDialogRef = useRef<HTMLDialogElement>(null);
+  const pendingAiOpen = useRef(false);
+  const attachAiDialog = useCallback((node: HTMLDialogElement | null) => {
+    aiDialogRef.current = node;
+    if (node && pendingAiOpen.current && !node.open) {
+      pendingAiOpen.current = false;
+      node.showModal();
+      window.setTimeout(() => seedInputRef.current?.focus(), 60);
+    }
+  }, []);
   const seedInputRef = useRef<HTMLTextAreaElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const docInputRef = useRef<HTMLInputElement>(null);
@@ -112,7 +121,9 @@ export default function AdminStudioList() {
   useEffect(() => {
     const mode = searchParams?.get("criar");
     if (mode === "ia") {
-      openAiModal();
+      // Na primeira carga o portão de login ainda não montou o diálogo: abre quando ele aparecer.
+      if (aiDialogRef.current) openAiModal();
+      else pendingAiOpen.current = true;
     } else if (mode === "modelos") {
       router.replace("/admin/modelos");
     }
@@ -817,7 +828,7 @@ export default function AdminStudioList() {
 
       {/* MODAL / SHEET FOCADO: CRIAR POST COM IA */}
       <dialog
-        ref={aiDialogRef}
+        ref={attachAiDialog}
         className={st.aiModalDialog}
         aria-labelledby="ai-composer-title"
         onClick={event => {
