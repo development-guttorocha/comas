@@ -12,8 +12,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const { page } = await loadPublicSitePageData(slug);
-  return metadataForSitePage(page);
+  const { page, theme } = await loadPublicSitePageData(slug);
+  return metadataForSitePage(page, theme);
 }
 
 export default async function CustomPublicSitePage({

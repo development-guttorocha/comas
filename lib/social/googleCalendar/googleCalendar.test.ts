@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { listWritableCalendars } from "./client";
+import { listCalendarEvents, listWritableCalendars } from "./client";
 import {
-  authorizationUrl, CALENDAR_SCOPES, createOAuthState, decryptRefreshToken,
-  encryptRefreshToken, getGoogleConfig, GoogleTokenError, missingGoogleSettings, refreshAccessToken, verifyOAuthState,
+  authorizationUrl, CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_SCOPE, CALENDAR_SCOPES, createOAuthState, decryptRefreshToken,
+  encryptRefreshToken, exchangeCode, getGoogleConfig, GoogleScopeError, GoogleTokenError, missingGoogleSettings, refreshAccessToken, verifyOAuthState,
   type GoogleConfig,
 } from "./oauth";
-import { deleteGoogleConnection, getGoogleConnection, selectGoogleCalendar } from "./store";
+import { deleteGoogleConnection, getGoogleConnection, saveGoogleConnection, selectGoogleCalendar } from "./store";
 
 const key = Buffer.alloc(32, 7);
 const config: GoogleConfig = {
@@ -138,4 +138,84 @@ test("a token encrypted with another key asks for a new consent", () => {
   const sealed = encryptRefreshToken("refresh", "autora@example.com", key);
   assert.throws(() => decryptRefreshToken(sealed, "autora@example.com", Buffer.alloc(32, 9)),
     (error: unknown) => error instanceof GoogleTokenError && error.kind === "invalid");
+});
+
+test("exchangeCode enforces calendar list and events scopes and distinguishes missing tokens", async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({
+      access_token: "access",
+      refresh_token: "refresh",
+      scope: CALENDAR_LIST_SCOPE,
+    });
+    await assert.rejects(exchangeCode(config, "auth-code"), error => error instanceof GoogleScopeError);
+
+    globalThis.fetch = async () => Response.json({
+      access_token: "access",
+      scope: `${CALENDAR_LIST_SCOPE} ${CALENDAR_EVENTS_SCOPE}`,
+    });
+    await assert.rejects(
+      exchangeCode(config, "auth-code"),
+      error => error instanceof GoogleTokenError && error.kind === "invalid",
+    );
+
+    globalThis.fetch = async () => Response.json({
+      access_token: "access",
+      refresh_token: "refresh",
+      scope: "https://www.googleapis.com/auth/calendar",
+    });
+    const tokens = await exchangeCode(config, "auth-code");
+    assert.deepEqual(tokens, { accessToken: "access", refreshToken: "refresh" });
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("rate limits and Google API network failures resolve to unavailable errors", async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response("rate_limit", { status: 429 });
+    await assert.rejects(
+      refreshAccessToken(config, "refresh"),
+      error => error instanceof GoogleTokenError && error.kind === "unavailable",
+    );
+
+    globalThis.fetch = async () => { throw new Error("network reset"); };
+    await assert.rejects(
+      listWritableCalendars("access"),
+      error => error instanceof GoogleTokenError && error.kind === "unavailable",
+    );
+    await assert.rejects(
+      listCalendarEvents("access", "primary", "2026-12-01", "2026-12-31"),
+      error => error instanceof GoogleTokenError && error.kind === "unavailable",
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("saveGoogleConnection persists pre-selected or preserved calendar fields", async () => {
+  const previousUrl = process.env.SUPABASE_URL;
+  const previousKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const previousFetch = globalThis.fetch;
+  let capturedBody: Record<string, unknown> | null = null;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
+  globalThis.fetch = async (_input, init) => {
+    capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    return Response.json([capturedBody]);
+  };
+  try {
+    await saveGoogleConnection("autora@example.com", "enc-token", "autora@gmail.com", {
+      id: "cal-1",
+      name: "Pautas",
+    });
+    const body = capturedBody as Record<string, unknown> | null;
+    assert.equal(body?.calendar_id, "cal-1");
+    assert.equal(body?.calendar_name, "Pautas");
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = previousKey;
+  }
 });

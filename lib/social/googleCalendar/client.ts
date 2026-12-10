@@ -37,7 +37,7 @@ export async function listWritableCalendars(accessToken: string): Promise<Writab
     if (pageToken) url.searchParams.set("pageToken", pageToken);
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store", signal: AbortSignal.timeout(10_000),
-    });
+    }).catch(() => { throw new GoogleTokenError("unavailable"); });
     if (!response.ok) throw new GoogleTokenError(response.status === 401 ? "invalid" : "unavailable");
     const data = await response.json() as { items?: CalendarListItem[]; nextPageToken?: unknown };
     for (const item of Array.isArray(data.items) ? data.items : []) {
@@ -80,7 +80,7 @@ export async function listCalendarEvents(
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
-  });
+  }).catch(() => { throw new GoogleTokenError("unavailable"); });
   if (response.status === 403) {
     return { events: [], scopeMissing: true };
   }
@@ -143,7 +143,7 @@ export async function upsertCalendarEvent(
     body: JSON.stringify(payload),
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
-  });
+  }).catch(() => { throw new GoogleTokenError("unavailable"); });
 
   if (response.status === 403) return { eventId: "", scopeMissing: true };
   if (response.status === 404 && input.eventId) {
@@ -172,7 +172,7 @@ export async function deleteCalendarEvent(
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
-  });
+  }).catch(() => { throw new GoogleTokenError("unavailable"); });
   if (response.status === 403) return { ok: false, scopeMissing: true };
   if (response.status === 404 || response.status === 410 || response.ok) return { ok: true };
   throw new GoogleTokenError(response.status === 401 ? "invalid" : "unavailable");

@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
+import { listSocialState } from "@/lib/social/store";
 import {
   createStarterSitePage,
   normalizeSitePage,
@@ -8,6 +9,7 @@ import {
   type SitePage,
   type SitePageTemplate,
 } from "./model";
+import { applyWhatsAppToPage, auditSitePageWhatsApp } from "./whatsapp";
 
 const LOCAL_FILE = path.join(process.cwd(), ".social-studio", "site-pages.json");
 const SETTINGS_ID = "site_pages";
@@ -111,14 +113,30 @@ export async function getSitePage(slug: string): Promise<SitePage | null> {
   return pages.find(p => p.slug === clean) ?? null;
 }
 
-export async function saveSitePage(input: Partial<SitePage> & { slug: string }): Promise<SitePage> {
+export async function saveSitePage(
+  input: Partial<SitePage> & { slug: string },
+  options?: { brandWhatsApp?: string | null },
+): Promise<SitePage> {
   const pages = await readSitePagesStrict();
   const normalized = normalizeSitePage({ ...input, updatedAt: new Date().toISOString() }, input.slug);
-  const next = pages.some(p => p.slug === normalized.slug)
-    ? pages.map(p => (p.slug === normalized.slug ? normalized : p))
-    : [...pages, normalized];
+  const existing = pages.find(p => p.slug === normalized.slug);
+  const audit = auditSitePageWhatsApp(normalized, options?.brandWhatsApp);
+
+  if (audit.invalidPageNumber) {
+    throw new Error(audit.invalidPageNumber);
+  }
+  if (!existing?.published && normalized.published && audit.hasIssues) {
+    throw new Error(
+      "Configure um número de WhatsApp válido (em Contato ou em Identidade da Marca) ou ajuste os links de WhatsApp antes de publicar esta página.",
+    );
+  }
+
+  const cleaned = applyWhatsAppToPage(normalized, options?.brandWhatsApp);
+  const next = pages.some(p => p.slug === cleaned.slug)
+    ? pages.map(p => (p.slug === cleaned.slug ? cleaned : p))
+    : [...pages, cleaned];
   await persistSitePages(next);
-  return normalized;
+  return cleaned;
 }
 
 export async function createSitePage(input: {
@@ -126,14 +144,22 @@ export async function createSitePage(input: {
   slug?: string;
   template: SitePageTemplate;
 }): Promise<SitePage> {
-  const pages = await readSitePagesStrict();
+  const [pages, social] = await Promise.all([
+    readSitePagesStrict(),
+    listSocialState().catch(() => null),
+  ]);
   const baseSlug = sanitizeSiteSlug(input.slug?.trim() || input.name);
   let slug = baseSlug === "home" ? "nova-pagina" : baseSlug;
   let suffix = 2;
   while (pages.some(p => p.slug === slug)) {
     slug = `${baseSlug}-${suffix++}`;
   }
-  const created = createStarterSitePage(input.template, slug, input.name.trim() || "Nova página");
+  const created = createStarterSitePage(
+    input.template,
+    slug,
+    input.name.trim() || "Nova página",
+    social?.theme?.whatsappNumber,
+  );
   await persistSitePages([...pages, created]);
   return created;
 }

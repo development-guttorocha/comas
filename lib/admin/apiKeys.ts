@@ -37,6 +37,8 @@ export const PRESET_PROVIDERS: KeyProvider[] = [
   { id: "pexels", label: "Pexels (Busca de fotos gratuitas)", env: "PEXELS_API_KEY", console: "https://www.pexels.com/api/new/", preset: true, kind: "service" },
   { id: "supabase-url", label: "Supabase (URL do projeto)", env: "SUPABASE_URL", console: "https://supabase.com/dashboard/projects", preset: true, kind: "url" },
   { id: "supabase-key", label: "Supabase (Secret / Service Role Key)", env: "SUPABASE_SERVICE_ROLE_KEY", console: "https://supabase.com/dashboard/projects", test: "supabase", preset: true, kind: "service" },
+  { id: "google-oauth-client-id", label: "Google Calendar (Client ID OAuth)", env: "GOOGLE_OAUTH_CLIENT_ID", console: "https://console.cloud.google.com/apis/credentials", preset: true, kind: "service" },
+  { id: "google-oauth-client-secret", label: "Google Calendar (Client Secret OAuth)", env: "GOOGLE_OAUTH_CLIENT_SECRET", console: "https://console.cloud.google.com/apis/credentials", preset: true, kind: "service" },
 ];
 
 type Meta = { expires?: string; notes?: string; model?: string; reasoning?: string };

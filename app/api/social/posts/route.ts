@@ -14,6 +14,7 @@ import {
   listSocialState, listSocialTrash, saveSocialPost, saveSocialTheme, setSocialPostTrashed, SocialPostUnavailableError,
 } from "@/lib/social/store";
 import { studioViewOfLegacyPost } from "@/lib/social/legacyToStudio";
+import { validateWhatsAppNumber } from "@/lib/site/whatsapp";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -176,7 +177,16 @@ export async function POST(request: NextRequest) {
     }
 
     if (body.action === "save_theme" && body.theme) {
-      const theme = await saveSocialTheme(body.theme as SocialTheme);
+      const incoming = body.theme as SocialTheme;
+      const rawWa = typeof incoming.whatsappNumber === "string" ? incoming.whatsappNumber : "";
+      const waCheck = validateWhatsAppNumber(rawWa);
+      if (!waCheck.empty && !waCheck.valid) {
+        return NextResponse.json({ error: waCheck.error ?? "Número de WhatsApp inválido." }, { status: 400, headers: NO_STORE });
+      }
+      const theme = await saveSocialTheme({
+        ...incoming,
+        whatsappNumber: waCheck.valid ? waCheck.digits : "",
+      });
       return NextResponse.json({ theme }, { headers: NO_STORE });
     }
 

@@ -1,7 +1,13 @@
 /* eslint-disable @next/next/no-img-element -- dynamic user-uploaded/remote media on published pages. */
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { plainSiteText, type SitePage } from "@/lib/site/model";
+import { plainSiteText, type SiteOfferItem, type SitePage } from "@/lib/site/model";
+import {
+  buildOfferWhatsAppMessage,
+  buildWhatsAppUrl,
+  resolveEffectiveWhatsAppNumber,
+  resolveSiteCtaHref,
+} from "@/lib/site/whatsapp";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import type { SocialTheme } from "@/lib/social/types";
 
@@ -18,23 +24,10 @@ type Props = {
   theme?: SocialTheme | null;
   recentPosts?: SitePostPreview[];
   previewBanner?: boolean;
+  isEditorPreview?: boolean;
 };
 
-function safeHref(raw?: string): string {
-  const val = (raw ?? "").trim();
-  if (!val) return "#";
-  if (
-    val.startsWith("#") ||
-    (val.startsWith("/") && !val.startsWith("//")) ||
-    /^https?:\/\//i.test(val) ||
-    /^mailto:/i.test(val)
-  ) {
-    return val;
-  }
-  return `https://${val}`;
-}
-
-function external(raw?: string): { target?: string; rel?: string } {
+function external(raw?: string | null): { target?: string; rel?: string } {
   return /^https?:\/\//i.test(raw ?? "") ? { target: "_blank", rel: "noreferrer" } : {};
 }
 
@@ -116,7 +109,13 @@ function SectionHead({
 }
 
 /** Public editorial page renderer for Texto em Ciclo (used both live on `/` & `/p/[slug]` and inside the split preview). */
-export default function SitePageView({ page, theme, recentPosts = [], previewBanner = false }: Props) {
+export default function SitePageView({
+  page,
+  theme,
+  recentPosts = [],
+  previewBanner = false,
+  isEditorPreview = false,
+}: Props) {
   const activeTheme = theme ?? DEFAULT_SOCIAL_THEME;
   const palette = activeTheme.palette;
   const bg = palette.background || "#F7F5F3";
@@ -127,6 +126,38 @@ export default function SitePageView({ page, theme, recentPosts = [], previewBan
   const brand = activeTheme.brandName || "Texto em Ciclo";
   const isLinks = page.template === "links";
   const visiblePosts = page.recentPosts.enabled ? recentPosts.slice(0, page.recentPosts.limit) : [];
+  const effectiveWhatsApp = resolveEffectiveWhatsAppNumber(page, activeTheme.whatsappNumber);
+  const heroPrimaryHref = page.hero.ctaLabel
+    ? resolveSiteCtaHref({
+        href: page.hero.ctaHref,
+        whatsappMessage: page.hero.ctaWhatsappMessage,
+        defaultMessage: "Olá! Vim pelo site e gostaria de mais informações.",
+        effectiveWhatsApp,
+      })
+    : null;
+  const heroSecondaryHref = page.hero.secondaryLabel
+    ? resolveSiteCtaHref({
+        href: page.hero.secondaryHref,
+        whatsappMessage: page.hero.secondaryWhatsappMessage,
+        defaultMessage: "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
+        effectiveWhatsApp,
+      })
+    : null;
+  const footerWhatsAppHref = effectiveWhatsApp
+    ? buildWhatsAppUrl(effectiveWhatsApp, "Olá! Vim pelo site e gostaria de falar no WhatsApp.")
+    : null;
+
+  const resolveOfferHref = (item: SiteOfferItem): string | null => {
+    const resolved = resolveSiteCtaHref({
+      href: item.ctaHref,
+      whatsappMessage: item.whatsappMessage,
+      defaultMessage: buildOfferWhatsAppMessage(item.title, brand),
+      effectiveWhatsApp,
+    });
+    if (resolved) return resolved;
+    if (page.contact.email?.trim()) return `mailto:${page.contact.email.trim()}`;
+    return null;
+  };
 
   const vars = {
     "--sp-bg": bg,
@@ -164,24 +195,36 @@ export default function SitePageView({ page, theme, recentPosts = [], previewBan
   ) : null;
 
   const primaryCta = page.hero.ctaLabel ? (
-    <a
-      href={safeHref(page.hero.ctaHref)}
-      {...external(page.hero.ctaHref)}
-      className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-(--sp-ink) px-6 text-[15px] font-semibold text-(--sp-on-ink) transition-transform hover:-translate-y-0.5"
-    >
-      {page.hero.ctaLabel}
-      <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
-    </a>
+    heroPrimaryHref ? (
+      <a
+        href={heroPrimaryHref}
+        {...external(heroPrimaryHref)}
+        className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-(--sp-ink) px-6 text-[15px] font-semibold text-(--sp-on-ink) transition-transform hover:-translate-y-0.5"
+      >
+        {page.hero.ctaLabel}
+        <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
+      </a>
+    ) : isEditorPreview ? (
+      <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-dashed border-(--sp-ink)/45 px-5 text-[14px] font-medium text-(--sp-muted)">
+        {page.hero.ctaLabel} · WhatsApp pendente
+      </span>
+    ) : null
   ) : null;
 
   const secondaryCta = page.hero.secondaryLabel ? (
-    <a
-      href={safeHref(page.hero.secondaryHref)}
-      {...external(page.hero.secondaryHref)}
-      className="inline-flex min-h-12 items-center justify-center rounded-full border border-(--sp-ink) px-6 text-[15px] font-semibold text-(--sp-ink) transition-colors hover:bg-(--sp-ink) hover:text-(--sp-on-ink)"
-    >
-      {page.hero.secondaryLabel}
-    </a>
+    heroSecondaryHref ? (
+      <a
+        href={heroSecondaryHref}
+        {...external(heroSecondaryHref)}
+        className="inline-flex min-h-12 items-center justify-center rounded-full border border-(--sp-ink) px-6 text-[15px] font-semibold text-(--sp-ink) transition-colors hover:bg-(--sp-ink) hover:text-(--sp-on-ink)"
+      >
+        {page.hero.secondaryLabel}
+      </a>
+    ) : isEditorPreview ? (
+      <span className="inline-flex min-h-12 items-center justify-center rounded-full border border-dashed border-(--sp-ink)/45 px-5 text-[14px] font-medium text-(--sp-muted)">
+        {page.hero.secondaryLabel} · WhatsApp pendente
+      </span>
+    ) : null
   ) : null;
 
   /* ------------------------------------------------------------------ */
@@ -219,35 +262,55 @@ export default function SitePageView({ page, theme, recentPosts = [], previewBan
 
           {page.offers.enabled && page.offers.items.length > 0 ? (
             <section data-site-section="offers" className="grid gap-3">
-              {page.offers.items.map(item => (
-                <a
-                  key={item.id}
-                  href={safeHref(item.ctaHref)}
-                  {...external(item.ctaHref)}
-                  className={
-                    item.featured
-                      ? "group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl bg-(--sp-ink) px-5 py-4 text-(--sp-on-ink) transition-transform hover:-translate-y-0.5"
-                      : "group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-(--sp-line) bg-(--sp-surface) px-5 py-4 transition-transform hover:-translate-y-0.5"
-                  }
-                >
-                  <span className="grid gap-1 text-left">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <strong className="text-[15px] font-semibold">{plainSiteText(item.title)}</strong>
-                      {item.badge ? (
-                        <span className={`${mono} rounded-sm bg-(--sp-accent) px-1.5 py-0.5 text-[10px] tracking-[0.08em] uppercase text-(--sp-on-accent)`}>
-                          {item.badge}
-                        </span>
-                      ) : null}
+              {page.offers.items.map(item => {
+                const href = resolveOfferHref(item);
+                if (!href && !isEditorPreview) return null;
+                if (!href) {
+                  return (
+                    <div
+                      key={item.id}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-dashed border-(--sp-line) bg-(--sp-surface)/60 px-5 py-4 opacity-75"
+                    >
+                      <span className="grid gap-1 text-left">
+                        <strong className="text-[15px] font-semibold">{plainSiteText(item.title)}</strong>
+                        {item.description ? <span className="text-[13px] leading-snug opacity-75">{item.description}</span> : null}
+                      </span>
+                      <span className={`${mono} rounded-sm bg-(--sp-soft) px-2 py-1 text-[10px] tracking-[0.06em] uppercase text-(--sp-muted)`}>
+                        WhatsApp pendente
+                      </span>
+                    </div>
+                  );
+                }
+                return (
+                  <a
+                    key={item.id}
+                    href={href}
+                    {...external(href)}
+                    className={
+                      item.featured
+                        ? "group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl bg-(--sp-ink) px-5 py-4 text-(--sp-on-ink) transition-transform hover:-translate-y-0.5"
+                        : "group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-(--sp-line) bg-(--sp-surface) px-5 py-4 transition-transform hover:-translate-y-0.5"
+                    }
+                  >
+                    <span className="grid gap-1 text-left">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <strong className="text-[15px] font-semibold">{plainSiteText(item.title)}</strong>
+                        {item.badge ? (
+                          <span className={`${mono} rounded-sm bg-(--sp-accent) px-1.5 py-0.5 text-[10px] tracking-[0.08em] uppercase text-(--sp-on-accent)`}>
+                            {item.badge}
+                          </span>
+                        ) : null}
+                      </span>
+                      {item.description ? <span className="text-[13px] leading-snug opacity-75">{item.description}</span> : null}
                     </span>
-                    {item.description ? <span className="text-[13px] leading-snug opacity-75">{item.description}</span> : null}
-                  </span>
-                  <span aria-hidden className="text-lg transition-transform group-hover:translate-x-0.5">→</span>
-                </a>
-              ))}
+                    <span aria-hidden className="text-lg transition-transform group-hover:translate-x-0.5">→</span>
+                  </a>
+                );
+              })}
             </section>
           ) : null}
 
-          {page.hero.ctaLabel ? <div data-site-section="hero" className="grid">{primaryCta}</div> : null}
+          {primaryCta ? <div data-site-section="hero" className="grid">{primaryCta}</div> : null}
 
           {showPosts ? (
             <section data-site-section="posts" className="grid gap-3">
@@ -277,8 +340,8 @@ export default function SitePageView({ page, theme, recentPosts = [], previewBan
         </main>
         <footer data-site-section="contact" className={`${mono} flex flex-wrap justify-center gap-x-5 gap-y-2 px-5 pb-10 text-[11px] tracking-[0.08em] uppercase text-(--sp-muted)`}>
           <a href={instagramUrl(handle)} target="_blank" rel="noreferrer" className="hover:text-(--sp-ink)">{handle}</a>
-          {page.contact.whatsappUrl ? (
-            <a href={safeHref(page.contact.whatsappUrl)} target="_blank" rel="noreferrer" className="hover:text-(--sp-ink)">WhatsApp</a>
+          {footerWhatsAppHref ? (
+            <a href={footerWhatsAppHref} target="_blank" rel="noreferrer" className="hover:text-(--sp-ink)">WhatsApp</a>
           ) : null}
           {page.contact.email ? (
             <a href={`mailto:${page.contact.email}`} className="hover:text-(--sp-ink)">{page.contact.email}</a>
@@ -322,10 +385,10 @@ export default function SitePageView({ page, theme, recentPosts = [], previewBan
                 {item.label}
               </a>
             ))}
-            {page.hero.ctaLabel ? (
+            {page.hero.ctaLabel && heroPrimaryHref ? (
               <a
-                href={safeHref(page.hero.ctaHref)}
-                {...external(page.hero.ctaHref)}
+                href={heroPrimaryHref}
+                {...external(heroPrimaryHref)}
                 className="ml-2 hidden min-h-9 items-center rounded-full bg-(--sp-ink) px-4 font-semibold whitespace-nowrap text-(--sp-on-ink) @2xl:inline-flex"
               >
                 {page.hero.ctaLabel}
@@ -466,18 +529,33 @@ export default function SitePageView({ page, theme, recentPosts = [], previewBan
                     {item.price ? (
                       <p className={`${serif} m-0 text-[22px] leading-none`}>{item.price}</p>
                     ) : null}
-                    <a
-                      href={safeHref(item.ctaHref)}
-                      {...external(item.ctaHref)}
-                      className={
-                        item.featured
-                          ? "group inline-flex min-h-11 items-center justify-between gap-2 rounded-full bg-(--sp-on-ink) px-5 text-sm font-semibold text-(--sp-ink)"
-                          : "group inline-flex min-h-11 items-center justify-between gap-2 rounded-full border border-(--sp-ink) px-5 text-sm font-semibold transition-colors hover:bg-(--sp-ink) hover:text-(--sp-on-ink)"
+                    {(() => {
+                      const href = resolveOfferHref(item);
+                      if (href) {
+                        return (
+                          <a
+                            href={href}
+                            {...external(href)}
+                            className={
+                              item.featured
+                                ? "group inline-flex min-h-11 items-center justify-between gap-2 rounded-full bg-(--sp-on-ink) px-5 text-sm font-semibold text-(--sp-ink)"
+                                : "group inline-flex min-h-11 items-center justify-between gap-2 rounded-full border border-(--sp-ink) px-5 text-sm font-semibold transition-colors hover:bg-(--sp-ink) hover:text-(--sp-on-ink)"
+                            }
+                          >
+                            {item.ctaLabel || "Saiba mais"}
+                            <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
+                          </a>
+                        );
                       }
-                    >
-                      {item.ctaLabel || "Saiba mais"}
-                      <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
-                    </a>
+                      if (isEditorPreview) {
+                        return (
+                          <span className="inline-flex min-h-11 items-center justify-center rounded-full border border-dashed border-current/40 px-4 text-xs opacity-75">
+                            Configure o WhatsApp para ativar o botão
+                          </span>
+                        );
+                      }
+                      return null;
+                    })()}
                   </article>
                 ))}
               </div>
@@ -592,7 +670,7 @@ export default function SitePageView({ page, theme, recentPosts = [], previewBan
         </div>
 
         {/* Chamada final */}
-        {page.hero.ctaLabel ? (
+        {page.hero.ctaLabel && (heroPrimaryHref || (page.hero.secondaryLabel && heroSecondaryHref) || isEditorPreview) ? (
           <section data-site-section="hero" className="bg-(--sp-ink) text-(--sp-on-ink)">
             <div className="mx-auto grid max-w-[1180px] gap-6 px-5 py-16 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-end @3xl:px-10 @3xl:py-24">
               <div className="grid gap-4">
@@ -604,22 +682,32 @@ export default function SitePageView({ page, theme, recentPosts = [], previewBan
                 </p>
               </div>
               <div className="flex flex-wrap gap-3">
-                <a
-                  href={safeHref(page.hero.ctaHref)}
-                  {...external(page.hero.ctaHref)}
-                  className="group inline-flex min-h-12 items-center gap-2 rounded-full bg-(--sp-on-ink) px-6 text-[15px] font-semibold text-(--sp-ink)"
-                >
-                  {page.hero.ctaLabel}
-                  <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
-                </a>
-                {page.hero.secondaryLabel ? (
+                {heroPrimaryHref ? (
                   <a
-                    href={safeHref(page.hero.secondaryHref)}
-                    {...external(page.hero.secondaryHref)}
+                    href={heroPrimaryHref}
+                    {...external(heroPrimaryHref)}
+                    className="group inline-flex min-h-12 items-center gap-2 rounded-full bg-(--sp-on-ink) px-6 text-[15px] font-semibold text-(--sp-ink)"
+                  >
+                    {page.hero.ctaLabel}
+                    <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
+                  </a>
+                ) : isEditorPreview ? (
+                  <span className="inline-flex min-h-12 items-center rounded-full border border-dashed border-current/45 px-5 text-[14px] opacity-75">
+                    {page.hero.ctaLabel} · WhatsApp pendente
+                  </span>
+                ) : null}
+                {page.hero.secondaryLabel && heroSecondaryHref ? (
+                  <a
+                    href={heroSecondaryHref}
+                    {...external(heroSecondaryHref)}
                     className="inline-flex min-h-12 items-center rounded-full border border-current px-6 text-[15px] font-semibold"
                   >
                     {page.hero.secondaryLabel}
                   </a>
+                ) : page.hero.secondaryLabel && isEditorPreview ? (
+                  <span className="inline-flex min-h-12 items-center rounded-full border border-dashed border-current/45 px-5 text-[14px] opacity-75">
+                    {page.hero.secondaryLabel} · WhatsApp pendente
+                  </span>
                 ) : null}
               </div>
             </div>
@@ -640,8 +728,8 @@ export default function SitePageView({ page, theme, recentPosts = [], previewBan
             <a href={instagramUrl(handle)} target="_blank" rel="noreferrer" className="hover:text-(--sp-accent)">
               Instagram {handle}
             </a>
-            {page.contact.whatsappUrl ? (
-              <a href={safeHref(page.contact.whatsappUrl)} target="_blank" rel="noreferrer" className="hover:text-(--sp-accent)">
+            {footerWhatsAppHref ? (
+              <a href={footerWhatsAppHref} target="_blank" rel="noreferrer" className="hover:text-(--sp-accent)">
                 WhatsApp
               </a>
             ) : null}

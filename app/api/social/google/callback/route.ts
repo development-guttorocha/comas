@@ -1,8 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { resolveRequestSiteOrigin } from "@/lib/seo";
 import { getSocialSession } from "@/lib/social/auth";
 import { listWritableCalendars } from "@/lib/social/googleCalendar/client";
-import { loadGoogleConfig, GOOGLE_STATE_COOKIE, verifyOAuthState, exchangeCode, encryptRefreshToken } from "@/lib/social/googleCalendar/oauth";
-import { GoogleStorageMissingError, saveGoogleConnection } from "@/lib/social/googleCalendar/store";
+import {
+  loadGoogleConfig,
+  GOOGLE_STATE_COOKIE,
+  verifyOAuthState,
+  exchangeCode,
+  encryptRefreshToken,
+  GoogleScopeError,
+  GoogleTokenError,
+} from "@/lib/social/googleCalendar/oauth";
+import { getGoogleConnection, GoogleStorageMissingError, saveGoogleConnection } from "@/lib/social/googleCalendar/store";
 
 function finish(redirectUri: string, status: string) {
   const url = new URL("/admin/integracoes/google", redirectUri);
@@ -17,27 +26,47 @@ function finish(redirectUri: string, status: string) {
 }
 
 export async function GET(request: NextRequest) {
+  const requestOrigin = resolveRequestSiteOrigin(request.headers);
   const session = await getSocialSession();
   const config = await loadGoogleConfig();
   if (!config) return NextResponse.json({ error: "Integração Google ainda não configurada." }, { status: 503 });
-  if (new URL(config.redirectUri).origin !== request.nextUrl.origin) return NextResponse.json({ error: "Endereço de retorno inválido." }, { status: 403 });
+  if (new URL(config.redirectUri).origin !== requestOrigin) {
+    return NextResponse.json({ error: "Endereço de retorno inválido." }, { status: 403 });
+  }
   if (!session.authenticated || !session.email) return finish(config.redirectUri, "sessao");
 
   const state = request.nextUrl.searchParams.get("state");
   if (!verifyOAuthState(state, request.cookies.get(GOOGLE_STATE_COOKIE)?.value, session.email, config.tokenKey)) {
     return finish(config.redirectUri, "estado");
   }
-  if (request.nextUrl.searchParams.get("error")) return finish(config.redirectUri, "cancelado");
+  const oauthError = request.nextUrl.searchParams.get("error");
+  if (oauthError) return finish(config.redirectUri, oauthError === "access_denied" ? "cancelado" : "recusado");
   const code = request.nextUrl.searchParams.get("code");
   if (!code || code.length > 4096) return finish(config.redirectUri, "resposta");
 
   try {
     const { accessToken, refreshToken } = await exchangeCode(config, code);
     const calendars = await listWritableCalendars(accessToken);
-    const account = calendars.find(item => item.primary)?.id ?? "Conta Google conectada";
-    await saveGoogleConnection(session.email, encryptRefreshToken(refreshToken, session.email, config.tokenKey), account);
+    const existing = await getGoogleConnection(session.email).catch(() => null);
+    const preserved = existing?.calendar_id
+      ? calendars.find(item => item.id === existing.calendar_id)
+      : undefined;
+    const autoCalendar = calendars.find(item => item.primary) ?? (calendars.length === 1 ? calendars[0] : undefined);
+    const chosen = preserved ?? autoCalendar ?? null;
+    const account = calendars.find(item => item.primary)?.id ?? chosen?.id ?? "Conta Google conectada";
+    await saveGoogleConnection(
+      session.email,
+      encryptRefreshToken(refreshToken, session.email, config.tokenKey),
+      account,
+      chosen ? { id: chosen.id, name: chosen.name } : null,
+    );
     return finish(config.redirectUri, "conectado");
   } catch (error) {
-    return finish(config.redirectUri, error instanceof GoogleStorageMissingError ? "tabela" : "falha");
+    if (error instanceof GoogleStorageMissingError) return finish(config.redirectUri, "tabela");
+    if (error instanceof GoogleScopeError) return finish(config.redirectUri, "escopo");
+    if (error instanceof GoogleTokenError) {
+      return finish(config.redirectUri, error.kind === "unavailable" ? "indisponivel" : "token");
+    }
+    return finish(config.redirectUri, "falha");
   }
 }

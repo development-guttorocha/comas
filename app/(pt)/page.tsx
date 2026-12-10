@@ -7,8 +7,8 @@ import { isSocialAuthenticated } from "@/lib/social/auth";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { page } = await loadPublicSitePageData("home");
-  return metadataForSitePage(page);
+  const { page, theme } = await loadPublicSitePageData("home");
+  return metadataForSitePage(page, theme);
 }
 
 export default async function HomePage({

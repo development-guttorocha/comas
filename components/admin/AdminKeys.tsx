@@ -11,6 +11,15 @@ import styles from "./admin.module.css";
 
 type Draft = { value: string; expires: string; notes: string; model: string; reasoning: string };
 
+export type GoogleCardStatus = {
+  configured: boolean;
+  connected: boolean;
+  account?: string | null;
+  calendarName?: string | null;
+  missing?: string[];
+  storageError?: string;
+};
+
 function expiryChip(expires?: string) {
   if (!expires) return null;
   const today = new Date();
@@ -27,11 +36,13 @@ export default function AdminKeys({
   initialEmails = [],
   currentUserEmail,
   initialOpen,
+  googleStatus,
 }: {
   initial: KeyRow[];
   initialEmails?: AccessEmailRow[];
   currentUserEmail?: string;
   initialOpen?: string;
+  googleStatus?: GoogleCardStatus;
 }) {
   const [keys, setKeys] = useState(initial);
   const [accessEmails, setAccessEmails] = useState<AccessEmailRow[]>(initialEmails);
@@ -189,9 +200,46 @@ export default function AdminKeys({
                   <strong style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14.5 }}>
                     <CalendarIcon /> Google Calendar
                   </strong>
-                  <span className={`${styles.button} ${styles.small}`}>Configurar →</span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    {googleStatus ? (
+                      googleStatus.storageError ? (
+                        <span className={styles.chip} data-tone="bad">Tabela ausente</span>
+                      ) : !googleStatus.configured ? (
+                        <span className={styles.chip} data-tone="warn">Credenciais pendentes</span>
+                      ) : googleStatus.connected && googleStatus.calendarName ? (
+                        <span className={styles.chip} data-tone="good">Conectado</span>
+                      ) : googleStatus.connected ? (
+                        <span className={styles.chip} data-tone="warn">Escolher calendário</span>
+                      ) : (
+                        <span className={styles.chip}>Pronto para conectar</span>
+                      )
+                    ) : null}
+                    <span className={`${styles.button} ${styles.small}`}>
+                      {googleStatus?.storageError
+                        ? "Ver instruções →"
+                        : googleStatus && !googleStatus.configured
+                          ? "Ver configuração →"
+                          : googleStatus?.connected && googleStatus.calendarName
+                            ? "Gerenciar →"
+                            : googleStatus?.connected
+                              ? "Escolher →"
+                              : googleStatus?.configured
+                                ? "Conectar →"
+                                : "Configurar →"}
+                    </span>
+                  </span>
                 </div>
-                <span className={styles.hint}>Sincronize suas datas editoriais com o Google Calendar e visualize compromissos externos.</span>
+                <span className={styles.hint}>
+                  {googleStatus?.storageError
+                    ? googleStatus.storageError
+                    : googleStatus && !googleStatus.configured && googleStatus.missing?.length
+                      ? `Faltam variáveis: ${googleStatus.missing.join(", ")}.`
+                      : googleStatus?.connected && googleStatus.calendarName
+                        ? `Conta ${googleStatus.account || "Google"} · calendário "${googleStatus.calendarName}".`
+                        : googleStatus?.connected
+                          ? `Conta ${googleStatus.account || "Google"} conectada. Falta selecionar o calendário.`
+                          : "Sincronize suas datas editoriais com o Google Calendar e visualize compromissos externos."}
+                </span>
               </Link>
             </div>
           </section>

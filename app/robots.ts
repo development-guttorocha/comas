@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
-import { SITE_URL } from "@/lib/seo";
+import { headers } from "next/headers";
+import { resolveRequestSiteOrigin } from "@/lib/seo";
+
+export const dynamic = "force-dynamic";
 
 const AI_CRAWLERS = [
   "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-User", "Claude-SearchBot", "anthropic-ai",
@@ -7,12 +10,14 @@ const AI_CRAWLERS = [
 ];
 const PRIVATE = ["/admin", "/api/"];
 
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const origin = resolveRequestSiteOrigin(await headers());
   return {
     rules: [
       { userAgent: "*", allow: "/", disallow: PRIVATE },
       { userAgent: AI_CRAWLERS, allow: "/", disallow: PRIVATE },
     ],
-    host: SITE_URL,
+    sitemap: `${origin}/sitemap.xml`,
+    host: origin,
   };
 }

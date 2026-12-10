@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
-import AdminKeys from "@/components/admin/AdminKeys";
+import AdminKeys, { type GoogleCardStatus } from "@/components/admin/AdminKeys";
 import { listAccessEmails, listKeys } from "@/lib/admin/apiKeys";
 import { requireSocialSession } from "@/lib/social/auth";
+import { loadGoogleConfig, missingGoogleSettings } from "@/lib/social/googleCalendar/oauth";
+import { getGoogleConnection, GoogleStorageMissingError } from "@/lib/social/googleCalendar/store";
+import { getSupabaseConfig } from "@/lib/supabase";
 
 export const metadata: Metadata = {
   title: "Conexões e Acesso · Admin · Comas",
@@ -9,6 +12,40 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
+
+async function loadGoogleCardStatus(email?: string): Promise<GoogleCardStatus> {
+  const config = await loadGoogleConfig();
+  const sb = getSupabaseConfig();
+  if (!config || !sb) {
+    return {
+      configured: false,
+      connected: false,
+      missing: [...missingGoogleSettings(), ...(sb ? [] : ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"])],
+    };
+  }
+  if (!email) {
+    return { configured: true, connected: false };
+  }
+  try {
+    const conn = await getGoogleConnection(email);
+    if (!conn) return { configured: true, connected: false };
+    return {
+      configured: true,
+      connected: true,
+      account: conn.google_account,
+      calendarName: conn.calendar_name,
+    };
+  } catch (err) {
+    if (err instanceof GoogleStorageMissingError) {
+      return { configured: true, connected: false, storageError: err.message };
+    }
+    return {
+      configured: true,
+      connected: false,
+      storageError: "Não foi possível consultar a conexão do Google Calendar no banco.",
+    };
+  }
+}
 
 export default async function AdminKeysPage({
   searchParams,
@@ -21,12 +58,14 @@ export default async function AdminKeysPage({
     listKeys(),
     listAccessEmails(),
   ]);
+  const googleStatus = await loadGoogleCardStatus(session.email);
   return (
     <AdminKeys
       initial={keys}
       initialEmails={accessEmails}
       currentUserEmail={session.email}
       initialOpen={abrir}
+      googleStatus={googleStatus}
     />
   );
 }

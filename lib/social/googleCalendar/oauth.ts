@@ -129,6 +129,12 @@ export class GoogleTokenError extends Error {
   }
 }
 
+export class GoogleScopeError extends Error {
+  constructor(message = "A autorização não incluiu permissão para ler e criar eventos no calendário.") {
+    super(message);
+  }
+}
+
 async function tokenRequest(config: GoogleConfig, fields: Record<string, string>): Promise<TokenPayload> {
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -137,15 +143,28 @@ async function tokenRequest(config: GoogleConfig, fields: Record<string, string>
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
   }).catch(() => { throw new GoogleTokenError("unavailable"); });
-  if (!response.ok) throw new GoogleTokenError(response.status >= 500 ? "unavailable" : "invalid");
+  if (!response.ok) throw new GoogleTokenError(response.status >= 500 || response.status === 429 ? "unavailable" : "invalid");
   return await response.json() as TokenPayload;
 }
 
 export async function exchangeCode(config: GoogleConfig, code: string) {
   const result = await tokenRequest(config, { code, redirect_uri: config.redirectUri, grant_type: "authorization_code" });
-  if (typeof result.access_token !== "string" || typeof result.refresh_token !== "string" || !result.refresh_token
-    || typeof result.scope !== "string" || !result.scope.split(" ").includes(CALENDAR_LIST_SCOPE)) {
-    throw new Error("A autorização não incluiu o acesso necessário ao calendário.");
+  if (typeof result.access_token !== "string" || !result.access_token
+    || typeof result.refresh_token !== "string" || !result.refresh_token) {
+    throw new GoogleTokenError("invalid");
+  }
+  const grantedScopes = typeof result.scope === "string" ? result.scope.split(/\s+/).filter(Boolean) : [];
+  const hasListScope = grantedScopes.some(scope =>
+    scope === CALENDAR_LIST_SCOPE
+    || scope === "https://www.googleapis.com/auth/calendar.readonly"
+    || scope === "https://www.googleapis.com/auth/calendar",
+  );
+  const hasEventsScope = grantedScopes.some(scope =>
+    scope === CALENDAR_EVENTS_SCOPE
+    || scope === "https://www.googleapis.com/auth/calendar",
+  );
+  if (!hasListScope || !hasEventsScope) {
+    throw new GoogleScopeError();
   }
   return { accessToken: result.access_token, refreshToken: result.refresh_token };
 }

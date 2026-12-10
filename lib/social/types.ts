@@ -101,6 +101,7 @@ export type SocialTheme = {
   brandName: string;
   handle: string;
   tagline: string;
+  whatsappNumber?: string;
   palette: SocialPalette;
   displayFont: "serif" | "sans";
   showSlideNumbers: boolean;

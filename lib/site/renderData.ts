@@ -1,6 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, MetadataRoute } from "next";
 import type { SitePostPreview } from "@/components/site/SitePageView";
-import { plainSiteText, type SitePage } from "./model";
+import { plainSiteText, publicPathForPage, type SitePage } from "./model";
 import { getSitePage } from "./store";
 import { listSocialState } from "@/lib/social/store";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
@@ -37,7 +37,28 @@ export async function loadPublicSitePageData(slug: string): Promise<{
   return { page, theme: social?.theme ?? null, recentPosts };
 }
 
-export function metadataForSitePage(page: SitePage | null): Metadata {
+export function buildSitemapEntries(pages: SitePage[], origin: string): MetadataRoute.Sitemap {
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  return pages
+    .filter(page => page.published)
+    .map(page => {
+      const parsedDate = Date.parse(page.updatedAt);
+      const lastModified = Number.isFinite(parsedDate) ? new Date(parsedDate) : new Date();
+      return {
+        url: `${cleanOrigin}${publicPathForPage(page.slug)}`,
+        lastModified,
+        changeFrequency: "weekly" as const,
+        priority: page.slug === "home" ? 1 : 0.8,
+      };
+    });
+}
+
+export function resolveAppleWebAppTitle(page: SitePage, theme?: SocialTheme | null): string {
+  const raw = plainSiteText(page.seo.title || page.hero.title || page.name || theme?.brandName || "Dot Comas").trim();
+  return raw || "Dot Comas";
+}
+
+export function metadataForSitePage(page: SitePage | null, theme?: SocialTheme | null): Metadata {
   if (!page || !page.published) {
     return {
       title: "Dot Comas · Estúdio",
@@ -45,15 +66,23 @@ export function metadataForSitePage(page: SitePage | null): Metadata {
     };
   }
   const title = plainSiteText(page.seo.title || page.hero.title || page.name);
+  const appleTitle = resolveAppleWebAppTitle(page, theme);
+  const siteName = theme?.brandName?.trim() || title;
   const description = page.seo.description || page.hero.subtitle || "";
   const image = page.seo.ogImageUrl || page.hero.imageUrl;
   return {
     title,
     description,
     robots: { index: true, follow: true },
+    appleWebApp: {
+      capable: true,
+      title: appleTitle,
+      statusBarStyle: "default",
+    },
     openGraph: {
       title,
       description,
+      siteName,
       type: "website",
       ...(image ? { images: [{ url: image }] } : {}),
     },

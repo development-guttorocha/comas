@@ -140,7 +140,33 @@
 .menu svg { width: 17px; height: 17px; }
 .menuNote { padding: 8px 12px 4px; border-top: 1px solid var(--line); margin-top: 4px; font-size: 12px; color: var(--muted); }
 
-.notice { padding: 0 24px 8px; }
+.notice { display: grid; gap: 8px; padding: 0 24px 8px; }
+.warnBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid #e7c68b;
+  background: #fdf6ea;
+  color: #5c3a04;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.warnActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fieldWarn, .fieldGood, .fieldBad {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.fieldWarn { background: #fdf6ea; border: 1px solid #e7c68b; color: #5c3a04; }
+.fieldGood { background: #e8f6ee; border: 1px solid #b3dec4; color: #175c38; }
+.fieldBad { background: #fce9ea; border: 1px solid #efc0c5; color: #8c182c; }
+.fieldWarn a, .fieldGood a, .fieldBad a { font-weight: 600; text-decoration: underline; }
 
 /* ---------- Corpo: seções | palco | ajustes ---------- */
 .mobileBar { display: none; }

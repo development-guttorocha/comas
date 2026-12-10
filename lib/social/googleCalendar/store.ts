@@ -47,13 +47,18 @@ export async function getGoogleConnection(owner: string): Promise<GoogleConnecti
   return row ?? null;
 }
 
-export async function saveGoogleConnection(owner: string, encryptedRefreshToken: string, account: string): Promise<void> {
+export async function saveGoogleConnection(
+  owner: string,
+  encryptedRefreshToken: string,
+  account: string,
+  calendar?: { id: string; name: string } | null,
+): Promise<void> {
   await rows<GoogleConnection>({ on_conflict: "owner_email", select: "owner_email" }, "POST", {
     owner_email: owner,
     encrypted_refresh_token: encryptedRefreshToken,
     google_account: account,
-    calendar_id: null,
-    calendar_name: null,
+    calendar_id: calendar?.id ?? null,
+    calendar_name: calendar?.name ?? null,
     updated_at: new Date().toISOString(),
   });
 }
@@ -112,17 +117,16 @@ export async function listGoogleEventLinks(): Promise<Record<string, GoogleEvent
 async function persistGoogleEventLinks(links: Record<string, GoogleEventLink>): Promise<void> {
   const sb = getSupabaseConfig();
   if (sb) {
-    try {
-      const res = await fetch(`${sb.url}/rest/v1/social_settings`, {
-        method: "POST",
-        headers: supabaseHeaders(sb.key, { Prefer: "resolution=merge-duplicates,return=minimal" }),
-        body: JSON.stringify({ id: LINKS_SETTINGS_ID, theme: { links }, updated_at: new Date().toISOString() }),
-        signal: AbortSignal.timeout(8_000),
-      });
-      if (res.ok) return;
-    } catch {
-      // fallback local
+    const res = await fetch(`${sb.url}/rest/v1/social_settings`, {
+      method: "POST",
+      headers: supabaseHeaders(sb.key, { Prefer: "resolution=merge-duplicates,return=minimal" }),
+      body: JSON.stringify({ id: LINKS_SETTINGS_ID, theme: { links }, updated_at: new Date().toISOString() }),
+      signal: AbortSignal.timeout(8_000),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      throw new Error("Não foi possível registrar o vínculo do evento no banco.");
     }
+    return;
   }
   await writeLocalLinks(links);
 }

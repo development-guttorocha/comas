@@ -4,6 +4,7 @@ import { generateSitePageWithAi } from "@/lib/site/ai";
 import { normalizeSitePage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
 import { extractRecentSitePosts } from "@/lib/site/renderData";
 import { createSitePage, deleteSitePage, getSitePage, listSitePages, saveSitePage } from "@/lib/site/store";
+import { auditSitePageWhatsApp } from "@/lib/site/whatsapp";
 import { hasValidWebhookToken, isSocialAuthenticated } from "@/lib/social/auth";
 import { listSocialState } from "@/lib/social/store";
 
@@ -40,8 +41,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const pages = await listSitePages();
-    return NextResponse.json({ pages }, { headers: NO_STORE });
+    const [pages, social] = await Promise.all([
+      listSitePages(),
+      listSocialState().catch(() => null),
+    ]);
+    return NextResponse.json({ pages, theme: social?.theme ?? null }, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Não foi possível carregar as páginas.";
     return NextResponse.json({ error: message }, { status: 500, headers: NO_STORE });
@@ -75,11 +79,13 @@ export async function POST(request: NextRequest) {
       if (!rawCurrent?.slug || typeof rawCurrent.slug !== "string") {
         return NextResponse.json({ error: "Página base ausente." }, { status: 400, headers: NO_STORE });
       }
+      const social = await listSocialState().catch(() => null);
       const current = normalizeSitePage(rawCurrent, rawCurrent.slug);
       const generated = await generateSitePageWithAi({
         brief,
         template: current.template,
         current,
+        brandWhatsApp: social?.theme?.whatsappNumber,
       });
       return NextResponse.json({ page: generated }, { headers: NO_STORE });
     }
@@ -88,8 +94,13 @@ export async function POST(request: NextRequest) {
     if (!page?.slug || typeof page.slug !== "string") {
       return NextResponse.json({ error: "Informe o slug da página." }, { status: 400, headers: NO_STORE });
     }
-    const saved = await saveSitePage({ ...page, slug: page.slug });
-    return NextResponse.json({ page: saved }, { headers: NO_STORE });
+    const social = await listSocialState().catch(() => null);
+    const brandWhatsApp = social?.theme?.whatsappNumber;
+    const saved = await saveSitePage({ ...page, slug: page.slug }, { brandWhatsApp });
+    return NextResponse.json(
+      { page: saved, whatsappAudit: auditSitePageWhatsApp(saved, brandWhatsApp) },
+      { headers: NO_STORE },
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Não foi possível salvar a página.";
     return NextResponse.json({ error: message }, { status: 422, headers: NO_STORE });
