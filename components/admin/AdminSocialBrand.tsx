@@ -176,7 +176,7 @@ export default function AdminSocialBrand() {
       <div className={c.tool} data-side="preview">
         <section className={c.card} aria-label="Identidade visual">
           <div className={c.head}>
-            <h1 className={c.title}>Identidade visual · {theme.brandName}</h1>
+            <h1 className={styles.title}>Identidade visual · {theme.brandName}</h1>
           </div>
           <div className={c.body}>
             <div className={c.groups}>

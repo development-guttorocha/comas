@@ -360,7 +360,7 @@ function AdminFrame({ crumbs, actions, immersive, children }: Parameters<typeof 
             <Link href="/admin/estudio?criar=modelos" className={styles.createActionCard} onClick={closeCreateSheet}>
               <span className={styles.createActionIcon}><ImagesIcon /></span>
               <strong>Usar modelo</strong>
-              <span>32+ carrosséis, únicos e stories</span>
+              <span>Carrosséis, posts únicos e stories prontos</span>
             </Link>
             <button type="button" className={styles.createActionCard} disabled={creatingBlank} onClick={() => void quickCreateBlankPost()}>
               <span className={styles.createActionIcon}><PlusIcon /></span>

@@ -578,18 +578,12 @@ export default function AdminStudioList() {
               {docs ? <span className={st.sectionCount}>{docs.length}</span> : null}
             </div>
             <div className={st.workspaceActions}>
-              <button type="button" className={`${styles.button} ${styles.primary}`} onClick={openAiModal}>
-                <SparkIcon />Criar com IA
-              </button>
-              <button type="button" className={styles.button} onClick={() => void createPost(false)}>
-                <PlusIcon />Em branco
-              </button>
               <button
                 type="button"
                 className={styles.button}
                 onClick={() => templatesSectionRef.current?.scrollIntoView({ behavior: "smooth" })}
               >
-                Modelos ({STARTER_TEMPLATES.length})
+                Ver {STARTER_TEMPLATES.length} modelos
               </button>
             </div>
           </header>
