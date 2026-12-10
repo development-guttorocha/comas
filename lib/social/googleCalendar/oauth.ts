@@ -1,4 +1,5 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
+import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
 
 export const GOOGLE_STATE_COOKIE = "comas_google_calendar_oauth";
 export const CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
@@ -13,19 +14,56 @@ export type GoogleConfig = {
   tokenKey: Buffer;
 };
 
-export function getGoogleConfig(): GoogleConfig | null {
-  const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() ?? "";
-  const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() ?? "";
-  const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI?.trim() ?? "";
-  const rawKey = process.env.GOOGLE_CALENDAR_TOKEN_KEY?.trim() ?? "";
+/** Production origin Vercel exposes to every function, without protocol. */
+export function productionOrigin(env: NodeJS.ProcessEnv = process.env): string | null {
+  const host = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return host && /^[a-z0-9.-]+$/i.test(host) ? `https://${host}` : null;
+}
+
+/**
+ * Key that encrypts the stored refresh token. GOOGLE_CALENDAR_TOKEN_KEY wins; without it the key is derived
+ * from the same secret that signs admin sessions, so the integration only needs the Google client ID and secret.
+ */
+function tokenKeyFrom(env: NodeJS.ProcessEnv): Buffer | null {
+  const rawKey = env.GOOGLE_CALENDAR_TOKEN_KEY?.trim() ?? "";
+  if (rawKey) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(rawKey)) return null;
+    const key = Buffer.from(rawKey, "base64url");
+    return key.length === 32 ? key : null;
+  }
+  const secret = [env.AUTH_SECRET, env.RESEND_API_KEY, env.SUPABASE_SERVICE_ROLE_KEY].map(value => value?.trim()).find(Boolean);
+  return secret ? Buffer.from(hkdfSync("sha256", secret, "comas", "comas-google-calendar-token-v1", 32)) : null;
+}
+
+/** Names of the settings still missing, in the order Gutto has to fill them. */
+export function missingGoogleSettings(env: NodeJS.ProcessEnv = process.env): string[] {
+  const missing: string[] = [];
+  if (!env.GOOGLE_OAUTH_CLIENT_ID?.trim()) missing.push("GOOGLE_OAUTH_CLIENT_ID");
+  if (!env.GOOGLE_OAUTH_CLIENT_SECRET?.trim()) missing.push("GOOGLE_OAUTH_CLIENT_SECRET");
+  if (!env.GOOGLE_OAUTH_REDIRECT_URI?.trim() && !productionOrigin(env)) missing.push("GOOGLE_OAUTH_REDIRECT_URI");
+  if (!tokenKeyFrom(env)) missing.push("GOOGLE_CALENDAR_TOKEN_KEY");
+  return missing;
+}
+
+export function getGoogleConfig(env: NodeJS.ProcessEnv = process.env): GoogleConfig | null {
+  const clientId = env.GOOGLE_OAUTH_CLIENT_ID?.trim() ?? "";
+  const clientSecret = env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() ?? "";
+  const origin = productionOrigin(env);
+  const redirectUri = env.GOOGLE_OAUTH_REDIRECT_URI?.trim() || (origin ? `${origin}/api/social/google/callback` : "");
   let url: URL;
   try { url = new URL(redirectUri); } catch { return null; }
   const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
-  if (!clientId || !clientSecret || !/^[A-Za-z0-9_-]{43}$/.test(rawKey) || !(url.protocol === "https:" || local)
+  if (!clientId || !clientSecret || !(url.protocol === "https:" || local)
     || url.pathname !== "/api/social/google/callback" || url.search || url.hash) return null;
-  const tokenKey = Buffer.from(rawKey, "base64url");
-  if (tokenKey.length !== 32) return null;
+  const tokenKey = tokenKeyFrom(env);
+  if (!tokenKey) return null;
   return { clientId, clientSecret, redirectUri: url.toString(), tokenKey };
+}
+
+/** Reads keys saved in Conexões (/admin/chaves) before the environment, like the AI routes do. */
+export async function loadGoogleConfig(): Promise<GoogleConfig | null> {
+  await hydrateRuntimeKeys().catch(() => {});
+  return getGoogleConfig();
 }
 
 function sign(value: string, email: string, key: Buffer): string {
@@ -69,13 +107,18 @@ export function encryptRefreshToken(token: string, owner: string, key: Buffer): 
   return `${iv.toString("base64url")}.${cipher.getAuthTag().toString("base64url")}.${body.toString("base64url")}`;
 }
 
+/** A token that no longer decrypts (key rotated or record damaged) asks for a new consent instead of failing. */
 export function decryptRefreshToken(encrypted: string, owner: string, key: Buffer): string {
   const [iv, tag, body] = encrypted.split(".");
-  if (!iv || !tag || !body) throw new Error("Credencial Google inválida.");
-  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
-  decipher.setAAD(Buffer.from(owner));
-  decipher.setAuthTag(Buffer.from(tag, "base64url"));
-  return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
+  if (!iv || !tag || !body) throw new GoogleTokenError("invalid");
+  try {
+    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
+    decipher.setAAD(Buffer.from(owner));
+    decipher.setAuthTag(Buffer.from(tag, "base64url"));
+    return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
+  } catch {
+    throw new GoogleTokenError("invalid");
+  }
 }
 
 type TokenPayload = { access_token?: unknown; refresh_token?: unknown; scope?: unknown };

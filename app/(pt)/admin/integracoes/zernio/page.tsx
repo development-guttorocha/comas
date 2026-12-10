@@ -4,8 +4,18 @@ import AdminShell from "@/components/admin/AdminShell";
 import styles from "@/components/admin/admin.module.css";
 import { isEnvAllowedEmail, requireSocialSession } from "@/lib/social/auth";
 import { SETTINGS_PATH } from "@/lib/social/zernio/oauth";
-import { connectionStatus, getZernioConfig, reportError } from "@/lib/social/zernio/server";
+import { connectionStatus, loadZernioConfig, reportError } from "@/lib/social/zernio/server";
+import { IntegrationError } from "@/lib/social/zernio/contracts";
 import ConnectButton from "./ConnectButton";
+
+const FAILURES: Record<string, string> = {
+  provider_access_denied: "A Zernio recusou a chave ZERNIO_API_KEY. Gere uma chave nova em zernio.com → Settings → API Keys, com acesso ao perfil, e troque o valor na Vercel ou em Conexões.",
+  provider_billing_required: "A Zernio pede faturamento ativo neste workspace antes de liberar a API. Confira o plano em zernio.com.",
+  provider_profile_missing: "A chave não enxerga nenhum perfil na Zernio. Crie um perfil no dashboard da Zernio ou informe ZERNIO_PROFILE_ID.",
+  invalid_profile_id: "ZERNIO_PROFILE_ID não tem o formato de um ID da Zernio (24 caracteres hexadecimais). Corrija ou apague a variável para o Comas usar o perfil padrão.",
+  provider_unavailable: "A Zernio não respondeu a tempo. Recarregue a página em instantes.",
+  provider_rate_limited: "A Zernio limitou as consultas por alguns instantes. Recarregue a página em um minuto.",
+};
 
 export const metadata: Metadata = {
   title: "Instagram via Zernio · Dot Comas",
@@ -33,10 +43,13 @@ export default async function ZernioSettingsPage({
   }
 
   const { conexao } = await searchParams;
-  const status = await connectionStatus(getZernioConfig()).catch(error => {
+  let failure: string | null = null;
+  const status = await loadZernioConfig().then(connectionStatus).catch(error => {
     reportError("connection_page", error);
+    failure = error instanceof IntegrationError ? error.code : "integration_error";
     return null;
   });
+  const failureText = failure ? FAILURES[failure] ?? `A consulta à Zernio falhou (${failure}). Recarregue a página para tentar novamente.` : null;
 
   return (
     <AdminShell
@@ -72,18 +85,23 @@ export default async function ZernioSettingsPage({
 
           <section className={styles.panel} style={{ padding: 20, display: "grid", gap: 14 }}>
             {!status ? (
-              <p style={{ margin: 0 }}>Não foi possível consultar a conexão agora. Recarregue a página para tentar novamente.</p>
+              <p style={{ margin: 0 }} role="alert">{failureText ?? "Não foi possível consultar a conexão agora. Recarregue a página para tentar novamente."}</p>
             ) : null}
             {status?.state === "unconfigured" ? (
               <div style={{ display: "grid", gap: 6 }}>
                 <strong>Integração aguardando variáveis de ambiente</strong>
                 <p className={styles.hint} style={{ margin: 0 }}>
-                  Configure <code className={styles.mono}>ZERNIO_API_KEY</code>, <code className={styles.mono}>ZERNIO_PROFILE_ID</code> e <code className={styles.mono}>ZERNIO_PUBLIC_ORIGIN</code> nas variáveis do projeto.
+                  Cadastre <code className={styles.mono}>ZERNIO_API_KEY</code> em Conexões ou nas variáveis da Vercel. O perfil padrão da Zernio é usado quando <code className={styles.mono}>ZERNIO_PROFILE_ID</code> não está definido.
                 </p>
               </div>
             ) : null}
             {status?.state === "disconnected" ? (
               <p style={{ margin: 0 }}>Nenhuma conta profissional do Instagram está conectada ainda.</p>
+            ) : null}
+            {status?.state === "disconnected" && !status.canConnect ? (
+              <p className={styles.hint} style={{ margin: 0 }}>
+                O botão de conexão aparece quando <code className={styles.mono}>ZERNIO_CONNECT_ENABLED=true</code>. Você também pode conectar o Instagram direto no dashboard da Zernio e recarregar esta página.
+              </p>
             ) : null}
             {status?.state === "connected" ? (
               <div style={{ display: "grid", gap: 8 }}>
@@ -109,7 +127,12 @@ export default async function ZernioSettingsPage({
             ) : null}
             {status && !status.canSchedule ? (
               <p className={styles.hint} style={{ margin: 0 }}>
-                O agendamento direto pela Zernio está em modo somente leitura até que <code className={styles.mono}>ZERNIO_SCHEDULING_ENABLED=true</code> e <code className={styles.mono}>ZERNIO_INSTAGRAM_ACCOUNT_ID</code> estejam definidos. Você continua podendo exportar PNG/ZIP no Estúdio.
+                {status.state === "connected" && !status.schedulingEnabled
+                  ? <>O agendamento direto está desligado. Para publicar pelo Estúdio, mude <code className={styles.mono}>ZERNIO_SCHEDULING_ENABLED</code> para <code className={styles.mono}>true</code> na Vercel e faça um novo deploy.</>
+                  : status.state === "connected" && !status.accountId
+                    ? <>Há mais de uma conta conectada. Defina <code className={styles.mono}>ZERNIO_INSTAGRAM_ACCOUNT_ID</code> com a conta que o Estúdio deve usar.</>
+                    : <>O agendamento direto fica disponível depois que uma conta do Instagram estiver conectada.</>}{" "}
+                Você continua podendo exportar PNG/ZIP no Estúdio.
               </p>
             ) : null}
           </section>

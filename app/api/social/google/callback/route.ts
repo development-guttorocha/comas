@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSocialSession } from "@/lib/social/auth";
 import { listWritableCalendars } from "@/lib/social/googleCalendar/client";
-import { getGoogleConfig, GOOGLE_STATE_COOKIE, verifyOAuthState, exchangeCode, encryptRefreshToken } from "@/lib/social/googleCalendar/oauth";
-import { saveGoogleConnection } from "@/lib/social/googleCalendar/store";
+import { loadGoogleConfig, GOOGLE_STATE_COOKIE, verifyOAuthState, exchangeCode, encryptRefreshToken } from "@/lib/social/googleCalendar/oauth";
+import { GoogleStorageMissingError, saveGoogleConnection } from "@/lib/social/googleCalendar/store";
 
 function finish(redirectUri: string, status: string) {
   const url = new URL("/admin/integracoes/google", redirectUri);
@@ -18,7 +18,7 @@ function finish(redirectUri: string, status: string) {
 
 export async function GET(request: NextRequest) {
   const session = await getSocialSession();
-  const config = getGoogleConfig();
+  const config = await loadGoogleConfig();
   if (!config) return NextResponse.json({ error: "Integração Google ainda não configurada." }, { status: 503 });
   if (new URL(config.redirectUri).origin !== request.nextUrl.origin) return NextResponse.json({ error: "Endereço de retorno inválido." }, { status: 403 });
   if (!session.authenticated || !session.email) return finish(config.redirectUri, "sessao");
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
     const account = calendars.find(item => item.primary)?.id ?? "Conta Google conectada";
     await saveGoogleConnection(session.email, encryptRefreshToken(refreshToken, session.email, config.tokenKey), account);
     return finish(config.redirectUri, "conectado");
-  } catch {
-    return finish(config.redirectUri, "falha");
+  } catch (error) {
+    return finish(config.redirectUri, error instanceof GoogleStorageMissingError ? "tabela" : "falha");
   }
 }
