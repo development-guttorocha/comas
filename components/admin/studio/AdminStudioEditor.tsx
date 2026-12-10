@@ -2003,7 +2003,6 @@ function StudioInner({
                         <TrashIcon /> Excluir elemento
                       </button>
                     </div>
-                    {compositionBar}
 
                     {selectedElement.type === "text" ? (
                       <>
@@ -2345,6 +2344,12 @@ function StudioInner({
                     {selectedElement.type === "path" ? (
                       <PathStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
                     ) : null}
+                    <details>
+                      <summary style={{ cursor: "pointer", fontSize: 12.5, fontWeight: 600, padding: "6px 0" }}>
+                        Duplicar, travar e alinhar
+                      </summary>
+                      {compositionBar}
+                    </details>
                   </div>
                 ) : null}
 
