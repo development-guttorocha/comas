@@ -29,7 +29,7 @@ export type Crumb = { label: string; href?: string };
 
 const NAV: Array<{ href: string; label: string; icon: ReactNode; match: string[] }> = [
   { href: "/admin/inicio", label: "Início", icon: <HomeIcon />, match: ["/admin/inicio"] },
-  { href: "/admin/estudio", label: "Meus posts", icon: <ImagesIcon />, match: ["/admin/estudio", "/admin/carrosseis"] },
+  { href: "/admin/estudio", label: "Meus posts", icon: <ImagesIcon />, match: ["/admin/estudio"] },
   { href: "/admin/calendario", label: "Calendário", icon: <CalendarIcon />, match: ["/admin/calendario"] },
   { href: "/admin/documentos", label: "Documentos", icon: <PagesIcon />, match: ["/admin/documentos"] },
   { href: "/admin/reels", label: "Vídeos", icon: <PlayIcon />, match: ["/admin/reels"] },
@@ -296,7 +296,7 @@ function AdminFrame({ crumbs, actions, immersive, children }: Parameters<typeof 
         <Link
           href="/admin/estudio"
           className={styles.mobileTab}
-          aria-current={within(pathname, "/admin/estudio") || within(pathname, "/admin/carrosseis") ? "page" : undefined}
+          aria-current={within(pathname, "/admin/estudio") ? "page" : undefined}
         >
           <ImagesIcon />
           <span>Posts</span>

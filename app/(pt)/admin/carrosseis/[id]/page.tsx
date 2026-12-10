@@ -1,20 +1,7 @@
-import type { Metadata } from "next";
-import SocialPostEditor from "@/components/admin/SocialPostEditor";
-import { requireSocialSession } from "@/lib/social/auth";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Editor de Carrossel · Admin · Comas",
-  robots: { index: false, follow: false },
-};
-
-export const dynamic = "force-dynamic";
-
-export default async function AdminCarrosselEditorPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+/** Old links to the form editor open the same post in the Studio. */
+export default async function AdminCarrosselEditorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireSocialSession(`/admin/carrosseis/${encodeURIComponent(id)}`);
-  return <SocialPostEditor id={id} />;
+  redirect(`/admin/estudio/${encodeURIComponent(id)}`);
 }

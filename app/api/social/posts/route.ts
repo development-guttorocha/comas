@@ -13,6 +13,7 @@ import {
   getSocialPostById,
   listSocialState, listSocialTrash, saveSocialPost, saveSocialTheme, setSocialPostTrashed, SocialPostUnavailableError,
 } from "@/lib/social/store";
+import { studioViewOfLegacyPost } from "@/lib/social/legacyToStudio";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -78,7 +79,8 @@ export async function GET(request: NextRequest) {
       }
       return NextResponse.json(
         {
-          post: result.post,
+          // The Studio is the only editor: old form-editor posts open there as Studio documents.
+          post: session.authenticated ? studioViewOfLegacyPost(result.post) : result.post,
           theme: result.theme,
           storage: result.storage,
           aiProvider: getConfiguredAiProvider(),
@@ -102,6 +104,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         ...state,
+        posts: session.authenticated ? state.posts.map(studioViewOfLegacyPost) : state.posts,
         aiProvider: getConfiguredAiProvider(),
         authMode: session.authMode,
         authRequired: session.authRequired,
