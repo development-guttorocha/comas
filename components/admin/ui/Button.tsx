@@ -2,17 +2,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
+/* Text colors carry `!`: the admin shell styles `:where(.app) button { color: inherit }` outside any
+   cascade layer, which beats Tailwind's layered utilities and left dark buttons with invisible labels. */
 export const buttonVariants = cva(
   "inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-comas-ink disabled:pointer-events-none disabled:opacity-45 cursor-pointer",
   {
     variants: {
       variant: {
-        primary: "bg-comas-ink text-comas-surface hover:bg-comas-ink/90 shadow-comas-sm",
+        primary: "bg-comas-ink text-comas-surface! hover:bg-comas-ink/90 shadow-comas-sm",
         secondary:
-          "border border-comas-border bg-comas-surface text-comas-ink hover:bg-comas-surface-hover hover:border-comas-border-strong",
-        ghost: "bg-transparent text-comas-ink-soft hover:bg-comas-surface-hover hover:text-comas-ink",
-        danger: "bg-transparent text-comas-danger hover:bg-comas-danger-soft",
-        pill: "rounded-full border border-comas-ink bg-comas-surface text-comas-ink font-semibold hover:bg-comas-ink hover:text-comas-surface",
+          "border border-comas-border bg-comas-surface text-comas-ink! hover:bg-comas-surface-hover hover:border-comas-border-strong",
+        ghost: "bg-transparent text-comas-ink-soft! hover:bg-comas-surface-hover hover:text-comas-ink!",
+        danger: "bg-transparent text-comas-danger! hover:bg-comas-danger-soft",
+        pill: "rounded-full border border-comas-ink bg-comas-surface text-comas-ink! font-semibold hover:bg-comas-ink hover:text-comas-surface!",
       },
       size: {
         sm: "h-8 min-h-[32px] rounded-lg px-2.5 text-xs",

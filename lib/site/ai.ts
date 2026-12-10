@@ -136,7 +136,7 @@ Retorne APENAS um JSON válido com esta estrutura:
 {
   "hero": {
     "eyebrow": "TEXTO EM CICLO · PROFESSORA RENATA ROMERO",
-    "title": "Título principal forte e humano (máx 75 caracteres)",
+    "title": "Título principal forte e humano (máx 75 caracteres); marque 1 a 3 palavras-chave entre sublinhados, ex.: Escrita é _processo_, para aparecerem em itálico",
     "subtitle": "Subtítulo claro em 1-2 frases",
     "ctaLabel": "Texto do botão principal",
     "secondaryLabel": "Texto do botão secundário"
