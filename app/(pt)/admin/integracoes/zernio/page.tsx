@@ -125,7 +125,7 @@ export default async function ZernioSettingsPage({
                 </div>
               </div>
             ) : null}
-            {status && !status.canSchedule ? (
+            {status && !status.canSchedule && status.state !== "unconfigured" ? (
               <p className={styles.hint} style={{ margin: 0 }}>
                 {status.state === "connected" && !status.schedulingEnabled
                   ? <>O agendamento direto está desligado. Para publicar pelo Estúdio, mude <code className={styles.mono}>ZERNIO_SCHEDULING_ENABLED</code> para <code className={styles.mono}>true</code> na Vercel e faça um novo deploy.</>
