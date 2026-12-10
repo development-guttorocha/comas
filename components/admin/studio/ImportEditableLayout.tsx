@@ -4,18 +4,63 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import AdminShell from "../AdminShell";
 import styles from "../admin.module.css";
+import { UploadIcon } from "../icons";
+
+/** A drop zone in the studio's own style instead of the browser's file input ("Choose File"). */
+function FileDrop({ label, hint, action, accept, file, disabled, onPick }: {
+  label: string; hint: string; action: string; accept: string; file: File | null; disabled: boolean;
+  onPick: (file: File | null) => void;
+}) {
+  const [over, setOver] = useState(false);
+  return (
+    <label
+      className={styles.fileDrop}
+      data-over={over || undefined}
+      data-filled={file ? true : undefined}
+      onDragOver={event => { event.preventDefault(); setOver(true); }}
+      onDragLeave={() => setOver(false)}
+      onDrop={event => { event.preventDefault(); setOver(false); if (!disabled) onPick(event.dataTransfer.files?.[0] ?? null); }}
+    >
+      <input
+        type="file"
+        className={styles.fileDropInput}
+        accept={accept}
+        disabled={disabled}
+        onChange={event => onPick(event.target.files?.[0] ?? null)}
+      />
+      <span className={styles.fileDropIcon} aria-hidden><UploadIcon /></span>
+      <span className={styles.fileDropText}>
+        <strong>{file ? file.name : label}</strong>
+        <span>{file ? "Toque para trocar" : `Arraste aqui ou escolha · ${hint}`}</span>
+      </span>
+      <span className={`${styles.button} ${styles.small}`} aria-hidden>{file ? "Trocar" : action}</span>
+    </label>
+  );
+}
 
 export default function ImportEditableLayout() {
   const router = useRouter();
   const [mode, setMode] = useState<"screenshot" | "figma">("screenshot");
   const [file, setFile] = useState<File | null>(null);
+
+  function pick(next: File | null, maxMb: number, tooBig: string) {
+    setError("");
+    if (next && next.size > maxMb * 1024 * 1024) {
+      setError(tooBig);
+      setFile(null);
+    } else setFile(next);
+  }
   const [aspect, setAspect] = useState<"carousel" | "story">("carousel");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || busy) return;
+    if (busy) return;
+    if (!file) {
+      setError(mode === "screenshot" ? "Escolha a imagem que a IA vai reconstruir." : "Escolha o arquivo .json do FigCraft.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -71,45 +116,31 @@ export default function ImportEditableLayout() {
 
           <form
             className={styles.panel}
-            style={{ padding: 24, display: "grid", gap: 16, maxWidth: 620 }}
+            style={{ boxSizing: "border-box", width: "100%", maxWidth: 620, padding: 24, display: "grid", gap: 16 }}
             onSubmit={event => void submit(event)}
           >
             {mode === "screenshot" ? (
-              <label style={{ display: "grid", gap: 6 }}>
-                <span>Print ou imagem de referência (PNG, JPG ou WebP, até 10 MB)</span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  required
-                  disabled={busy}
-                  onChange={event => {
-                    const next = event.target.files?.[0] ?? null;
-                    setError("");
-                    if (next && next.size > 10 * 1024 * 1024) {
-                      setError("A imagem precisa ter até 10 MB.");
-                      setFile(null);
-                    } else setFile(next);
-                  }}
-                />
-              </label>
+              <FileDrop
+                key="screenshot"
+                label="Print ou imagem de referência"
+                hint="PNG, JPG ou WebP, até 10 MB"
+                action="Escolher imagem"
+                accept="image/png,image/jpeg,image/webp"
+                file={file}
+                disabled={busy}
+                onPick={next => pick(next, 10, "A imagem precisa ter até 10 MB.")}
+              />
             ) : (
-              <label style={{ display: "grid", gap: 6 }}>
-                <span>Layout do FigCraft (.json, até 2 MB)</span>
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  required
-                  disabled={busy}
-                  onChange={event => {
-                    const next = event.target.files?.[0] ?? null;
-                    setError("");
-                    if (next && next.size > 2 * 1024 * 1024) {
-                      setError("O arquivo precisa ter até 2 MB.");
-                      setFile(null);
-                    } else setFile(next);
-                  }}
-                />
-              </label>
+              <FileDrop
+                key="figma"
+                label="Layout do FigCraft"
+                hint="Arquivo .json, até 2 MB"
+                action="Escolher arquivo"
+                accept=".json,application/json"
+                file={file}
+                disabled={busy}
+                onPick={next => pick(next, 2, "O arquivo precisa ter até 2 MB.")}
+              />
             )}
 
             <label style={{ display: "grid", gap: 6 }}>
@@ -125,13 +156,13 @@ export default function ImportEditableLayout() {
               </select>
             </label>
 
-            <p className={styles.rowMeta} style={{ margin: 0 }}>
+            <p className={styles.rowMeta} style={{ margin: 0, whiteSpace: "normal" }}>
               {mode === "screenshot"
                 ? "A IA lê textos, estrutura e destaques da imagem e gera páginas totalmente editáveis no Estúdio Dot Comas."
                 : "Camadas agrupadas são simplificadas. Confira fontes, cortes e espaçamentos na nova arte antes de publicar."}
             </p>
             {error ? <p className={styles.error} role="alert">{error}</p> : null}
-            <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={!file || busy}>
+            <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={busy}>
               {busy
                 ? (mode === "screenshot" ? "Lendo print e montando páginas…" : "Criando arte editável…")
                 : "Importar e abrir no Estúdio"}
