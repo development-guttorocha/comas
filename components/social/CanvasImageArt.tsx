@@ -3,12 +3,15 @@ import type { CSSProperties, ReactNode } from "react";
 import { cropFromText } from "@/lib/mediaCrop";
 import { resolveColor, type CanvasImageEl, type CanvasShadow } from "@/lib/social/canvas";
 import { cropLayout, readFocus } from "@/lib/social/imageFrame";
+import { phoneGeometry, photoArea, photoMaskPath, photoMaskUrl, readPhotoMask, type PhotoMask } from "@/lib/social/photoMask";
+import { photoTextureCss } from "@/lib/social/textureCss";
 import type { SocialPalette } from "@/lib/social/types";
 
 /**
  * Foto do canvas: recorte sem deformar, zoom e posição dentro da moldura, contorno, sombra,
- * escurecimento e tratamentos (preto e branco, duas cores). Tudo em CSS que o modern-screenshot
- * captura na exportação (sem filtros SVG por `url(#id)`).
+ * escurecimento, textura e tratamentos (preto e branco, duas cores), e foto dentro de forma
+ * (círculo, arco, coração, celular…). Tudo em CSS e SVG soltos que o modern-screenshot captura na
+ * exportação (sem filtros SVG por `url(#id)`): a forma é um `mask-image` com SVG em data URL.
  */
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -43,6 +46,7 @@ function overlayCss(overlay: number): string {
 const cssUrl = (src: string) => `url("${src.replace(/["\\\n]/g, c => encodeURIComponent(c))}")`;
 
 export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: SocialPalette }) {
+  const mask = readPhotoMask(el.mask);
   const bw = Math.max(0, el.borderWidth ?? 0);
   const crop = el.crop ? cropFromText(el.crop) : undefined;
   const focus = readFocus(el);
@@ -50,9 +54,11 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
   const transparent = imageMayBeTransparent(el);
   const duo = el.tone === "duo";
   const overlay = clamp(el.overlay ?? 0, 0, 0.9);
-  // Em foto com transparência, a cor do duotone e o escurecimento só valem onde há pixels.
-  const masked = transparent && (duo || overlay > 0);
+  const texture = el.texture === "grain" || el.texture === "halftone" ? el.texture : undefined;
+  // Em foto com transparência, a cor do duotone, o escurecimento e a textura só valem onde há pixels.
+  const masked = transparent && (duo || overlay > 0 || Boolean(texture));
   const isRemote = /^https?:\/\//i.test(el.src);
+  const borderColor = resolveColor(el.borderColor ?? (mask === "phone" ? "black" : "white"), palette);
 
   const imgStyle: CSSProperties = { display: "block", maxWidth: "none", width: "100%", height: "100%" };
   if (el.tone === "bw") imgStyle.filter = "grayscale(1) contrast(1.35) brightness(1.04)";
@@ -74,18 +80,21 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
     mediaStyle.WebkitMaskPosition = crop ? "0% 0%" : position;
   }
 
-  let media: ReactNode;
   const layers = (
     <>
       {duo ? <div style={{ ...abs, background: resolveColor(el.duoLight ?? "accent", palette) }} /> : null}
       <img src={el.src} alt="" draggable={false} crossOrigin={isRemote ? "anonymous" : undefined} style={imgStyle} />
       {duo ? <div style={{ ...abs, background: resolveColor(el.duoDark ?? "primary", palette), mixBlendMode: "lighten", pointerEvents: "none" }} /> : null}
+      {masked && texture ? <div style={{ ...abs, ...photoTextureCss(texture), pointerEvents: "none" }} /> : null}
       {masked && overlay > 0 ? <div style={{ ...abs, background: overlayCss(overlay), pointerEvents: "none" }} /> : null}
     </>
   );
 
+  // Área onde a foto aparece: descontado o contorno (retângulo), a moldura toda (formas) ou a tela (celular).
+  const area = photoArea({ w: el.w, h: el.h, borderWidth: el.borderWidth, mask });
+  let media: ReactNode;
   if (crop) {
-    const { region, image } = cropLayout({ w: el.w - bw * 2, h: el.h - bw * 2 }, crop, focus, fit);
+    const { region, image } = cropLayout(area, crop, focus, fit);
     media = (
       <div style={{ position: "absolute", left: region.left, top: region.top, width: region.width, height: region.height, overflow: "hidden" }}>
         <div style={{ ...mediaStyle, left: image.left, top: image.top, width: image.width, height: image.height }}>{layers}</div>
@@ -105,31 +114,128 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
       </div>
     );
   }
+  // Textura e escurecimento por cima da foto inteira (quando a foto não tem transparência).
+  const above = (
+    <>
+      {texture && !masked ? <div style={{ ...abs, ...photoTextureCss(texture), pointerEvents: "none" }} /> : null}
+      {overlay > 0 && !masked ? <div style={{ ...abs, background: overlayCss(overlay), pointerEvents: "none" }} /> : null}
+    </>
+  );
+  const outerStyle: CSSProperties = {
+    width: "100%",
+    height: "100%",
+    position: "relative",
+    opacity: el.opacity !== undefined && el.opacity < 1 ? clamp(el.opacity, 0, 1) : undefined,
+  };
+
+  if (mask === "phone") {
+    const g = phoneGeometry(el.w, el.h, el.borderWidth);
+    return (
+      <div style={{ ...outerStyle, filter: dropShadowCss(el.shadow) }}>
+        <div style={{ ...abs, borderRadius: g.radius, background: borderColor }} />
+        <div
+          style={{
+            position: "absolute",
+            left: g.screen.left,
+            top: g.screen.top,
+            width: g.screen.width,
+            height: g.screen.height,
+            borderRadius: g.screenRadius,
+            overflow: "hidden",
+            background: "#08060E",
+          }}
+        >
+          {media}
+          {above}
+        </div>
+        <div style={{ position: "absolute", left: g.notch.left, top: g.notch.top, width: g.notch.width, height: g.notch.height, borderRadius: 999, background: "#08060E" }} />
+      </div>
+    );
+  }
+
+  if (mask) {
+    const shapeMask = photoMaskUrl(mask, el.w, el.h);
+    return (
+      <div style={{ ...outerStyle, filter: dropShadowCss(el.shadow) }}>
+        <div
+          style={{
+            ...abs,
+            overflow: "hidden",
+            WebkitMaskImage: shapeMask,
+            maskImage: shapeMask,
+            WebkitMaskSize: "100% 100%",
+            maskSize: "100% 100%",
+            WebkitMaskRepeat: "no-repeat",
+            maskRepeat: "no-repeat",
+          }}
+        >
+          {media}
+          {above}
+          {/* Contorno: traço com o dobro da espessura, cortado pela própria forma = espessura toda por dentro. */}
+          {bw ? <MaskOutline mask={mask} w={el.w} h={el.h} width={bw * 2} color={borderColor} /> : null}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div
-      style={{
-        width: "100%",
-        height: "100%",
-        position: "relative",
-        opacity: el.opacity !== undefined && el.opacity < 1 ? clamp(el.opacity, 0, 1) : undefined,
-        filter: transparent && !bw ? dropShadowCss(el.shadow) : undefined,
-      }}
-    >
+    <div style={{ ...outerStyle, filter: transparent && !bw ? dropShadowCss(el.shadow) : undefined }}>
       <div
         style={{
           ...abs,
           overflow: "hidden",
           boxSizing: "border-box",
           borderRadius: el.radius ?? 0,
-          border: bw ? `${bw}px solid ${resolveColor(el.borderColor ?? "white", palette)}` : undefined,
-          background: bw ? resolveColor(el.borderColor ?? "white", palette) : undefined,
+          border: bw ? `${bw}px solid ${borderColor}` : undefined,
+          background: bw ? borderColor : undefined,
           boxShadow: transparent && !bw ? undefined : boxShadowCss(el.shadow),
         }}
       >
         {media}
-        {overlay > 0 && !masked ? <div style={{ ...abs, background: overlayCss(overlay), pointerEvents: "none" }} /> : null}
+        {above}
       </div>
+    </div>
+  );
+}
+
+function MaskOutline({ mask, w, h, width, color }: { mask: PhotoMask; w: number; h: number; width: number; color: string }) {
+  return (
+    <svg viewBox={`0 0 ${Math.max(1, w)} ${Math.max(1, h)}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ ...abs, pointerEvents: "none" }}>
+      <path d={photoMaskPath(mask, w, h)} fill="none" stroke={color} strokeWidth={width} strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Lugar de foto vazio numa forma: a própria forma tracejada (editor) ou chapada em gradiente (exportação). */
+export function MaskedPhotoPlaceholder({ el, palette, interactive, ink }: { el: CanvasImageEl; palette: SocialPalette; interactive: boolean; ink: string }) {
+  const mask = readPhotoMask(el.mask) ?? "oval";
+  const phone = mask === "phone" ? phoneGeometry(el.w, el.h, el.borderWidth) : null;
+  const gradId = `ph-${el.id}`;
+  return (
+    <div style={{ width: "100%", height: "100%", position: "relative" }}>
+      <svg viewBox={`0 0 ${Math.max(1, el.w)} ${Math.max(1, el.h)}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ ...abs, overflow: "visible" }}>
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor={palette.primary} />
+            <stop offset="1" stopColor={palette.accent} />
+          </linearGradient>
+        </defs>
+        {phone ? (
+          <rect width={el.w} height={el.h} rx={phone.radius} fill={resolveColor(el.borderColor ?? "black", palette)} />
+        ) : null}
+        <path
+          d={photoMaskPath(mask, el.w, el.h, el.borderWidth)}
+          fill={interactive ? `${ink}12` : `url(#${gradId})`}
+          stroke={interactive ? (phone ? "#FFFFFF88" : `${ink}88`) : "none"}
+          strokeWidth={4}
+          strokeDasharray={interactive ? "14 10" : undefined}
+        />
+      </svg>
+      {interactive ? (
+        <div style={{ ...abs, display: "grid", placeItems: "center", textAlign: "center", padding: "18%", color: phone ? "#FFFFFF" : ink, fontSize: 26, fontWeight: 700, lineHeight: 1.2 }}>
+          Clique para escolher uma foto
+        </div>
+      ) : null}
     </div>
   );
 }

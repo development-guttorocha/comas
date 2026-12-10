@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { CanvasImageEl, CanvasShadow } from "@/lib/social/canvas";
 import { readFocus, ZOOM_MAX, ZOOM_MIN } from "@/lib/social/imageFrame";
+import { phoneGeometry, PHOTO_MASKS, photoMaskPath, readPhotoMask, type PhotoMask } from "@/lib/social/photoMask";
 import type { SocialPalette } from "@/lib/social/types";
 import st from "../studioEditor.module.css";
 import { ColorField } from "./ColorField";
@@ -25,6 +26,36 @@ const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
   { id: "soft", label: "Suave" },
   { id: "hard", label: "Dura" },
 ];
+
+const TEXTURES: Array<{ id: CanvasImageEl["texture"]; label: string }> = [
+  { id: undefined, label: "Nenhuma" },
+  { id: "grain", label: "Grão" },
+  { id: "halftone", label: "Retícula" },
+];
+
+const SHAPES: Array<{ id: PhotoMask | undefined; label: string }> = [{ id: undefined, label: "Retângulo" }, ...PHOTO_MASKS];
+
+/** Miniatura do formato: a forma chapada numa caixinha. */
+function ShapeIcon({ mask }: { mask: PhotoMask | undefined }) {
+  const w = mask === "phone" ? 20 : mask === "arch" || mask === "oval" ? 26 : 32;
+  const h = 32;
+  const x = (32 - w) / 2;
+  return (
+    <svg viewBox="0 0 32 32" width={26} height={26} aria-hidden style={{ width: 26, height: 26 }}>
+      <g transform={`translate(${x} 0)`}>
+        {!mask ? <rect width={w} height={h} rx={3} fill="currentColor" /> : null}
+        {mask === "phone" ? (
+          <>
+            <rect width={w} height={h} rx={phoneGeometry(w, h, 2).radius} fill="currentColor" />
+            <path d={photoMaskPath("phone", w, h, 2)} fill="#fff" opacity={0.55} />
+          </>
+        ) : mask ? (
+          <path d={photoMaskPath(mask, w, h)} fill="currentColor" />
+        ) : null}
+      </g>
+    </svg>
+  );
+}
 
 function Slider({ label, value, min, max, step = 1, suffix = "", onChange }: {
   label: string;
@@ -62,9 +93,30 @@ export function ImageStyleInspector({ el, palette, patch }: ImageInspectorProps)
   const centered = focus.fx === 0.5 && focus.fy === 0.5;
   const shadow: CanvasShadow = el.shadow === "hard" ? "hard" : el.shadow && el.shadow !== "none" ? "soft" : "none";
   const border = el.borderWidth ?? 0;
+  const mask = readPhotoMask(el.mask);
+  const phone = mask === "phone";
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
+      <Section title="Formato da foto">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 6 }}>
+          {SHAPES.map(m => (
+            <button
+              key={m.label}
+              type="button"
+              className={st.softChip}
+              title={m.label}
+              aria-label={m.label}
+              aria-pressed={mask === m.id}
+              onClick={() => patch({ mask: m.id, ...(m.id === "phone" && !el.borderColor ? { borderColor: "black" } : {}) })}
+              style={{ display: "grid", placeItems: "center", padding: 4, minHeight: 40 }}
+            >
+              <ShapeIcon mask={m.id} />
+            </button>
+          ))}
+        </div>
+      </Section>
+
       <Section title="Enquadrar na moldura">
         <Slider label="Zoom" value={focus.zoom} min={ZOOM_MIN} max={ZOOM_MAX} step={0.05} suffix="×" onChange={v => patch({ zoom: v <= 1 ? undefined : v })} />
         <Slider label="Posição horizontal" value={focus.fx * 100} min={0} max={100} suffix="%" onChange={v => patch({ focusX: v })} />
@@ -98,23 +150,44 @@ export function ImageStyleInspector({ el, palette, patch }: ImageInspectorProps)
       <Section title="Aparência">
         <Slider label="Escurecer" value={Math.round((el.overlay ?? 0) * 100)} min={0} max={90} suffix="%" onChange={v => patch({ overlay: v > 0 ? v / 100 : undefined })} />
         <Slider label="Opacidade" value={Math.round((el.opacity ?? 1) * 100)} min={10} max={100} suffix="%" onChange={v => patch({ opacity: v >= 100 ? undefined : v / 100 })} />
-        <Slider label="Cantos arredondados" value={el.radius ?? 0} min={0} max={Math.round(Math.min(el.w, el.h) / 2)} suffix=" px" onChange={v => patch({ radius: v > 0 ? v : undefined })} />
+        {mask ? null : (
+          <Slider label="Cantos arredondados" value={el.radius ?? 0} min={0} max={Math.round(Math.min(el.w, el.h) / 2)} suffix=" px" onChange={v => patch({ radius: v > 0 ? v : undefined })} />
+        )}
       </Section>
 
-      <Section title="Contorno">
-        <Slider label="Espessura" value={border} min={0} max={80} suffix=" px" onChange={v => patch({ borderWidth: v > 0 ? v : undefined })} />
-        {border > 0 ? (
-          <ColorField label="Cor do contorno" value={el.borderColor ?? "white"} palette={palette} onChange={v => patch({ borderColor: v })} />
-        ) : null}
+      <Section title="Textura na foto">
         <div className={st.pillGrid}>
-          <button
-            type="button"
-            className={st.softChip}
-            onClick={() => patch({ borderWidth: Math.max(16, Math.round(Math.min(el.w, el.h) * 0.05)), borderColor: "white", radius: undefined, shadow: "soft" })}
-          >
-            Estilo polaroide
-          </button>
+          {TEXTURES.map(t => (
+            <button key={t.label} type="button" className={st.softChip} aria-pressed={el.texture === t.id} onClick={() => patch({ texture: t.id })}>
+              {t.label}
+            </button>
+          ))}
         </div>
+      </Section>
+
+      <Section title={phone ? "Aparelho" : "Contorno"}>
+        <Slider
+          label={phone ? "Borda do aparelho" : "Espessura"}
+          value={phone ? Math.round(phoneGeometry(el.w, el.h, el.borderWidth).bezel) : border}
+          min={0}
+          max={phone ? Math.round(Math.min(el.w, el.h) / 4) : 80}
+          suffix=" px"
+          onChange={v => patch({ borderWidth: v > 0 ? v : undefined })}
+        />
+        {border > 0 || phone ? (
+          <ColorField label={phone ? "Cor do aparelho" : "Cor do contorno"} value={el.borderColor ?? (phone ? "black" : "white")} palette={palette} onChange={v => patch({ borderColor: v })} />
+        ) : null}
+        {mask ? null : (
+          <div className={st.pillGrid}>
+            <button
+              type="button"
+              className={st.softChip}
+              onClick={() => patch({ borderWidth: Math.max(16, Math.round(Math.min(el.w, el.h) * 0.05)), borderColor: "white", radius: undefined, shadow: "soft" })}
+            >
+              Estilo polaroide
+            </button>
+          </div>
+        )}
       </Section>
 
       <Section title="Sombra">

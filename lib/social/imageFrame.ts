@@ -5,6 +5,7 @@
  * e escolhem o pedaço que fica à vista.
  */
 import type { MediaCrop } from "@/lib/mediaCrop";
+import { photoArea, type PhotoMask } from "./photoMask";
 
 export const ZOOM_MIN = 1;
 export const ZOOM_MAX = 4;
@@ -50,8 +51,8 @@ export function cropLayout(
   return { region, image };
 }
 
-/** Proporção (largura / altura) da área útil de uma moldura com contorno. */
-export function frameRatio(el: { w: number; h: number; borderWidth?: number }): number {
-  const b = Math.max(0, el.borderWidth ?? 0) * 2;
-  return Math.max(1, el.w - b) / Math.max(1, el.h - b);
+/** Proporção (largura / altura) da área útil de uma moldura (contorno, forma ou tela do celular). */
+export function frameRatio(el: { w: number; h: number; borderWidth?: number; mask?: PhotoMask }): number {
+  const area = photoArea(el);
+  return area.w / area.h;
 }
