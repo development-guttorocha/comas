@@ -122,6 +122,10 @@ type ElBase = {
    * Ao trocar layout, família ou formato, o que ele mudou é levado para o novo elemento.
    */
   edited?: true;
+  /** Travado: não é escolhido por clique na arte (só pela lista de camadas) e não se move. */
+  locked?: true;
+  /** Elementos com o mesmo `groupId` são escolhidos, movidos e escalados juntos. */
+  groupId?: string;
 };
 
 export type CanvasTextEl = ElBase & {

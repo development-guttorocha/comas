@@ -57,6 +57,12 @@ import {
   multiSelectable, reorderSelectedElements, scaleSelectedElements,
   type LayerMove,
 } from "@/lib/social/multiSelection";
+import {
+  alignSelectedElements, distributeSelectedElements, duplicateSelectedElements, expandGroupSelection,
+  groupElements, HISTORY_LIMIT, nudgeSelectedElements, pasteElements, shouldCoalesce, toggleInSelection,
+  toggleLockElements, ungroupElements, type AlignMode, type HistoryMark,
+} from "@/lib/social/composition";
+import { CompositionBar } from "./CompositionBar";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { VectorAsset } from "@/lib/social/vectorCatalog";
@@ -549,11 +555,33 @@ function StudioInner({
   const artWidth = Math.round(stageFitWidth * zoom);
   const scale = artWidth / W;
 
+  // Desfazer agrupado: um gesto (arrastar um controle, segurar uma seta) vira um passo só.
+  const historyMarkRef = useRef<HistoryMark | null>(null);
+  const historyGestureRef = useRef({ id: 0, held: false });
+  useEffect(() => {
+    const down = () => { historyGestureRef.current = { id: historyGestureRef.current.id + 1, held: true }; };
+    const up = () => { historyGestureRef.current = { ...historyGestureRef.current, held: false }; };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
+
   const commitCanvas = useCallback(
-    (nextCanvas: StudioCanvas, { recordHistory = true, syncBlocks = true } = {}) => {
+    (nextCanvas: StudioCanvas, { recordHistory = true, syncBlocks = true, coalesceKey }: { recordHistory?: boolean; syncBlocks?: boolean; coalesceKey?: string } = {}) => {
       if (recordHistory) {
-        setPast(prev => [...prev.slice(-24), canvas]);
-        setFuture([]);
+        const now = Date.now();
+        const gesture = historyGestureRef.current;
+        const merge = shouldCoalesce(historyMarkRef.current, coalesceKey, now, gesture.id, gesture.held);
+        historyMarkRef.current = coalesceKey ? { key: coalesceKey, at: now, gesture: gesture.id } : null;
+        if (!merge) {
+          setPast(prev => [...prev.slice(-(HISTORY_LIMIT - 1)), canvas]);
+          setFuture([]);
+        }
       }
       setPost(prev => {
         if (!prev) return prev;
@@ -573,14 +601,14 @@ function StudioInner({
   );
 
   const updateSlideAt = useCallback(
-    (idx: number, updater: (slide: CanvasSlide) => CanvasSlide, recordHistory = true, markEdits = true) => {
+    (idx: number, updater: (slide: CanvasSlide) => CanvasSlide, recordHistory = true, coalesceKey?: string, markEdits = true) => {
       // Estilo/posição/foto mexidos pelo usuário ficam marcados (`edited`) para sobreviver à troca de layout.
       const nextSlides = slides.map((s, i) => {
         if (i !== idx) return s;
         const next = updater(s);
         return syncContent(markEdits ? markEditedElements(s, next) : next);
       });
-      commitCanvas({ ...canvas, slides: nextSlides }, { recordHistory });
+      commitCanvas({ ...canvas, slides: nextSlides }, { recordHistory, coalesceKey });
     },
     [canvas, commitCanvas, slides],
   );
@@ -588,16 +616,18 @@ function StudioInner({
   const handleUndo = useCallback(() => {
     const prev = past.at(-1);
     if (!prev) return;
+    historyMarkRef.current = null;
     setPast(p => p.slice(0, -1));
-    setFuture(f => [canvas, ...f.slice(0, 24)]);
+    setFuture(f => [canvas, ...f.slice(0, HISTORY_LIMIT - 1)]);
     commitCanvas(prev, { recordHistory: false });
   }, [past, canvas, commitCanvas]);
 
   const handleRedo = useCallback(() => {
     const next = future[0];
     if (!next) return;
+    historyMarkRef.current = null;
     setFuture(f => f.slice(1));
-    setPast(p => [...p, canvas]);
+    setPast(p => [...p.slice(-(HISTORY_LIMIT - 1)), canvas]);
     commitCanvas(next, { recordHistory: false });
   }, [future, canvas, commitCanvas]);
 
@@ -607,7 +637,7 @@ function StudioInner({
       updateSlideAt(safeIdx, s => ({
         ...s,
         elements: s.elements.map(el => (el.id === elementId ? ({ ...el, ...changes } as CanvasElement) : el)),
-      }), recordHistory);
+      }), recordHistory, `patch:${safeIdx}:${elementId}:${Object.keys(changes).sort().join(",")}`);
     },
     [safeIdx, updateSlideAt],
   );
@@ -618,7 +648,7 @@ function StudioInner({
       const el = elementId ? activeSlide?.elements.find(e => e.id === elementId) : undefined;
       if (!el || el.type !== "text" || !activeSlide || !isSlicedHeadline(activeSlide, el.role)) return;
       const role = el.role;
-      updateSlideAt(safeIdx, s => resliceRole(s, role, aspect), false, false);
+      updateSlideAt(safeIdx, s => resliceRole(s, role, aspect), false, undefined, false);
     },
     [activeSlide, aspect, safeIdx, updateSlideAt],
   );
@@ -626,13 +656,83 @@ function StudioInner({
   const removeSelectedElement = useCallback(() => {
     const selection = new Set(selectedElementIds);
     if (!activeSlide.elements.some(el => selection.has(el.id))) return;
+    // Travados só saem depois de destravar.
+    for (const el of activeSlide.elements) if (el.locked) selection.delete(el.id);
+    if (!selection.size) {
+      show("Este elemento está travado. Destrave para excluir.");
+      return;
+    }
     updateSlideAt(safeIdx, slide => ({
       ...slide,
       elements: slide.elements.filter(el => !selection.has(el.id)),
     }));
     setSelectedElementIds([]);
     setEditingElementId(null);
-  }, [activeSlide, safeIdx, selectedElementIds, updateSlideAt, setSelectedElementIds, setEditingElementId]);
+  }, [activeSlide, safeIdx, selectedElementIds, updateSlideAt, setSelectedElementIds, setEditingElementId, show]);
+
+  /* ---------- Composição: duplicar, copiar/colar, setas, travar, agrupar, alinhar ---------- */
+  const clipboardRef = useRef<{ elements: CanvasElement[]; pastes: number } | null>(null);
+
+  const duplicateSelection = useCallback(() => {
+    if (!selectedElementIds.length) return;
+    const { elements, newIds } = duplicateSelectedElements(activeSlide.elements, selectedElementIds, aspect);
+    if (!newIds.length) return;
+    updateSlideAt(safeIdx, slide => ({ ...slide, elements }));
+    setSelectedElementIds(newIds);
+    setEditingElementId(null);
+  }, [activeSlide, aspect, safeIdx, selectedElementIds, updateSlideAt]);
+
+  const copySelection = useCallback(() => {
+    const chosen = new Set(expandGroupSelection(activeSlide.elements, selectedElementIds));
+    const elements = activeSlide.elements.filter(el => chosen.has(el.id) && multiSelectable(el));
+    if (!elements.length) return false;
+    clipboardRef.current = { elements: structuredClone(elements), pastes: 0 };
+    show(elements.length > 1 ? `${elements.length} elementos copiados.` : "Elemento copiado.", "good");
+    return true;
+  }, [activeSlide, selectedElementIds, show]);
+
+  const pasteClipboard = useCallback(() => {
+    const clip = clipboardRef.current;
+    if (!clip?.elements.length) return false;
+    clip.pastes += 1;
+    const { elements, newIds } = pasteElements(activeSlide.elements, clip.elements, aspect, 24 * clip.pastes);
+    updateSlideAt(safeIdx, slide => ({ ...slide, elements }));
+    setSelectedElementIds(newIds);
+    setEditingElementId(null);
+    return true;
+  }, [activeSlide, aspect, safeIdx, updateSlideAt]);
+
+  const nudgeSelection = useCallback((dx: number, dy: number) => {
+    const next = nudgeSelectedElements(activeSlide.elements, selectedElementIds, dx, dy, aspect);
+    if (next === activeSlide.elements) return;
+    updateSlideAt(safeIdx, slide => ({ ...slide, elements: next }), true, `nudge:${safeIdx}:${selectedElementIds.join(",")}`);
+  }, [activeSlide, aspect, safeIdx, selectedElementIds, updateSlideAt]);
+
+  const applyComposition = useCallback((transform: (elements: CanvasElement[]) => CanvasElement[]) => {
+    const next = transform(activeSlide.elements);
+    if (next === activeSlide.elements) return;
+    updateSlideAt(safeIdx, slide => ({ ...slide, elements: next }));
+  }, [activeSlide, safeIdx, updateSlideAt]);
+
+  const toggleLockSelection = useCallback(() => {
+    applyComposition(els => toggleLockElements(els, selectedElementIds));
+  }, [applyComposition, selectedElementIds]);
+
+  const groupSelection = useCallback(() => {
+    applyComposition(els => groupElements(els, selectedElementIds));
+  }, [applyComposition, selectedElementIds]);
+
+  const ungroupSelection = useCallback(() => {
+    applyComposition(els => ungroupElements(els, selectedElementIds));
+  }, [applyComposition, selectedElementIds]);
+
+  const alignSelection = useCallback((mode: AlignMode) => {
+    applyComposition(els => alignSelectedElements(els, selectedElementIds, mode, aspect));
+  }, [applyComposition, aspect, selectedElementIds]);
+
+  const distributeSelection = useCallback((axis: "horizontal" | "vertical") => {
+    applyComposition(els => distributeSelectedElements(els, selectedElementIds, axis));
+  }, [applyComposition, selectedElementIds]);
 
   // Canvas shortcuts should leave text editing to the focused editor.
   useEffect(() => {
@@ -656,6 +756,38 @@ function StudioInner({
         setEditingElementId(null);
         return;
       }
+      const mod = (e.metaKey || e.ctrlKey) && !e.altKey;
+      const key = e.key.toLowerCase();
+      if (mod && key === "d" && selectedElementIds.length) {
+        e.preventDefault();
+        if (!e.repeat) duplicateSelection();
+        return;
+      }
+      if (mod && key === "c" && selectedElementIds.length && !window.getSelection()?.toString()) {
+        if (copySelection()) e.preventDefault();
+        return;
+      }
+      if (mod && key === "v" && clipboardRef.current) {
+        e.preventDefault();
+        if (!e.repeat) pasteClipboard();
+        return;
+      }
+      if (mod && key === "g" && selectedElementIds.length && !e.repeat) {
+        e.preventDefault();
+        if (e.shiftKey) ungroupSelection();
+        else groupSelection();
+        return;
+      }
+      if (!mod && !e.altKey && selectedElementIds.length && e.key.startsWith("Arrow")) {
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        if (dx || dy) {
+          e.preventDefault();
+          nudgeSelection(dx, dy);
+          return;
+        }
+      }
       if (e.key === "Escape" && selectedElementIds.length) {
         e.preventDefault();
         setSelectedElementIds([]);
@@ -669,7 +801,10 @@ function StudioInner({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editingElementId, selectedElementIds, activeSlide, removeSelectedElement, past, future, handleUndo, handleRedo]);
+  }, [
+    editingElementId, selectedElementIds, activeSlide, removeSelectedElement, past, future, handleUndo, handleRedo,
+    duplicateSelection, copySelection, pasteClipboard, groupSelection, ungroupSelection, nudgeSelection,
+  ]);
 
   const save = useCallback(
     async (override?: SocialPost, silent = false): Promise<boolean> => {
@@ -794,7 +929,7 @@ function StudioInner({
 
   function handleAspectChange(nextAspect: StudioAspect) {
     if (nextAspect === aspect) return;
-    setPast(p => [...p.slice(-24), canvas]);
+    setPast(p => [...p.slice(-(HISTORY_LIMIT - 1)), canvas]);
     const reflowed = reflowCanvas(canvas, aspect, nextAspect);
     setPost(prev =>
       prev
@@ -1253,8 +1388,43 @@ function StudioInner({
     }
   }
 
+  /**
+   * Carrega cada combinação fonte/peso/estilo usada nos textos antes de fotografar a página:
+   * `document.fonts.ready` sozinho não baixa faces que ainda não apareceram na tela.
+   */
+  async function loadSlideFonts(node: HTMLElement) {
+    const computed = getComputedStyle(node);
+    // `document.fonts.load` não entende var(); troca pelas famílias reais do next/font.
+    const family = (font: CanvasFont) => (FONT_STACK[font] ?? FONT_STACK.sans)
+      .replace(/var\((--[\w-]+)\)\s*,?\s*/g, (_, name: string) => {
+        const value = computed.getPropertyValue(name).trim();
+        return value ? `${value}, ` : "";
+      });
+    const combos = new Set<string>();
+    for (const slide of slides) {
+      for (const el of slide.elements) {
+        if (el.type !== "text") continue;
+        const fonts: CanvasFont[] = el.font === "serif" ? ["serif", "sans"] : [el.font];
+        for (const font of fonts) {
+          const weight = font === "display" || font === "condensed" ? 400 : el.weight || 400;
+          combos.add(`${el.italic ? "italic" : "normal"} ${weight} 48px ${family(font)}`);
+        }
+      }
+    }
+    // Número da página e @ do rodapé.
+    combos.add(`normal 700 48px ${family("sans")}`);
+    await Promise.all([...combos].map(font => {
+      try {
+        return document.fonts.load(font).catch(() => []);
+      } catch {
+        return Promise.resolve([]);
+      }
+    }));
+  }
+
   async function waitForExportAssets(node: HTMLElement) {
     if ("fonts" in document) {
+      await loadSlideFonts(node);
       await document.fonts.ready.catch(() => {});
     }
     const imgs = Array.from(node.querySelectorAll("img"));
@@ -1489,7 +1659,29 @@ function StudioInner({
   const selectableElements = activeSlide.elements.filter(multiSelectable);
   const activeSelectionIds = selectedElementIds.filter(id => selectableElements.some(el => el.id === id));
   const selectedCount = activeSelectionIds.length;
+  const selectedEls = selectableElements.filter(el => activeSelectionIds.includes(el.id));
+  const selectionIsOneGroup = selectedCount > 1 && Boolean(selectedEls[0]?.groupId)
+    && selectedEls.every(el => el.groupId === selectedEls[0]!.groupId);
   const moreToolsOpen = panelOpen && (activeTool === "mais" || (activeTool !== "propriedades" && extraMobileTools.has(activeTool)));
+
+  const compositionBar = (
+    <CompositionBar
+      count={selectedCount}
+      units={new Set(selectedEls.map(el => el.groupId ?? el.id)).size}
+      allLocked={selectedCount > 0 && selectedEls.every(el => el.locked)}
+      isGroup={selectionIsOneGroup}
+      hasGroup={selectedEls.some(el => el.groupId)}
+      canPaste={Boolean(clipboardRef.current?.elements.length)}
+      onDuplicate={duplicateSelection}
+      onCopy={() => void copySelection()}
+      onPaste={() => void pasteClipboard()}
+      onLock={toggleLockSelection}
+      onGroup={groupSelection}
+      onUngroup={ungroupSelection}
+      onAlign={alignSelection}
+      onDistribute={distributeSelection}
+    />
+  );
 
   function toggleLayerSelection(id: string, toggle = false) {
     if (!toggle) {
@@ -1756,6 +1948,15 @@ function StudioInner({
                     </select>
                   </label>
                 ) : null}
+                {/* Seleção múltipla (ou grupo): composição — alinhar, distribuir, agrupar, travar */}
+                {selectedCount > 1 && activeTool !== "recursos" && activeTool !== "mais" ? (
+                  <div className={`${st.inspectorBox}${activeTool === "propriedades" || activeTool === "camadas" ? "" : " " + st.desktopOnly}`}>
+                    <strong style={{ fontSize: 12.5 }}>
+                      {selectionIsOneGroup ? `Grupo com ${selectedCount} elementos` : `${selectedCount} elementos selecionados`}
+                    </strong>
+                    {compositionBar}
+                  </div>
+                ) : null}
                 {/* Se houver elemento selecionado, mostra controles simples e diretos no topo */}
                 {selectedElement && activeTool !== "recursos" && activeTool !== "mais" ? (
                   <div className={`${st.inspectorBox}${activeTool === "texto" || activeTool === "propriedades" ? "" : " " + st.desktopOnly}`}>
@@ -1782,6 +1983,7 @@ function StudioInner({
                         <TrashIcon /> Excluir elemento
                       </button>
                     </div>
+                    {compositionBar}
 
                     {selectedElement.type === "text" ? (
                       <>
@@ -1792,7 +1994,7 @@ function StudioInner({
                             onCommit={text => {
                               const role = selectedElement.role;
                               if (!isSlicedHeadline(activeSlide, role)) return;
-                              updateSlideAt(safeIdx, s => resliceRole(s, role, aspect, text), true, false);
+                              updateSlideAt(safeIdx, s => resliceRole(s, role, aspect, text), true, undefined, false);
                             }}
                           />
                         ) : null}
@@ -2132,7 +2334,7 @@ function StudioInner({
                       <button type="button" className={st.softChip} onClick={() => changeLayerOrder("forward")}>Avançar camada</button>
                       <button type="button" className={st.softChip} onClick={() => changeLayerOrder("backward")}>Recuar camada</button>
                     </div>
-                  ) : <p className={styles.hint}>Selecione um elemento na arte.</p>
+                  ) : selectedCount > 1 ? null : <p className={styles.hint}>Selecione um elemento na arte.</p>
                 ) : null}
 
                 {activeTool === "camadas" ? (
@@ -2176,7 +2378,11 @@ function StudioInner({
                             <span className={st.layerSymbol} aria-hidden>
                               {el.type === "image" ? "▧" : el.type === "text" ? "T" : el.type === "icon" ? "✦" : el.type === "path" ? "✎" : "◇"}
                             </span>
-                            <span className={st.layerName}>{label}</span>
+                            <span className={st.layerName}>
+                              {label}
+                              {el.locked ? <small style={{ opacity: .7 }}> · travado</small> : null}
+                              {el.groupId ? <small style={{ opacity: .7 }}> · em grupo</small> : null}
+                            </span>
                             <span className={st.layerOrder} aria-label={index === 0 ? "Na frente" : undefined}>{index === 0 ? "Topo" : ""}</span>
                           </button>
                         );
@@ -3025,14 +3231,16 @@ function StudioInner({
                       if (!elId) {
                         setSelectedElementIds([]);
                       } else if (options?.toggle || multiSelectMode) {
-                        toggleLayerSelection(elId, true);
+                        // Membro de grupo entra e sai da seleção com o grupo inteiro.
+                        setSelectedElementIds(prev => toggleInSelection(activeSlide.elements, prev, elId));
+                        setSelectionRange(null);
                       } else if (!(options?.keepGroup && selectedElementIds.includes(elId))) {
-                        setSelectedElementId(elId);
+                        setSelectedElementIds(expandGroupSelection(activeSlide.elements, [elId]));
                       }
                       if (elId !== editingElementId) setEditingElementId(null);
                     }}
                     onStartEditing={elId => {
-                      if (selectedCount > 1 || multiSelectMode) return;
+                      if ((selectedCount > 1 && !selectionIsOneGroup) || multiSelectMode) return;
                       setSelectedElementId(elId);
                       const startEl = activeSlide.elements.find(e => e.id === elId);
                       editStartText.current = startEl?.type === "text" ? startEl.text : null;
