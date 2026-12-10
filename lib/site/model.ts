@@ -84,6 +84,11 @@ export type SitePage = {
   updatedAt: string;
 };
 
+/** Titles may mark words as `_itálico_`; this returns the text without the marks (SEO, lists). */
+export function plainSiteText(text: string): string {
+  return text.replace(/_([^_]+)_/g, "$1");
+}
+
 export function sanitizeSiteSlug(raw: string): string {
   const cleaned = raw
     .normalize("NFD")
@@ -186,7 +191,7 @@ export function createStarterSitePage(
       published: false,
       hero: {
         eyebrow: "MATRÍCULAS ABERTAS",
-        title: "Domine a redação sem decorar modelos engessados",
+        title: "Domine a redação sem decorar _modelos engessados_",
         subtitle:
           "Aprenda a ler a coletânea, estruturar seu projeto de texto e articular repertório produtivo para qualquer banca.",
         ctaLabel: "Quero garantir minha vaga",
@@ -283,7 +288,7 @@ export function createStarterSitePage(
     published: false,
     hero: {
       eyebrow: "TEXTO EM CICLO · PROFESSORA RENATA ROMERO",
-      title: "Escrita é processo, não modelo engessado.",
+      title: "Escrita é _processo_, não modelo engessado.",
       subtitle:
         "Aulas, correções e mentorias de redação para vestibulandos que querem autonomia real no ENEM, Fuvest, Unicamp, Vunesp e UERJ.",
       ctaLabel: "Conhecer turmas e mentorias",

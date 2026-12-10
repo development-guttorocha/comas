@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
+import { plainSiteText, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
 import AdminShell from "../AdminShell";
 import { api, Toast, useToast } from "../client";
 import { CloseIcon, ExternalIcon, PlusIcon, TrashIcon } from "../icons";
@@ -153,7 +153,7 @@ export default function AdminSiteList() {
                     <div className="grid gap-1">
                       <h2 className="m-0 text-base font-bold text-comas-ink">{page.name}</h2>
                       <p className="m-0 line-clamp-2 text-xs leading-relaxed text-comas-ink-muted">
-                        {page.hero.title}
+                        {plainSiteText(page.hero.title)}
                       </p>
                     </div>
                   </div>

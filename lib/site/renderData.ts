@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { SitePostPreview } from "@/components/site/SitePageView";
-import type { SitePage } from "./model";
+import { plainSiteText, type SitePage } from "./model";
 import { getSitePage } from "./store";
 import { listSocialState } from "@/lib/social/store";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
@@ -44,7 +44,7 @@ export function metadataForSitePage(page: SitePage | null): Metadata {
       robots: { index: false, follow: false },
     };
   }
-  const title = page.seo.title || page.hero.title || page.name;
+  const title = plainSiteText(page.seo.title || page.hero.title || page.name);
   const description = page.seo.description || page.hero.subtitle || "";
   const image = page.seo.ogImageUrl || page.hero.imageUrl;
   return {

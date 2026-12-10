@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- admin image thumbnails. */
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import SitePageView, { type SitePostPreview } from "@/components/site/SitePageView";
 import {
   publicPathForPage,
@@ -17,38 +17,47 @@ import type { SocialTheme } from "@/lib/social/types";
 import AdminShell from "../AdminShell";
 import { api, Toast, useToast } from "../client";
 import {
+  ArrowLeftIcon,
   CloseIcon,
   DownIcon,
   ExternalIcon,
+  HomeIcon,
   ImageIcon,
+  ImagesIcon,
+  MailIcon,
+  MessageIcon,
+  MoreIcon,
   PlusIcon,
+  SectionIcon,
+  ServicesIcon,
   SparkIcon,
+  TextIcon,
   TrashIcon,
   UpIcon,
 } from "../icons";
 import { MediaProvider, useMediaPicker } from "../MediaPicker";
 import Skeleton from "../Skeleton";
-import { Button } from "../ui/Button";
-import { StudioTopBar } from "../ui/StudioShell";
 import { useLeaveGuard } from "../useLeaveGuard";
+import styles from "../admin.module.css";
+import se from "./siteEditor.module.css";
 
-type SectionTab = "hero" | "manifesto" | "offers" | "testimonials" | "faq" | "posts" | "contact";
+type SectionId = "hero" | "manifesto" | "offers" | "testimonials" | "faq" | "posts" | "contact";
 
-const TABS: Array<{ id: SectionTab; label: string }> = [
-  { id: "hero", label: "Capa" },
-  { id: "manifesto", label: "Método" },
-  { id: "offers", label: "Cursos / Links" },
-  { id: "testimonials", label: "Depoimentos" },
-  { id: "faq", label: "FAQ" },
-  { id: "posts", label: "Posts" },
-  { id: "contact", label: "Contato & SEO" },
+const SECTIONS: Array<{ id: SectionId; label: string; title: string; icon: ReactNode }> = [
+  { id: "hero", label: "Capa", title: "Capa", icon: <HomeIcon /> },
+  { id: "manifesto", label: "Método", title: "Método e selos", icon: <TextIcon /> },
+  { id: "offers", label: "Cursos", title: "Cursos e links", icon: <ServicesIcon /> },
+  { id: "testimonials", label: "Depoim.", title: "Depoimentos", icon: <MessageIcon /> },
+  { id: "faq", label: "Dúvidas", title: "Perguntas frequentes", icon: <SectionIcon /> },
+  { id: "posts", label: "Posts", title: "Posts do Estúdio", icon: <ImagesIcon /> },
+  { id: "contact", label: "Contato", title: "Contato e Google", icon: <MailIcon /> },
 ];
 
-const inputCls =
-  "h-10 w-full rounded-xl border border-comas-border bg-comas-bg px-3 text-sm text-comas-ink outline-none transition-colors focus:border-comas-ink focus:bg-comas-surface";
-const textareaCls =
-  "w-full rounded-xl border border-comas-border bg-comas-bg p-3 text-sm leading-relaxed text-comas-ink outline-none transition-colors focus:border-comas-ink focus:bg-comas-surface";
-const labelCls = "text-xs font-semibold text-comas-ink-soft";
+const TEMPLATE_LABELS: Record<SitePageTemplate, string> = {
+  landing: "Página principal",
+  course: "Turma ou curso",
+  links: "Links da bio",
+};
 
 function moveItem<T>(list: T[], from: number, to: number): T[] {
   if (to < 0 || to >= list.length) return list;
@@ -56,6 +65,120 @@ function moveItem<T>(list: T[], from: number, to: number): T[] {
   const [moved] = copy.splice(from, 1);
   copy.splice(to, 0, moved!);
   return copy;
+}
+
+function sectionEnabled(page: SitePage, id: SectionId): boolean {
+  if (id === "hero" || id === "contact") return true;
+  if (id === "posts") return page.recentPosts.enabled;
+  return page[id].enabled;
+}
+
+/* ---------- Small field primitives (same look as the Estúdio inspector) ---------- */
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className={styles.field}>
+      <span className={se.label}>{label}</span>
+      {children}
+      {hint ? <span className={styles.hint}>{hint}</span> : null}
+    </label>
+  );
+}
+
+function Text({
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  type?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <input
+      className={styles.input}
+      type={type}
+      value={value}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      onChange={e => onChange(e.target.value)}
+    />
+  );
+}
+
+function Area({
+  value,
+  onChange,
+  placeholder,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <textarea
+      className={`${styles.textarea} ${se.area}`}
+      value={value}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      onChange={e => onChange(e.target.value)}
+    />
+  );
+}
+
+function ShowToggle({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className={se.toggleRow}>
+      <span className={se.toggleText}>
+        <strong>Mostrar na página</strong>
+        <small>{checked ? "Esta seção aparece no site." : "Escondida. Os textos ficam guardados."}</small>
+      </span>
+      <input type="checkbox" role="switch" className={se.switch} checked={checked} onChange={e => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
+function ItemCard({
+  index,
+  total,
+  title,
+  onMove,
+  onRemove,
+  children,
+}: {
+  index: number;
+  total: number;
+  title: string;
+  onMove: (to: number) => void;
+  onRemove: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={se.item}>
+      <div className={se.itemHead}>
+        <span className={se.itemNum}>{String(index + 1).padStart(2, "0")}</span>
+        <strong className={se.itemTitle}>{title || "Sem título"}</strong>
+        <span className={se.itemActions}>
+          <button type="button" className={se.iconBtn} disabled={index === 0} aria-label="Subir" onClick={() => onMove(index - 1)}>
+            <UpIcon />
+          </button>
+          <button type="button" className={se.iconBtn} disabled={index === total - 1} aria-label="Descer" onClick={() => onMove(index + 1)}>
+            <DownIcon />
+          </button>
+          <button type="button" className={`${se.iconBtn} ${se.danger}`} aria-label="Remover" onClick={onRemove}>
+            <TrashIcon />
+          </button>
+        </span>
+      </div>
+      {children}
+    </div>
+  );
 }
 
 function SiteEditorInner({
@@ -70,15 +193,17 @@ function SiteEditorInner({
   const pickMedia = useMediaPicker();
   const editVersionRef = useRef(0);
   const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const previewRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState<SitePage>(initialPage);
   const [savedSnapshot, setSavedSnapshot] = useState<SitePage>(initialPage);
   const [savedRevision, setSavedRevision] = useState(initialPage.updatedAt);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const [tab, setTab] = useState<SectionTab>("hero");
+  const [section, setSection] = useState<SectionId>("hero");
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
-  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiBrief, setAiBrief] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
@@ -90,6 +215,15 @@ function SiteEditorInner({
     setSaveError("");
     setDirty(true);
   }, []);
+
+  /** Shallow patch of one block of the page, e.g. `patch("hero", { title })`. */
+  const patch = useCallback(
+    <K extends Exclude<keyof SitePage, "slug" | "name" | "template" | "published" | "updatedAt">>(
+      key: K,
+      value: Partial<SitePage[K]>,
+    ) => updatePage(p => ({ ...p, [key]: { ...(p[key] as object), ...value } })),
+    [updatePage],
+  );
 
   const save = useCallback(
     (override?: SitePage, silent = false): Promise<boolean> => {
@@ -109,7 +243,7 @@ function SiteEditorInner({
             setPage(data.page);
             setDirty(false);
           }
-          if (!silent) show("Página salva!", "good");
+          if (!silent) show("Página salva.", "good");
           return true;
         } catch (err) {
           const message = err instanceof Error ? err.message : "Erro ao salvar página.";
@@ -126,12 +260,10 @@ function SiteEditorInner({
     [page, show],
   );
 
-  // Quiet autosave after 1.6s of inactivity
+  // Quiet autosave after 1.6s without typing, like the Estúdio.
   useEffect(() => {
     if (!dirty || saving || saveError || aiBusy) return;
-    const timer = window.setTimeout(() => {
-      void save(undefined, true);
-    }, 1600);
+    const timer = window.setTimeout(() => void save(undefined, true), 1600);
     return () => window.clearTimeout(timer);
   }, [aiBusy, dirty, save, saveError, saving]);
 
@@ -155,17 +287,67 @@ function SiteEditorInner({
     onSave: () => save(),
   });
 
+  // The preview renders the page at its real width (1280px or 390px) and scales it to fit the stage,
+  // so "Computador" shows the true desktop layout, like the art on the Estúdio stage.
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [frameWidth, setFrameWidth] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const pageWidth = device === "desktop" ? 1280 : 390;
+  const scale = frameWidth > 0 ? Math.min(1, frameWidth / pageWidth) : 1;
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    const content = previewRef.current;
+    if (!frame || !content) return;
+    const observer = new ResizeObserver(() => {
+      setFrameWidth(frame.clientWidth);
+      setContentHeight(content.offsetHeight);
+    });
+    observer.observe(frame);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [mobileView]);
+
+  // Selecting a section scrolls the preview to it.
+  const firstScrollRef = useRef(true);
+  useEffect(() => {
+    const root = previewRef.current;
+    const scroller = frameRef.current;
+    const target = root?.querySelector<HTMLElement>(`[data-site-section="${section}"]`);
+    if (!root || !scroller || !target) return;
+    const behavior = firstScrollRef.current ? "auto" : "smooth";
+    firstScrollRef.current = false;
+    if (section === "hero") {
+      scroller.scrollTo({ top: 0, behavior });
+      return;
+    }
+    const top = target.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    scroller.scrollTo({ top: Math.max(0, top - 16), behavior });
+  }, [section, device, mobileView]);
+
+  // The "…" menu closes on Esc or a click outside, like the Estúdio's.
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    const onDown = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [menuOpen]);
+
   async function togglePublish() {
+    setMenuOpen(false);
     const next = { ...page, published: !page.published };
     updatePage(() => next);
     const ok = await save(next, true);
     if (ok) {
-      show(
-        next.published
-          ? `Página publicada em ${publicPathForPage(next.slug)}!`
-          : "Página voltou para rascunho.",
-        "good",
-      );
+      show(next.published ? `Página publicada em ${publicPathForPage(next.slug)}.` : "A página voltou para rascunho.", "good");
     }
   }
 
@@ -179,7 +361,7 @@ function SiteEditorInner({
       });
       updatePage(() => data.page);
       setAiOpen(false);
-      show("Rascunho da página gerado com IA! Revise os textos e salve.", "good");
+      show("Textos novos na página. Revise e ajuste o que quiser.", "good");
     } catch (err) {
       show(err);
     } finally {
@@ -187,973 +369,480 @@ function SiteEditorInner({
     }
   }
 
-  async function chooseImage(current: string | undefined, onSelected: (url: string) => void) {
-    const picked = await pickMedia(current);
-    if (picked) onSelected(picked);
+  async function chooseHeroImage() {
+    const picked = await pickMedia(page.hero.imageUrl);
+    if (picked) patch("hero", { imageUrl: picked });
+  }
+
+  function onPreviewClick(event: React.MouseEvent<HTMLDivElement>) {
+    const el = (event.target as HTMLElement).closest<HTMLElement>("[data-site-section]");
+    if ((event.target as HTMLElement).closest("a, summary")) event.preventDefault();
+    const id = el?.dataset.siteSection as SectionId | undefined;
+    if (id && SECTIONS.some(s => s.id === id)) {
+      setSection(id);
+      setMobileView("edit");
+    }
   }
 
   const publicPath = publicPathForPage(page.slug);
   const liveHref = page.published ? publicPath : `${publicPath}?preview=1`;
+  const current = SECTIONS.find(s => s.id === section)!;
+  const isLinks = page.template === "links";
+  const statusText = saveError ? "" : saving ? "Salvando…" : dirty ? "Alterações por salvar" : "✓ Salvo";
+
+  /* ---------------- Inspector content per section ---------------- */
+
+  function renderSection(): ReactNode {
+    switch (section) {
+      case "hero":
+        return (
+          <>
+            <Field label="Tipo de página">
+              <select
+                className={styles.select}
+                value={page.template}
+                onChange={e => updatePage(p => ({ ...p, template: e.target.value as SitePageTemplate }))}
+              >
+                {(Object.keys(TEMPLATE_LABELS) as SitePageTemplate[]).map(t => (
+                  <option key={t} value={t}>{TEMPLATE_LABELS[t]}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Selo acima do título">
+              <Text value={page.hero.eyebrow} onChange={v => patch("hero", { eyebrow: v })} />
+            </Field>
+            <Field label="Título" hint="Use _palavra_ para deixar uma palavra em itálico.">
+              <Area value={page.hero.title} onChange={v => patch("hero", { title: v })} />
+            </Field>
+            <Field label="Texto de apoio">
+              <Area value={page.hero.subtitle} onChange={v => patch("hero", { subtitle: v })} />
+            </Field>
+            <div className={se.group}>
+              <span className={se.label}>{isLinks ? "Foto de perfil" : "Foto da capa"}</span>
+              <div className={se.photoRow}>
+                {page.hero.imageUrl ? (
+                  <img src={page.hero.imageUrl} alt="" className={se.photoThumb} />
+                ) : (
+                  <span className={se.photoEmpty}><ImageIcon /></span>
+                )}
+                <div className={se.photoActions}>
+                  <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => void chooseHeroImage()}>
+                    {page.hero.imageUrl ? "Trocar foto" : "Escolher foto"}
+                  </button>
+                  {page.hero.imageUrl ? (
+                    <button type="button" className={`${styles.button} ${styles.small} ${styles.ghost}`} onClick={() => patch("hero", { imageUrl: "" })}>
+                      Remover
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+            <div className={se.group}>
+              <span className={se.label}>Botão principal</span>
+              <Text ariaLabel="Texto do botão principal" value={page.hero.ctaLabel} onChange={v => patch("hero", { ctaLabel: v })} placeholder="Texto do botão" />
+              <Text ariaLabel="Link do botão principal" value={page.hero.ctaHref} onChange={v => patch("hero", { ctaHref: v })} placeholder="#ofertas ou https://wa.me/…" />
+            </div>
+            <div className={se.group}>
+              <span className={se.label}>Botão secundário (opcional)</span>
+              <Text ariaLabel="Texto do botão secundário" value={page.hero.secondaryLabel ?? ""} onChange={v => patch("hero", { secondaryLabel: v })} placeholder="Texto do botão" />
+              <Text ariaLabel="Link do botão secundário" value={page.hero.secondaryHref ?? ""} onChange={v => patch("hero", { secondaryHref: v })} placeholder="Link" />
+            </div>
+          </>
+        );
+
+      case "manifesto":
+        return (
+          <>
+            <ShowToggle checked={page.manifesto.enabled} onChange={v => patch("manifesto", { enabled: v })} />
+            <Field label="Selo da seção">
+              <Text value={page.manifesto.eyebrow} onChange={v => patch("manifesto", { eyebrow: v })} />
+            </Field>
+            <Field label="Título" hint="Use _palavra_ para itálico.">
+              <Area value={page.manifesto.title} onChange={v => patch("manifesto", { title: v })} />
+            </Field>
+            <Field label="Texto">
+              <Area value={page.manifesto.body} onChange={v => patch("manifesto", { body: v })} />
+            </Field>
+            <Field label="Provas e selos" hint="Separados por vírgula. Aparecem na faixa colorida abaixo da capa.">
+              <Text
+                value={page.manifesto.badges.join(", ")}
+                onChange={v => patch("manifesto", { badges: v.split(",").map(s => s.trim()).filter(Boolean) })}
+              />
+            </Field>
+          </>
+        );
+
+      case "offers": {
+        const items = page.offers.items;
+        const setItem = (idx: number, value: Partial<SiteOfferItem>) =>
+          patch("offers", { items: items.map((o, j) => (j === idx ? { ...o, ...value } : o)) });
+        return (
+          <>
+            <ShowToggle checked={page.offers.enabled} onChange={v => patch("offers", { enabled: v })} />
+            {!isLinks ? (
+              <>
+                <Field label="Selo da seção">
+                  <Text value={page.offers.eyebrow} onChange={v => patch("offers", { eyebrow: v })} />
+                </Field>
+                <Field label="Título da seção">
+                  <Text value={page.offers.title} onChange={v => patch("offers", { title: v })} />
+                </Field>
+              </>
+            ) : null}
+            {items.map((item, idx) => (
+              <ItemCard
+                key={item.id}
+                index={idx}
+                total={items.length}
+                title={item.title}
+                onMove={to => patch("offers", { items: moveItem(items, idx, to) })}
+                onRemove={() => patch("offers", { items: items.filter((_, j) => j !== idx) })}
+              >
+                <Text ariaLabel="Título" value={item.title} onChange={v => setItem(idx, { title: v })} placeholder="Título do curso ou link" />
+                <Area ariaLabel="Descrição" value={item.description} onChange={v => setItem(idx, { description: v })} placeholder="Descrição curta" />
+                <div className={se.pair}>
+                  <Text ariaLabel="Selo" value={item.badge ?? ""} onChange={v => setItem(idx, { badge: v })} placeholder="Selo (Mais procurada)" />
+                  <Text ariaLabel="Valor" value={item.price ?? ""} onChange={v => setItem(idx, { price: v })} placeholder="Valor (opcional)" />
+                </div>
+                <div className={se.pair}>
+                  <Text ariaLabel="Texto do botão" value={item.ctaLabel} onChange={v => setItem(idx, { ctaLabel: v })} placeholder="Texto do botão" />
+                  <Text ariaLabel="Link do botão" value={item.ctaHref} onChange={v => setItem(idx, { ctaHref: v })} placeholder="https://…" />
+                </div>
+                <label className={se.check}>
+                  <input type="checkbox" checked={Boolean(item.featured)} onChange={e => setItem(idx, { featured: e.target.checked })} />
+                  Destacar (cartão escuro)
+                </label>
+              </ItemCard>
+            ))}
+            <button
+              type="button"
+              className={se.addBtn}
+              onClick={() => {
+                const nextItem: SiteOfferItem = {
+                  id: `offer-${Date.now().toString(36)}`,
+                  title: isLinks ? "Novo link" : "Novo curso",
+                  description: "",
+                  ctaLabel: "Saber mais",
+                  ctaHref: page.contact.whatsappUrl || "https://wa.me/",
+                };
+                patch("offers", { items: [...items, nextItem] });
+              }}
+            >
+              <PlusIcon /> {isLinks ? "Adicionar link" : "Adicionar curso"}
+            </button>
+          </>
+        );
+      }
+
+      case "testimonials": {
+        const items = page.testimonials.items;
+        const setItem = (idx: number, value: Partial<SiteTestimonialItem>) =>
+          patch("testimonials", { items: items.map((o, j) => (j === idx ? { ...o, ...value } : o)) });
+        return (
+          <>
+            <ShowToggle checked={page.testimonials.enabled} onChange={v => patch("testimonials", { enabled: v })} />
+            <Field label="Selo da seção">
+              <Text value={page.testimonials.eyebrow} onChange={v => patch("testimonials", { eyebrow: v })} />
+            </Field>
+            <Field label="Título da seção">
+              <Text value={page.testimonials.title} onChange={v => patch("testimonials", { title: v })} />
+            </Field>
+            {items.map((item, idx) => (
+              <ItemCard
+                key={item.id}
+                index={idx}
+                total={items.length}
+                title={item.author}
+                onMove={to => patch("testimonials", { items: moveItem(items, idx, to) })}
+                onRemove={() => patch("testimonials", { items: items.filter((_, j) => j !== idx) })}
+              >
+                <Area ariaLabel="Depoimento" value={item.quote} onChange={v => setItem(idx, { quote: v })} placeholder="O que a pessoa disse" />
+                <div className={se.pair}>
+                  <Text ariaLabel="Nome" value={item.author} onChange={v => setItem(idx, { author: v })} placeholder="Nome" />
+                  <Text ariaLabel="Resultado" value={item.credential ?? ""} onChange={v => setItem(idx, { credential: v })} placeholder="Resultado (960 no ENEM)" />
+                </div>
+              </ItemCard>
+            ))}
+            <button
+              type="button"
+              className={se.addBtn}
+              onClick={() => {
+                const nextItem: SiteTestimonialItem = { id: `t-${Date.now().toString(36)}`, quote: "", author: "" };
+                patch("testimonials", { items: [...items, nextItem] });
+              }}
+            >
+              <PlusIcon /> Adicionar depoimento
+            </button>
+          </>
+        );
+      }
+
+      case "faq": {
+        const items = page.faq.items;
+        const setItem = (idx: number, value: Partial<SiteFaqItem>) =>
+          patch("faq", { items: items.map((o, j) => (j === idx ? { ...o, ...value } : o)) });
+        return (
+          <>
+            <ShowToggle checked={page.faq.enabled} onChange={v => patch("faq", { enabled: v })} />
+            <Field label="Selo da seção">
+              <Text value={page.faq.eyebrow} onChange={v => patch("faq", { eyebrow: v })} />
+            </Field>
+            <Field label="Título da seção">
+              <Text value={page.faq.title} onChange={v => patch("faq", { title: v })} />
+            </Field>
+            {items.map((item, idx) => (
+              <ItemCard
+                key={item.id}
+                index={idx}
+                total={items.length}
+                title={item.question}
+                onMove={to => patch("faq", { items: moveItem(items, idx, to) })}
+                onRemove={() => patch("faq", { items: items.filter((_, j) => j !== idx) })}
+              >
+                <Text ariaLabel="Pergunta" value={item.question} onChange={v => setItem(idx, { question: v })} placeholder="Pergunta" />
+                <Area ariaLabel="Resposta" value={item.answer} onChange={v => setItem(idx, { answer: v })} placeholder="Resposta" />
+              </ItemCard>
+            ))}
+            <button
+              type="button"
+              className={se.addBtn}
+              onClick={() => {
+                const nextItem: SiteFaqItem = { id: `faq-${Date.now().toString(36)}`, question: "", answer: "" };
+                patch("faq", { items: [...items, nextItem] });
+              }}
+            >
+              <PlusIcon /> Adicionar pergunta
+            </button>
+          </>
+        );
+      }
+
+      case "posts":
+        return (
+          <>
+            <ShowToggle checked={page.recentPosts.enabled} onChange={v => patch("recentPosts", { enabled: v })} />
+            <p className={se.hint}>
+              Mostra as capas dos últimos posts baixados no Estúdio. {recentPosts.length === 0 ? "Ainda não há posts baixados, então a seção fica escondida no site." : ""}
+            </p>
+            <Field label="Selo da seção">
+              <Text value={page.recentPosts.eyebrow} onChange={v => patch("recentPosts", { eyebrow: v })} />
+            </Field>
+            <Field label="Título">
+              <Text value={page.recentPosts.title} onChange={v => patch("recentPosts", { title: v })} />
+            </Field>
+            <Field label="Quantos posts mostrar">
+              <select
+                className={styles.select}
+                value={page.recentPosts.limit}
+                onChange={e => patch("recentPosts", { limit: Number(e.target.value) })}
+              >
+                {[2, 3, 4, 5, 6, 7, 8].map(n => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+            </Field>
+          </>
+        );
+
+      case "contact":
+        return (
+          <>
+            <Field label="Instagram">
+              <Text value={page.contact.instagramHandle} onChange={v => patch("contact", { instagramHandle: v })} placeholder="@textoemciclo" />
+            </Field>
+            <Field label="Link do WhatsApp">
+              <Text value={page.contact.whatsappUrl} onChange={v => patch("contact", { whatsappUrl: v })} placeholder="https://wa.me/5511…" />
+            </Field>
+            <Field label="E-mail (opcional)">
+              <Text type="email" value={page.contact.email} onChange={v => patch("contact", { email: v })} />
+            </Field>
+            <Field label="Assinatura do rodapé">
+              <Text value={page.contact.footerNote} onChange={v => patch("contact", { footerNote: v })} />
+            </Field>
+            <div className={se.divider} />
+            <span className={se.groupTitle}>No Google e ao compartilhar</span>
+            <Field label="Título" hint="Se ficar vazio, usamos o título da capa.">
+              <Text value={page.seo.title} onChange={v => patch("seo", { title: v })} />
+            </Field>
+            <Field label="Descrição" hint="Uma ou duas frases. Aparece abaixo do título no Google.">
+              <Area value={page.seo.description} onChange={v => patch("seo", { description: v })} />
+            </Field>
+          </>
+        );
+    }
+  }
+
+  const deviceSwitch = (
+    <div className={se.segmented} role="radiogroup" aria-label="Ver a prévia como">
+      <button type="button" role="radio" aria-checked={device === "desktop"} onClick={() => setDevice("desktop")}>Computador</button>
+      <button type="button" role="radio" aria-checked={device === "mobile"} onClick={() => setDevice("mobile")}>Celular</button>
+    </div>
+  );
 
   return (
-    <div className="grid h-dvh w-full grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-comas-bg text-comas-ink">
-      <StudioTopBar
-        backHref="/admin/site"
-        backLabel="Site"
-        title={page.name}
-        onTitleChange={val => updatePage(p => ({ ...p, name: val }))}
-        titlePlaceholder="Nome da página"
-        saving={saving}
-        dirty={dirty}
-        saveError={saveError}
-        onRetrySave={() => void save()}
-        actions={
-          <div className="flex items-center gap-1.5">
-            <Button variant="secondary" size="sm" onClick={() => setAiOpen(true)}>
-              <SparkIcon />
-              <span className="hidden sm:inline">Gerar com IA</span>
-            </Button>
-            <a
-              href={liveHref}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-comas-border bg-comas-surface px-2.5 text-xs font-medium text-comas-ink hover:bg-comas-surface-hover"
-            >
-              <ExternalIcon />
-              <span className="hidden sm:inline">{page.published ? "Abrir" : "Prévia"}</span>
-            </a>
-            <Button
-              variant={page.published ? "secondary" : "primary"}
-              size="sm"
-              disabled={saving}
-              onClick={() => void togglePublish()}
-            >
-              {page.published ? "Publicada ✓" : "Publicar"}
-            </Button>
-            <Button variant="pill" size="pill" disabled={saving} onClick={() => void save()}>
-              {saving ? "Salvando…" : "Salvar"}
-            </Button>
-          </div>
-        }
-      />
-
-      {/* Mobile Edit / Preview Switcher */}
-      <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[460px_minmax(0,1fr)] lg:grid-rows-1">
-        <div className="flex items-center justify-between gap-2 border-y border-comas-border bg-comas-surface px-3 py-2 lg:hidden">
-          <div className="inline-flex rounded-xl border border-comas-border bg-comas-bg p-0.5">
-            <button
-              type="button"
-              onClick={() => setMobileView("edit")}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                mobileView === "edit" ? "bg-comas-ink text-comas-surface" : "text-comas-ink-soft"
-              }`}
-            >
-              Editar conteúdo
+    <div className={se.shell}>
+      {/* Barra do topo: as ações da página ficam só aqui, como no Estúdio. */}
+      <header className={se.top}>
+        <div className={se.topLeft}>
+          <Link href="/admin/site" className={se.backBtn}>
+            <ArrowLeftIcon />
+            <span className={se.hideSm}>Site</span>
+          </Link>
+          <input
+            className={se.title}
+            value={page.name}
+            onChange={e => updatePage(p => ({ ...p, name: e.target.value }))}
+            placeholder="Nome da página"
+            aria-label="Nome da página"
+          />
+          {saveError ? (
+            <button type="button" className={se.saveError} title={saveError} onClick={() => void save()}>
+              Falha ao salvar · Tentar de novo
             </button>
-            <button
-              type="button"
-              onClick={() => setMobileView("preview")}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                mobileView === "preview" ? "bg-comas-ink text-comas-surface" : "text-comas-ink-soft"
-              }`}
-            >
-              Prévia ao vivo
-            </button>
-          </div>
-          <code className="text-xs text-comas-ink-muted">{publicPath}</code>
+          ) : (
+            <span className={se.status} role="status">{statusText}</span>
+          )}
         </div>
+        <div className={se.topRight}>
+          <span className={se.hideMd}>{deviceSwitch}</span>
+          <button type="button" className={`${styles.button} ${se.hideMd}`} onClick={() => setAiOpen(true)}>
+            <SparkIcon /> Escrever com IA
+          </button>
+          <a href={liveHref} target="_blank" rel="noreferrer" className={`${styles.button} ${se.hideMd}`}>
+            <ExternalIcon /> {page.published ? "Ver no site" : "Ver prévia"}
+          </a>
+          <button
+            type="button"
+            className={page.published ? styles.button : `${styles.button} ${styles.primary}`}
+            disabled={saving}
+            onClick={() => void togglePublish()}
+          >
+            {page.published ? "Publicada ✓" : "Publicar"}
+          </button>
+          <div className={se.menuWrap} ref={menuRef}>
+            <button
+              type="button"
+              className={se.moreBtn}
+              aria-label="Mais ações"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(o => !o)}
+            >
+              <MoreIcon />
+            </button>
+            {menuOpen ? (
+              <div className={se.menu} role="menu">
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setAiOpen(true); }}>
+                  <SparkIcon /> Escrever com IA
+                </button>
+                <a role="menuitem" href={liveHref} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
+                  <ExternalIcon /> {page.published ? "Ver no site" : "Ver prévia"}
+                </a>
+                <button type="button" role="menuitem" disabled={saving || !dirty} onClick={() => { setMenuOpen(false); void save(); }}>
+                  Salvar agora
+                </button>
+                {page.published ? (
+                  <button type="button" role="menuitem" onClick={() => void togglePublish()}>
+                    Voltar para rascunho
+                  </button>
+                ) : null}
+                <span className={se.menuNote}>Endereço: {publicPath}</span>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </header>
 
-        {/* LEFT COLUMN: Structured Editor */}
-        <section
-          className={`${
-            mobileView === "edit" ? "flex" : "hidden"
-          } min-h-0 flex-col border-r border-comas-border bg-comas-surface lg:flex`}
-        >
-          {/* Section Tabs */}
-          <div className="flex gap-1.5 overflow-x-auto border-b border-comas-border bg-comas-surface px-3 py-2.5 [scrollbar-width:none]">
-            {TABS.map(item => (
+      {leaveGuard.note ? <div className={se.notice}>{leaveGuard.note}</div> : null}
+
+      {/* Celular: alterna entre editar e ver a prévia. */}
+      <div className={se.mobileBar}>
+        <div className={se.segmented} role="radiogroup" aria-label="Modo">
+          <button type="button" role="radio" aria-checked={mobileView === "edit"} onClick={() => setMobileView("edit")}>Editar</button>
+          <button type="button" role="radio" aria-checked={mobileView === "preview"} onClick={() => setMobileView("preview")}>Prévia</button>
+        </div>
+      </div>
+
+      <div className={se.body} data-view={mobileView}>
+        {/* Coluna de seções (como a coluna de ferramentas do Estúdio) */}
+        <nav className={se.dock} aria-label="Seções da página">
+          {SECTIONS.map(item => {
+            const hidden = !sectionEnabled(page, item.id);
+            return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
-                className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  tab === item.id
-                    ? "bg-comas-ink text-comas-surface"
-                    : "bg-comas-surface-muted text-comas-ink-soft hover:bg-comas-surface-hover hover:text-comas-ink"
-                }`}
+                className={se.dockTile}
+                aria-pressed={section === item.id}
+                onClick={() => setSection(item.id)}
+                title={hidden ? `${item.title} (escondida)` : item.title}
               >
-                {item.label}
+                {item.icon}
+                <span>{item.label}</span>
+                {hidden ? <i className={se.dockHidden} aria-label="escondida" /> : null}
               </button>
-            ))}
+            );
+          })}
+        </nav>
+
+        {/* Palco: a página de verdade, clicável para escolher a seção */}
+        <section className={se.stage} aria-label="Prévia da página">
+          <div className={se.stageHint}>
+            <span>Clique numa parte da página para editar ali ao lado.</span>
+            <span className={se.showMd}>{deviceSwitch}</span>
           </div>
-
-          {/* Active Section Form */}
-          <div className="flex-1 overflow-y-auto p-4 pb-16">
-            {tab === "hero" ? (
-              <div className="grid gap-4">
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Tipo de layout</span>
-                  <select
-                    className={inputCls}
-                    value={page.template}
-                    onChange={e => updatePage(p => ({ ...p, template: e.target.value as SitePageTemplate }))}
-                  >
-                    <option value="landing">Página institucional (Texto em Ciclo)</option>
-                    <option value="course">Página de turma / curso</option>
-                    <option value="links">Links da Bio (@textoemciclo)</option>
-                  </select>
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Selo acima do título</span>
-                  <input
-                    className={inputCls}
-                    value={page.hero.eyebrow}
-                    onChange={e => updatePage(p => ({ ...p, hero: { ...p.hero, eyebrow: e.target.value } }))}
-                  />
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Título principal</span>
-                  <textarea
-                    rows={2}
-                    className={textareaCls}
-                    value={page.hero.title}
-                    onChange={e => updatePage(p => ({ ...p, hero: { ...p.hero, title: e.target.value } }))}
-                  />
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Subtítulo</span>
-                  <textarea
-                    rows={3}
-                    className={textareaCls}
-                    value={page.hero.subtitle}
-                    onChange={e => updatePage(p => ({ ...p, hero: { ...p.hero, subtitle: e.target.value } }))}
-                  />
-                </label>
-
-                <div className="grid gap-2 rounded-2xl border border-comas-border bg-comas-bg p-3">
-                  <span className={labelCls}>Foto da capa / perfil</span>
-                  {page.hero.imageUrl ? (
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={page.hero.imageUrl}
-                        alt=""
-                        className="h-16 w-16 rounded-xl border border-comas-border object-cover"
-                      />
-                      <div className="flex flex-wrap gap-1.5">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() =>
-                            void chooseImage(page.hero.imageUrl, url =>
-                              updatePage(p => ({ ...p, hero: { ...p.hero, imageUrl: url } })),
-                            )
-                          }
-                        >
-                          <ImageIcon />
-                          Trocar foto
-                        </Button>
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          onClick={() => updatePage(p => ({ ...p, hero: { ...p.hero, imageUrl: "" } }))}
-                        >
-                          Remover
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() =>
-                          void chooseImage(undefined, url =>
-                            updatePage(p => ({ ...p, hero: { ...p.hero, imageUrl: url } })),
-                          )
-                        }
-                      >
-                        <ImageIcon />
-                        Escolher foto da biblioteca
-                      </Button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1.5">
-                    <span className={labelCls}>Botão principal</span>
-                    <input
-                      className={inputCls}
-                      value={page.hero.ctaLabel}
-                      onChange={e => updatePage(p => ({ ...p, hero: { ...p.hero, ctaLabel: e.target.value } }))}
-                    />
-                  </label>
-                  <label className="grid gap-1.5">
-                    <span className={labelCls}>Link do botão principal</span>
-                    <input
-                      className={inputCls}
-                      value={page.hero.ctaHref}
-                      placeholder="#ofertas ou https://wa.me/..."
-                      onChange={e => updatePage(p => ({ ...p, hero: { ...p.hero, ctaHref: e.target.value } }))}
-                    />
-                  </label>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1.5">
-                    <span className={labelCls}>Botão secundário (opcional)</span>
-                    <input
-                      className={inputCls}
-                      value={page.hero.secondaryLabel ?? ""}
-                      onChange={e => updatePage(p => ({ ...p, hero: { ...p.hero, secondaryLabel: e.target.value } }))}
-                    />
-                  </label>
-                  <label className="grid gap-1.5">
-                    <span className={labelCls}>Link secundário</span>
-                    <input
-                      className={inputCls}
-                      value={page.hero.secondaryHref ?? ""}
-                      onChange={e => updatePage(p => ({ ...p, hero: { ...p.hero, secondaryHref: e.target.value } }))}
-                    />
-                  </label>
-                </div>
-              </div>
-            ) : null}
-
-            {tab === "manifesto" ? (
-              <div className="grid gap-4">
-                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-comas-border bg-comas-bg px-3.5 py-2.5">
-                  <span className="text-sm font-semibold text-comas-ink">Mostrar seção Método / Manifesto</span>
-                  <input
-                    type="checkbox"
-                    checked={page.manifesto.enabled}
-                    onChange={e =>
-                      updatePage(p => ({ ...p, manifesto: { ...p.manifesto, enabled: e.target.checked } }))
-                    }
-                    className="h-4 w-4 accent-comas-ink"
-                  />
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Selo da seção</span>
-                  <input
-                    className={inputCls}
-                    value={page.manifesto.eyebrow}
-                    onChange={e =>
-                      updatePage(p => ({ ...p, manifesto: { ...p.manifesto, eyebrow: e.target.value } }))
-                    }
-                  />
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Título</span>
-                  <textarea
-                    rows={2}
-                    className={textareaCls}
-                    value={page.manifesto.title}
-                    onChange={e =>
-                      updatePage(p => ({ ...p, manifesto: { ...p.manifesto, title: e.target.value } }))
-                    }
-                  />
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Texto</span>
-                  <textarea
-                    rows={5}
-                    className={textareaCls}
-                    value={page.manifesto.body}
-                    onChange={e =>
-                      updatePage(p => ({ ...p, manifesto: { ...p.manifesto, body: e.target.value } }))
-                    }
-                  />
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Bancas / Selos (separados por vírgula)</span>
-                  <input
-                    className={inputCls}
-                    value={page.manifesto.badges.join(", ")}
-                    onChange={e =>
-                      updatePage(p => ({
-                        ...p,
-                        manifesto: {
-                          ...p.manifesto,
-                          badges: e.target.value
-                            .split(",")
-                            .map(s => s.trim())
-                            .filter(Boolean),
-                        },
-                      }))
-                    }
-                  />
-                </label>
-              </div>
-            ) : null}
-
-            {tab === "offers" ? (
-              <div className="grid gap-4">
-                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-comas-border bg-comas-bg px-3.5 py-2.5">
-                  <span className="text-sm font-semibold text-comas-ink">Mostrar Cursos / Links</span>
-                  <input
-                    type="checkbox"
-                    checked={page.offers.enabled}
-                    onChange={e => updatePage(p => ({ ...p, offers: { ...p.offers, enabled: e.target.checked } }))}
-                    className="h-4 w-4 accent-comas-ink"
-                  />
-                </label>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1.5">
-                    <span className={labelCls}>Selo da seção</span>
-                    <input
-                      className={inputCls}
-                      value={page.offers.eyebrow}
-                      onChange={e => updatePage(p => ({ ...p, offers: { ...p.offers, eyebrow: e.target.value } }))}
-                    />
-                  </label>
-                  <label className="grid gap-1.5">
-                    <span className={labelCls}>Título da seção</span>
-                    <input
-                      className={inputCls}
-                      value={page.offers.title}
-                      onChange={e => updatePage(p => ({ ...p, offers: { ...p.offers, title: e.target.value } }))}
-                    />
-                  </label>
-                </div>
-
-                <div className="grid gap-3">
-                  {page.offers.items.map((item, idx) => (
-                    <div key={item.id} className="grid gap-2.5 rounded-2xl border border-comas-border bg-comas-bg p-3.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <strong className="text-xs font-bold text-comas-ink">
-                          Item {idx + 1}: {item.title || "Sem título"}
-                        </strong>
-                        <div className="flex items-center gap-0.5">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            disabled={idx === 0}
-                            aria-label="Subir item"
-                            onClick={() =>
-                              updatePage(p => ({
-                                ...p,
-                                offers: { ...p.offers, items: moveItem(p.offers.items, idx, idx - 1) },
-                              }))
-                            }
-                          >
-                            <UpIcon />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            disabled={idx === page.offers.items.length - 1}
-                            aria-label="Descer item"
-                            onClick={() =>
-                              updatePage(p => ({
-                                ...p,
-                                offers: { ...p.offers, items: moveItem(p.offers.items, idx, idx + 1) },
-                              }))
-                            }
-                          >
-                            <DownIcon />
-                          </Button>
-                          <Button
-                            variant="danger"
-                            size="icon"
-                            aria-label="Remover item"
-                            onClick={() =>
-                              updatePage(p => ({
-                                ...p,
-                                offers: {
-                                  ...p.offers,
-                                  items: p.offers.items.filter((_, j) => j !== idx),
-                                },
-                              }))
-                            }
-                          >
-                            <TrashIcon />
-                          </Button>
-                        </div>
-                      </div>
-
-                      <input
-                        className={inputCls}
-                        placeholder="Título do curso ou link"
-                        value={item.title}
-                        onChange={e =>
-                          updatePage(p => ({
-                            ...p,
-                            offers: {
-                              ...p.offers,
-                              items: p.offers.items.map((o, j) => (j === idx ? { ...o, title: e.target.value } : o)),
-                            },
-                          }))
-                        }
-                      />
-                      <textarea
-                        rows={2}
-                        className={textareaCls}
-                        placeholder="Descrição curta"
-                        value={item.description}
-                        onChange={e =>
-                          updatePage(p => ({
-                            ...p,
-                            offers: {
-                              ...p.offers,
-                              items: p.offers.items.map((o, j) =>
-                                j === idx ? { ...o, description: e.target.value } : o,
-                              ),
-                            },
-                          }))
-                        }
-                      />
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <input
-                          className={inputCls}
-                          placeholder="Selo (ex.: Mais procurada)"
-                          value={item.badge ?? ""}
-                          onChange={e =>
-                            updatePage(p => ({
-                              ...p,
-                              offers: {
-                                ...p.offers,
-                                items: p.offers.items.map((o, j) => (j === idx ? { ...o, badge: e.target.value } : o)),
-                              },
-                            }))
-                          }
-                        />
-                        <input
-                          className={inputCls}
-                          placeholder="Valor opcional (ex.: R$ 197/mês)"
-                          value={item.price ?? ""}
-                          onChange={e =>
-                            updatePage(p => ({
-                              ...p,
-                              offers: {
-                                ...p.offers,
-                                items: p.offers.items.map((o, j) => (j === idx ? { ...o, price: e.target.value } : o)),
-                              },
-                            }))
-                          }
-                        />
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <input
-                          className={inputCls}
-                          placeholder="Texto do botão"
-                          value={item.ctaLabel}
-                          onChange={e =>
-                            updatePage(p => ({
-                              ...p,
-                              offers: {
-                                ...p.offers,
-                                items: p.offers.items.map((o, j) =>
-                                  j === idx ? { ...o, ctaLabel: e.target.value } : o,
-                                ),
-                              },
-                            }))
-                          }
-                        />
-                        <input
-                          className={inputCls}
-                          placeholder="Link (https://...)"
-                          value={item.ctaHref}
-                          onChange={e =>
-                            updatePage(p => ({
-                              ...p,
-                              offers: {
-                                ...p.offers,
-                                items: p.offers.items.map((o, j) => (j === idx ? { ...o, ctaHref: e.target.value } : o)),
-                              },
-                            }))
-                          }
-                        />
-                      </div>
-                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-comas-ink-soft">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(item.featured)}
-                          onChange={e =>
-                            updatePage(p => ({
-                              ...p,
-                              offers: {
-                                ...p.offers,
-                                items: p.offers.items.map((o, j) =>
-                                  j === idx ? { ...o, featured: e.target.checked } : o,
-                                ),
-                              },
-                            }))
-                          }
-                          className="accent-comas-ink"
-                        />
-                        Destacar este card
-                      </label>
-                    </div>
-                  ))}
-                </div>
-
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    const nextItem: SiteOfferItem = {
-                      id: `offer-${Date.now().toString(36)}`,
-                      title: "Novo curso ou link",
-                      description: "Descreva rapidamente o que o aluno encontra aqui.",
-                      ctaLabel: "Saber mais",
-                      ctaHref: page.contact.whatsappUrl || "https://wa.me/",
-                    };
-                    updatePage(p => ({ ...p, offers: { ...p.offers, items: [...p.offers.items, nextItem] } }));
-                  }}
-                >
-                  <PlusIcon />
-                  Adicionar curso / link
-                </Button>
-              </div>
-            ) : null}
-
-            {tab === "testimonials" ? (
-              <div className="grid gap-4">
-                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-comas-border bg-comas-bg px-3.5 py-2.5">
-                  <span className="text-sm font-semibold text-comas-ink">Mostrar Depoimentos</span>
-                  <input
-                    type="checkbox"
-                    checked={page.testimonials.enabled}
-                    onChange={e =>
-                      updatePage(p => ({ ...p, testimonials: { ...p.testimonials, enabled: e.target.checked } }))
-                    }
-                    className="h-4 w-4 accent-comas-ink"
-                  />
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Título da seção</span>
-                  <input
-                    className={inputCls}
-                    value={page.testimonials.title}
-                    onChange={e =>
-                      updatePage(p => ({ ...p, testimonials: { ...p.testimonials, title: e.target.value } }))
-                    }
-                  />
-                </label>
-
-                {page.testimonials.items.map((item, idx) => (
-                  <div key={item.id} className="grid gap-2.5 rounded-2xl border border-comas-border bg-comas-bg p-3.5">
-                    <div className="flex items-center justify-between">
-                      <strong className="text-xs font-bold text-comas-ink">Depoimento {idx + 1}</strong>
-                      <Button
-                        variant="danger"
-                        size="icon"
-                        aria-label="Remover depoimento"
-                        onClick={() =>
-                          updatePage(p => ({
-                            ...p,
-                            testimonials: {
-                              ...p.testimonials,
-                              items: p.testimonials.items.filter((_, j) => j !== idx),
-                            },
-                          }))
-                        }
-                      >
-                        <TrashIcon />
-                      </Button>
-                    </div>
-                    <textarea
-                      rows={3}
-                      className={textareaCls}
-                      placeholder="Relato do aluno"
-                      value={item.quote}
-                      onChange={e =>
-                        updatePage(p => ({
-                          ...p,
-                          testimonials: {
-                            ...p.testimonials,
-                            items: p.testimonials.items.map((t, j) => (j === idx ? { ...t, quote: e.target.value } : t)),
-                          },
-                        }))
-                      }
-                    />
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <input
-                        className={inputCls}
-                        placeholder="Nome do aluno"
-                        value={item.author}
-                        onChange={e =>
-                          updatePage(p => ({
-                            ...p,
-                            testimonials: {
-                              ...p.testimonials,
-                              items: p.testimonials.items.map((t, j) =>
-                                j === idx ? { ...t, author: e.target.value } : t,
-                              ),
-                            },
-                          }))
-                        }
-                      />
-                      <input
-                        className={inputCls}
-                        placeholder="Nota / aprovação (ex.: 960 no ENEM)"
-                        value={item.credential ?? ""}
-                        onChange={e =>
-                          updatePage(p => ({
-                            ...p,
-                            testimonials: {
-                              ...p.testimonials,
-                              items: p.testimonials.items.map((t, j) =>
-                                j === idx ? { ...t, credential: e.target.value } : t,
-                              ),
-                            },
-                          }))
-                        }
-                      />
-                    </div>
-                  </div>
-                ))}
-
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    const next: SiteTestimonialItem = {
-                      id: `t-${Date.now().toString(36)}`,
-                      quote: "",
-                      author: "Estudante Texto em Ciclo",
-                      credential: "ENEM",
-                    };
-                    updatePage(p => ({
-                      ...p,
-                      testimonials: { ...p.testimonials, items: [...p.testimonials.items, next] },
-                    }));
-                  }}
-                >
-                  <PlusIcon />
-                  Adicionar depoimento
-                </Button>
-              </div>
-            ) : null}
-
-            {tab === "faq" ? (
-              <div className="grid gap-4">
-                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-comas-border bg-comas-bg px-3.5 py-2.5">
-                  <span className="text-sm font-semibold text-comas-ink">Mostrar Perguntas Frequentes</span>
-                  <input
-                    type="checkbox"
-                    checked={page.faq.enabled}
-                    onChange={e => updatePage(p => ({ ...p, faq: { ...p.faq, enabled: e.target.checked } }))}
-                    className="h-4 w-4 accent-comas-ink"
-                  />
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Título da seção</span>
-                  <input
-                    className={inputCls}
-                    value={page.faq.title}
-                    onChange={e => updatePage(p => ({ ...p, faq: { ...p.faq, title: e.target.value } }))}
-                  />
-                </label>
-
-                {page.faq.items.map((item, idx) => (
-                  <div key={item.id} className="grid gap-2.5 rounded-2xl border border-comas-border bg-comas-bg p-3.5">
-                    <div className="flex items-center justify-between">
-                      <strong className="text-xs font-bold text-comas-ink">Pergunta {idx + 1}</strong>
-                      <Button
-                        variant="danger"
-                        size="icon"
-                        aria-label="Remover pergunta"
-                        onClick={() =>
-                          updatePage(p => ({
-                            ...p,
-                            faq: { ...p.faq, items: p.faq.items.filter((_, j) => j !== idx) },
-                          }))
-                        }
-                      >
-                        <TrashIcon />
-                      </Button>
-                    </div>
-                    <input
-                      className={inputCls}
-                      placeholder="Pergunta"
-                      value={item.question}
-                      onChange={e =>
-                        updatePage(p => ({
-                          ...p,
-                          faq: {
-                            ...p.faq,
-                            items: p.faq.items.map((f, j) => (j === idx ? { ...f, question: e.target.value } : f)),
-                          },
-                        }))
-                      }
-                    />
-                    <textarea
-                      rows={3}
-                      className={textareaCls}
-                      placeholder="Resposta"
-                      value={item.answer}
-                      onChange={e =>
-                        updatePage(p => ({
-                          ...p,
-                          faq: {
-                            ...p.faq,
-                            items: p.faq.items.map((f, j) => (j === idx ? { ...f, answer: e.target.value } : f)),
-                          },
-                        }))
-                      }
-                    />
-                  </div>
-                ))}
-
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    const next: SiteFaqItem = {
-                      id: `f-${Date.now().toString(36)}`,
-                      question: "",
-                      answer: "",
-                    };
-                    updatePage(p => ({ ...p, faq: { ...p.faq, items: [...p.faq.items, next] } }));
-                  }}
-                >
-                  <PlusIcon />
-                  Adicionar pergunta
-                </Button>
-              </div>
-            ) : null}
-
-            {tab === "posts" ? (
-              <div className="grid gap-4">
-                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-comas-border bg-comas-bg px-3.5 py-2.5">
-                  <span className="text-sm font-semibold text-comas-ink">
-                    Exibir posts recentes do Estúdio automaticamente
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={page.recentPosts.enabled}
-                    onChange={e =>
-                      updatePage(p => ({ ...p, recentPosts: { ...p.recentPosts, enabled: e.target.checked } }))
-                    }
-                    className="h-4 w-4 accent-comas-ink"
-                  />
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Selo da seção</span>
-                  <input
-                    className={inputCls}
-                    value={page.recentPosts.eyebrow}
-                    onChange={e =>
-                      updatePage(p => ({ ...p, recentPosts: { ...p.recentPosts, eyebrow: e.target.value } }))
-                    }
-                  />
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Título</span>
-                  <input
-                    className={inputCls}
-                    value={page.recentPosts.title}
-                    onChange={e =>
-                      updatePage(p => ({ ...p, recentPosts: { ...p.recentPosts, title: e.target.value } }))
-                    }
-                  />
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Quantidade de posts (1 a 8)</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={8}
-                    className={inputCls}
-                    value={page.recentPosts.limit}
-                    onChange={e =>
-                      updatePage(p => ({
-                        ...p,
-                        recentPosts: {
-                          ...p.recentPosts,
-                          limit: Math.min(8, Math.max(1, Number(e.target.value) || 4)),
-                        },
-                      }))
-                    }
-                  />
-                </label>
-              </div>
-            ) : null}
-
-            {tab === "contact" ? (
-              <div className="grid gap-4">
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Instagram (@handle)</span>
-                  <input
-                    className={inputCls}
-                    value={page.contact.instagramHandle}
-                    onChange={e =>
-                      updatePage(p => ({ ...p, contact: { ...p.contact, instagramHandle: e.target.value } }))
-                    }
-                  />
-                </label>
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Link do WhatsApp</span>
-                  <input
-                    className={inputCls}
-                    placeholder="https://wa.me/5511..."
-                    value={page.contact.whatsappUrl}
-                    onChange={e =>
-                      updatePage(p => ({ ...p, contact: { ...p.contact, whatsappUrl: e.target.value } }))
-                    }
-                  />
-                </label>
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>E-mail (opcional)</span>
-                  <input
-                    type="email"
-                    className={inputCls}
-                    value={page.contact.email}
-                    onChange={e => updatePage(p => ({ ...p, contact: { ...p.contact, email: e.target.value } }))}
-                  />
-                </label>
-                <label className="grid gap-1.5">
-                  <span className={labelCls}>Assinatura do rodapé</span>
-                  <input
-                    className={inputCls}
-                    value={page.contact.footerNote}
-                    onChange={e => updatePage(p => ({ ...p, contact: { ...p.contact, footerNote: e.target.value } }))}
-                  />
-                </label>
-
-                <div className="mt-2 grid gap-3 border-t border-comas-border pt-4">
-                  <strong className="text-sm font-bold text-comas-ink">Google & Compartilhamento (WhatsApp/OG)</strong>
-                  <label className="grid gap-1.5">
-                    <span className={labelCls}>Título SEO</span>
-                    <input
-                      className={inputCls}
-                      value={page.seo.title}
-                      onChange={e => updatePage(p => ({ ...p, seo: { ...p.seo, title: e.target.value } }))}
-                    />
-                  </label>
-                  <label className="grid gap-1.5">
-                    <span className={labelCls}>Descrição SEO</span>
-                    <textarea
-                      rows={3}
-                      className={textareaCls}
-                      value={page.seo.description}
-                      onChange={e => updatePage(p => ({ ...p, seo: { ...p.seo, description: e.target.value } }))}
-                    />
-                  </label>
-
-                  {/* Live Google / WhatsApp share preview card */}
-                  <div className="rounded-2xl border border-comas-border bg-comas-bg p-3.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-comas-ink-muted">
-                      Prévia no Google / WhatsApp
-                    </span>
-                    <p className="mt-1.5 mb-0 text-sm font-bold text-comas-ink">
-                      {page.seo.title || page.hero.title || page.name}
-                    </p>
-                    <p className="mt-0.5 mb-0 line-clamp-2 text-xs text-comas-ink-muted">
-                      {page.seo.description || page.hero.subtitle}
-                    </p>
-                    <p className="mt-1 mb-0 text-[11px] text-comas-ink-faint">{publicPath}</p>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </section>
-
-        {/* RIGHT COLUMN: Live Preview */}
-        <section
-          className={`${
-            mobileView === "preview" ? "flex" : "hidden"
-          } min-h-0 flex-col bg-comas-stage lg:flex`}
-        >
-          <div className="hidden items-center justify-between border-b border-comas-border bg-comas-bg px-4 py-2 lg:flex">
-            <span className="text-xs font-semibold text-comas-ink-muted">
-              Prévia ao vivo · <code className="text-comas-ink">{publicPath}</code>
-            </span>
-            <div className="inline-flex rounded-xl border border-comas-border bg-comas-surface p-0.5">
-              <button
-                type="button"
-                onClick={() => setPreviewDevice("desktop")}
-                className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                  previewDevice === "desktop" ? "bg-comas-ink text-comas-surface" : "text-comas-ink-soft"
-                }`}
+          <div ref={frameRef} className={se.frame} data-device={device} style={{ maxWidth: device === "mobile" ? 392 : undefined }}>
+            <div className={se.scaleBox} style={{ height: contentHeight ? contentHeight * scale : undefined }}>
+              <div
+                ref={previewRef}
+                className={se.preview}
+                data-active={section}
+                onClickCapture={onPreviewClick}
+                style={{ width: pageWidth, transform: scale < 1 ? `scale(${scale})` : undefined }}
               >
-                Desktop
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewDevice("mobile")}
-                className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                  previewDevice === "mobile" ? "bg-comas-ink text-comas-surface" : "text-comas-ink-soft"
-                }`}
-              >
-                Celular
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-1 justify-center overflow-y-auto p-3 lg:p-6">
-            <div
-              className={`h-fit w-full overflow-hidden rounded-2xl border border-comas-border shadow-comas-card transition-all ${
-                previewDevice === "mobile" ? "max-w-[390px]" : "max-w-[1020px]"
-              }`}
-            >
-              <SitePageView page={page} theme={theme} recentPosts={recentPosts} />
+                <SitePageView page={page} theme={theme} recentPosts={recentPosts} />
+              </div>
             </div>
           </div>
         </section>
+
+        {/* Coluna fixa de ajustes à direita */}
+        <aside className={se.rail} aria-labelledby="site-section-title">
+          <div className={se.railHead}>
+            <span>Esta seção</span>
+            <strong id="site-section-title">{current.title}</strong>
+          </div>
+          <div className={se.railBody}>{renderSection()}</div>
+        </aside>
       </div>
 
-      {/* AI Generator Dialog */}
       {aiOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="site-ai-title"
-          onClick={() => !aiBusy && setAiOpen(false)}
-          className="fixed inset-0 z-50 grid place-items-center bg-comas-ink/45 p-4 backdrop-blur-[5px]"
-        >
-          <div
-            onClick={e => e.stopPropagation()}
-            className="w-full max-w-[480px] overflow-hidden rounded-2xl border border-comas-border bg-comas-surface shadow-comas-float"
-          >
-            <div className="flex items-center justify-between border-b border-comas-border bg-comas-surface-muted px-4 py-3">
-              <h2 id="site-ai-title" className="m-0 flex items-center gap-2 text-base font-bold text-comas-ink">
-                <SparkIcon />
-                Gerar página com IA
-              </h2>
-              <Button variant="ghost" size="icon" aria-label="Fechar" onClick={() => !aiBusy && setAiOpen(false)}>
+        <div className={se.overlay} role="dialog" aria-modal="true" aria-labelledby="site-ai-title" onClick={() => !aiBusy && setAiOpen(false)}>
+          <form className={se.dialog} onClick={e => e.stopPropagation()} onSubmit={handleGenerateAi}>
+            <div className={se.dialogHead}>
+              <h2 id="site-ai-title">Escrever a página com IA</h2>
+              <button type="button" className={se.iconBtn} aria-label="Fechar" onClick={() => !aiBusy && setAiOpen(false)}>
                 <CloseIcon />
-              </Button>
+              </button>
             </div>
-            <form onSubmit={handleGenerateAi} className="grid gap-4 p-4">
-              <p className="m-0 text-xs leading-relaxed text-comas-ink-muted">
-                A IA escreve capa, método, cursos, depoimentos, FAQ e SEO usando a voz da Prô Renata (@textoemciclo).
-                Suas fotos e links já preenchidos são mantidos.
-              </p>
-              <label className="grid gap-1.5">
-                <span className={labelCls}>O que você quer destacar nesta página?</span>
-                <textarea
-                  rows={4}
-                  className={textareaCls}
-                  value={aiBrief}
-                  onChange={e => setAiBrief(e.target.value)}
-                  placeholder="Ex.: Turma extensiva ENEM + Fuvest com correções semanais, início em março, foco em autonomia na escrita."
-                />
-              </label>
-              <div className="flex justify-end gap-2 border-t border-comas-border pt-3">
-                <Button variant="ghost" onClick={() => setAiOpen(false)} disabled={aiBusy}>
-                  Cancelar
-                </Button>
-                <Button type="submit" variant="primary" disabled={aiBusy}>
-                  <SparkIcon />
-                  {aiBusy ? "Gerando página…" : "Gerar conteúdo"}
-                </Button>
-              </div>
-            </form>
-          </div>
+            <p className={se.hint}>
+              A IA escreve capa, método, cursos, depoimentos, dúvidas e o texto do Google na voz do Texto em Ciclo. Fotos e links que você já colocou ficam como estão.
+            </p>
+            <Field label="O que esta página precisa destacar?">
+              <Area
+                value={aiBrief}
+                onChange={setAiBrief}
+                placeholder="Ex.: turma extensiva ENEM e Fuvest com correções semanais, início em março."
+              />
+            </Field>
+            <div className={se.dialogActions}>
+              <button type="button" className={`${styles.button} ${styles.ghost}`} disabled={aiBusy} onClick={() => setAiOpen(false)}>
+                Cancelar
+              </button>
+              <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={aiBusy} aria-busy={aiBusy || undefined}>
+                {aiBusy ? "Escrevendo…" : "Escrever textos"}
+              </button>
+            </div>
+          </form>
         </div>
       ) : null}
 
@@ -1210,37 +899,27 @@ export default function AdminSiteEditor({ slug }: { slug: string }) {
   return (
     <AdminShell crumbs={[]} immersive>
       {loadError ? (
-        <div className="grid h-dvh place-items-center bg-comas-bg p-6">
-          <div className="grid max-w-sm gap-3 rounded-2xl border border-comas-border bg-comas-surface p-6 text-center shadow-comas-sm">
-            <strong className="text-base text-comas-ink">Não foi possível abrir esta página</strong>
-            <p className="m-0 text-xs text-comas-ink-muted">{loadError}</p>
-            <div className="flex justify-center gap-2">
-              <Button variant="primary" onClick={() => setReloadTick(t => t + 1)}>
-                Tentar novamente
-              </Button>
-              <Link
-                href="/admin/site"
-                className="inline-flex h-9 items-center rounded-[10px] border border-comas-border px-3 text-xs font-medium text-comas-ink"
-              >
-                Voltar
-              </Link>
+        <div className={se.center}>
+          <div className={se.centerCard}>
+            <strong>Não foi possível abrir esta página</strong>
+            <p className={se.hint}>{loadError}</p>
+            <div className={se.dialogActions}>
+              <Link href="/admin/site" className={styles.button}>Voltar</Link>
+              <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => setReloadTick(t => t + 1)}>
+                Tentar de novo
+              </button>
             </div>
           </div>
         </div>
       ) : page === undefined ? (
-        <div className="grid h-dvh place-items-center bg-comas-bg">
-          <Skeleton kind="text" label="Abrindo editor de página…" />
+        <div className={se.center}>
+          <Skeleton kind="text" label="Abrindo a página…" />
         </div>
       ) : page === null ? (
-        <div className="grid h-dvh place-items-center bg-comas-bg p-6">
-          <div className="grid max-w-sm gap-3 rounded-2xl border border-comas-border bg-comas-surface p-6 text-center shadow-comas-sm">
-            <p className="m-0 text-sm text-comas-ink-soft">Página não encontrada.</p>
-            <Link
-              href="/admin/site"
-              className="inline-flex h-10 items-center justify-center rounded-xl bg-comas-ink px-4 text-sm font-medium text-comas-surface"
-            >
-              Voltar para Site & Páginas
-            </Link>
+        <div className={se.center}>
+          <div className={se.centerCard}>
+            <strong>Página não encontrada</strong>
+            <Link href="/admin/site" className={`${styles.button} ${styles.primary}`}>Voltar para Site</Link>
           </div>
         </div>
       ) : (
