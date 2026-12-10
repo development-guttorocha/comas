@@ -94,7 +94,7 @@ export const STYLE_FAMILIES: ReadonlyArray<{
 export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | `#${string}`;
 export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono" | "script";
 export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic";
-export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight";
+export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble";
 export type CanvasShadow = "none" | "soft" | "hard" | "note";
 
 export type ContentKey =
@@ -113,6 +113,19 @@ type ElBase = {
   w: number;
   h: number;
   rotation: number;
+  /** Espelha o elemento na horizontal. */
+  flipX?: boolean;
+  /** Espelha o elemento na vertical. */
+  flipY?: boolean;
+  /**
+   * O usuário mexeu no estilo, na posição ou (fotos) na imagem deste elemento de conteúdo.
+   * Ao trocar layout, família ou formato, o que ele mudou é levado para o novo elemento.
+   */
+  edited?: true;
+  /** Travado: não é escolhido por clique na arte (só pela lista de camadas) e não se move. */
+  locked?: true;
+  /** Elementos com o mesmo `groupId` são escolhidos, movidos e escalados juntos. */
+  groupId?: string;
 };
 
 export type CanvasTextEl = ElBase & {
@@ -136,6 +149,14 @@ export type CanvasTextEl = ElBase & {
   lineHeight?: number;
   /** Cor do grifo `==texto==` (padrão: mostarda). */
   markColor?: CanvasColor;
+  /** Espaçamento entre letras em `em` (ex.: 0.05). Sem valor, o render escolhe pelo estilo. */
+  letterSpacing?: number;
+  /** Balão de mensagem (`variant: "bubble"`): lado da ponta. Padrão: esquerda. */
+  bubbleSide?: "left" | "right";
+  /** Balão de mensagem: mostra a ponta no canto de baixo (padrão: true). */
+  bubbleTail?: boolean;
+  /** A fonte foi escolhida pela pessoa no editor: o tema da marca não a troca. */
+  fontPicked?: boolean;
 };
 
 export type CanvasShapeEl = ElBase & {
@@ -158,6 +179,56 @@ export type CanvasShapeEl = ElBase & {
   borderColor?: CanvasColor;
 };
 
+/**
+ * Como a forma usa `borderWidth`/`borderColor`:
+ * - "stroke": a forma é um traço (rabisco, seta, linha…). A cor do traço é `fill`
+ *   e a espessura é `borderWidth` (padrão em `SHAPE_STROKE_WIDTH`).
+ * - "outline": a forma é chapada; `borderWidth`/`borderColor` desenham um contorno opcional.
+ * - "none": a forma não tem traço nem contorno.
+ */
+export type ShapeStrokeKind = "stroke" | "outline" | "none";
+
+/** Espessura padrão do traço das formas "stroke" (undefined = calculada pelo tamanho da forma). */
+export const SHAPE_STROKE_WIDTH: Partial<Record<CanvasShapeEl["shape"], number>> = {
+  hatch: 7,
+  "star-sketch": 5,
+  zigzag: 6,
+  "chart-arrow": 10,
+  scribble: 6,
+  squiggle: 26,
+  crown: 6,
+  bolt: 9,
+  strike: 9,
+  arrow: 9,
+  underline: 9,
+  plus: 7,
+  bubble: 5,
+  frame: 2,
+  "notebook-margin": 2.5,
+  ripples: 26,
+  flames: 6,
+  hands: 6,
+};
+
+const STROKE_SHAPES = new Set<CanvasShapeEl["shape"]>([
+  ...(Object.keys(SHAPE_STROKE_WIDTH) as CanvasShapeEl["shape"][]),
+  "line",
+  "dashed",
+]);
+const PLAIN_SHAPES = new Set<CanvasShapeEl["shape"]>(["pixels", "blob", "tape", "glyph-grid", "beam"]);
+
+export function shapeStrokeKind(shape: CanvasShapeEl["shape"]): ShapeStrokeKind {
+  if (STROKE_SHAPES.has(shape)) return "stroke";
+  if (PLAIN_SHAPES.has(shape)) return "none";
+  return "outline";
+}
+
+/** Espessura efetiva do traço de uma forma "stroke". */
+export function shapeStrokeWidth(el: Pick<CanvasShapeEl, "shape" | "w" | "h" | "borderWidth">): number {
+  if (el.borderWidth !== undefined) return el.borderWidth;
+  return SHAPE_STROKE_WIDTH[el.shape] ?? Math.max(2, Math.min(el.w, el.h));
+}
+
 export type CanvasImageEl = ElBase & {
   type: "image";
   src: string;
@@ -172,12 +243,31 @@ export type CanvasImageEl = ElBase & {
   duoLight?: CanvasColor;
   /** Duotone: cor das sombras (padrão `primary`). */
   duoDark?: CanvasColor;
-  radius?: number;
+  /** Enquadramento dentro da moldura: ponto da foto que fica à vista, 0–100 (padrão 50 = centro). */
+  focusX?: number;
+  focusY?: number;
+  /** Aproximação dentro da moldura, 1–4 (padrão 1 = foto inteira cobrindo a moldura). */
+  zoom?: number;
+  /** Escurecimento por cima da foto, 0–0.9. */
   overlay?: number;
+  /** Opacidade da foto, 0–1 (padrão 1). */
+  opacity?: number;
+  radius?: number;
   shadow?: CanvasShadow;
+  /** Contorno desenhado em volta da foto (ex.: polaroide), em px. */
   borderWidth?: number;
   borderColor?: CanvasColor;
+  /**
+   * Foto dentro de uma forma (lib/social/photoMask.ts). Sem máscara, a foto é um retângulo
+   * (com `radius`). Em `"phone"`, a foto vira a tela de um celular cuja moldura usa `borderColor`
+   * e, se houver, `borderWidth` como espessura.
+   */
+  mask?: PhotoMask;
+  /** Textura por cima da foto (só onde há foto): grão de impressão ou retícula. */
+  texture?: "grain" | "halftone";
 };
+
+export type PhotoMask = "circle" | "oval" | "arch" | "blob" | "torn" | "star" | "burst" | "heart" | "phone";
 
 export type CanvasIconEl = ElBase & {
   type: "icon";
@@ -195,7 +285,23 @@ export type CanvasIconEl = ElBase & {
   opacity?: number;
 };
 
-export type CanvasElement = CanvasTextEl | CanvasShapeEl | CanvasImageEl | CanvasIconEl;
+/**
+ * Traço à mão livre (caneta). `d` é um path SVG normalizado num viewBox 0..1000
+ * relativo à caixa x/y/w/h: o traço escala com a caixa, a espessura não.
+ */
+export type CanvasPathEl = ElBase & {
+  type: "path";
+  d: string;
+  color: CanvasColor;
+  /** Espessura do traço em px do slide (não escala com a caixa). */
+  strokeWidth: number;
+  /** Opacidade do traço, 0–1 (padrão 1). Marcador usa ~0.5. */
+  opacity?: number;
+  /** Tremor do traço, 0 = liso. */
+  roughness?: number;
+};
+
+export type CanvasElement = CanvasTextEl | CanvasShapeEl | CanvasImageEl | CanvasIconEl | CanvasPathEl;
 
 export type CanvasSlide = {
   id: string;
@@ -318,6 +424,17 @@ export const FONT_STACK: Record<CanvasFont, string> = {
   script: "var(--font-studio-script), 'Great Vibes', 'Brush Script MT', cursive",
 };
 
+/** Pesos que cada família realmente tem (ver `app/(pt)/layout.tsx`). Fora daqui o navegador inventa negrito. */
+export const FONT_WEIGHTS: Record<CanvasFont, number[]> = {
+  serif: [300, 400, 500, 600, 700, 800, 900],
+  sans: [300, 400, 500, 600, 700, 800, 900],
+  display: [400],
+  hand: [400, 500, 600, 700],
+  condensed: [400],
+  mono: [400, 700],
+  script: [400],
+};
+
 /* ---------------------------------------------------------------- ids */
 
 let counter = 0;
@@ -427,14 +544,16 @@ export function measureTextHeight(
     list?: "check" | "dot" | "number";
     minH?: number;
     maxH?: number;
+    /** Espaçamento extra entre letras, em `em`. */
+    letterSpacing?: number;
   },
 ): number {
-  const plain = rawText.replace(/==([^=]+)==/g, "$1").replace(/\*([^*\n]+)\*/g, "$1").trim();
+  const plain = stripMarks(rawText).trim();
   const variant = opts.variant ?? "plain";
   const padX =
-    variant === "note" ? 76 : variant === "card" ? 68 : variant === "tarja" || variant === "marker" ? 56 : variant === "pill" ? 52 : variant === "label" ? 44 : variant === "highlight" ? 24 : 8;
+    variant === "note" ? 76 : variant === "card" ? 68 : variant === "bubble" ? 76 : variant === "tarja" || variant === "marker" ? 56 : variant === "pill" ? 52 : variant === "label" ? 44 : variant === "highlight" ? 24 : 8;
   const padY =
-    variant === "note" ? 72 : variant === "card" ? 52 : variant === "tarja" ? 36 : variant === "marker" ? 40 : variant === "pill" ? 26 : variant === "label" ? 26 : variant === "highlight" ? 14 : 8;
+    variant === "note" ? 72 : variant === "card" ? 52 : variant === "bubble" ? 48 : variant === "tarja" ? 36 : variant === "marker" ? 40 : variant === "pill" ? 26 : variant === "label" ? 26 : variant === "highlight" ? 14 : 8;
 
   if (!plain) {
     const emptyH = opts.size + padY;
@@ -442,9 +561,21 @@ export function measureTextHeight(
   }
 
   const font = opts.font ?? "sans";
-  const baseFactor =
-    font === "display" ? 0.62 : font === "hand" || font === "script" ? 0.44 : font === "serif" ? 0.5 : font === "condensed" ? 0.4 : font === "mono" ? 0.62 : 0.51;
-  const charFactor = opts.upper ? baseFactor + 0.06 : baseFactor;
+  const factorOf = (f: CanvasFont) =>
+    f === "display" ? 0.62 : f === "hand" || f === "script" ? 0.44 : f === "serif" ? 0.5 : f === "condensed" ? 0.4 : f === "mono" ? 0.62 : 0.51;
+  // Trechos `{fonte|…}` com outra fonte: média ponderada da largura das letras (aproximação).
+  let baseFactor = factorOf(font);
+  const runs = parseMarks(rawText);
+  if (runs.some(r => r.font && r.font !== font)) {
+    let chars = 0;
+    let weighted = 0;
+    for (const r of runs) {
+      chars += r.text.length;
+      weighted += r.text.length * factorOf(r.font ?? font);
+    }
+    if (chars > 0) baseFactor = weighted / chars;
+  }
+  const charFactor = Math.max(0.2, (opts.upper ? baseFactor + 0.06 : baseFactor) + (opts.letterSpacing ?? 0));
   const listIndent = opts.list ? opts.size * 1.15 : 0;
   const availW = Math.max(110, opts.w - padX - listIndent);
   const maxChars = Math.max(5, Math.floor(availW / (opts.size * charFactor)));
@@ -5651,6 +5782,28 @@ export const layoutById = (id: string) => {
   return LAYOUTS.find(l => l.id === resolved) ?? LAYOUTS[0]!;
 };
 
+/** Família do layout (sem cair no primeiro layout quando o id não existe). */
+export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | undefined {
+  if (!layoutId) return undefined;
+  const resolved = LEGACY_LAYOUT_ALIASES[layoutId] ?? layoutId;
+  return LAYOUTS.find(l => l.id === resolved)?.family;
+}
+
+/** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+
+/**
+ * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
+ * títulos sem serifa; textos livres, fontes escolhidas pela pessoa e famílias novas ficam como estão.
+ */
+export function renderFont(el: Pick<CanvasTextEl, "font" | "role" | "fontPicked">, layoutId: string | undefined, displayFont?: string): CanvasFont {
+  if (el.font !== "serif" || displayFont !== "sans") return el.font;
+  if (el.role === "free" || el.fontPicked) return el.font;
+  const family = layoutFamilyOf(layoutId);
+  if (family && OWN_TYPE_FAMILIES.has(family)) return el.font;
+  return "sans";
+}
+
 export const layoutsFor = (kind: SlideKind, family: StyleFamily | "all" = "all") => {
   const pool = family === "all" ? LAYOUTS : LAYOUTS.filter(l => l.family === family);
   const fit = pool.filter(l => l.kinds.includes(kind));
@@ -5679,10 +5832,9 @@ export function buildSlide(
   };
 }
 
-/** Troca a composição: reconstrói os elementos do layout a partir do conteúdo e mantém os livres. */
+/** Troca a composição: reconstrói os elementos do layout a partir do conteúdo, mantém os livres e as edições. */
 export function applyLayout(slide: CanvasSlide, layoutId: string, aspect: StudioAspect): CanvasSlide {
-  const synced = syncContent(slide);
-  return buildSlide(synced.content, layoutId, aspect, slide.elements.filter(e => e.role === "free"), slide.id);
+  return rebuildSlide(slide, { layoutId, fromAspect: aspect, toAspect: aspect });
 }
 
 /** Um layout diferente do atual, entre os que combinam com o tipo do slide (e família opcional). */
@@ -5721,6 +5873,235 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
   return { ...slide, content };
 }
 
+/* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
+
+/** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked"] as const;
+/** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
+export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity"] as const;
+const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
+
+const isContentRole = (role: CanvasRole): role is ContentKey => role !== "chrome" && role !== "decor" && role !== "free";
+
+function propsDiffer(a: CanvasElement, b: CanvasElement, keys: readonly string[]): boolean {
+  const ra = a as unknown as Record<string, unknown>;
+  const rb = b as unknown as Record<string, unknown>;
+  return keys.some(k => (ra[k] ?? undefined) !== (rb[k] ?? undefined));
+}
+
+/**
+ * Marca como `edited` os elementos de conteúdo cujo estilo, posição ou foto mudou entre `prev` e `next`
+ * (mesmo id). Mudança só de texto não conta: o texto já vai para `slide.content`.
+ */
+export function markEditedElements(prev: CanvasSlide, next: CanvasSlide): CanvasSlide {
+  const before = new Map(prev.elements.map(e => [e.id, e]));
+  let changed = false;
+  const elements = next.elements.map(el => {
+    if (el.edited || !isContentRole(el.role)) return el;
+    const old = before.get(el.id);
+    if (!old || old.type !== el.type) return el;
+    if (el.type === "text" && old.type === "text" && el.text !== old.text) return el;
+    const keys: readonly string[] =
+      el.type === "text"
+        ? [...TEXT_STYLE_KEYS, ...GEOMETRY_KEYS]
+        : el.type === "image"
+          ? ["src", ...IMAGE_KEEP_KEYS, ...GEOMETRY_KEYS]
+          : GEOMETRY_KEYS;
+    if (!propsDiffer(old, el, keys)) return el;
+    changed = true;
+    return { ...el, edited: true as const };
+  });
+  return changed ? { ...next, elements } : next;
+}
+
+const partOf = (el: CanvasElement) => el.part ?? 0;
+
+/** Elemento equivalente (mesmo papel, tipo e parte; senão a primeira parte do papel). */
+function counterpart<T extends CanvasElement>(pool: CanvasElement[], el: CanvasElement): T | undefined {
+  const same = pool.filter(e => e.role === el.role && e.type === el.type);
+  return (same.find(e => partOf(e) === partOf(el)) ?? same[0]) as T | undefined;
+}
+
+/** O que o usuário mudou em `edited` em relação ao elemento que o layout de origem criaria (`ref`). */
+function editedProps(edited: CanvasElement, ref: CanvasElement | undefined, keys: readonly string[]): Record<string, unknown> | null {
+  if (!ref) return null;
+  const e = edited as unknown as Record<string, unknown>;
+  const r = ref as unknown as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of keys) if ((e[k] ?? undefined) !== (r[k] ?? undefined)) out[k] = e[k];
+  return out;
+}
+
+function withProps<T extends CanvasElement>(el: T, props: Record<string, unknown>): T {
+  const next = { ...el } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined) delete next[k];
+    else next[k] = v;
+  }
+  return next as T;
+}
+
+/** Leva as edições de estilo/foto de `source` (comparado com `reference`, a montagem original) para `built`. */
+function carryEdits(built: CanvasElement[], source: CanvasElement[], reference: CanvasElement[]): CanvasElement[] {
+  const edited = source.filter(e => e.edited && isContentRole(e.role));
+  if (!edited.length) return built;
+  return built.map(el => {
+    if (!isContentRole(el.role)) return el;
+    const candidates = edited.filter(e => e.role === el.role && e.type === el.type);
+    if (!candidates.length) return el;
+    const src = candidates.find(e => partOf(e) === partOf(el)) ?? candidates[0]!;
+    const keys = el.type === "text" ? TEXT_STYLE_KEYS : el.type === "image" ? IMAGE_KEEP_KEYS : [];
+    const props = editedProps(src, counterpart(reference, src), keys);
+    if (!props) return el;
+    return withProps({ ...el, edited: true as const }, props);
+  });
+}
+
+function decorSignature(el: CanvasElement): string {
+  const what = el.type === "shape" ? el.shape : el.type === "icon" ? el.iconId : el.type === "text" ? el.text : el.type;
+  return `${el.role}|${el.type}|${what}`;
+}
+
+/**
+ * Quais decorações (role `decor`/`chrome`) da montagem `reference` o usuário apagou da página `current`:
+ * devolve, por assinatura, os índices de ocorrência que sumiram.
+ */
+function removedDecor(current: CanvasElement[], reference: CanvasElement[]): Map<string, Set<number>> {
+  const isDecor = (e: CanvasElement) => e.role === "decor" || e.role === "chrome";
+  const refBySig = new Map<string, CanvasElement[]>();
+  for (const e of reference.filter(isDecor)) refBySig.set(decorSignature(e), [...(refBySig.get(decorSignature(e)) ?? []), e]);
+  const curBySig = new Map<string, CanvasElement[]>();
+  for (const e of current.filter(isDecor)) curBySig.set(decorSignature(e), [...(curBySig.get(decorSignature(e)) ?? []), e]);
+  const out = new Map<string, Set<number>>();
+  for (const [sig, refs] of refBySig) {
+    const curs = curBySig.get(sig) ?? [];
+    if (curs.length >= refs.length) continue;
+    const free = new Set(refs.map((_, i) => i));
+    for (const c of curs) {
+      let best = -1;
+      let bestD = Infinity;
+      for (const i of free) {
+        const r = refs[i]!;
+        const d = Math.hypot(r.x + r.w / 2 - (c.x + c.w / 2), r.y + r.h / 2 - (c.y + c.h / 2));
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+      if (best >= 0) free.delete(best);
+    }
+    out.set(sig, free);
+  }
+  return out;
+}
+
+export type RebuildOptions = {
+  layoutId: string;
+  fromAspect: StudioAspect;
+  toAspect: StudioAspect;
+  /** Conteúdo novo (ex.: reescrito pela IA). Sem ele, usa o texto que está na arte. */
+  content?: SlideContent;
+};
+
+/**
+ * Remonta a página num layout/formato, sem jogar fora o que o usuário fez:
+ * - o texto vem de `slide.content` (sincronizado com a arte);
+ * - estilos editados (fonte, cor, fundo, variante…) passam para o novo elemento do mesmo papel,
+ *   na posição e tamanho do novo layout;
+ * - a foto leva recorte, enquadramento, zoom e tratamento; se o novo layout não tem foto e a
+ *   foto tinha sido trocada, ela fica na página como elemento livre;
+ * - decorações apagadas continuam apagadas quando o layout é o mesmo (troca de formato);
+ * - elementos livres ficam (reposicionados na proporção quando o formato muda).
+ */
+export function rebuildSlide(slide: CanvasSlide, opts: RebuildOptions): CanvasSlide {
+  const synced = syncContent(slide);
+  const content: SlideContent = { ...(opts.content ?? synced.content) };
+  const sameLayout = layoutById(opts.layoutId).id === layoutById(slide.layoutId).id;
+  const ratio = CANVAS_SIZE[opts.toAspect].height / CANVAS_SIZE[opts.fromAspect].height;
+  const scaleY = <T extends CanvasElement>(e: T): T => (ratio === 1 ? e : { ...e, y: Math.round(e.y * ratio) });
+
+  const needsReference = sameLayout || slide.elements.some(e => e.edited && isContentRole(e.role));
+  const reference = needsReference ? buildSlide(synced.content, slide.layoutId, opts.fromAspect, [], slide.id).elements : [];
+
+  const built = buildSlide(content, opts.layoutId, opts.toAspect, [], slide.id);
+  let elements = carryEdits(built.elements, slide.elements, reference);
+
+  if (sameLayout) {
+    const removed = removedDecor(slide.elements, reference);
+    if (removed.size) {
+      const seen = new Map<string, number>();
+      elements = elements.filter(e => {
+        if (e.role !== "decor" && e.role !== "chrome") return true;
+        const sig = decorSignature(e);
+        const k = seen.get(sig) ?? 0;
+        seen.set(sig, k + 1);
+        return !removed.get(sig)?.has(k);
+      });
+    }
+  }
+
+  const keep = slide.elements.filter(e => e.role === "free").map(scaleY);
+  const behind: CanvasElement[] = [];
+  const oldPhoto = slide.elements.find((e): e is CanvasImageEl => e.type === "image" && e.role === "image" && Boolean(e.edited) && Boolean(e.src));
+  if (oldPhoto && !elements.some(e => e.type === "image" && e.role === "image")) {
+    const { edited: _edited, part: _part, ...rest } = oldPhoto;
+    void _edited;
+    void _part;
+    // Fica no fundo da pilha, para não cobrir os textos do layout novo.
+    behind.push(scaleY({ ...rest, role: "free" }));
+    delete content.image;
+  }
+
+  return { ...built, content, elements: [...behind, ...elements, ...keep] };
+}
+
+/** Papéis cuja frase o layout fatia em linhas (as listas e parágrafos em linhas ficam de fora). */
+export const SLICED_HEADLINE_ROLES: ReadonlyArray<ContentKey> = ["title", "quote"];
+
+/** A manchete deste papel está dividida em várias caixas (uma por linha)? */
+export function isSlicedHeadline(slide: CanvasSlide, role: CanvasRole): role is ContentKey {
+  if (!SLICED_HEADLINE_ROLES.includes(role as ContentKey)) return false;
+  const parts = slide.elements.filter(e => e.role === role && e.type === "text");
+  return parts.length > 1 && parts.some(e => e.part !== undefined);
+}
+
+/**
+ * Manchete fatiada (`part`): junta o texto das partes de `role` (ou usa `text`), quebra de novo pelas
+ * regras do layout e troca só esses elementos. A primeira linha fica onde estava; ids e estilos
+ * editados são mantidos. Devolve a mesma página se nada muda.
+ */
+export function resliceRole(slide: CanvasSlide, role: ContentKey, aspect: StudioAspect, text?: string): CanvasSlide {
+  if (!isSlicedHeadline(slide, role)) return slide;
+  const current = slide.elements.filter((e): e is CanvasTextEl => e.role === role && e.type === "text");
+  const synced = syncContent(slide);
+  const content: SlideContent = { ...synced.content };
+  if (text !== undefined) content[role] = text;
+  const rebuilt = buildSlide(content, slide.layoutId, aspect, [], slide.id).elements.filter(
+    (e): e is CanvasTextEl => e.role === role && e.type === "text",
+  );
+  if (!rebuilt.length) return slide;
+  const ordered = [...current].sort((a, b) => partOf(a) - partOf(b));
+  if (rebuilt.length === ordered.length && rebuilt.every((e, i) => e.text === ordered[i]!.text)) {
+    return text === undefined ? slide : { ...slide, content };
+  }
+  const reference = buildSlide(synced.content, slide.layoutId, aspect, [], slide.id).elements;
+  const anchorNow = ordered[0]!;
+  const anchorNew = rebuilt[0]!;
+  const dx = anchorNow.x - anchorNew.x;
+  const dy = anchorNow.y - anchorNew.y;
+  const carried = carryEdits(rebuilt, slide.elements, reference) as CanvasTextEl[];
+  const fresh: CanvasElement[] = carried.map((e, i) => ({
+    ...e,
+    id: ordered[i]?.id ?? e.id,
+    x: e.x + dx,
+    y: e.y + dy,
+  }));
+  const firstIdx = slide.elements.findIndex(e => e.role === role && e.type === "text");
+  const rest = slide.elements.filter(e => !(e.role === role && e.type === "text"));
+  const before = slide.elements.slice(0, firstIdx).filter(e => !(e.role === role && e.type === "text")).length;
+  return { ...slide, content, elements: [...rest.slice(0, before), ...fresh, ...rest.slice(before)] };
+}
+
 /** Uma prancheta vazia de texto livre. */
 export function blankSlide(aspect: StudioAspect, layoutId = "impacto"): CanvasSlide {
   return buildSlide({ kind: "free", title: "Escreva aqui" }, layoutId, aspect);
@@ -5738,13 +6119,9 @@ export function cloneSlide(slide: CanvasSlide): CanvasSlide {
 /** Reposiciona todos os slides para outro formato (4:5 ↔ 9:16), preservando os livres proporcionalmente. */
 export function reflowCanvas(canvas: StudioCanvas, from: StudioAspect, to: StudioAspect): StudioCanvas {
   if (from === to) return canvas;
-  const ratio = CANVAS_SIZE[to].height / CANVAS_SIZE[from].height;
   return {
     ...canvas,
-    slides: canvas.slides.map(s => {
-      const free = s.elements.filter(e => e.role === "free").map(e => ({ ...e, y: Math.round(e.y * ratio) }));
-      return buildSlide(syncContent(s).content, s.layoutId, to, free, s.id);
-    }),
+    slides: canvas.slides.map(s => rebuildSlide(s, { layoutId: s.layoutId, fromAspect: from, toAspect: to })),
   };
 }
 
@@ -5829,9 +6206,7 @@ export function applyFamilyToCanvas(
   const familyPool = LAYOUTS.filter(l => l.family === family);
 
   const nextSlides = canvas.slides.map((raw, i) => {
-    const synced = syncContent(raw);
-    const content = synced.content;
-    const freeEls = raw.elements.filter(e => e.role === "free");
+    const content = syncContent(raw).content;
     const needsImage = (id: string) => IMAGE_REQUIRED_LAYOUTS.has(id) && !content.image;
     const fitKind = familyPool.filter(l => l.kinds.includes(content.kind) && l.id !== prev);
     const fitNoImg = fitKind.filter(l => !needsImage(l.id));
@@ -5843,7 +6218,7 @@ export function applyFamilyToCanvas(
     const layout = least[(seed + i) % least.length] ?? familyPool[0]!;
     prev = layout.id;
     usage.set(layout.id, (usage.get(layout.id) ?? 0) + 1);
-    return buildSlide(content, layout.id, aspect, freeEls, raw.id);
+    return rebuildSlide(raw, { layoutId: layout.id, fromAspect: aspect, toAspect: aspect });
   });
 
   return { ...canvas, slides: nextSlides };
@@ -5921,25 +6296,148 @@ export function readCanvas(value: unknown): StudioCanvas | null {
 
 /* ---------------------------------------------------------------- texto */
 
-export type TextRun = { text: string; mark?: boolean; bold?: boolean };
+export type TextRun = { text: string; mark?: boolean; bold?: boolean; italic?: boolean; font?: CanvasFont; color?: CanvasColor };
 
-/** `==grifo==` vira marca-texto e `*negrito*` vira negrito. */
+/** Fontes aceitas em `{fonte|trecho}`. */
+export const CANVAS_FONTS: readonly CanvasFont[] = ["serif", "sans", "display", "hand", "condensed", "mono", "script"];
+/** Tokens de cor aceitos em `{cor|trecho}` (além de hex `#rgb`/`#rrggbb`). */
+const MARK_COLOR_TOKENS = new Set([
+  "background", "surface", "primary", "accent", "accentSoft", "muted", "wrong", "right", "white", "black", "note", "contrast",
+]);
+
+/** Lê a chave de `{chave|trecho}`: fonte, cor da paleta ou hex. `null` = não é marca (fica literal). */
+export function styleMarkKey(key: string): { font: CanvasFont } | { color: CanvasColor } | null {
+  const k = key.trim();
+  if ((CANVAS_FONTS as readonly string[]).includes(k)) return { font: k as CanvasFont };
+  if (MARK_COLOR_TOKENS.has(k)) return { color: k as CanvasColor };
+  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(k)) return { color: k.toLowerCase() as CanvasColor };
+  return null;
+}
+
+/**
+ * Marcas de texto: `==grifo==` vira marca-texto, `*negrito*` vira negrito e `_itálico_` vira itálico.
+ * O `_` só conta fora de palavras (`texto_em_ciclo` continua igual).
+ * `{script|palavra}` troca a fonte do trecho e `{accent|palavra}` / `{#c0392b|palavra}` troca a cor.
+ * Chaves sem `|`, ou com uma chave desconhecida, continuam texto comum.
+ */
+const MARKS_RE = /\{([^{}|\n]{1,24})\|([^{}\n]+)\}|==([^=]+)==|\*([^*\n]+)\*|(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu;
+
 export function parseMarks(text: string): TextRun[] {
   const runs: TextRun[] = [];
-  const re = /==([^=]+)==|\*([^*\n]+)\*/g;
+  const re = new RegExp(MARKS_RE.source, MARKS_RE.flags);
   let last = 0;
+  let pending = "";
+  const flush = () => {
+    if (pending) runs.push({ text: pending });
+    pending = "";
+  };
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
-    if (m.index > last) runs.push({ text: text.slice(last, m.index) });
-    if (m[1] !== undefined) runs.push({ text: m[1], mark: true });
-    else runs.push({ text: m[2]!, bold: true });
+    pending += text.slice(last, m.index);
     last = m.index + m[0].length;
+    if (m[1] !== undefined) {
+      const style = styleMarkKey(m[1]);
+      if (!style) {
+        // Chave desconhecida: a abertura `{` fica literal e o resto continua sendo lido.
+        pending += "{";
+        last = m.index + 1;
+        re.lastIndex = last;
+        continue;
+      }
+      flush();
+      for (const inner of parseMarks(m[2]!)) runs.push({ ...inner, ...style });
+      continue;
+    }
+    flush();
+    if (m[3] !== undefined) runs.push({ text: m[3], mark: true });
+    else if (m[4] !== undefined) runs.push({ text: m[4], bold: true });
+    else runs.push({ text: m[5]!, italic: true });
   }
-  if (last < text.length) runs.push({ text: text.slice(last) });
+  pending += text.slice(last);
+  flush();
   return runs;
 }
 
-export const stripMarks = (text: string) => text.replace(/==([^=]+)==/g, "$1").replace(/\*([^*\n]+)\*/g, "$1");
+export const stripMarks = (text: string) => parseMarks(text).map(r => r.text).join("");
+
+const STYLE_MARK_RE = /\{([^{}|\n]{1,24})\|([^{}\n]+)\}/g;
+const markKind = (key: string): "font" | "color" | null => {
+  const st = styleMarkKey(key);
+  return !st ? null : "font" in st ? "font" : "color";
+};
+
+/**
+ * Aplica (ou tira) uma marca `{chave|trecho}` no trecho selecionado, como o botão de grifo.
+ * - Com seleção: embrulha o trecho; se ele já tem marca do mesmo tipo, troca a chave
+ *   (ou tira, quando é a mesma chave). `key: null` tira a marca do tipo.
+ * - Sem seleção: com marcas do tipo no texto, a mesma chave as tira e outra chave as troca;
+ *   sem marcas, embrulha a última palavra.
+ */
+export function applyStyleMark(
+  text: string,
+  range: { start: number; end: number } | null,
+  key: string | null,
+  kind: "font" | "color",
+): string {
+  if (key !== null && markKind(key) !== kind) return text;
+  const rewrap = (k: string, inner: string) => (key === null || key === k ? inner : `{${key}|${inner}}`);
+
+  if (range && range.end > range.start) {
+    let start = range.start;
+    let end = range.end;
+    // Seleção só da palavra dentro de `{chave|palavra}`: conta a marca inteira.
+    const open = /\{([^{}|\n]{1,24})\|$/.exec(text.slice(0, start));
+    if (open && text[end] === "}" && markKind(open[1]!) === kind) {
+      start -= open[0].length;
+      end += 1;
+    }
+    const before = text.slice(0, start);
+    let mid = text.slice(start, end);
+    const after = text.slice(end);
+    const whole = /^\{([^{}|\n]{1,24})\|([^{}\n]+)\}$/.exec(mid);
+    if (whole && markKind(whole[1]!) === kind) return `${before}${rewrap(whole[1]!, whole[2]!)}${after}`;
+    if (key === null) {
+      return `${before}${mid.replace(STYLE_MARK_RE, (all, k: string, inner: string) => (markKind(k) === kind ? inner : all))}${after}`;
+    }
+    const lead = mid.match(/^\s*/)![0];
+    const trail = mid.match(/\s*$/)![0];
+    mid = mid.trim();
+    return mid ? `${before}${lead}{${key}|${mid}}${trail}${after}` : text;
+  }
+
+  let found = false;
+  const replaced = text.replace(STYLE_MARK_RE, (all, k: string, inner: string) => {
+    if (markKind(k) !== kind) return all;
+    found = true;
+    return rewrap(k, inner);
+  });
+  if (found || key === null) return replaced;
+  return text.replace(/(\S+?)([.!?…:,;)]*)(\s*)$/, `{${key}|$1}$2$3`);
+}
+
+/** Texto de um balão de mensagem pronto (variante "bubble"), para modelos de conversa e presets. */
+export function bubbleText(
+  role: CanvasRole,
+  text: string,
+  box: Frame,
+  opts: { side?: "left" | "right"; tail?: boolean } & TextOpts = {},
+): CanvasTextEl {
+  const { side = "left", tail = true, ...rest } = opts;
+  const mine = side === "right";
+  return textEl(role, text, box, {
+    variant: "bubble",
+    bubbleSide: side,
+    bubbleTail: tail,
+    fill: mine ? "accent" : "surface",
+    color: "contrast",
+    size: 34,
+    weight: 500,
+    lineHeight: 1.3,
+    align: "left",
+    shadow: "soft",
+    ...rest,
+  });
+}
 
 export function fillPlaceholders(text: string, vars: { handle: string; index: number; total: number }): string {
   const pageNum = String(vars.index + 1).padStart(2, "0");
@@ -5991,4 +6489,78 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "raio", label: "Raio rabiscado", make: a => ({ ...shapeEl("free", "bolt", centerBox(a, 120, 260), "accent"), rotation: -12 }) },
   { id: "rasura", label: "Rasura", make: a => shapeEl("free", "strike", centerBox(a, 520, 50), "accent") },
   { id: "foto-pb", label: "Foto P&B recortada", make: a => imageEl("free", "", centerBox(a, 560, 640), { tone: "bw" }) },
+  { id: "linha", label: "Linha", make: a => shapeEl("free", "line", centerBox(a, 600, 6), "contrast") },
+  { id: "tracejado", label: "Linha tracejada", make: a => shapeEl("free", "dashed", centerBox(a, 600, 6), "contrast") },
+  { id: "moldura", label: "Moldura", make: a => shapeEl("free", "frame", centerBox(a, 760, 900), "contrast", { opacity: 0.6 }) },
+  {
+    id: "margem",
+    label: "Margem de caderno",
+    make: a => shapeEl("free", "notebook-margin", { x: 120, y: 0, w: 24, h: CANVAS_SIZE[a].height }, "accent", { opacity: 0.6 }),
+  },
+  { id: "aspas", label: "Aspas", make: a => shapeEl("free", "quote-mark", centerBox(a, 200, 146), "accent") },
+  { id: "celular", label: "Celular", make: a => shapeEl("free", "phone", centerBox(a, 520, 1000), "black") },
+  { id: "brilho", label: "Brilho", make: a => shapeEl("free", "sparkle", centerBox(a, 140, 140), "accent") },
+  { id: "pixels", label: "Pixels", make: a => shapeEl("free", "pixels", centerBox(a, 200, 200), "accent") },
+  { id: "mais", label: "Sinal de mais", make: a => shapeEl("free", "plus", centerBox(a, 120, 120), "contrast") },
+  { id: "papel-rasgado", label: "Papel rasgado", make: a => ({ ...shapeEl("free", "torn", centerBox(a, 700, 420), "white"), rotation: -2 }) },
+  { id: "balao", label: "Balão de fala", make: a => ({ ...shapeEl("free", "bubble", centerBox(a, 330, 200), "accent"), rotation: -6 }) },
+  { id: "mancha", label: "Mancha de cor", make: a => shapeEl("free", "blob", centerBox(a, 600, 600), "accent", { opacity: 0.9 }) },
+  { id: "recibo", label: "Recibo", make: a => ({ ...shapeEl("free", "receipt", centerBox(a, 560, 760), "white"), rotation: 2 }) },
+  { id: "ingresso", label: "Ingresso", make: a => ({ ...shapeEl("free", "ticket", centerBox(a, 640, 360), "accent"), rotation: -3 }) },
+  { id: "selo-postal", label: "Selo postal", make: a => ({ ...shapeEl("free", "stamp", centerBox(a, 300, 360), "accent"), rotation: 5 }) },
+  { id: "asterisco-grosso", label: "Asterisco grosso", make: a => shapeEl("free", "asterisk-bold", centerBox(a, 200, 200), "accent") },
+  { id: "padrao-simbolos", label: "Padrão de símbolos", make: a => shapeEl("free", "glyph-grid", centerBox(a, 600, 400), "accentSoft", { glyph: "*" }) },
+  { id: "ondas", label: "Ondas", make: a => shapeEl("free", "ripples", centerBox(a, 500, 500), "accent", { opacity: 0.85 }) },
+  { id: "hachura", label: "Hachura", make: a => shapeEl("free", "hatch", centerBox(a, 150, 100), "accent") },
+  { id: "estrela-rabiscada", label: "Estrela rabiscada", make: a => ({ ...shapeEl("free", "star-sketch", centerBox(a, 160, 160), "accent"), rotation: 8 }) },
+  { id: "zigue-zague", label: "Zigue-zague", make: a => shapeEl("free", "zigzag", centerBox(a, 400, 80), "accent") },
+  { id: "chamas", label: "Chamas rabiscadas", make: a => shapeEl("free", "flames", centerBox(a, 300, 270), "accent", { borderWidth: 7 }) },
+  { id: "maos", label: "Mãos rabiscadas", make: a => shapeEl("free", "hands", centerBox(a, 560, 360), "accent", { borderWidth: 6 }) },
+  { id: "feixe", label: "Feixe de luz", make: a => shapeEl("free", "beam", centerBox(a, 600, 600), "white", { opacity: 0.92 }) },
+  { id: "foto-circulo", label: "Foto em círculo", make: a => imageEl("free", "", centerBox(a, 560, 560), { mask: "circle", shadow: "soft" }) },
+  { id: "foto-arco", label: "Foto em arco", make: a => imageEl("free", "", centerBox(a, 520, 700), { mask: "arch", shadow: "soft" }) },
+  { id: "celular-foto", label: "Celular com foto", make: a => imageEl("free", "", centerBox(a, 480, 960), { mask: "phone", borderColor: "black", shadow: "soft" }) },
+  {
+    id: "balao-recebido",
+    label: "Balão recebido",
+    make: a => bubbleText("free", "Oi! Vi seu post e fiquei com uma dúvida…", centerBox(a, 640, 150), { side: "left" }),
+  },
+  {
+    id: "balao-enviado",
+    label: "Balão enviado",
+    make: a => bubbleText("free", "Bora! Te explico tudo aqui 💬", centerBox(a, 600, 120), { side: "right" }),
+  },
+  { id: "grafico", label: "Gráfico subindo", make: a => shapeEl("free", "chart-arrow", centerBox(a, 500, 300), "accent") },
+];
+
+/** Grupos do painel "Elementos" (ids de ELEMENT_PRESETS). */
+export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: string[] }> = [
+  {
+    id: "fotos",
+    label: "Fotos",
+    presets: ["foto-circulo", "foto-arco", "celular-foto"],
+  },
+  {
+    id: "formas",
+    label: "Formas",
+    presets: ["retangulo", "circulo", "explosao", "estrela", "asterisco", "asterisco-grosso", "brilho", "mais", "pixels", "mancha", "ondas", "padrao-simbolos", "feixe"],
+  },
+  {
+    id: "rabiscos",
+    label: "Rabiscos e marcações",
+    presets: [
+      "seta", "sublinhado", "rabisco", "fita-sinuosa", "rasura", "coroa", "raio", "estrela-rabiscada",
+      "hachura", "zigue-zague", "chamas", "maos", "grafico", "balao", "linha", "tracejado",
+    ],
+  },
+  {
+    id: "papelaria",
+    label: "Papelaria",
+    presets: ["post-it", "fita", "papel-rasgado", "recibo", "ingresso", "selo-postal", "cartao", "moldura", "margem", "celular"],
+  },
+  {
+    id: "destaques",
+    label: "Destaques",
+    presets: ["pilula", "tarja", "etiqueta", "grifo", "balao-recebido", "balao-enviado", "manchete-condensada", "aspas", "sticker", "foto-pb"],
+  },
 ];

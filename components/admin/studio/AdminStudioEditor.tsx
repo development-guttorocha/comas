@@ -11,25 +11,31 @@ import type { MediaFile } from "@/lib/admin/caseStore";
 import {
   applyFamilyToCanvas,
   applyLayout,
+  applyStyleMark,
+  FONT_STACK,
   blankSlide,
   blocksFromCanvas,
   BRAND_PALETTE_ID,
-  buildSlide,
   CANVAS_PALETTES,
   CANVAS_SIZE,
   canvasFromCompiled,
   cloneSlide,
   contrastRatio,
   DEFAULT_PALETTE_ID,
+  ELEMENT_DOCK_GROUPS,
   ELEMENT_PRESETS,
   iconEl,
   imageEl,
   layoutById,
+  isSlicedHeadline,
   layoutsFor,
+  markEditedElements,
   paletteById,
   readCanvas,
   reflowCanvas,
+  rebuildSlide,
   remixLayoutId,
+  resliceRole,
   resolveColor,
   stripMarks,
   STYLE_FAMILIES,
@@ -51,6 +57,12 @@ import {
   multiSelectable, reorderSelectedElements, scaleSelectedElements,
   type LayerMove,
 } from "@/lib/social/multiSelection";
+import {
+  alignSelectedElements, distributeSelectedElements, duplicateSelectedElements, expandGroupSelection,
+  groupElements, HISTORY_LIMIT, nudgeSelectedElements, pasteElements, shouldCoalesce, toggleInSelection,
+  toggleLockElements, ungroupElements, type AlignMode, type HistoryMark,
+} from "@/lib/social/composition";
+import { CompositionBar } from "./CompositionBar";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { VectorAsset } from "@/lib/social/vectorCatalog";
@@ -69,6 +81,15 @@ import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
+import { TextStyleInspector } from "./inspector/TextStyleInspector";
+import { SlicedHeadlineField } from "./SlicedHeadlineField";
+import { ColorField } from "./inspector/ColorField";
+import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
+import { ShapeStyleInspector, Slider } from "./inspector/ShapeStyleInspector";
+import { PathStyleInspector } from "./inspector/PathStyleInspector";
+import { DEFAULT_PEN, PenToolbar, penMode, type PenSettings } from "./PenToolbar";
+import { frameRatio } from "@/lib/social/imageFrame";
+
 import { move } from "../Fields";
 import {
   ArrowIcon,
@@ -97,6 +118,7 @@ import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
 import StudioResourceLibrary from "./StudioResourceLibrary";
+import { ElementPresetThumb } from "./ElementPresetThumb";
 import EditorBackgroundRemoval from "./EditorBackgroundRemoval";
 
 const SocialDocEditor = dynamic(() => import("./SocialDocEditor"), {
@@ -352,6 +374,8 @@ function StudioInner({
   const panelOpenerRef = useRef<HTMLButtonElement | null>(null);
   const focusPanelRef = useRef(false);
   const inspectorTextChanged = useRef(false);
+  /** Texto do elemento quando a edição direto na arte começou (para saber se mudou). */
+  const editStartText = useRef<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const gestureRef = useRef<{
@@ -397,8 +421,24 @@ function StudioInner({
   // Legacy single-element controls and the inspector keep using the same setter.
   const setSelectedElementId = useCallback((id: string | null) => setSelectedElementIds(id ? [id] : []), [setSelectedElementIds]);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
+  // Caneta de desenho livre (modo próprio: arrastar na arte desenha em vez de mover).
+  const [drawing, setDrawing] = useState(false);
+  const [pen, setPen] = useState<PenSettings>(DEFAULT_PEN);
+  const lastDrawnIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!drawing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setDrawing(false);
+      if (lastDrawnIdRef.current) setSelectedElementIds([lastDrawnIdRef.current]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawing]);
   const [editingElementId, setEditingElementId] = useState<string | null>(null);
   const [inspectorEditing, setInspectorEditing] = useState(false);
+  const [wordColorOpen, setWordColorOpen] = useState(false);
   const [selectionRange, setSelectionRange] = useState<TextSelectionRange | null>(null);
   const [stageFitWidth, setStageFitWidth] = useState(400);
   const [zoom, setZoom] = useState(1);
@@ -515,11 +555,33 @@ function StudioInner({
   const artWidth = Math.round(stageFitWidth * zoom);
   const scale = artWidth / W;
 
+  // Desfazer agrupado: um gesto (arrastar um controle, segurar uma seta) vira um passo só.
+  const historyMarkRef = useRef<HistoryMark | null>(null);
+  const historyGestureRef = useRef({ id: 0, held: false });
+  useEffect(() => {
+    const down = () => { historyGestureRef.current = { id: historyGestureRef.current.id + 1, held: true }; };
+    const up = () => { historyGestureRef.current = { ...historyGestureRef.current, held: false }; };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
+
   const commitCanvas = useCallback(
-    (nextCanvas: StudioCanvas, { recordHistory = true, syncBlocks = true } = {}) => {
+    (nextCanvas: StudioCanvas, { recordHistory = true, syncBlocks = true, coalesceKey }: { recordHistory?: boolean; syncBlocks?: boolean; coalesceKey?: string } = {}) => {
       if (recordHistory) {
-        setPast(prev => [...prev.slice(-24), canvas]);
-        setFuture([]);
+        const now = Date.now();
+        const gesture = historyGestureRef.current;
+        const merge = shouldCoalesce(historyMarkRef.current, coalesceKey, now, gesture.id, gesture.held);
+        historyMarkRef.current = coalesceKey ? { key: coalesceKey, at: now, gesture: gesture.id } : null;
+        if (!merge) {
+          setPast(prev => [...prev.slice(-(HISTORY_LIMIT - 1)), canvas]);
+          setFuture([]);
+        }
       }
       setPost(prev => {
         if (!prev) return prev;
@@ -539,9 +601,14 @@ function StudioInner({
   );
 
   const updateSlideAt = useCallback(
-    (idx: number, updater: (slide: CanvasSlide) => CanvasSlide, recordHistory = true) => {
-      const nextSlides = slides.map((s, i) => (i === idx ? syncContent(updater(s)) : s));
-      commitCanvas({ ...canvas, slides: nextSlides }, { recordHistory });
+    (idx: number, updater: (slide: CanvasSlide) => CanvasSlide, recordHistory = true, coalesceKey?: string, markEdits = true) => {
+      // Estilo/posição/foto mexidos pelo usuário ficam marcados (`edited`) para sobreviver à troca de layout.
+      const nextSlides = slides.map((s, i) => {
+        if (i !== idx) return s;
+        const next = updater(s);
+        return syncContent(markEdits ? markEditedElements(s, next) : next);
+      });
+      commitCanvas({ ...canvas, slides: nextSlides }, { recordHistory, coalesceKey });
     },
     [canvas, commitCanvas, slides],
   );
@@ -549,29 +616,123 @@ function StudioInner({
   const handleUndo = useCallback(() => {
     const prev = past.at(-1);
     if (!prev) return;
+    historyMarkRef.current = null;
     setPast(p => p.slice(0, -1));
-    setFuture(f => [canvas, ...f.slice(0, 24)]);
+    setFuture(f => [canvas, ...f.slice(0, HISTORY_LIMIT - 1)]);
     commitCanvas(prev, { recordHistory: false });
   }, [past, canvas, commitCanvas]);
 
   const handleRedo = useCallback(() => {
     const next = future[0];
     if (!next) return;
+    historyMarkRef.current = null;
     setFuture(f => f.slice(1));
-    setPast(p => [...p, canvas]);
+    setPast(p => [...p.slice(-(HISTORY_LIMIT - 1)), canvas]);
     commitCanvas(next, { recordHistory: false });
   }, [future, canvas, commitCanvas]);
+
+  /** Patch genérico de um elemento da página ativa (usado pelos inspectors em ./inspector). */
+  const patchSelectedElement = useCallback(
+    (elementId: string, changes: Partial<CanvasElement>, recordHistory = true) => {
+      updateSlideAt(safeIdx, s => ({
+        ...s,
+        elements: s.elements.map(el => (el.id === elementId ? ({ ...el, ...changes } as CanvasElement) : el)),
+      }), recordHistory, `patch:${safeIdx}:${elementId}:${Object.keys(changes).sort().join(",")}`);
+    },
+    [safeIdx, updateSlideAt],
+  );
+
+  /** Manchete fatiada em linhas: depois de editar uma parte, refaz a quebra das linhas do título inteiro. */
+  const resliceAfterEdit = useCallback(
+    (elementId: string | null) => {
+      const el = elementId ? activeSlide?.elements.find(e => e.id === elementId) : undefined;
+      if (!el || el.type !== "text" || !activeSlide || !isSlicedHeadline(activeSlide, el.role)) return;
+      const role = el.role;
+      updateSlideAt(safeIdx, s => resliceRole(s, role, aspect), false, undefined, false);
+    },
+    [activeSlide, aspect, safeIdx, updateSlideAt],
+  );
 
   const removeSelectedElement = useCallback(() => {
     const selection = new Set(selectedElementIds);
     if (!activeSlide.elements.some(el => selection.has(el.id))) return;
+    // Travados só saem depois de destravar.
+    for (const el of activeSlide.elements) if (el.locked) selection.delete(el.id);
+    if (!selection.size) {
+      show("Este elemento está travado. Destrave para excluir.");
+      return;
+    }
     updateSlideAt(safeIdx, slide => ({
       ...slide,
       elements: slide.elements.filter(el => !selection.has(el.id)),
     }));
     setSelectedElementIds([]);
     setEditingElementId(null);
-  }, [activeSlide, safeIdx, selectedElementIds, updateSlideAt, setSelectedElementIds, setEditingElementId]);
+  }, [activeSlide, safeIdx, selectedElementIds, updateSlideAt, setSelectedElementIds, setEditingElementId, show]);
+
+  /* ---------- Composição: duplicar, copiar/colar, setas, travar, agrupar, alinhar ---------- */
+  const clipboardRef = useRef<{ elements: CanvasElement[]; pastes: number } | null>(null);
+
+  const duplicateSelection = useCallback(() => {
+    if (!selectedElementIds.length) return;
+    const { elements, newIds } = duplicateSelectedElements(activeSlide.elements, selectedElementIds, aspect);
+    if (!newIds.length) return;
+    updateSlideAt(safeIdx, slide => ({ ...slide, elements }));
+    setSelectedElementIds(newIds);
+    setEditingElementId(null);
+  }, [activeSlide, aspect, safeIdx, selectedElementIds, updateSlideAt]);
+
+  const copySelection = useCallback(() => {
+    const chosen = new Set(expandGroupSelection(activeSlide.elements, selectedElementIds));
+    const elements = activeSlide.elements.filter(el => chosen.has(el.id) && multiSelectable(el));
+    if (!elements.length) return false;
+    clipboardRef.current = { elements: structuredClone(elements), pastes: 0 };
+    show(elements.length > 1 ? `${elements.length} elementos copiados.` : "Elemento copiado.", "good");
+    return true;
+  }, [activeSlide, selectedElementIds, show]);
+
+  const pasteClipboard = useCallback(() => {
+    const clip = clipboardRef.current;
+    if (!clip?.elements.length) return false;
+    clip.pastes += 1;
+    const { elements, newIds } = pasteElements(activeSlide.elements, clip.elements, aspect, 24 * clip.pastes);
+    updateSlideAt(safeIdx, slide => ({ ...slide, elements }));
+    setSelectedElementIds(newIds);
+    setEditingElementId(null);
+    return true;
+  }, [activeSlide, aspect, safeIdx, updateSlideAt]);
+
+  const nudgeSelection = useCallback((dx: number, dy: number) => {
+    const next = nudgeSelectedElements(activeSlide.elements, selectedElementIds, dx, dy, aspect);
+    if (next === activeSlide.elements) return;
+    updateSlideAt(safeIdx, slide => ({ ...slide, elements: next }), true, `nudge:${safeIdx}:${selectedElementIds.join(",")}`);
+  }, [activeSlide, aspect, safeIdx, selectedElementIds, updateSlideAt]);
+
+  const applyComposition = useCallback((transform: (elements: CanvasElement[]) => CanvasElement[]) => {
+    const next = transform(activeSlide.elements);
+    if (next === activeSlide.elements) return;
+    updateSlideAt(safeIdx, slide => ({ ...slide, elements: next }));
+  }, [activeSlide, safeIdx, updateSlideAt]);
+
+  const toggleLockSelection = useCallback(() => {
+    applyComposition(els => toggleLockElements(els, selectedElementIds));
+  }, [applyComposition, selectedElementIds]);
+
+  const groupSelection = useCallback(() => {
+    applyComposition(els => groupElements(els, selectedElementIds));
+  }, [applyComposition, selectedElementIds]);
+
+  const ungroupSelection = useCallback(() => {
+    applyComposition(els => ungroupElements(els, selectedElementIds));
+  }, [applyComposition, selectedElementIds]);
+
+  const alignSelection = useCallback((mode: AlignMode) => {
+    applyComposition(els => alignSelectedElements(els, selectedElementIds, mode, aspect));
+  }, [applyComposition, aspect, selectedElementIds]);
+
+  const distributeSelection = useCallback((axis: "horizontal" | "vertical") => {
+    applyComposition(els => distributeSelectedElements(els, selectedElementIds, axis));
+  }, [applyComposition, selectedElementIds]);
 
   // Canvas shortcuts should leave text editing to the focused editor.
   useEffect(() => {
@@ -595,6 +756,38 @@ function StudioInner({
         setEditingElementId(null);
         return;
       }
+      const mod = (e.metaKey || e.ctrlKey) && !e.altKey;
+      const key = e.key.toLowerCase();
+      if (mod && key === "d" && selectedElementIds.length) {
+        e.preventDefault();
+        if (!e.repeat) duplicateSelection();
+        return;
+      }
+      if (mod && key === "c" && selectedElementIds.length && !window.getSelection()?.toString()) {
+        if (copySelection()) e.preventDefault();
+        return;
+      }
+      if (mod && key === "v" && clipboardRef.current) {
+        e.preventDefault();
+        if (!e.repeat) pasteClipboard();
+        return;
+      }
+      if (mod && key === "g" && selectedElementIds.length && !e.repeat) {
+        e.preventDefault();
+        if (e.shiftKey) ungroupSelection();
+        else groupSelection();
+        return;
+      }
+      if (!mod && !e.altKey && selectedElementIds.length && e.key.startsWith("Arrow")) {
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        if (dx || dy) {
+          e.preventDefault();
+          nudgeSelection(dx, dy);
+          return;
+        }
+      }
       if (e.key === "Escape" && selectedElementIds.length) {
         e.preventDefault();
         setSelectedElementIds([]);
@@ -608,7 +801,10 @@ function StudioInner({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editingElementId, selectedElementIds, activeSlide, removeSelectedElement, past, future, handleUndo, handleRedo]);
+  }, [
+    editingElementId, selectedElementIds, activeSlide, removeSelectedElement, past, future, handleUndo, handleRedo,
+    duplicateSelection, copySelection, pasteClipboard, groupSelection, ungroupSelection, nudgeSelection,
+  ]);
 
   const save = useCallback(
     async (override?: SocialPost, silent = false): Promise<boolean> => {
@@ -733,7 +929,7 @@ function StudioInner({
 
   function handleAspectChange(nextAspect: StudioAspect) {
     if (nextAspect === aspect) return;
-    setPast(p => [...p.slice(-24), canvas]);
+    setPast(p => [...p.slice(-(HISTORY_LIMIT - 1)), canvas]);
     const reflowed = reflowCanvas(canvas, aspect, nextAspect);
     setPost(prev =>
       prev
@@ -750,26 +946,40 @@ function StudioInner({
     markDirty();
   }
 
-  function handleHighlight() {
+  /** Liga/desliga uma marca (`==grifo==` ou `_itálico_`) na seleção do texto, ou na última palavra. */
+  function toggleTextMark(marker: "==" | "_") {
     const target =
       selectedElement?.type === "text"
         ? selectedElement
         : (activeSlide.elements.find(e => e.type === "text" && e.role !== "chrome" && e.role !== "decor") as CanvasTextEl | undefined);
     if (!target) {
-      show("Clique em um texto na página para destacar uma palavra.");
+      show(marker === "==" ? "Clique em um texto na página para destacar uma palavra." : "Clique em um texto na página para pôr uma palavra em itálico.");
       return;
     }
+
+    const n = marker.length;
+    const esc = marker === "==" ? "==" : "_";
+    const wrapped = new RegExp(`^${esc}[\\s\\S]*${esc}$`);
+    const any = marker === "==" ? /==([^=]+)==/g : /(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu;
 
     let nextText = target.text;
     if (selectionRange && selectionRange.elementId === target.id && selectionRange.end > selectionRange.start) {
       const before = target.text.slice(0, selectionRange.start);
-      const mid = target.text.slice(selectionRange.start, selectionRange.end);
+      let mid = target.text.slice(selectionRange.start, selectionRange.end);
       const after = target.text.slice(selectionRange.end);
-      nextText = /^==.*==$/.test(mid) ? `${before}${mid.slice(2, -2)}${after}` : `${before}==${mid}==${after}`;
-    } else if (/==[^=]+==/.test(target.text)) {
-      nextText = target.text.replace(/==([^=]+)==/g, "$1");
+      if (mid.length > n * 2 && wrapped.test(mid)) {
+        nextText = `${before}${mid.slice(n, -n)}${after}`;
+      } else {
+        // Espaços nas pontas ficam fora da marca (senão `_` não fecha a palavra).
+        const lead = mid.match(/^\s*/)![0];
+        const trail = mid.match(/\s*$/)![0];
+        mid = mid.trim();
+        nextText = mid ? `${before}${lead}${marker}${mid}${marker}${trail}${after}` : target.text;
+      }
+    } else if (new RegExp(any.source, any.flags).test(target.text)) {
+      nextText = target.text.replace(new RegExp(any.source, any.flags), "$1");
     } else {
-      nextText = target.text.replace(/(\S+)(\s*[.!?…:)]*)$/, "==$1==$2");
+      nextText = target.text.replace(/(\S+?)([.!?…:,;)]*)(\s*)$/, `${marker}$1${marker}$2$3`);
     }
 
     updateSlideAt(safeIdx, s => ({
@@ -778,13 +988,71 @@ function StudioInner({
     }));
   }
 
+  /** Troca a fonte (`{script|…}`) ou a cor (`{accent|…}`) do trecho selecionado, ou da última palavra. */
+  function applyWordStyle(key: string | null, kind: "font" | "color") {
+    const target =
+      selectedElement?.type === "text"
+        ? selectedElement
+        : (activeSlide.elements.find(e => e.type === "text" && e.role !== "chrome" && e.role !== "decor") as CanvasTextEl | undefined);
+    if (!target) {
+      show(kind === "font" ? "Clique em um texto na página para pôr uma palavra em letra cursiva." : "Clique em um texto na página para mudar a cor de uma palavra.");
+      return;
+    }
+    const range = selectionRange && selectionRange.elementId === target.id ? selectionRange : null;
+    const nextText = applyStyleMark(target.text, range, key, kind);
+    if (nextText === target.text) return;
+    updateSlideAt(safeIdx, s => ({
+      ...s,
+      elements: s.elements.map(e => (e.id === target.id && e.type === "text" ? { ...e, text: nextText } : e)),
+    }));
+    // A seleção antiga não vale mais depois de mexer no texto.
+    setSelectionRange(null);
+  }
+
+  /** Amostras (uma vez por formato) para as miniaturas do painel "Elementos". */
+  const elementSamples = useMemo(
+    () => new Map(ELEMENT_PRESETS.map(p => [p.id, { label: p.label, el: p.make(aspect) }] as const)),
+    [aspect],
+  );
+  const elementThumbBg = resolveColor(activeSlide.background, palette);
+
+  function handleHighlight() {
+    toggleTextMark("==");
+  }
+
   function addPresetElement(presetId: string) {
     const preset = ELEMENT_PRESETS.find(p => p.id === presetId);
     if (!preset) return;
     const made = preset.make(aspect);
+    if (made.type === "image" && !made.src) {
+      // Foto pronta (imagem, círculo, arco, celular…): escolhe a foto antes de colocar na página.
+      void (async () => {
+        const url = await pickMedia("");
+        if (url === null) return;
+        const withPhoto = { ...made, src: url };
+        updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, withPhoto] }));
+        setSelectedElementId(withPhoto.id);
+        closeCompactPanel();
+      })();
+      return;
+    }
     updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, made] }));
     setSelectedElementId(made.id);
     closeCompactPanel();
+  }
+
+  function startDrawing() {
+    lastDrawnIdRef.current = null;
+    setSelectedElementIds([]);
+    setEditingElementId(null);
+    setMultiSelectMode(false);
+    setDrawing(true);
+    closeCompactPanel();
+  }
+
+  function finishDrawing() {
+    setDrawing(false);
+    if (lastDrawnIdRef.current) setSelectedElementId(lastDrawnIdRef.current);
   }
 
   function addEmojiSticker(emoji: string) {
@@ -803,12 +1071,12 @@ function StudioInner({
     if (selectedElement?.type === "image") {
       updateSlideAt(safeIdx, s => ({
         ...s,
-        elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
+        elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
       }));
     } else if (existingImg && !existingImg.src) {
       updateSlideAt(safeIdx, s => ({
         ...s,
-        elements: s.elements.map(el => (el.id === existingImg.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
+        elements: s.elements.map(el => (el.id === existingImg.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
       }));
     } else {
       const imgPreset = ELEMENT_PRESETS.find(p => p.id === "imagem")!;
@@ -878,13 +1146,13 @@ function StudioInner({
 
   async function cropSelectedImage() {
     if (!selectedElement || selectedElement.type !== "image" || !selectedElement.src) return;
-    const nextCrop = await cropImage(selectedElement.src, selectedElement.crop ?? "");
+    const nextCrop = await cropImage(selectedElement.src, selectedElement.crop ?? "", { frameRatio: frameRatio(selectedElement) });
     if (nextCrop === null) return;
     updateSlideAt(safeIdx, slide => ({
       ...slide,
       elements: slide.elements.map(el =>
         el.id === selectedElement.id && el.type === "image"
-          ? { ...el, crop: nextCrop || undefined }
+          ? { ...el, crop: nextCrop || undefined, focusX: undefined, focusY: undefined, zoom: undefined }
           : el,
       ),
     }));
@@ -1000,7 +1268,7 @@ function StudioInner({
     if (url === null) return;
     updateSlideAt(safeIdx, s => ({
       ...s,
-      elements: s.elements.map(el => (el.id === elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
+      elements: s.elements.map(el => (el.id === elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
     }));
   }
 
@@ -1020,8 +1288,7 @@ function StudioInner({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao ajustar página");
-      const freeEls = activeSlide.elements.filter(e => e.role === "free");
-      const rebuilt = buildSlide(data.content, activeSlide.layoutId, aspect, freeEls, activeSlide.id);
+      const rebuilt = rebuildSlide(activeSlide, { layoutId: activeSlide.layoutId, fromAspect: aspect, toAspect: aspect, content: data.content });
       const nextSlides = slides.map((s, i) => (i === safeIdx ? rebuilt : s));
       commitCanvas({ ...canvas, slides: nextSlides });
       setCustomAiPrompt("");
@@ -1121,8 +1388,43 @@ function StudioInner({
     }
   }
 
+  /**
+   * Carrega cada combinação fonte/peso/estilo usada nos textos antes de fotografar a página:
+   * `document.fonts.ready` sozinho não baixa faces que ainda não apareceram na tela.
+   */
+  async function loadSlideFonts(node: HTMLElement) {
+    const computed = getComputedStyle(node);
+    // `document.fonts.load` não entende var(); troca pelas famílias reais do next/font.
+    const family = (font: CanvasFont) => (FONT_STACK[font] ?? FONT_STACK.sans)
+      .replace(/var\((--[\w-]+)\)\s*,?\s*/g, (_, name: string) => {
+        const value = computed.getPropertyValue(name).trim();
+        return value ? `${value}, ` : "";
+      });
+    const combos = new Set<string>();
+    for (const slide of slides) {
+      for (const el of slide.elements) {
+        if (el.type !== "text") continue;
+        const fonts: CanvasFont[] = el.font === "serif" ? ["serif", "sans"] : [el.font];
+        for (const font of fonts) {
+          const weight = font === "display" || font === "condensed" ? 400 : el.weight || 400;
+          combos.add(`${el.italic ? "italic" : "normal"} ${weight} 48px ${family(font)}`);
+        }
+      }
+    }
+    // Número da página e @ do rodapé.
+    combos.add(`normal 700 48px ${family("sans")}`);
+    await Promise.all([...combos].map(font => {
+      try {
+        return document.fonts.load(font).catch(() => []);
+      } catch {
+        return Promise.resolve([]);
+      }
+    }));
+  }
+
   async function waitForExportAssets(node: HTMLElement) {
     if ("fonts" in document) {
+      await loadSlideFonts(node);
       await document.fonts.ready.catch(() => {});
     }
     const imgs = Array.from(node.querySelectorAll("img"));
@@ -1279,11 +1581,9 @@ function StudioInner({
     [activeSlide.content.kind, modelFamily],
   );
   const previewAlternatives = useMemo(() => {
-    const synced = syncContent(activeSlide);
-    const freeEls = activeSlide.elements.filter(e => e.role === "free");
     return candidateLayouts.map(l => ({
       layout: l,
-      slide: buildSlide(synced.content, l.id, aspect, freeEls, `preview_${l.id}`),
+      slide: { ...applyLayout(activeSlide, l.id, aspect), id: `preview_${l.id}` },
     }));
   }, [activeSlide, aspect, candidateLayouts]);
 
@@ -1353,13 +1653,35 @@ function StudioInner({
   const stripThumbW = aspect === "story" ? 44 : 58;
   const stripThumbScale = stripThumbW / W;
 
-  const selectionName = selectedElement?.type === "text" ? "Texto" : selectedElement?.type === "image" ? "Imagem" : "Forma";
+  const selectionName = selectedElement?.type === "text" ? "Texto" : selectedElement?.type === "image" ? "Imagem" : selectedElement?.type === "path" ? "Desenho" : "Forma";
   const toolTitle = activeTool === "propriedades" ? `Editar ${selectionName.toLocaleLowerCase("pt-BR")}`
     : DOCK_ITEMS.find(d => d.id === activeTool)?.title ?? "Ferramentas";
   const selectableElements = activeSlide.elements.filter(multiSelectable);
   const activeSelectionIds = selectedElementIds.filter(id => selectableElements.some(el => el.id === id));
   const selectedCount = activeSelectionIds.length;
+  const selectedEls = selectableElements.filter(el => activeSelectionIds.includes(el.id));
+  const selectionIsOneGroup = selectedCount > 1 && Boolean(selectedEls[0]?.groupId)
+    && selectedEls.every(el => el.groupId === selectedEls[0]!.groupId);
   const moreToolsOpen = panelOpen && (activeTool === "mais" || (activeTool !== "propriedades" && extraMobileTools.has(activeTool)));
+
+  const compositionBar = (
+    <CompositionBar
+      count={selectedCount}
+      units={new Set(selectedEls.map(el => el.groupId ?? el.id)).size}
+      allLocked={selectedCount > 0 && selectedEls.every(el => el.locked)}
+      isGroup={selectionIsOneGroup}
+      hasGroup={selectedEls.some(el => el.groupId)}
+      canPaste={Boolean(clipboardRef.current?.elements.length)}
+      onDuplicate={duplicateSelection}
+      onCopy={() => void copySelection()}
+      onPaste={() => void pasteClipboard()}
+      onLock={toggleLockSelection}
+      onGroup={groupSelection}
+      onUngroup={ungroupSelection}
+      onAlign={alignSelection}
+      onDistribute={distributeSelection}
+    />
+  );
 
   function toggleLayerSelection(id: string, toggle = false) {
     if (!toggle) {
@@ -1620,11 +1942,20 @@ function StudioInner({
                       <option value="">Selecionar elemento</option>
                       {selectableElements.map((el, idx) => (
                         <option key={el.id} value={el.id}>
-                          {idx + 1}. {el.type === "text" ? stripMarks(el.text).trim().slice(0, 55) || "Texto sem conteúdo" : el.type === "image" ? "Foto" : "Forma"}
+                          {idx + 1}. {el.type === "text" ? stripMarks(el.text).trim().slice(0, 55) || "Texto sem conteúdo" : el.type === "image" ? "Foto" : el.type === "path" ? "Desenho" : "Forma"}
                         </option>
                       ))}
                     </select>
                   </label>
+                ) : null}
+                {/* Seleção múltipla (ou grupo): composição — alinhar, distribuir, agrupar, travar */}
+                {selectedCount > 1 && activeTool !== "recursos" && activeTool !== "mais" ? (
+                  <div className={`${st.inspectorBox}${activeTool === "propriedades" || activeTool === "camadas" ? "" : " " + st.desktopOnly}`}>
+                    <strong style={{ fontSize: 12.5 }}>
+                      {selectionIsOneGroup ? `Grupo com ${selectedCount} elementos` : `${selectedCount} elementos selecionados`}
+                    </strong>
+                    {compositionBar}
+                  </div>
                 ) : null}
                 {/* Se houver elemento selecionado, mostra controles simples e diretos no topo */}
                 {selectedElement && activeTool !== "recursos" && activeTool !== "mais" ? (
@@ -1637,7 +1968,9 @@ function StudioInner({
                             ? "Foto selecionada"
                             : selectedElement.type === "icon"
                               ? selectedElement.label || "Ícone / Ilustração"
-                              : "Elemento selecionado"}
+                              : selectedElement.type === "path"
+                                ? "Desenho selecionado"
+                                : "Elemento selecionado"}
                       </strong>
                       <button
                         type="button"
@@ -1650,9 +1983,21 @@ function StudioInner({
                         <TrashIcon /> Excluir elemento
                       </button>
                     </div>
+                    {compositionBar}
 
                     {selectedElement.type === "text" ? (
                       <>
+                        {isSlicedHeadline(activeSlide, selectedElement.role) ? (
+                          <SlicedHeadlineField
+                            key={`${activeSlide.id}_${selectedElement.role}`}
+                            text={activeSlide.content[selectedElement.role] ?? ""}
+                            onCommit={text => {
+                              const role = selectedElement.role;
+                              if (!isSlicedHeadline(activeSlide, role)) return;
+                              updateSlideAt(safeIdx, s => resliceRole(s, role, aspect, text), true, undefined, false);
+                            }}
+                          />
+                        ) : null}
                         <label className={st.inspectorField}>
                           <span>Editar texto na arte</span>
                           <textarea
@@ -1664,7 +2009,10 @@ function StudioInner({
                               inspectorTextChanged.current = false;
                               setInspectorEditing(true);
                             }}
-                            onBlur={() => setInspectorEditing(false)}
+                            onBlur={() => {
+                              setInspectorEditing(false);
+                              if (inspectorTextChanged.current) resliceAfterEdit(selectedElement.id);
+                            }}
                             onSelect={event => {
                               const field = event.currentTarget;
                               setSelectionRange({ elementId: selectedElement.id, start: field.selectionStart, end: field.selectionEnd });
@@ -1686,11 +2034,39 @@ function StudioInner({
                           <button
                             type="button"
                             className={st.softChip}
+                            title="Selecione uma palavra no texto e toque aqui. Também dá para escrever _assim_."
+                            onClick={() => toggleTextMark("_")}
+                            style={{ fontStyle: "italic" }}
+                          >
+                            Itálico na palavra
+                          </button>
+                          <button
+                            type="button"
+                            className={st.softChip}
+                            title="Selecione uma palavra e toque aqui para escrevê-la em letra cursiva. Também dá para escrever {script|assim}."
+                            onClick={() => applyWordStyle("script", "font")}
+                            style={{ fontFamily: FONT_STACK.script, fontSize: 15 }}
+                          >
+                            Cursiva na palavra
+                          </button>
+                          <button
+                            type="button"
+                            className={st.softChip}
+                            title="Selecione uma palavra e escolha a cor dela. Também dá para escrever {accent|assim}."
+                            aria-expanded={wordColorOpen}
+                            aria-pressed={wordColorOpen}
+                            onClick={() => setWordColorOpen(o => !o)}
+                          >
+                            🎨 Cor na palavra
+                          </button>
+                          <button
+                            type="button"
+                            className={st.softChip}
                             onClick={() =>
                               updateSlideAt(safeIdx, s => ({
                                 ...s,
                                 elements: s.elements.map(el =>
-                                  el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.max(20, el.size - 6) } : el,
+                                  el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.max(12, Math.round(el.size / 1.08) - 2) } : el,
                                 ),
                               }))
                             }
@@ -1704,7 +2080,7 @@ function StudioInner({
                               updateSlideAt(safeIdx, s => ({
                                 ...s,
                                 elements: s.elements.map(el =>
-                                  el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.min(240, el.size + 6) } : el,
+                                  el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.min(1200, Math.round(el.size * 1.08) + 2) } : el,
                                 ),
                               }))
                             }
@@ -1712,6 +2088,26 @@ function StudioInner({
                             A+
                           </button>
                         </div>
+                        {wordColorOpen ? (
+                          <div style={{ display: "grid", gap: 6, padding: 10, border: "1px solid #e2e5f1", borderRadius: 12 }}>
+                            <ColorField
+                              label="Cor da palavra selecionada"
+                              value={undefined}
+                              palette={palette}
+                              onChange={color => {
+                                if (color && color !== "transparent") applyWordStyle(color, "color");
+                              }}
+                            />
+                            <div className={st.pillGrid}>
+                              <button type="button" className={st.softChip} onClick={() => applyWordStyle(null, "color")}>
+                                Tirar cor
+                              </button>
+                              <button type="button" className={st.softChip} onClick={() => setWordColorOpen(false)}>
+                                Fechar
+                              </button>
+                            </div>
+                          </div>
+                        ) : null}
 
                         <div>
                           <span className={st.sectionLabel}>Tipo de letra</span>
@@ -1736,7 +2132,7 @@ function StudioInner({
                                   updateSlideAt(safeIdx, s => ({
                                     ...s,
                                     elements: s.elements.map(el =>
-                                      el.id === selectedElement.id && el.type === "text" ? { ...el, font: f.id } : el,
+                                      el.id === selectedElement.id && el.type === "text" ? { ...el, font: f.id, fontPicked: true } : el,
                                     ),
                                   }))
                                 }
@@ -1757,6 +2153,10 @@ function StudioInner({
                                 { id: "tarja", label: "Tarja" },
                                 { id: "note", label: "Post-it" },
                                 { id: "card", label: "Cartão" },
+                                { id: "marker", label: "Marcador" },
+                                { id: "label", label: "Etiqueta" },
+                                { id: "highlight", label: "Destaque" },
+                                { id: "bubble", label: "Balão de mensagem" },
                               ] as Array<{ id: TextVariant; label: string }>
                             ).map(v => (
                               <button
@@ -1772,7 +2172,7 @@ function StudioInner({
                                         ? {
                                             ...el,
                                             variant: v.id,
-                                            fill: v.id === "note" ? "note" : v.id === "plain" ? undefined : el.fill ?? "accent",
+                                            fill: v.id === "note" ? "note" : v.id === "plain" ? undefined : el.fill ?? (v.id === "highlight" ? "accentSoft" : v.id === "bubble" ? "surface" : "accent"),
                                             color: v.id === "note" ? "black" : "contrast",
                                           }
                                         : el,
@@ -1786,29 +2186,13 @@ function StudioInner({
                           </div>
                         </div>
 
-                        <div>
-                          <span className={st.sectionLabel}>Cor do texto</span>
-                          <div className={st.pillGrid}>
-                            {TEXT_COLORS.map(c => (
-                              <button
-                                key={c.id}
-                                type="button"
-                                className={st.softChip}
-                                aria-pressed={selectedElement.color === c.id}
-                                onClick={() =>
-                                  updateSlideAt(safeIdx, s => ({
-                                    ...s,
-                                    elements: s.elements.map(el =>
-                                      el.id === selectedElement.id && el.type === "text" ? { ...el, color: c.id } : el,
-                                    ),
-                                  }))
-                                }
-                              >
-                                {c.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                        <ColorField
+                          label="Cor do texto"
+                          value={selectedElement.color}
+                          palette={palette}
+                          extra={[{ id: "contrast", label: "Automático" }]}
+                          onChange={color => patchSelectedElement(selectedElement.id, { color: color ?? "contrast" })}
+                        />
                       </>
                     ) : null}
 
@@ -1836,36 +2220,6 @@ function StudioInner({
                           onClick={openBackgroundCutout}
                         >
                           Remover fundo
-                        </button>
-                        <button
-                          type="button"
-                          className={st.softChip}
-                          aria-pressed={selectedElement.tone === "bw"}
-                          onClick={() => {
-                            const elId = selectedElement.id;
-                            const tone = selectedElement.tone === "bw" ? undefined : "bw";
-                            updateSlideAt(safeIdx, s => ({
-                              ...s,
-                              elements: s.elements.map(el => (el.id === elId && el.type === "image" ? { ...el, tone } : el)),
-                            }));
-                          }}
-                        >
-                          Preto e branco
-                        </button>
-                        <button
-                          type="button"
-                          className={st.softChip}
-                          aria-pressed={selectedElement.tone === "duo"}
-                          onClick={() => {
-                            const elId = selectedElement.id;
-                            const tone = selectedElement.tone === "duo" ? undefined : "duo";
-                            updateSlideAt(safeIdx, s => ({
-                              ...s,
-                              elements: s.elements.map(el => (el.id === elId && el.type === "image" ? { ...el, tone } : el)),
-                            }));
-                          }}
-                        >
-                          Duas cores
                         </button>
                         {selectedElement.backgroundOriginalSrc ? (
                           <button type="button" className={st.softChip} onClick={restoreSelectedImageOriginal}>
@@ -1932,7 +2286,44 @@ function StudioInner({
                             </div>
                           </div>
                         ) : null}
+                        {selectedElement.fillMode !== "fill" ? (
+                          <Slider
+                            label="Espessura do traço"
+                            value={selectedElement.strokeWidth ?? 1.9}
+                            min={0.5}
+                            max={6}
+                            step={0.1}
+                            unit=""
+                            onChange={v => patchSelectedElement(selectedElement.id, { strokeWidth: v })}
+                          />
+                        ) : null}
+                        <Slider
+                          label="Opacidade"
+                          value={Math.round((selectedElement.opacity ?? 1) * 100)}
+                          min={0}
+                          max={100}
+                          step={1}
+                          unit="%"
+                          onChange={v => patchSelectedElement(selectedElement.id, { opacity: v / 100 })}
+                        />
                       </>
+                    ) : null}
+
+                    {selectedElement.type === "text" ? (
+                      <TextStyleInspector
+                        el={selectedElement}
+                        palette={palette}
+                        patch={(changes, opts) => patchSelectedElement(selectedElement.id, changes, opts?.history ?? true)}
+                      />
+                    ) : null}
+                    {selectedElement.type === "image" ? (
+                      <ImageStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+                    ) : null}
+                    {selectedElement.type === "shape" ? (
+                      <ShapeStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+                    ) : null}
+                    {selectedElement.type === "path" ? (
+                      <PathStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
                     ) : null}
                   </div>
                 ) : null}
@@ -1943,7 +2334,7 @@ function StudioInner({
                       <button type="button" className={st.softChip} onClick={() => changeLayerOrder("forward")}>Avançar camada</button>
                       <button type="button" className={st.softChip} onClick={() => changeLayerOrder("backward")}>Recuar camada</button>
                     </div>
-                  ) : <p className={styles.hint}>Selecione um elemento na arte.</p>
+                  ) : selectedCount > 1 ? null : <p className={styles.hint}>Selecione um elemento na arte.</p>
                 ) : null}
 
                 {activeTool === "camadas" ? (
@@ -1976,16 +2367,22 @@ function StudioInner({
                             ? "Imagem"
                             : el.type === "icon"
                               ? el.label || "Ícone"
-                              : "Forma";
+                              : el.type === "path"
+                                ? "Desenho"
+                                : "Forma";
                         return (
                           <button type="button" key={el.id}
                             className={st.layerRow} aria-pressed={active}
                             onClick={event => toggleLayerSelection(el.id, multiSelectMode || event.shiftKey || event.metaKey || event.ctrlKey)}>
                             <span className={st.layerCheck} aria-hidden>{active ? "✓" : ""}</span>
                             <span className={st.layerSymbol} aria-hidden>
-                              {el.type === "image" ? "▧" : el.type === "text" ? "T" : el.type === "icon" ? "✦" : "◇"}
+                              {el.type === "image" ? "▧" : el.type === "text" ? "T" : el.type === "icon" ? "✦" : el.type === "path" ? "✎" : "◇"}
                             </span>
-                            <span className={st.layerName}>{label}</span>
+                            <span className={st.layerName}>
+                              {label}
+                              {el.locked ? <small style={{ opacity: .7 }}> · travado</small> : null}
+                              {el.groupId ? <small style={{ opacity: .7 }}> · em grupo</small> : null}
+                            </span>
                             <span className={st.layerOrder} aria-label={index === 0 ? "Na frente" : undefined}>{index === 0 ? "Topo" : ""}</span>
                           </button>
                         );
@@ -2175,6 +2572,21 @@ function StudioInner({
                 {activeTool === "elementos" ? (
                   <>
                     <div className={st.elementBanner}>
+                      <span className={st.sectionLabel}>Desenhar à mão</span>
+                      <button
+                        type="button"
+                        className={st.elementShowcase}
+                        aria-pressed={drawing}
+                        style={{ background: "#f4f1ec", color: "#181926" }}
+                        onClick={() => (drawing ? finishDrawing() : startDrawing())}
+                      >
+                        <svg viewBox="0 0 120 40" width="96" height="32" aria-hidden fill="none" stroke="#d9383a" strokeWidth="3.5" strokeLinecap="round">
+                          <path d="M8 26c14-16 26-18 30-6s16 10 26-4 22-10 26 2 14 8 22 0" />
+                        </svg>
+                        <span style={{ fontWeight: 700 }}>{drawing ? "Desenhando… (toque para sair)" : "✎ Desenhar"}</span>
+                      </button>
+                    </div>
+                    <div className={st.elementBanner}>
                       <span className={st.sectionLabel}>Post-it de caderno</span>
                       <button
                         type="button"
@@ -2257,33 +2669,31 @@ function StudioInner({
                       </div>
                     </div>
 
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Formas e colagem</span>
-                      <div
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          justifyContent: "center",
-                          gap: 8,
-                          padding: 14,
-                          borderRadius: 14,
-                          background: "#dcfce7",
-                        }}
-                      >
-                        <button type="button" className={st.softChip} onClick={() => addPresetElement("fita")}>
-                          🩹 Fita
-                        </button>
-                        <button type="button" className={st.softChip} onClick={() => addPresetElement("estrela")}>
-                          ✦ Selo Pop
-                        </button>
-                        <button type="button" className={st.softChip} onClick={() => addPresetElement("circulo")}>
-                          ⚪ Círculo
-                        </button>
-                        <button type="button" className={st.softChip} onClick={() => addPresetElement("cartao")}>
-                          ▭ Cartão
-                        </button>
+                    {ELEMENT_DOCK_GROUPS.map(group => (
+                      <div key={group.id} className={st.elementBanner}>
+                        <span className={st.sectionLabel}>{group.label}</span>
+                        <div className={st.elementGrid}>
+                          {group.presets.map(id => {
+                            const sample = elementSamples.get(id);
+                            if (!sample) return null;
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                className={st.elementTile}
+                                title={`Colocar ${sample.label.toLowerCase()} na página`}
+                                onClick={() => addPresetElement(id)}
+                              >
+                                <span className={st.elementTileArt} style={{ background: elementThumbBg }}>
+                                  <ElementPresetThumb el={sample.el} palette={palette} slideBg={elementThumbBg} />
+                                </span>
+                                <span className={st.elementTileName}>{sample.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
+                    ))}
                   </>
                 ) : null}
 
@@ -2709,7 +3119,7 @@ function StudioInner({
                 if (e.touches.length < 2) gestureRef.current.pinchDist = null;
                 return;
               }
-              if (editingElementId || selectedCount > 0 || slides.length < 2) return;
+              if (drawing || editingElementId || selectedCount > 0 || slides.length < 2) return;
               const touch = e.changedTouches[0];
               if (!touch) return;
               const dx = touch.clientX - gestureRef.current.startX;
@@ -2721,6 +3131,9 @@ function StudioInner({
             }}
           >
             <div className={st.stageWork}>
+              {drawing ? (
+                <PenToolbar pen={pen} palette={palette} onChange={setPen} onDone={finishDrawing} />
+              ) : null}
               <div className={st.stageActions}>
                 <button type="button" className={styles.button}
                   aria-pressed={multiSelectMode}
@@ -2804,6 +3217,11 @@ function StudioInner({
                     theme={theme}
                     scale={scale}
                     interactive
+                    drawMode={drawing ? penMode(pen) : null}
+                    onDrawPath={el => {
+                      lastDrawnIdRef.current = el.id;
+                      updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, el] }));
+                    }}
                     selectedElementId={selectedElementId}
                     selectedElementIds={activeSelectionIds}
                     multiSelectMode={multiSelectMode}
@@ -2813,18 +3231,26 @@ function StudioInner({
                       if (!elId) {
                         setSelectedElementIds([]);
                       } else if (options?.toggle || multiSelectMode) {
-                        toggleLayerSelection(elId, true);
+                        // Membro de grupo entra e sai da seleção com o grupo inteiro.
+                        setSelectedElementIds(prev => toggleInSelection(activeSlide.elements, prev, elId));
+                        setSelectionRange(null);
                       } else if (!(options?.keepGroup && selectedElementIds.includes(elId))) {
-                        setSelectedElementId(elId);
+                        setSelectedElementIds(expandGroupSelection(activeSlide.elements, [elId]));
                       }
                       if (elId !== editingElementId) setEditingElementId(null);
                     }}
                     onStartEditing={elId => {
-                      if (selectedCount > 1 || multiSelectMode) return;
+                      if ((selectedCount > 1 && !selectionIsOneGroup) || multiSelectMode) return;
                       setSelectedElementId(elId);
+                      const startEl = activeSlide.elements.find(e => e.id === elId);
+                      editStartText.current = startEl?.type === "text" ? startEl.text : null;
                       if (!window.matchMedia("(pointer: coarse)").matches) setEditingElementId(elId);
                     }}
-                    onStopEditing={() => setEditingElementId(null)}
+                    onStopEditing={() => {
+                      const editing = activeSlide.elements.find(e => e.id === editingElementId);
+                      if (editing?.type === "text" && editing.text !== editStartText.current) resliceAfterEdit(editingElementId);
+                      setEditingElementId(null);
+                    }}
                     onSelectionRange={setSelectionRange}
                     onPickImage={(elId, src) => void handlePickElementImage(elId, src)}
                     onChangeSelection={(elements, recordHistory) => {
@@ -3117,7 +3543,7 @@ function StudioInner({
           if (muapiTarget?.mode === "element") {
             updateSlideAt(safeIdx, s => ({
               ...s,
-              elements: s.elements.map(el => (el.id === muapiTarget.elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined } : el)),
+              elements: s.elements.map(el => (el.id === muapiTarget.elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
             }));
           } else {
             insertImageOnSlide(url);

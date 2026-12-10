@@ -1,7 +1,6 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- rendered directly into PNG via modern-screenshot; next/image breaks DOM capture. */
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import {
   CANVAS_MARGIN,
   CANVAS_SIZE,
@@ -9,20 +8,27 @@ import {
   contrastRatio,
   fillPlaceholders,
   FONT_STACK,
+  FONT_WEIGHTS,
   parseMarks,
+  renderFont,
   resolveColor,
   stripMarks,
+  type CanvasColor,
   type CanvasElement,
   type CanvasIconEl,
   type CanvasImageEl,
+  type CanvasPathEl,
   type CanvasShadow,
   type CanvasShapeEl,
   type CanvasSlide,
   type CanvasTextEl,
 } from "@/lib/social/canvas";
-import { cropFromText } from "@/lib/mediaCrop";
+import { SHAPE_STROKE_WIDTH } from "@/lib/social/canvas";
+import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
+import { textureCss } from "@/lib/social/textureCss";
+import { DrawOverlay, PathArtwork, type PenMode } from "./FreehandLayer";
 import type { StudioAspect } from "@/lib/social/studioTypes";
-import { moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
+import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
 import type { SocialPalette, SocialTheme } from "@/lib/social/types";
 
 type HandleKind = "move" | "rotate" | "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -38,56 +44,6 @@ const HANDLES: Array<{ id: Exclude<HandleKind, "move" | "rotate">; left: string;
   { id: "w", left: "0%", top: "50%", cursor: "ew-resize" },
 ];
 
-/** Ruído fotográfico (feTurbulence) usado como grão de impressão nos posts de colagem. */
-const GRAIN_URL = `url("data:image/svg+xml;utf8,${encodeURIComponent(
-  "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(#n)' opacity='0.32'/></svg>",
-)}")`;
-
-function textureCss(texture: CanvasSlide["texture"], ink: string): CSSProperties {
-  const faint = `${ink}14`;
-  const soft = `${ink}0E`;
-  const ultraSoft = `${ink}08`;
-  switch (texture) {
-    case "paper":
-      return {
-        backgroundImage: `radial-gradient(circle at 20% 15%, rgba(255,255,255,0.28) 0%, transparent 55%), radial-gradient(${soft} 1px, transparent 0), radial-gradient(${ultraSoft} 1px, transparent 0)`,
-        backgroundSize: "100% 100%, 26px 26px, 26px 26px",
-        backgroundPosition: "0 0, 0 0, 13px 13px",
-      };
-    case "grid":
-      return {
-        backgroundImage: `linear-gradient(to right, ${soft} 1px, transparent 1px), linear-gradient(to bottom, ${soft} 1px, transparent 1px)`,
-        backgroundSize: "52px 52px",
-      };
-    case "lines":
-      return {
-        backgroundImage: `repeating-linear-gradient(to bottom, transparent 0px, transparent 53px, ${faint} 54px)`,
-      };
-    case "dots":
-      return {
-        backgroundImage: `radial-gradient(${faint} 2px, transparent 2px)`,
-        backgroundSize: "34px 34px",
-      };
-    case "grain":
-      return {
-        backgroundImage: `${GRAIN_URL}, radial-gradient(circle at 18% 12%, rgba(255,255,255,0.16) 0%, transparent 60%), radial-gradient(circle at 85% 90%, rgba(0,0,0,0.05) 0%, transparent 55%)`,
-        backgroundSize: "320px 320px, 100% 100%, 100% 100%",
-      };
-    case "plastic":
-      return {
-        backgroundImage: `${GRAIN_URL}, linear-gradient(118deg, transparent 0%, rgba(255,255,255,0.32) 9%, transparent 16%, transparent 34%, rgba(255,255,255,0.22) 41%, transparent 47%, transparent 62%, rgba(255,255,255,0.3) 68%, transparent 73%), linear-gradient(32deg, transparent 0%, rgba(0,0,0,0.08) 18%, transparent 26%, rgba(255,255,255,0.26) 44%, transparent 52%, rgba(0,0,0,0.07) 70%, transparent 80%), linear-gradient(160deg, transparent 20%, rgba(255,255,255,0.18) 30%, transparent 36%, transparent 70%, rgba(255,255,255,0.2) 78%, transparent 84%)`,
-        backgroundSize: "320px 320px, 100% 100%, 100% 100%, 100% 100%",
-      };
-    case "halftone":
-      return {
-        backgroundImage: `${GRAIN_URL}, radial-gradient(${ink}24 2.2px, transparent 2.6px)`,
-        backgroundSize: "320px 320px, 14px 14px",
-      };
-    default:
-      return {};
-  }
-}
-
 function shadowCss(shadow: CanvasShadow | undefined, fallback?: string): string | undefined {
   if (shadow === "none") return undefined;
   if (shadow === "hard") return "8px 8px 0px #120E1A";
@@ -101,12 +57,12 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
   if (!plain) return el.size;
   const padX =
-    el.variant === "note" ? 80 : el.variant === "card" ? 72 : el.variant === "tarja" || el.variant === "marker" ? 60 : el.variant === "pill" ? 56 : el.variant === "label" ? 44 : el.variant === "highlight" ? 26 : 8;
+    el.variant === "note" ? 80 : el.variant === "card" ? 72 : el.variant === "bubble" ? 80 : el.variant === "tarja" || el.variant === "marker" ? 60 : el.variant === "pill" ? 56 : el.variant === "label" ? 44 : el.variant === "highlight" ? 26 : 8;
   const padY =
-    el.variant === "note" ? 76 : el.variant === "card" ? 56 : el.variant === "tarja" ? 38 : el.variant === "marker" ? 42 : el.variant === "pill" ? 24 : el.variant === "label" ? 24 : el.variant === "highlight" ? 12 : 6;
+    el.variant === "note" ? 76 : el.variant === "card" ? 56 : el.variant === "bubble" ? 48 : el.variant === "tarja" ? 38 : el.variant === "marker" ? 42 : el.variant === "pill" ? 24 : el.variant === "label" ? 24 : el.variant === "highlight" ? 12 : 6;
   const baseFactor =
     el.font === "display" ? 0.68 : el.font === "hand" ? 0.48 : el.font === "serif" ? 0.56 : el.font === "condensed" ? 0.44 : el.font === "mono" ? 0.64 : 0.55;
-  const charFactor = el.upper ? baseFactor + 0.06 : baseFactor;
+  const charFactor = Math.max(0.2, (el.upper ? baseFactor + 0.06 : baseFactor) + (el.letterSpacing ?? 0));
   const listIndent = el.list ? el.size * 1.15 : 0;
   const availW = Math.max(100, el.w - padX - listIndent);
   const availH = Math.max(32, el.h - padY);
@@ -174,11 +130,51 @@ function resolveParentSurface(
   return bg;
 }
 
-function RichRuns({ text, markBg, markInk, isDisplay }: { text: string; markBg: string; markInk: string; isDisplay: boolean }) {
+/**
+ * Negrito em fontes de peso único (Archivo Black, Anton): em vez do negrito sintético borrado do
+ * navegador, um contorno fino na cor da letra engrossa o traço de leve.
+ */
+const FAUX_BOLD: CSSProperties = { fontWeight: 400, WebkitTextStroke: "0.028em currentColor" };
+
+function RichRuns({
+  text,
+  markBg,
+  markInk,
+  isDisplay,
+  runColor,
+}: {
+  text: string;
+  markBg: string;
+  markInk: string;
+  isDisplay: boolean;
+  /** Resolve a cor de um trecho `{cor|…}` (token da paleta ou hex). */
+  runColor?: (color: CanvasColor) => string;
+}) {
   const runs = parseMarks(text);
   return (
     <>
       {runs.map((run, idx) => {
+        // Trecho com outra fonte: fontes de peso único (Archivo Black, Anton, Great Vibes) ficam em 400.
+        const runDisplay = run.font ? run.font === "display" || run.font === "condensed" : isDisplay;
+        const singleWeight = run.font ? (FONT_WEIGHTS[run.font] ?? [400]).length === 1 : isDisplay;
+        const own: CSSProperties = {};
+        if (run.font) {
+          own.fontFamily = FONT_STACK[run.font];
+          if (singleWeight) own.fontWeight = 400;
+          // Cursiva e letra de mão são miúdas: um pouco maiores para acompanhar a frase.
+          if (run.font === "script") {
+            own.fontSize = "1.22em";
+            own.lineHeight = 0.9;
+            own.letterSpacing = "0";
+            own.textTransform = "none";
+          } else if (run.font === "hand") {
+            own.fontSize = "1.1em";
+          }
+        }
+        if (run.color && runColor) {
+          const hex = runColor(run.color);
+          if (hex !== "transparent") own.color = hex;
+        }
         if (run.mark) {
           return (
             <mark
@@ -190,7 +186,8 @@ function RichRuns({ text, markBg, markInk, isDisplay }: { text: string; markBg: 
                 borderRadius: "0.18em",
                 boxDecorationBreak: "clone",
                 WebkitBoxDecorationBreak: "clone",
-                fontWeight: isDisplay ? 400 : 800,
+                fontWeight: runDisplay || singleWeight ? 400 : 800,
+                ...own,
               }}
             >
               {run.text}
@@ -198,15 +195,82 @@ function RichRuns({ text, markBg, markInk, isDisplay }: { text: string; markBg: 
           );
         }
         if (run.bold) {
+          const bold: CSSProperties = runDisplay ? FAUX_BOLD : singleWeight ? { fontWeight: 400 } : { fontWeight: 800 };
           return (
-            <strong key={idx} style={{ fontWeight: isDisplay ? 400 : 800 }}>
+            <strong key={idx} style={{ ...own, ...bold }}>
               {run.text}
             </strong>
           );
         }
-        return <span key={idx}>{run.text}</span>;
+        if (run.italic) {
+          return (
+            <em key={idx} style={{ ...own, fontStyle: "italic" }}>
+              {run.text}
+            </em>
+          );
+        }
+        return (
+          <span key={idx} style={run.font || run.color ? own : undefined}>
+            {run.text}
+          </span>
+        );
       })}
     </>
+  );
+}
+
+/** Largura reservada para a ponta do balão de mensagem. */
+const BUBBLE_TAIL = 24;
+
+/**
+ * Contorno do balão de mensagem: caixa arredondada com a ponta no canto de baixo do lado escolhido.
+ * A ponta fica dentro da caixa do elemento (o corpo encolhe `BUBBLE_TAIL` do lado dela).
+ */
+function bubblePath(w: number, h: number, side: "left" | "right", tail: boolean): string {
+  const r = Math.max(8, Math.min(40, h / 2 - 1, (w - BUBBLE_TAIL) / 2 - 1));
+  const x0 = tail ? BUBBLE_TAIL : 0;
+  const x1 = w;
+  const fx = (x: number) => (side === "left" ? x : w - x);
+  const P = (x: number, y: number) => `${fx(x).toFixed(1)},${y.toFixed(1)}`;
+  if (!tail) {
+    return [
+      `M${P(x0 + r, 0)}`, `L${P(x1 - r, 0)}`, `Q${P(x1, 0)} ${P(x1, r)}`, `L${P(x1, h - r)}`, `Q${P(x1, h)} ${P(x1 - r, h)}`,
+      `L${P(x0 + r, h)}`, `Q${P(x0, h)} ${P(x0, h - r)}`, `L${P(x0, r)}`, `Q${P(x0, 0)} ${P(x0 + r, 0)}`, "Z",
+    ].join(" ");
+  }
+  const tailTop = Math.max(r, h - Math.min(44, h * 0.5));
+  return [
+    `M${P(x0 + r, 0)}`, `L${P(x1 - r, 0)}`, `Q${P(x1, 0)} ${P(x1, r)}`, `L${P(x1, h - r)}`, `Q${P(x1, h)} ${P(x1 - r, h)}`,
+    `L${P(x0 + 22, h)}`,
+    // ponta: sai pela base, faz a curva para fora e volta pela lateral
+    `C${P(x0 + 8, h)} ${P(6, h + 1)} ${P(0, h)}`,
+    `C${P(x0 * 0.6, h - 6)} ${P(x0, h - 16)} ${P(x0, tailTop)}`,
+    `L${P(x0, r)}`, `Q${P(x0, 0)} ${P(x0 + r, 0)}`, "Z",
+  ].join(" ");
+}
+
+function bubbleShadowFilter(shadow: CanvasShadow | undefined): string | undefined {
+  if (shadow === "hard") return "drop-shadow(8px 8px 0px #120E1A)";
+  if (shadow === "soft") return "drop-shadow(0 14px 22px rgba(18,14,26,0.14)) drop-shadow(0 3px 6px rgba(18,14,26,0.06))";
+  if (shadow === "note") return "drop-shadow(0 16px 20px rgba(18,14,26,0.22))";
+  return undefined;
+}
+
+function BubbleBack({ el, fill, border }: { el: CanvasTextEl; fill: string; border?: string }) {
+  const side = el.bubbleSide ?? "left";
+  const tail = el.bubbleTail !== false;
+  const bw = el.borderWidth && border ? el.borderWidth : 0;
+  const d = bubblePath(el.w, el.h, side, tail);
+  return (
+    <svg
+      aria-hidden
+      width={el.w}
+      height={el.h}
+      viewBox={`0 0 ${el.w} ${el.h}`}
+      style={{ position: "absolute", inset: 0, overflow: "visible", pointerEvents: "none", filter: bubbleShadowFilter(el.shadow) }}
+    >
+      <path d={d} fill={fill} stroke={bw ? border : "none"} strokeWidth={bw} strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -327,9 +391,64 @@ const DOODLES: Partial<Record<CanvasShapeEl["shape"], { viewBox: string; d: stri
   },
 };
 
-function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
+/** Miniatura de uma forma (a própria arte, em escala) para o painel de elementos. */
+export function ShapeThumb({ el, palette, slideBg, size = 56 }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string; size?: number }) {
+  const scale = Math.min(size / el.w, size / el.h);
+  // Linhas finas sumiriam na miniatura: engrossa só a amostra.
+  const art = el.shape === "line" || el.shape === "dashed" ? { ...el, borderWidth: Math.max(el.borderWidth ?? 0, 2.5 / scale) } : el;
+  return (
+    <span aria-hidden style={{ position: "relative", display: "block", width: size, height: size, overflow: "visible", pointerEvents: "none" }}>
+      <span
+        style={{
+          position: "absolute",
+          left: (size - el.w * scale) / 2,
+          top: (size - el.h * scale) / 2,
+          width: el.w,
+          height: el.h,
+          transform: `scale(${scale})`,
+          transformOrigin: "0 0",
+          display: "block",
+        }}
+      >
+        <ShapeArtwork el={art} palette={palette} slideBg={slideBg} />
+      </span>
+    </span>
+  );
+}
+
+/** Sombra escolhida no painel para formas que não são caixa (rect/circle usam box-shadow). */
+function shapeDropShadow(shadow: CanvasShadow | undefined): string | undefined {
+  if (shadow === "soft") return "drop-shadow(0 18px 30px rgba(18, 14, 26, 0.28))";
+  if (shadow === "hard") return "drop-shadow(8px 8px 0px #120E1A)";
+  if (shadow === "note") return "drop-shadow(0 20px 38px rgba(18, 14, 26, 0.22))";
+  return undefined;
+}
+
+/** Forma + espelhamento e sombra escolhidos no painel. */
+function ShapeArtwork(props: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
+  const { el } = props;
+  const isBox = el.shape === "rect" || el.shape === "circle";
+  const filter = isBox ? undefined : shapeDropShadow(el.shadow);
+  const transform = el.flipX || el.flipY ? `scale(${el.flipX ? -1 : 1}, ${el.flipY ? -1 : 1})` : undefined;
+  if (!filter && !transform) return <ShapeArtworkInner {...props} />;
+  return (
+    <div style={{ width: "100%", height: "100%", transform, filter }}>
+      <ShapeArtworkInner {...props} />
+    </div>
+  );
+}
+
+function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
   const color = resolveColor(el.fill, palette, slideBg);
   const borderHex = el.borderWidth ? resolveColor(el.borderColor ?? "primary", palette, slideBg) : undefined;
+  /** Contorno opcional das formas chapadas (SVG). */
+  const outline =
+    borderHex && el.borderWidth
+      ? { stroke: borderHex, strokeWidth: el.borderWidth, strokeLinejoin: "round" as const, vectorEffect: "non-scaling-stroke" as const }
+      : {};
+  /** Sombra embutida da forma; some quando o usuário escolhe uma sombra no painel. */
+  const builtIn = (css: string) => (el.shadow === undefined ? css : undefined);
+  const opacity = el.opacity ?? 1;
 
   if (el.shape === "beam") {
     return (
@@ -367,7 +486,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
     return (
       <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1, overflow: "visible" }}>
         {[0, 60, 120].map(a => (
-          <path key={a} d="M47 0 H73 L70 120 H50 Z" fill={color} transform={`rotate(${a} 60 60)`} />
+          <path key={a} d="M47 0 H73 L70 120 H50 Z" fill={color} transform={`rotate(${a} 60 60)`} {...outline} />
         ))}
       </svg>
     );
@@ -395,7 +514,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
       <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
         {Array.from({ length: n }, (_, i) => {
           const k = (n - i) / n;
-          return <rect key={i} x={50 - 50 * k} y={50 - 50 * k} width={100 * k} height={100 * k} rx={50 * k} ry={50 * k} fill="none" stroke={color} strokeWidth={2.2} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 26 }} />;
+          return <rect key={i} x={50 - 50 * k} y={50 - 50 * k} width={100 * k} height={100 * k} rx={50 * k} ry={50 * k} fill="none" stroke={color} strokeWidth={2.2} vectorEffect="non-scaling-stroke" style={{ strokeWidth: el.borderWidth ?? SHAPE_STROKE_WIDTH.ripples }} />;
         })}
       </svg>
     );
@@ -410,8 +529,8 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
     for (let x = w; x > 0; x -= 2 * t) d += ` L${Math.max(0, x - t)} ${h} L${Math.max(0, x - 2 * t)} ${h - t}`;
     d += " Z";
     return (
-      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible", filter: "drop-shadow(0 22px 30px rgba(18,14,26,0.3))" }}>
-        <path d={d} fill={color} />
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible", opacity, filter: builtIn("drop-shadow(0 22px 30px rgba(18,14,26,0.3))") }}>
+        <path d={d} fill={color} {...outline} />
       </svg>
     );
   }
@@ -422,8 +541,8 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
     const ny = Math.round(h * 0.74);
     const d = `M0 0 H${w} V${ny - r} A${r} ${r} 0 0 0 ${w} ${ny + r} V${h} H0 V${ny + r} A${r} ${r} 0 0 0 0 ${ny - r} Z`;
     return (
-      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible", filter: "drop-shadow(0 20px 28px rgba(18,14,26,0.32))" }}>
-        <path d={d} fill={color} />
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible", opacity, filter: builtIn("drop-shadow(0 20px 28px rgba(18,14,26,0.32))") }}>
+        <path d={d} fill={color} {...outline} />
       </svg>
     );
   }
@@ -438,7 +557,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
     for (let j = 1; j < ny; j++) holes.push([0, (h * j) / ny], [w, (h * j) / ny]);
     const maskId = `stamp-${el.id}`;
     return (
-      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" aria-hidden style={{ overflow: "visible", filter: "drop-shadow(0 8px 12px rgba(18,14,26,0.25))" }}>
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" aria-hidden style={{ overflow: "visible", opacity, filter: builtIn("drop-shadow(0 8px 12px rgba(18,14,26,0.25))") }}>
         <defs>
           <mask id={maskId}>
             <rect width={w} height={h} fill="#fff" />
@@ -447,14 +566,14 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
             ))}
           </mask>
         </defs>
-        <rect width={w} height={h} fill={color} mask={`url(#${maskId})`} />
+        <rect width={w} height={h} fill={color} mask={`url(#${maskId})`} {...outline} />
         <rect x={16} y={16} width={w - 32} height={h - 32} fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth={3} />
       </svg>
     );
   }
   if (el.shape === "dashed") {
     const horizontal = el.w >= el.h;
-    const thick = Math.max(2, Math.min(el.w, el.h));
+    const thick = el.borderWidth ?? Math.max(2, Math.min(el.w, el.h));
     return (
       <svg width="100%" height="100%" aria-hidden style={{ overflow: "visible", opacity: el.opacity ?? 1 }}>
         <line
@@ -472,14 +591,14 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   if (el.shape === "sparkle") {
     return (
       <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
-        <path d="M50 0 C 54 34, 66 46, 100 50 C 66 54, 54 66, 50 100 C 46 66, 34 54, 0 50 C 34 46, 46 34, 50 0 Z" fill={color} />
+        <path d="M50 0 C 54 34, 66 46, 100 50 C 66 54, 54 66, 50 100 C 46 66, 34 54, 0 50 C 34 46, 46 34, 50 0 Z" fill={color} {...outline} />
       </svg>
     );
   }
   if (el.shape === "plus") {
     return (
       <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
-        <path d="M50 8 V 92 M8 50 H 92" stroke={color} strokeWidth={7} strokeLinecap="square" />
+        <path d="M50 8 V 92 M8 50 H 92" stroke={color} strokeWidth={el.borderWidth ?? SHAPE_STROKE_WIDTH.plus} strokeLinecap="square" />
       </svg>
     );
   }
@@ -494,8 +613,8 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   }
   if (el.shape === "torn") {
     return (
-      <svg viewBox="0 0 400 300" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ filter: "drop-shadow(0 18px 26px rgba(18,14,26,0.28))", overflow: "visible" }}>
-        <path d={TORN_PATH} fill={color} />
+      <svg viewBox="0 0 400 300" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ filter: builtIn("drop-shadow(0 18px 26px rgba(18,14,26,0.28))"), overflow: "visible", opacity }}>
+        <path d={TORN_PATH} fill={color} {...outline} />
       </svg>
     );
   }
@@ -515,7 +634,19 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   }
   if (el.shape === "phone") {
     return (
-      <div style={{ width: "100%", height: "100%", position: "relative", background: color, borderRadius: 68, boxShadow: "0 30px 60px rgba(18,14,26,0.28)" }}>
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          position: "relative",
+          boxSizing: "border-box",
+          background: color,
+          opacity,
+          borderRadius: el.radius ?? 68,
+          border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+          boxShadow: builtIn("0 30px 60px rgba(18,14,26,0.28)"),
+        }}
+      >
         <div style={{ position: "absolute", top: 40, left: "50%", width: 150, height: 40, marginLeft: -75, borderRadius: 40, background: "#08060E", zIndex: 2 }} />
       </div>
     );
@@ -536,7 +667,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   if (el.shape === "burst") {
     return (
       <svg viewBox="0 0 120 120" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
-        <path d={FLAT_BURST_PATH} fill={color} />
+        <path d={FLAT_BURST_PATH} fill={color} {...outline} />
       </svg>
     );
   }
@@ -544,7 +675,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
     return (
       <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
         {[0, 60, 120].map(a => (
-          <rect key={a} x="50" y="4" width="20" height="112" rx="3" fill={color} transform={`rotate(${a} 60 60)`} />
+          <rect key={a} x="50" y="4" width="20" height="112" rx="3" fill={color} transform={`rotate(${a} 60 60)`} {...outline} />
         ))}
       </svg>
     );
@@ -552,7 +683,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
 
   if (el.shape === "arrow") {
     return (
-      <svg viewBox="0 0 220 80" width="100%" height="100%" fill="none" stroke={color} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 220 80" width="100%" height="100%" fill="none" stroke={color} strokeWidth={el.borderWidth ?? SHAPE_STROKE_WIDTH.arrow} strokeLinecap="round" strokeLinejoin="round" style={{ opacity, overflow: "visible" }}>
         <path d="M14 54 C 72 18, 138 18, 198 42" />
         <path d="M168 18 L 202 43 L 166 64" />
       </svg>
@@ -560,27 +691,34 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   }
   if (el.shape === "underline") {
     return (
-      <svg viewBox="0 0 320 26" width="100%" height="100%" fill="none" stroke={color} strokeWidth={9} strokeLinecap="round">
+      <svg viewBox="0 0 320 26" width="100%" height="100%" fill="none" stroke={color} strokeWidth={el.borderWidth ?? SHAPE_STROKE_WIDTH.underline} strokeLinecap="round" style={{ opacity, overflow: "visible" }}>
         <path d="M8 17 Q 162 4 312 15" />
       </svg>
     );
   }
   if (el.shape === "quote-mark") {
     return (
-      <svg viewBox="0 0 120 88" width="100%" height="100%" fill={color} style={{ opacity: el.opacity ?? 1 }}>
-        <path d="M31 84C14 84 4 71 4 53C4 30 20 12 48 4L53 16C34 23 26 34 25 46C27 45 31 44 35 44C47 44 55 52 55 64C55 76 45 84 31 84ZM93 84C76 84 66 71 66 53C66 30 82 12 110 4L115 16C96 23 88 34 87 46C89 45 93 44 97 44C109 44 117 52 117 64C117 76 107 84 93 84Z" />
+      <svg viewBox="0 0 120 88" width="100%" height="100%" fill={color} style={{ opacity: el.opacity ?? 1, overflow: "visible" }}>
+        <path {...outline} d="M31 84C14 84 4 71 4 53C4 30 20 12 48 4L53 16C34 23 26 34 25 46C27 45 31 44 35 44C47 44 55 52 55 64C55 76 45 84 31 84ZM93 84C76 84 66 71 66 53C66 30 82 12 110 4L115 16C96 23 88 34 87 46C89 45 93 44 97 44C109 44 117 52 117 64C117 76 107 84 93 84Z" />
       </svg>
     );
   }
   if (el.shape === "badge-star") {
     return (
-      <svg viewBox="0 0 120 120" width="100%" height="100%" style={{ filter: "drop-shadow(5px 5px 0px #120E1A)" }}>
-        <path d={STARBURST_PATH} fill={color} stroke="#120E1A" strokeWidth={3.5} strokeLinejoin="round" />
+      <svg viewBox="0 0 120 120" width="100%" height="100%" style={{ opacity, overflow: "visible", filter: builtIn("drop-shadow(5px 5px 0px #120E1A)") }}>
+        <path
+          d={STARBURST_PATH}
+          fill={color}
+          stroke={el.borderColor ? resolveColor(el.borderColor, palette, slideBg) : "#120E1A"}
+          strokeWidth={el.borderWidth ?? 3.5}
+          strokeLinejoin="round"
+        />
       </svg>
     );
   }
   if (el.shape === "frame") {
     const r = el.radius ?? 22;
+    const fw = el.borderWidth ?? SHAPE_STROKE_WIDTH.frame!;
     return (
       <div
         style={{
@@ -588,7 +726,7 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
           height: "100%",
           position: "relative",
           boxSizing: "border-box",
-          border: `2px solid ${color}`,
+          border: `${fw}px solid ${color}`,
           borderRadius: `${r}px`,
           opacity: el.opacity ?? 0.16,
           pointerEvents: "none",
@@ -597,8 +735,8 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
         <div
           style={{
             position: "absolute",
-            inset: 10,
-            border: `1px solid ${color}`,
+            inset: 8 + fw,
+            border: `${Math.max(1, fw / 2)}px solid ${color}`,
             borderRadius: `${Math.max(8, r - 8)}px`,
           }}
         />
@@ -612,14 +750,29 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
           width: "100%",
           height: "100%",
           boxSizing: "border-box",
-          borderLeft: `2.5px solid ${color}`,
-          borderRight: `1px solid ${color}`,
+          borderLeft: `${el.borderWidth ?? SHAPE_STROKE_WIDTH["notebook-margin"]}px solid ${color}`,
+          borderRight: `${el.borderWidth === undefined ? 1 : Math.max(1, el.borderWidth * 0.4)}px solid ${color}`,
           opacity: el.opacity ?? 0.32,
         }}
       />
     );
   }
   if (el.shape === "line") {
+    if (el.borderWidth !== undefined) {
+      const vertical = el.h > el.w;
+      return (
+        <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", opacity }}>
+          <div
+            style={{
+              width: vertical ? Math.max(1, el.borderWidth) : "100%",
+              height: vertical ? "100%" : Math.max(1, el.borderWidth),
+              background: color,
+              borderRadius: 99,
+            }}
+          />
+        </div>
+      );
+    }
     return (
       <div
         style={{
@@ -730,6 +883,8 @@ export default function CanvasSlideView({
   onChangeElement,
   onPickImage,
   onSelectionRange,
+  drawMode = null,
+  onDrawPath,
 }: {
   slide: CanvasSlide;
   index: number;
@@ -752,6 +907,10 @@ export default function CanvasSlideView({
   onChangeElement?: (id: string, patch: Partial<CanvasElement>, recordHistory: boolean) => void;
   onPickImage?: (id: string, currentSrc: string) => void;
   onSelectionRange?: (range: TextSelectionRange | null) => void;
+  /** Caneta ativa: arrastar na arte desenha um traço em vez de mover elementos. */
+  drawMode?: PenMode | null;
+  /** Recebe cada traço desenhado (um traço = um passo de desfazer). */
+  onDrawPath?: (el: CanvasPathEl) => void;
 }) {
   const { width: W, height: H } = CANVAS_SIZE[aspect];
   const rootRef = useRef<HTMLDivElement>(null);
@@ -780,6 +939,9 @@ export default function CanvasSlideView({
     moved: boolean;
   } | null>(null);
   const selectionBox = interactive ? selectedBounds(slide.elements, selectedElementIds) : null;
+  const selectionGroupId = slide.elements.find(el => el.id === selectedElementIds[0])?.groupId;
+  const selectionIsGroup = Boolean(selectionGroupId) && selectedElementIds.length > 1
+    && selectedElementIds.every(id => slide.elements.find(el => el.id === id)?.groupId === selectionGroupId);
 
   useEffect(() => {
     textChanged.current = false;
@@ -802,7 +964,11 @@ export default function CanvasSlideView({
       onSelectElement?.(el.id, { toggle: true });
       return;
     }
-    const inGroup = selectedElementIds.length > 1 && selectedElementIds.includes(el.id) && kind === "move";
+    // Um membro de grupo arrasta o grupo todo, mesmo antes de a seleção ser atualizada.
+    const members = el.groupId ? slide.elements.filter(x => x.groupId === el.groupId).map(x => x.id) : [el.id];
+    const inSelection = selectedElementIds.length > 1 && selectedElementIds.includes(el.id);
+    const inGroup = kind === "move" && (inSelection || members.length > 1);
+    const dragIds = inSelection ? [...new Set([...selectedElementIds, ...members])] : members;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     onSelectElement?.(el.id, { keepGroup: inGroup });
     dragRef.current = {
@@ -814,7 +980,7 @@ export default function CanvasSlideView({
       fullBleed: el.type === "image" && el.x === 0 && el.y === 0 && el.w === W && el.h === H,
       moved: false,
       groupBase: inGroup ? slide.elements : undefined,
-      groupIds: inGroup ? [...selectedElementIds] : undefined,
+      groupIds: inGroup ? dragIds : undefined,
     };
     setDragging(true);
   }
@@ -949,16 +1115,18 @@ export default function CanvasSlideView({
     const markBg = customMark && customMark !== "transparent" ? customMark : onYellow ? "#120E1A" : "#F5C836";
     const markInk = customMark && customMark !== "transparent" ? resolveColor("contrast", palette, customMark) : onYellow ? "#FFFFFF" : "#120E1A";
 
-    const resolvedFont =
-      el.font === "serif" && theme?.displayFont === "sans" && el.role !== "free" ? "sans" : el.font;
+    const resolvedFont = renderFont(el, slide.layoutId, theme?.displayFont);
     const fontSize = autoFitFontSize({ ...el, font: resolvedFont }, resolved || el.text);
+    const runColor = (c: CanvasColor) => resolveColor(c, palette, behind);
     const isEditing = interactive && editingElementId === el.id;
     const isDisplay = resolvedFont === "display" || resolvedFont === "condensed";
     // Archivo Black only ships weight 400; never apply synthetic bold smearing.
     const fontWeight = isDisplay ? 400 : el.weight;
 
     const tracking =
-      el.role === "chrome"
+      el.letterSpacing !== undefined && Number.isFinite(el.letterSpacing)
+        ? `${el.letterSpacing}em`
+        : el.role === "chrome"
         ? "0.02em"
         : el.upper && el.variant === "pill"
           ? "0.07em"
@@ -1012,6 +1180,16 @@ export default function CanvasSlideView({
                   border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
                   boxShadow: shadowCss(el.shadow),
                 }
+              : el.variant === "bubble"
+                ? {
+                    position: "relative",
+                    padding:
+                      el.bubbleTail === false
+                        ? "22px 30px"
+                        : (el.bubbleSide ?? "left") === "left"
+                          ? `22px 30px 22px ${30 + BUBBLE_TAIL}px`
+                          : `22px ${30 + BUBBLE_TAIL}px 22px 30px`,
+                  }
               : el.variant === "marker"
                 ? {
                     background: fillHex,
@@ -1112,12 +1290,23 @@ export default function CanvasSlideView({
           >
             <span>
               {el.prefix ? <span style={{ marginRight: 6 }}>{el.prefix}</span> : null}
-              <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} />
+              <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
             </span>
           </div>
         </div>
       );
     }
+
+    // Balão de mensagem: o desenho fica atrás da caixa de texto, fora do `overflow: hidden` (a sombra não é cortada).
+    const withBubble = (content: ReactNode) =>
+      el.variant === "bubble" ? (
+        <div style={{ position: "relative", width: "100%", height: "100%" }}>
+          <BubbleBack el={el} fill={fillHex} border={borderHex} />
+          <div style={{ position: "absolute", inset: 0 }}>{content}</div>
+        </div>
+      ) : (
+        content
+      );
 
     const boxStyle: CSSProperties = {
       width: "100%",
@@ -1127,7 +1316,7 @@ export default function CanvasSlideView({
       display: "flex",
       flexDirection: "column",
       justifyContent:
-        el.variant === "pill" || el.variant === "tarja" || el.variant === "card" || el.variant === "note" || el.variant === "marker" || el.variant === "label"
+        el.variant === "pill" || el.variant === "tarja" || el.variant === "card" || el.variant === "note" || el.variant === "marker" || el.variant === "label" || el.variant === "bubble"
           ? "center"
           : "flex-start",
       alignItems: el.align === "center" ? "center" : el.align === "right" ? "flex-end" : "stretch",
@@ -1144,7 +1333,7 @@ export default function CanvasSlideView({
         contrastRatio(resolveColor("accent", palette, behind), behind) >= 3.2
           ? resolveColor("accent", palette, behind)
           : textHex;
-      return (
+      return withBubble(
         <div style={{ ...boxStyle, justifyContent: "center", gap: `${Math.round(fontSize * 0.34)}px` }}>
           {lines.map((line, li) => (
             <div key={li} style={{ display: "flex", alignItems: "flex-start", gap: "16px", textAlign: "left" }}>
@@ -1158,11 +1347,11 @@ export default function CanvasSlideView({
                 {el.list === "check" ? "✓" : el.list === "number" ? `${li + 1}.` : "•"}
               </span>
               <span style={{ flex: 1 }}>
-                <RichRuns text={line} markBg={markBg} markInk={markInk} isDisplay={isDisplay} />
+                <RichRuns text={line} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
               </span>
             </div>
           ))}
-        </div>
+        </div>,
       );
     }
 
@@ -1179,17 +1368,17 @@ export default function CanvasSlideView({
             }}
           >
             {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
-            <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} />
+            <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
           </span>
         </div>
       );
     }
 
-    return (
+    const body = (
       <div style={boxStyle}>
         <span>
           {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
-          <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} />
+          <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
         </span>
         {el.variant === "note" ? (
           <span
@@ -1208,9 +1397,11 @@ export default function CanvasSlideView({
         ) : null}
       </div>
     );
+    return withBubble(body);
   }
 
   function renderImageElement(el: CanvasImageEl) {
+    if (!el.src && el.mask) return <MaskedPhotoPlaceholder el={el} palette={palette} interactive={Boolean(interactive)} ink={slideContrast} />;
     if (!el.src) {
       if (!interactive) {
         return (
@@ -1251,62 +1442,7 @@ export default function CanvasSlideView({
       );
     }
 
-    const crop = el.crop ? cropFromText(el.crop) : null;
-    const isRemote = /^https?:\/\//i.test(el.src);
-    const imgStyle: CSSProperties = crop
-      ? {
-          position: "absolute",
-          width: `${(10000 / Math.max(1, crop.w)).toFixed(3)}%`,
-          height: `${(10000 / Math.max(1, crop.h)).toFixed(3)}%`,
-          left: `${(-crop.x * 100 / Math.max(1, crop.w)).toFixed(3)}%`,
-          top: `${(-crop.y * 100 / Math.max(1, crop.h)).toFixed(3)}%`,
-          objectFit: "fill",
-          display: "block",
-          maxWidth: "none",
-        }
-      : { width: "100%", height: "100%", objectFit: el.fit ?? "cover", display: "block" };
-    if (el.tone === "bw") imgStyle.filter = "grayscale(1) contrast(1.35) brightness(1.04)";
-    const duo = el.tone === "duo";
-    if (duo) {
-      imgStyle.filter = "grayscale(1) contrast(1.25) brightness(1.06)";
-      imgStyle.mixBlendMode = "multiply";
-    }
-
-    return (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          position: "relative",
-          overflow: "hidden",
-          borderRadius: el.radius ?? 0,
-          boxShadow: shadowCss(el.shadow),
-          background: duo ? resolveColor(el.duoLight ?? "accent", palette) : undefined,
-          isolation: duo ? "isolate" : undefined,
-        }}
-      >
-        <img
-          src={el.src}
-          alt=""
-          draggable={false}
-          crossOrigin={isRemote ? "anonymous" : undefined}
-          style={imgStyle}
-        />
-        {duo ? (
-          <div style={{ position: "absolute", inset: 0, background: resolveColor(el.duoDark ?? "primary", palette), mixBlendMode: "lighten", pointerEvents: "none" }} />
-        ) : null}
-        {el.overlay ? (
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background: `linear-gradient(180deg, rgba(14,12,24,${(el.overlay * 0.65).toFixed(2)}) 0%, rgba(14,12,24,${Math.min(0.75, el.overlay * 1.45).toFixed(2)}) 100%)`,
-              pointerEvents: "none",
-            }}
-          />
-        ) : null}
-      </div>
-    );
+    return <CanvasImageArt el={el} palette={palette} />;
   }
 
   const guidesVisible = interactive && (showSafeGuides || dragging);
@@ -1339,18 +1475,25 @@ export default function CanvasSlideView({
         const isSelected = interactive && (selectedElementId === el.id || selectedElementIds.includes(el.id));
         const isEditing = interactive && editingElementId === el.id;
         const isFullBleedImg = el.type === "image" && el.x === 0 && el.y === 0 && el.w === W && el.h === H;
-        const isPassiveDecor = el.type === "shape" && (el.shape === "frame" || el.shape === "notebook-margin");
+        const isPassiveDecor = isPassiveDecorEl(el);
+        // Traço não selecionado: só a linha recebe clique (o miolo de um círculo não tapa o que está embaixo).
+        const strokeOnlyHit = el.type === "path" && !isSelected;
+        // Travado: o clique atravessa (só se escolhe pela lista de camadas) e nada o arrasta.
+        const isLocked = interactive && Boolean(el.locked);
+        const oneGroupSelected = Boolean(el.groupId) && selectedElementIds.length > 1
+          && selectedElementIds.every(id => slide.elements.find(x => x.id === id)?.groupId === el.groupId);
 
         return (
           <div
             key={el.id}
-            onPointerDown={isPassiveDecor ? undefined : e => beginDrag(e, el, "move")}
-            onPointerMove={isPassiveDecor ? undefined : moveDrag}
-            onPointerUp={isPassiveDecor ? undefined : e => endDrag(e, el)}
+            data-locked={isLocked ? "" : undefined}
+            onPointerDown={isPassiveDecor || isLocked ? undefined : e => beginDrag(e, el, "move")}
+            onPointerMove={isPassiveDecor || isLocked ? undefined : moveDrag}
+            onPointerUp={isPassiveDecor || isLocked ? undefined : e => endDrag(e, el)}
             onDoubleClick={e => {
-              if (!interactive || isPassiveDecor) return;
+              if (!interactive || isPassiveDecor || isLocked) return;
               e.stopPropagation();
-              if (multiSelectMode || selectedElementIds.length > 1) return;
+              if (multiSelectMode || (selectedElementIds.length > 1 && !oneGroupSelected)) return;
               if (el.type === "text" && el.role !== "chrome") onStartEditing?.(el.id);
               if (el.type === "image") onPickImage?.(el.id, el.src);
             }}
@@ -1363,7 +1506,7 @@ export default function CanvasSlideView({
               transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
               transformOrigin: "center center",
               zIndex: isFullBleedImg ? 0 : zIdx + 1,
-              pointerEvents: isPassiveDecor ? "none" : undefined,
+              pointerEvents: isPassiveDecor || strokeOnlyHit || isLocked ? "none" : undefined,
               cursor: !interactive ? "default" : isEditing ? "text" : isFullBleedImg ? "pointer" : "grab",
               touchAction: interactive && !isEditing ? "none" : undefined,
               outline: isSelected ? "3px dashed #FFFFFF" : undefined,
@@ -1373,6 +1516,8 @@ export default function CanvasSlideView({
           >
             {el.type === "shape" ? (
               <ShapeArtwork el={el} palette={palette} slideBg={slideBg} />
+            ) : el.type === "path" ? (
+              <PathArtwork el={el} palette={palette} slideBg={slideBg} hitArea={interactive && strokeOnlyHit} />
             ) : el.type === "icon" ? (
               <IconArtwork el={el} palette={palette} slideBg={slideBg} />
             ) : el.type === "image" ? (
@@ -1381,7 +1526,23 @@ export default function CanvasSlideView({
               renderTextElement(el, zIdx)
             )}
 
-            {isSelected && selectedElementIds.length <= 1 && !isEditing && !isFullBleedImg ? (
+            {isSelected && isLocked ? (
+              <span
+                aria-label="Elemento travado"
+                style={{
+                  position: "absolute", right: 12, top: 12,
+                  background: "#190701", color: "#FFFFFF", borderRadius: 999,
+                  border: "3px solid #FFFFFF", padding: "6px 14px",
+                  fontFamily: FONT_STACK.sans, fontWeight: 700,
+                  fontSize: Math.min(44, Math.max(18, 13 / (scale || 1))),
+                  whiteSpace: "nowrap", boxShadow: "0 2px 8px rgba(0,0,0,.3)",
+                }}
+              >
+                Travado
+              </span>
+            ) : null}
+
+            {isSelected && !isLocked && selectedElementIds.length <= 1 && !isEditing && !isFullBleedImg ? (
               <>
                 <div
                   onPointerDown={e => beginDrag(e, el, "rotate")}
@@ -1461,7 +1622,7 @@ export default function CanvasSlideView({
             fontWeight: 700, padding: "5px 10px",
             fontSize: Math.min(52, Math.max(16, 12 / (scale || 1))),
             whiteSpace: "nowrap",
-          }}>{selectedElementIds.length} selecionados</span>
+          }}>{selectionIsGroup ? "Grupo" : `${selectedElementIds.length} selecionados`}</span>
           <button type="button" title="Redimensionar elementos proporcionalmente"
             aria-label="Redimensionar seleção proporcionalmente"
             onPointerDown={startGroupResize}
@@ -1480,6 +1641,10 @@ export default function CanvasSlideView({
             }}
           />
         </div>
+      ) : null}
+
+      {interactive && drawMode && onDrawPath ? (
+        <DrawOverlay width={W} height={H} pen={drawMode} palette={palette} slideBg={slideBg} onStroke={onDrawPath} />
       ) : null}
 
       {guidesVisible ? (
