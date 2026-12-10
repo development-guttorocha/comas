@@ -73,6 +73,11 @@ function textureCss(texture: CanvasSlide["texture"], ink: string): CSSProperties
         backgroundImage: `${GRAIN_URL}, radial-gradient(circle at 18% 12%, rgba(255,255,255,0.16) 0%, transparent 60%), radial-gradient(circle at 85% 90%, rgba(0,0,0,0.05) 0%, transparent 55%)`,
         backgroundSize: "320px 320px, 100% 100%, 100% 100%",
       };
+    case "plastic":
+      return {
+        backgroundImage: `${GRAIN_URL}, linear-gradient(118deg, transparent 0%, rgba(255,255,255,0.32) 9%, transparent 16%, transparent 34%, rgba(255,255,255,0.22) 41%, transparent 47%, transparent 62%, rgba(255,255,255,0.3) 68%, transparent 73%), linear-gradient(32deg, transparent 0%, rgba(0,0,0,0.08) 18%, transparent 26%, rgba(255,255,255,0.26) 44%, transparent 52%, rgba(0,0,0,0.07) 70%, transparent 80%), linear-gradient(160deg, transparent 20%, rgba(255,255,255,0.18) 30%, transparent 36%, transparent 70%, rgba(255,255,255,0.2) 78%, transparent 84%)`,
+        backgroundSize: "320px 320px, 100% 100%, 100% 100%, 100% 100%",
+      };
     case "halftone":
       return {
         backgroundImage: `${GRAIN_URL}, radial-gradient(${ink}24 2.2px, transparent 2.6px)`,
@@ -255,6 +260,26 @@ const TORN_PATH = (() => {
 
 /** Desenhos à mão livre (rabisco, coroa, raio etc.) usados como camada de colagem. */
 const DOODLES: Partial<Record<CanvasShapeEl["shape"], { viewBox: string; d: string[]; width: number }>> = {
+  hatch: {
+    viewBox: "0 0 150 100",
+    width: 7,
+    d: ["M14 70 L46 22", "M50 84 L86 30", "M88 76 L128 18"],
+  },
+  "star-sketch": {
+    viewBox: "0 0 120 120",
+    width: 5,
+    d: ["M60 8 L74 46 L114 48 L82 72 L94 112 L60 88 L26 112 L38 72 L6 48 L46 46 Z M58 16 L70 50"],
+  },
+  zigzag: {
+    viewBox: "0 0 200 60",
+    width: 6,
+    d: ["M6 40 L30 16 L54 42 L78 14 L102 44 L126 16 L150 42 L174 14 L194 34"],
+  },
+  "chart-arrow": {
+    viewBox: "0 0 400 240",
+    width: 10,
+    d: ["M8 220 L80 150 L130 182 L200 96 L250 128 L336 34", "M296 30 L340 30 L340 76"],
+  },
   scribble: {
     viewBox: "0 0 300 200",
     width: 6,
@@ -277,6 +302,24 @@ const DOODLES: Partial<Record<CanvasShapeEl["shape"], { viewBox: string; d: stri
     width: 9,
     d: ["M58 6 L 24 70 L 70 82 L 22 150 L 74 160 L 34 214"],
   },
+  flames: {
+    viewBox: "0 0 200 180",
+    width: 6,
+    d: [
+      "M40 172 C 8 132, 28 100, 46 70 C 50 100, 62 104, 66 90 C 72 60, 60 40, 70 8 C 98 50, 112 92, 96 132 C 90 152, 70 172, 40 172 Z",
+      "M112 172 C 90 140, 100 110, 122 78 C 126 104, 138 108, 142 94 C 154 120, 174 142, 162 162 C 152 174, 128 178, 112 172 Z",
+      "M58 160 C 54 140, 64 126, 74 114 C 78 132, 90 136, 92 152",
+      "M140 30 C 150 46, 156 58, 150 72",
+    ],
+  },
+  hands: {
+    viewBox: "0 0 400 300",
+    width: 6,
+    d: [
+      "M40 300 L 60 170 L 40 90 C 36 76, 56 72, 60 86 L 80 150 L 76 50 C 76 36, 96 36, 96 50 L 100 140 L 110 40 C 112 26, 132 28, 130 42 L 124 145 L 140 70 C 144 56, 164 60, 160 74 L 144 170 L 150 300",
+      "M250 300 L 256 170 L 240 74 C 236 60, 256 56, 260 70 L 276 145 L 270 42 C 268 28, 288 26, 290 40 L 300 140 L 304 50 C 304 36, 324 36, 324 50 L 320 150 L 340 86 C 344 72, 364 76, 360 90 L 340 170 L 360 300",
+    ],
+  },
   strike: {
     viewBox: "0 0 400 60",
     width: 9,
@@ -288,6 +331,16 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
   const color = resolveColor(el.fill, palette, slideBg);
   const borderHex = el.borderWidth ? resolveColor(el.borderColor ?? "primary", palette, slideBg) : undefined;
 
+  if (el.shape === "beam") {
+    return (
+      <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ opacity: el.opacity ?? 1, overflow: "visible" }}>
+        <polygon points="10,82 50,-2 102,-2 102,32" fill={color} />
+        <polygon points="10,82 42,-2 46,-2" fill={color} opacity={0.55} />
+        <polygon points="10,82 102,37 102,41" fill={color} opacity={0.5} />
+        <polygon points="10,82 102,46 102,47.5" fill={color} opacity={0.35} />
+      </svg>
+    );
+  }
   const doodle = DOODLES[el.shape];
   if (doodle) {
     return (
@@ -307,6 +360,43 @@ function ShapeArtwork({ el, palette, slideBg }: { el: CanvasShapeEl; palette: So
         {doodle.d.map((d, i) => (
           <path key={i} d={d} vectorEffect="non-scaling-stroke" />
         ))}
+      </svg>
+    );
+  }
+  if (el.shape === "asterisk-bold") {
+    return (
+      <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1, overflow: "visible" }}>
+        {[0, 60, 120].map(a => (
+          <path key={a} d="M47 0 H73 L70 120 H50 Z" fill={color} transform={`rotate(${a} 60 60)`} />
+        ))}
+      </svg>
+    );
+  }
+  if (el.shape === "glyph-grid") {
+    const glyph = el.glyph || "*";
+    const cell = 64;
+    const cols = Math.ceil(el.w / cell) + 1;
+    const rows = Math.ceil(el.h / (cell * 1.15)) + 1;
+    const cells: Array<[number, number]> = [];
+    for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) cells.push([k * cell + (r % 2 ? cell / 2 : 0), r * cell * 1.15]);
+    return (
+      <svg viewBox={`0 0 ${el.w} ${el.h}`} width="100%" height="100%" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
+        {cells.map(([x, y], i) => (
+          <text key={i} x={x} y={y + cell * 0.8} fontSize={cell * 0.9} fontFamily={FONT_STACK.condensed} fill={color} textAnchor="middle">
+            {glyph}
+          </text>
+        ))}
+      </svg>
+    );
+  }
+  if (el.shape === "ripples") {
+    const n = 9;
+    return (
+      <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" aria-hidden style={{ opacity: el.opacity ?? 1 }}>
+        {Array.from({ length: n }, (_, i) => {
+          const k = (n - i) / n;
+          return <rect key={i} x={50 - 50 * k} y={50 - 50 * k} width={100 * k} height={100 * k} rx={50 * k} ry={50 * k} fill="none" stroke={color} strokeWidth={2.2} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 26 }} />;
+        })}
       </svg>
     );
   }
@@ -1176,6 +1266,11 @@ export default function CanvasSlideView({
         }
       : { width: "100%", height: "100%", objectFit: el.fit ?? "cover", display: "block" };
     if (el.tone === "bw") imgStyle.filter = "grayscale(1) contrast(1.35) brightness(1.04)";
+    const duo = el.tone === "duo";
+    if (duo) {
+      imgStyle.filter = "grayscale(1) contrast(1.25) brightness(1.06)";
+      imgStyle.mixBlendMode = "multiply";
+    }
 
     return (
       <div
@@ -1186,6 +1281,8 @@ export default function CanvasSlideView({
           overflow: "hidden",
           borderRadius: el.radius ?? 0,
           boxShadow: shadowCss(el.shadow),
+          background: duo ? resolveColor(el.duoLight ?? "accent", palette) : undefined,
+          isolation: duo ? "isolate" : undefined,
         }}
       >
         <img
@@ -1195,6 +1292,9 @@ export default function CanvasSlideView({
           crossOrigin={isRemote ? "anonymous" : undefined}
           style={imgStyle}
         />
+        {duo ? (
+          <div style={{ position: "absolute", inset: 0, background: resolveColor(el.duoDark ?? "primary", palette), mixBlendMode: "lighten", pointerEvents: "none" }} />
+        ) : null}
         {el.overlay ? (
           <div
             style={{
