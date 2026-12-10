@@ -177,6 +177,25 @@ const BG_SWATCHES: Array<{ id: CanvasColor; label: string }> = [
   { id: "accentSoft", label: "Suave" },
 ];
 
+/** Nome amigável do papel do elemento no seletor "Elemento da página". */
+const ROLE_LABELS: Partial<Record<string, string>> = {
+  eyebrow: "Etiqueta",
+  title: "Título",
+  subtitle: "Subtítulo",
+  body: "Texto",
+  wrongLabel: "Rótulo do erro",
+  wrong: "Erro",
+  rightLabel: "Rótulo do acerto",
+  right: "Acerto",
+  note: "Nota",
+  quote: "Citação",
+  author: "Autor",
+  step: "Número",
+  items: "Lista",
+  cta: "Chamada",
+  image: "Foto",
+};
+
 const TEXT_COLORS: Array<{ id: CanvasColor; label: string }> = [
   { id: "contrast", label: "Automático" },
   { id: "primary", label: "Principal" },
@@ -1940,9 +1959,10 @@ function StudioInner({
                       setSelectionRange(null);
                     }}>
                       <option value="">Selecionar elemento</option>
-                      {selectableElements.map((el, idx) => (
+                      {selectableElements.map(el => (
                         <option key={el.id} value={el.id}>
-                          {idx + 1}. {el.type === "text" ? stripMarks(el.text).trim().slice(0, 55) || "Texto sem conteúdo" : el.type === "image" ? "Foto" : el.type === "path" ? "Desenho" : "Forma"}
+                          {ROLE_LABELS[el.role] ?? (el.type === "image" ? "Foto" : el.type === "path" ? "Desenho" : el.type === "text" ? "Texto" : "Forma")}
+                          {el.type === "text" ? `: ${stripMarks(el.text).trim().slice(0, 50) || "sem conteúdo"}` : ""}
                         </option>
                       ))}
                     </select>
@@ -1983,7 +2003,6 @@ function StudioInner({
                         <TrashIcon /> Excluir elemento
                       </button>
                     </div>
-                    {compositionBar}
 
                     {selectedElement.type === "text" ? (
                       <>
@@ -2325,6 +2344,12 @@ function StudioInner({
                     {selectedElement.type === "path" ? (
                       <PathStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
                     ) : null}
+                    <details>
+                      <summary style={{ cursor: "pointer", fontSize: 12.5, fontWeight: 600, padding: "6px 0" }}>
+                        Duplicar, travar e alinhar
+                      </summary>
+                      {compositionBar}
+                    </details>
                   </div>
                 ) : null}
 
