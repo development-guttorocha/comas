@@ -1,0 +1,48 @@
+import type { StyleFamily } from "./canvas";
+import { STYLE_FAMILIES } from "./canvas";
+import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
+
+/** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+
+export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  colagem: { name: "Colagem editorial", blurb: "Campos chapados, manchete condensada, tarjas e asteriscos." },
+  duo: { name: "Duotone elétrico", blurb: "Foto em duas cores, rosa e azul, e numerais gigantes." },
+  numerada: { name: "Numerada", blurb: "Número na frente, recorte P&B e uma forma de cor atrás." },
+  rosa: { name: "Rosa & Bordô", blurb: "Serifa com uma palavra cursiva, balões e post-its." },
+  datilo: { name: "Máquina de escrever", blurb: "Cinza, preto e vermelho, tarja preta e rabiscos à mão." },
+  poster: { name: "Pôster & Recortes", blurb: "Celular com balões, papel rasgado, stickers e objetos desenhados." },
+  zine: { name: "Zine & Papelaria", blurb: "Cupom fiscal, ingresso, polaroide, letras recortadas e mural." },
+};
+
+export function packName(family: StyleFamily): string {
+  return PACK_INFO[family]?.name ?? STYLE_FAMILIES.find(f => f.id === family)?.shortLabel ?? family;
+}
+
+/** Modelos de uma família, no formato pedido primeiro (os outros formatos vêm depois). */
+export function familyTemplates(family: StyleFamily, format?: TemplateFormatKind): StarterTemplate[] {
+  const own = STARTER_TEMPLATES.filter(t => t.family === family);
+  if (!format) return own;
+  return [...own.filter(t => t.format === format), ...own.filter(t => t.format !== format)];
+}
+
+/** A paleta que os modelos da família usam (a do primeiro modelo), para o que a IA gerar nesse estilo. */
+export function familyPaletteId(family: StyleFamily): string | undefined {
+  return STARTER_TEMPLATES.find(t => t.family === family)?.paletteId;
+}
+
+/**
+ * O modelo com o título da primeira página trocado pelo texto de quem está escolhendo,
+ * para comparar os estilos com o próprio assunto. Não altera o modelo original.
+ */
+export function templateWithTitle(template: StarterTemplate, title: string): StarterTemplate {
+  const text = title.trim();
+  if (!text) return template;
+  const blocks = structuredClone(template.blocks);
+  const first = blocks[0];
+  if (first?.props) {
+    if (typeof first.props.title === "string") first.props.title = text;
+    else if (typeof first.props.quote === "string") first.props.quote = text;
+  }
+  return { ...template, blocks };
+}

@@ -197,21 +197,35 @@
     font-weight: 700;
     background: var(--accent-soft);
   }
+  /* Criar: o botão do meio, com rótulo como as outras abas. */
   .mobileCreateFab {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .mobileCreateIcon {
     display: grid;
     place-items: center;
     width: 48px;
-    height: 48px;
-    margin: -10px auto 0;
-    border: 3px solid #ffffff;
-    border-radius: 16px;
-    background: #190701;
+    height: 32px;
+    border-radius: 12px;
+    background: var(--ink);
     color: #ffffff;
-    box-shadow: 0 8px 20px rgb(25 7 1 / 28%);
     transition: transform var(--fast) var(--ease);
   }
-  .mobileCreateFab:active { transform: scale(0.94); }
-  .mobileCreateFab svg { width: 22px; height: 22px; }
+  .mobileCreateFab:active .mobileCreateIcon { transform: scale(0.94); }
+  .mobileCreateFab:focus-visible { outline: none; }
+  .mobileCreateFab:focus-visible .mobileCreateIcon { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .mobileCreateIcon svg { width: 20px; height: 20px; }
   .bottomSheetDialog,
   .navDialog {
     box-sizing: border-box;

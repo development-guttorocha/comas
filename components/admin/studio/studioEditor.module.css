@@ -488,6 +488,56 @@
   grid-template-columns: 90px minmax(0, 1fr);
 }
 
+/* Coluna fixa de ajustes à direita da arte (telas a partir de 1024px). */
+.veedBody[data-rail] { grid-template-columns: 90px minmax(270px, 320px) minmax(0, 1fr) minmax(280px, 320px); }
+.veedBody[data-rail][data-panel="closed"] { grid-template-columns: 90px minmax(0, 1fr) minmax(280px, 320px); }
+
+.inspectorRail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--card-shadow);
+  scrollbar-width: thin;
+}
+.inspectorRail > .inspectorBox { border: 0; padding: 0; background: transparent; box-shadow: none; }
+.railPage { display: grid; gap: 18px; }
+.railHead { display: grid; gap: 2px; }
+.railHead span { font-size: 12px; color: var(--muted); }
+.railHead strong { font-size: 18px; color: var(--ink); }
+.railSection { display: grid; gap: 8px; }
+.railRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--field);
+}
+.railValue { display: grid; gap: 2px; min-width: 0; }
+.railValue strong { font-size: 14px; color: var(--ink); }
+.railValue small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.railAdd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.railAddBtn {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.railAddBtn:hover { border-color: var(--line-strong); background: var(--panel-hover); }
+.railAddBtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.railHint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
 /* ---------- ZONA B: Coluna de Ferramentas Quadradas ---------- */
 
 .toolDock {
@@ -1209,6 +1259,8 @@
   .veedBody[data-panel="open"] {
     grid-template-columns: minmax(236px, 32%) minmax(0, 1fr);
   }
+  .veedBody[data-rail], .veedBody[data-rail][data-panel="closed"] { grid-template-columns: minmax(0, 1fr) minmax(260px, 300px); }
+  .veedBody[data-rail][data-panel="open"] { grid-template-columns: minmax(236px, 28%) minmax(0, 1fr) minmax(260px, 300px); }
 
   .toolDock {
     grid-column: 1 / -1;
@@ -2023,4 +2075,16 @@
 }
 @media (max-width: 700px), (max-width: 950px) and (max-height: 540px) and (pointer: coarse) {
   .layersList { max-height: none; overflow: visible; }
+}
+
+/* Meus posts: um atalho por estilo, levando à página de Modelos. */
+.packStrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.packStripItem { display: grid; gap: 8px; color: var(--ink); text-decoration: none; font-size: 13px; font-weight: 600; }
+.packStripItem > div { outline: 1px solid var(--line); transition: transform var(--fast) var(--ease); }
+.packStripItem:hover > div { transform: translateY(-2px); }
+.packStripItem:focus-visible { outline: none; }
+.packStripItem:focus-visible > div { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (max-width: 900px) {
+  .packStrip { display: flex; overflow-x: auto; padding: 4px 4px 8px; scroll-snap-type: x proximity; }
+  .packStrip > li { flex: 0 0 104px; scroll-snap-align: start; }
 }

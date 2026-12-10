@@ -2,84 +2,81 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { blankSlide, DEFAULT_PALETTE_ID } from "@/lib/social/canvas";
-import { STARTER_TEMPLATES } from "@/lib/social/starterTemplates";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { blankSlide, canvasFromCompiled, DEFAULT_PALETTE_ID, type StyleFamily } from "@/lib/social/canvas";
+import { compileDocToSlides } from "@/lib/social/compileDoc";
+import { familyTemplates, PACK_FAMILIES, packName, templateWithTitle } from "@/lib/social/familyPreview";
+import type { TemplateFormatKind } from "@/lib/social/starterTemplates";
+import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import type { CalendarPost } from "@/lib/social/calendar";
-import type { SocialPost } from "@/lib/social/types";
+import type { SocialPost, SocialTheme } from "@/lib/social/types";
 import AdminShell from "./AdminShell";
+import BusyOverlay from "./BusyOverlay";
 import { api, Toast, useToast } from "./client";
-import { CalendarIcon, ImagesIcon, PagesIcon, PlayIcon, PlusIcon, SparkIcon } from "./icons";
+import { ImagesIcon, PlusIcon, SparkIcon } from "./icons";
 import Skeleton from "./Skeleton";
+import { PostThumb, TemplateThumb } from "./studio/SlideThumb";
 import styles from "./admin.module.css";
 import h from "./adminHome.module.css";
 
-type GoogleConnStatus = { connected?: boolean; email?: string | null; configured?: boolean };
 type ZernioAccountsStatus = { configured?: boolean; accounts?: Array<{ id: string; username?: string }> };
 
-function greetingForHour(hour: number) {
-  if (hour < 12) return "Bom dia";
-  if (hour < 18) return "Boa tarde";
-  return "Boa noite";
+const FORMATS: Array<{ id: TemplateFormatKind; label: string }> = [
+  { id: "carousel", label: "Carrossel" },
+  { id: "single", label: "Post único" },
+  { id: "story", label: "Story" },
+];
+
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const newPostId = () => `studio_${Date.now().toString(36)}`;
+
+async function savePost(post: SocialPost) {
+  const res = await fetch("/api/social/posts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ post }),
+  });
+  if (!res.ok) throw new Error("Não foi possível salvar o post.");
 }
 
-function formatDayShort(iso?: string | null) {
-  if (!iso) return "";
-  try {
-    const parsed = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00`) : new Date(iso);
-    return parsed.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
-  } catch {
-    return "";
-  }
-}
-
+/**
+ * Início: o lugar de criar. Uma pergunta, um campo para a ideia, o formato e o estilo
+ * (as miniaturas já mostram a ideia escrita em cada estilo), e logo abaixo a semana do feed
+ * e os posts para continuar.
+ */
 export default function AdminHomeToday() {
   const router = useRouter();
   const [posts, setPosts] = useState<SocialPost[] | null>(null);
+  const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const [calendarPosts, setCalendarPosts] = useState<CalendarPost[]>([]);
   const [aiProvider, setAiProvider] = useState<string | null>(null);
-  const [google, setGoogle] = useState<GoogleConnStatus | null>(null);
   const [zernio, setZernio] = useState<ZernioAccountsStatus | null>(null);
-  const [quickIdea, setQuickIdea] = useState("");
-  const [savingIdea, setSavingIdea] = useState(false);
+  const [idea, setIdea] = useState("");
+  const [format, setFormat] = useState<TemplateFormatKind>("carousel");
+  const [family, setFamily] = useState<StyleFamily>("colagem");
+  const [busy, setBusy] = useState("");
   const { toast, show, clear } = useToast();
 
   useEffect(() => {
-    api<{ posts: SocialPost[]; aiProvider: string | null }>("/api/social/posts")
+    api<{ posts: SocialPost[]; theme?: SocialTheme; aiProvider: string | null }>("/api/social/posts")
       .then(data => {
-        setPosts(Array.isArray(data.posts) ? data.posts : []);
+        setPosts((Array.isArray(data.posts) ? data.posts : []).filter(p => p.format === "studio_doc" || p.studioDoc));
+        if (data.theme) setTheme(data.theme);
         setAiProvider(data.aiProvider);
       })
       .catch(err => {
         show(err);
         setPosts([]);
       });
-
     api<{ posts: CalendarPost[] }>("/api/social/calendar")
-      .then(data => {
-        if (Array.isArray(data.posts)) setCalendarPosts(data.posts);
-      })
+      .then(data => { if (Array.isArray(data.posts)) setCalendarPosts(data.posts); })
       .catch(() => {});
-
-    fetch("/api/social/google/connection", { cache: "no-store" })
-      .then(r => (r.ok ? r.json() : null))
-      .then(data => {
-        if (data) setGoogle(data as GoogleConnStatus);
-      })
-      .catch(() => {});
-
     fetch("/api/social/zernio/accounts", { cache: "no-store" })
       .then(r => (r.ok ? r.json() : null))
-      .then(data => {
-        if (data) setZernio(data as ZernioAccountsStatus);
-      })
+      .then(data => { if (data) setZernio(data as ZernioAccountsStatus); })
       .catch(() => {});
   }, [show]);
-
-  const todayIso = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }, []);
 
   const todayLabel = useMemo(() => {
     try {
@@ -89,34 +86,42 @@ export default function AdminHomeToday() {
     }
   }, []);
 
-  const studioPosts = useMemo(
-    () => (posts ?? []).filter(p => p.format === "studio_doc" || p.studioDoc),
+  const week = useMemo(() => {
+    const byId = new Map((posts ?? []).map(p => [p.id, p]));
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() + i);
+      const iso = isoDay(d);
+      const planned = calendarPosts.find(p => p.plannedDate === iso);
+      const weekday = d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+      return {
+        iso,
+        label: i === 0 ? "Hoje" : `${weekday} ${d.getDate()}`,
+        planned,
+        post: planned ? byId.get(planned.id) : undefined,
+      };
+    });
+  }, [calendarPosts, posts]);
+
+  const unscheduled = calendarPosts.filter(p => !p.plannedDate).length;
+  const recent = useMemo(
+    () => [...(posts ?? [])].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")).slice(0, 4),
     [posts],
   );
+  const instagramReady = (zernio?.accounts?.length ?? 0) > 0;
+  const text = idea.trim();
+  const familyName = packName(family);
+  // As miniaturas redesenham sete artes; acompanham a digitação sem travar o campo.
+  const previewTitle = useDeferredValue(text);
 
-  const upcomingWeek = useMemo(() => {
-    const end = new Date();
-    end.setDate(end.getDate() + 7);
-    const endIso = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
-    return calendarPosts
-      .filter(p => p.plannedDate && p.plannedDate >= todayIso && p.plannedDate <= endIso)
-      .sort((a, b) => (a.plannedDate ?? "").localeCompare(b.plannedDate ?? ""));
-  }, [calendarPosts, todayIso]);
-
-  const unscheduledCount = useMemo(
-    () => calendarPosts.filter(p => !p.plannedDate).length,
-    [calendarPosts],
-  );
-
-  async function saveQuickIdea(openNow: boolean) {
-    const text = quickIdea.trim();
-    if (text.length < 3 || savingIdea) return;
-    setSavingIdea(true);
+  async function keepIdea() {
+    if (text.length < 3 || busy) return;
+    setBusy("Guardando a ideia…");
     try {
       const now = new Date().toISOString();
       const slide = blankSlide("carousel");
       const post: SocialPost = {
-        id: `studio_${Date.parse(now).toString(36)}`,
+        id: newPostId(),
         title: text.slice(0, 80),
         format: "studio_doc",
         status: "draft_ai",
@@ -124,39 +129,66 @@ export default function AdminHomeToday() {
         studioDoc: {
           artDirection: "editorial",
           aspect: "carousel",
-          blocks: [
-            {
-              type: "socialCover",
-              props: { eyebrow: "IDEIA RÁPIDA", title: text, subtitle: "Rascunho capturado no Início", cta: "" },
-            },
-          ],
-          canvas: {
-            version: 1,
-            paletteId: DEFAULT_PALETTE_ID,
-            slides: [{ ...slide, content: { kind: "free", title: text }, elements: [] }],
-          },
+          blocks: [{ type: "socialCover", props: { eyebrow: "IDEIA RÁPIDA", title: text, subtitle: "Rascunho capturado no Início", cta: "" } }],
+          canvas: { version: 1, paletteId: DEFAULT_PALETTE_ID, slides: [{ ...slide, content: { kind: "free", title: text }, elements: [] }] },
         },
         caption: text,
         createdAt: now,
         updatedAt: now,
       };
-      const res = await fetch("/api/social/posts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ post }),
-      });
-      if (!res.ok) throw new Error("Não foi possível salvar sua ideia.");
-      setQuickIdea("");
+      await savePost(post);
+      setIdea("");
       setPosts(prev => [post, ...(prev ?? [])]);
-      if (openNow) {
-        router.push(`/admin/estudio/${encodeURIComponent(post.id)}`);
-      } else {
-        show("Ideia salva nos seus posts!", "good");
-      }
+      show("Ideia guardada nos seus posts.", "good");
     } catch (err) {
       show(err);
     } finally {
-      setSavingIdea(false);
+      setBusy("");
+    }
+  }
+
+  /** Com IA: o texto é escrito a partir da ideia, já no estilo escolhido. Sem IA: o primeiro modelo do estilo com a ideia como título. */
+  async function createInStyle() {
+    if (text.length < 3 || busy) return;
+    setBusy(`Montando o post no estilo ${familyName}…`);
+    try {
+      if (aiProvider && text.length >= 8) {
+        const res = await fetch("/api/social/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: "studio_doc", idea: text, output: format, styleFamily: family, save: true }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Não foi possível criar o post.");
+        router.push(String(data.editUrl || `/admin/estudio/${encodeURIComponent(data.post.id)}`));
+        return;
+      }
+      const base = familyTemplates(family, format)[0];
+      if (!base) throw new Error("Esse estilo ainda não tem modelos.");
+      const template = templateWithTitle(base, text);
+      const aspect = template.aspect || "carousel";
+      const now = new Date().toISOString();
+      const post: SocialPost = {
+        id: newPostId(),
+        title: text.slice(0, 80),
+        format: "studio_doc",
+        status: "draft_ai",
+        slides: [],
+        studioDoc: {
+          artDirection: "editorial",
+          aspect,
+          blocks: template.blocks,
+          canvas: canvasFromCompiled(compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family, template.layouts),
+        },
+        caption: text,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await savePost(post);
+      router.push(`/admin/estudio/${encodeURIComponent(post.id)}`);
+    } catch (err) {
+      show(err);
+      setBusy("");
     }
   }
 
@@ -164,107 +196,127 @@ export default function AdminHomeToday() {
     <AdminShell
       crumbs={[{ label: "Início" }]}
       actions={
-        <>
-          <Link href="/admin/estudio?criar=ia" className={`${styles.button} ${styles.primary}`}>
-            <SparkIcon />Criar com IA
-          </Link>
-          <Link href="/admin/estudio?criar=modelos" className={styles.button}>
-            <ImagesIcon />Modelos
-          </Link>
-        </>
+        <Link href="/admin/modelos" className={styles.button}>
+          <ImagesIcon />Modelos
+        </Link>
       }
     >
       <div className={styles.sheet}>
-        <div className={`${styles.page} ${h.grid}`} data-wide>
+        <div className={`${styles.page} ${h.page}`} data-wide>
+          {!aiProvider && posts ? (
+            <p className={h.notice}>
+              <span>Sem chave de IA, o Criar monta o post com um modelo do estilo escolhido e a sua ideia como título.</span>
+              <Link href="/admin/chaves">Conectar IA</Link>
+            </p>
+          ) : zernio && !instagramReady ? (
+            <p className={h.notice}>
+              <span>O Instagram ainda não está conectado, então os posts ficam só para baixar.</span>
+              <Link href="/admin/integracoes/zernio">Conectar Instagram</Link>
+            </p>
+          ) : null}
+
           <header className={h.header}>
-            <div>
-              <h1 className={h.greeting}>{greetingForHour(new Date().getHours())}</h1>
-              <p className={h.dateSub}>{todayLabel}</p>
-            </div>
+            <p className={h.date}>{todayLabel}</p>
+            <h1 className={h.question}>Sobre o que é o <em>post</em> de hoje?</h1>
           </header>
 
-          {/* Captura rápida de ideia em 5 segundos */}
-          <form
-            className={h.captureBox}
-            onSubmit={e => {
-              e.preventDefault();
-              void saveQuickIdea(false);
-            }}
-          >
-            <strong style={{ fontSize: 13.5, color: "var(--ink)" }}>Anotar uma ideia rápida antes de esquecer</strong>
-            <div className={h.captureRow}>
-              <input
-                value={quickIdea}
-                onChange={e => setQuickIdea(e.target.value)}
-                placeholder="Ex.: Erro de crase que derruba a nota na competência 1…"
-                aria-label="Ideia rápida de post"
-              />
-              <button
-                type="submit"
-                className={styles.button}
-                disabled={savingIdea || quickIdea.trim().length < 3}
-              >
-                <PlusIcon />Salvar ideia
+          <form className={h.composer} onSubmit={event => { event.preventDefault(); void createInStyle(); }}>
+            <label htmlFor="home-idea" className={h.srOnly}>Ideia do post</label>
+            <textarea
+              id="home-idea"
+              className={h.ideaField}
+              rows={3}
+              value={idea}
+              onChange={event => setIdea(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  void createInStyle();
+                }
+              }}
+              placeholder="Escreva a ideia ou cole o trecho de uma notícia. Ex.: erro de crase que derruba a nota na competência 1"
+            />
+            <div className={h.composerBar}>
+              <div className={h.segmented} role="radiogroup" aria-label="Formato">
+                {FORMATS.map(f => (
+                  <button key={f.id} type="button" role="radio" aria-checked={format === f.id} onClick={() => setFormat(f.id)}>{f.label}</button>
+                ))}
+              </div>
+              <Link href="/admin/estudio?criar=ia" className={h.moreWays}>Começar por foto, áudio ou link</Link>
+              <span className={h.spacer} />
+              <button type="button" className={styles.button} disabled={Boolean(busy) || text.length < 3} onClick={() => void keepIdea()}>
+                <PlusIcon />Guardar a ideia
               </button>
-              <button
-                type="button"
-                className={`${styles.button} ${styles.primary}`}
-                disabled={savingIdea || quickIdea.trim().length < 3}
-                onClick={() => void saveQuickIdea(true)}
-              >
-                Abrir no editor
+              <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={Boolean(busy) || text.length < 3}>
+                <SparkIcon />Criar no estilo {familyName}
               </button>
             </div>
+
+            <fieldset className={h.styles}>
+              <legend>Escolha o jeito. Dá para trocar depois sem perder o texto.</legend>
+              <div className={h.styleGrid}>
+                {PACK_FAMILIES.map(id => {
+                  const template = familyTemplates(id, format === "story" ? "story" : "carousel")[0];
+                  return (
+                    <button key={id} type="button" className={h.styleOption} aria-pressed={family === id} onClick={() => setFamily(id)}>
+                      <span className={h.styleArt}>{template ? <TemplateThumb template={template} theme={theme} title={previewTitle || undefined} /> : null}</span>
+                      <span className={h.styleName}>{packName(id)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
           </form>
 
-          {/* Ações principais em 1 toque */}
-          <section className={h.quickRow} aria-label="Atalhos principais">
-            <Link href="/admin/estudio?criar=ia" className={h.quickTile} data-primary>
-              <span className={h.quickTileIcon}><SparkIcon /></span>
-              <strong>Criar com IA</strong>
-              <small>Texto, áudio, foto ou link</small>
-            </Link>
-            <Link href="/admin/estudio?criar=modelos" className={h.quickTile}>
-              <span className={h.quickTileIcon}><ImagesIcon /></span>
-              <strong>{STARTER_TEMPLATES.length} modelos</strong>
-              <small>Carrossel, único e stories</small>
-            </Link>
-            <Link href="/admin/reels" className={h.quickTile}>
-              <span className={h.quickTileIcon}><PlayIcon /></span>
-              <strong>Vídeos & Reels</strong>
-              <small>Roteiro com trilha e ritmo</small>
-            </Link>
-            <Link href="/admin/documentos" className={h.quickTile}>
-              <span className={h.quickTileIcon}><PagesIcon /></span>
-              <strong>Documentos</strong>
-              <small>Aulas, notas e repertórios</small>
-            </Link>
-          </section>
+          <div className={h.columns}>
+            <section className={h.block} aria-labelledby="home-week-title">
+              <div className={h.blockHead}>
+                <h2 id="home-week-title">Esta semana no feed</h2>
+                <Link href="/admin/calendario">Abrir calendário</Link>
+              </div>
+              <ol className={h.week}>
+                {week.map(day => (
+                  <li key={day.iso} className={h.day}>
+                    <span className={h.dayLabel} data-today={day.label === "Hoje" || undefined}>{day.label}</span>
+                    {day.post ? (
+                      <Link href={`/admin/estudio/${encodeURIComponent(day.post.id)}`} className={h.dayPost} aria-label={`${day.label}: ${day.post.title}`}>
+                        <PostThumb post={day.post} theme={theme} />
+                      </Link>
+                    ) : day.planned ? (
+                      <Link href={`/admin/estudio/${encodeURIComponent(day.planned.id)}`} className={h.dayText}>{day.planned.title}</Link>
+                    ) : (
+                      <Link href="/admin/calendario" className={h.dayEmpty} aria-label={`Planejar um post para ${day.label}`}>+</Link>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              <p className={h.note}>
+                {unscheduled ? `${unscheduled} ${unscheduled === 1 ? "post está" : "posts estão"} sem data. Dê uma data no calendário para aparecer aqui.` : "Os posts com data aparecem aqui."}
+              </p>
+            </section>
 
-          <div className={h.twoCol}>
-            {/* Continuar de onde parou */}
-            <section className={h.card} aria-labelledby="home-recent-title">
-              <div className={h.cardHead}>
-                <h2 id="home-recent-title">Continuar criando</h2>
-                <Link href="/admin/estudio">Ver todos ({studioPosts.length}) →</Link>
+            <section className={h.block} aria-labelledby="home-recent-title">
+              <div className={h.blockHead}>
+                <h2 id="home-recent-title">Continuar de onde parou</h2>
+                <Link href="/admin/estudio">Todos os posts{posts ? ` (${posts.length})` : ""}</Link>
               </div>
               {!posts ? (
                 <Skeleton kind="rows" count={3} label="Carregando posts recentes" />
-              ) : studioPosts.length === 0 ? (
-                <p className={h.emptyText}>Você ainda não criou posts. Comece por um modelo ou anote uma ideia acima.</p>
+              ) : recent.length === 0 ? (
+                <p className={h.note}>Nenhum post ainda. Escreva uma ideia acima e escolha um estilo.</p>
               ) : (
-                <ul className={h.recentList}>
-                  {studioPosts.slice(0, 5).map(post => {
-                    const count = post.studioDoc?.canvas?.slides?.length ?? post.slides.length ?? 0;
-                    const aspect = post.studioDoc?.aspect === "story" ? "Stories 9:16" : "Post 4:5";
+                <ul className={h.recent}>
+                  {recent.map(post => {
+                    const count = post.studioDoc?.canvas?.slides?.length ?? 0;
+                    const kind = post.studioDoc?.aspect === "story" ? "Story" : count === 1 ? "Post único" : "Carrossel";
                     return (
                       <li key={post.id}>
                         <Link href={`/admin/estudio/${encodeURIComponent(post.id)}`} className={h.recentRow}>
-                          <span className={h.recentMain}>
+                          <span className={h.recentArt}><PostThumb post={post} theme={theme} /></span>
+                          <span className={h.recentText}>
                             <strong>{post.title}</strong>
-                            <span>{count} {count === 1 ? "página" : "páginas"} · {aspect}</span>
+                            <span>{kind}{count > 1 ? ` · ${count} páginas` : ""}</span>
                           </span>
-                          <span className={h.datePill}>{formatDayShort(post.updatedAt)}</span>
                         </Link>
                       </li>
                     );
@@ -272,76 +324,10 @@ export default function AdminHomeToday() {
                 </ul>
               )}
             </section>
-
-            {/* Agenda da semana + Saúde das conexões */}
-            <div style={{ display: "grid", gap: 16 }}>
-              <section className={h.card} aria-labelledby="home-week-title">
-                <div className={h.cardHead}>
-                  <h2 id="home-week-title">Próximos 7 dias</h2>
-                  <Link href="/admin/calendario">Abrir calendário →</Link>
-                </div>
-                {!posts ? (
-                  <Skeleton kind="rows" count={2} label="Carregando calendário" />
-                ) : upcomingWeek.length === 0 ? (
-                  <p className={h.emptyText}>
-                    Nenhum post planejado para esta semana.{unscheduledCount > 0 ? ` Você tem ${unscheduledCount} sem data.` : ""}
-                  </p>
-                ) : (
-                  <ul className={h.weekList}>
-                    {upcomingWeek.slice(0, 5).map(post => (
-                      <li key={post.id}>
-                        <Link href={`/admin/estudio/${encodeURIComponent(post.id)}`} className={h.recentRow}>
-                          <span className={h.recentMain}>
-                            <strong>{post.title}</strong>
-                            <span>{post.plannedDate === todayIso ? "Hoje" : "Planejado"}</span>
-                          </span>
-                          <span className={h.datePill}>{formatDayShort(post.plannedDate)}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              <section className={h.card} aria-labelledby="home-health-title">
-                <div className={h.cardHead}>
-                  <h2 id="home-health-title">Conexões do estúdio</h2>
-                  <Link href="/admin/chaves">Gerenciar →</Link>
-                </div>
-                <ul className={h.alertList}>
-                  <li className={h.alertRow} data-tone={aiProvider ? "good" : "warn"}>
-                    <span>
-                      <i className={h.statusDot} style={{ background: aiProvider ? "var(--good)" : "var(--warn)" }} />
-                      {aiProvider ? `IA ativa (${aiProvider})` : "Nenhuma chave de IA configurada"}
-                    </span>
-                    {!aiProvider ? <Link href="/admin/chaves" className={`${styles.button} ${styles.small}`}>Conectar</Link> : null}
-                  </li>
-                  <li className={h.alertRow} data-tone={google?.connected ? "good" : undefined}>
-                    <span>
-                      <i className={h.statusDot} style={{ background: google?.connected ? "var(--good)" : "var(--faint)" }} />
-                      {google?.connected ? `Google Calendar (${google.email || "conectado"})` : "Google Calendar não conectado"}
-                    </span>
-                    <Link href="/admin/integracoes/google" className={`${styles.button} ${styles.small}`}>
-                      <CalendarIcon />{google?.connected ? "Ver" : "Conectar"}
-                    </Link>
-                  </li>
-                  <li className={h.alertRow} data-tone={(zernio?.accounts?.length ?? 0) > 0 ? "good" : undefined}>
-                    <span>
-                      <i className={h.statusDot} style={{ background: (zernio?.accounts?.length ?? 0) > 0 ? "var(--good)" : "var(--faint)" }} />
-                      {(zernio?.accounts?.length ?? 0) > 0
-                        ? `Instagram conectado (${zernio!.accounts!.length} ${zernio!.accounts!.length === 1 ? "conta" : "contas"})`
-                        : "Instagram (Zernio) aguardando conexão"}
-                    </span>
-                    <Link href="/admin/integracoes/zernio" className={`${styles.button} ${styles.small}`}>
-                      {(zernio?.accounts?.length ?? 0) > 0 ? "Ver" : "Conectar"}
-                    </Link>
-                  </li>
-                </ul>
-              </section>
-            </div>
           </div>
         </div>
       </div>
+      <BusyOverlay label={busy} />
       <Toast toast={toast} onClose={clear} />
     </AdminShell>
   );
