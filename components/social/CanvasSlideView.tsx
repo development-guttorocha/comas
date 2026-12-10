@@ -106,7 +106,7 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
     el.variant === "note" ? 76 : el.variant === "card" ? 56 : el.variant === "tarja" ? 38 : el.variant === "marker" ? 42 : el.variant === "pill" ? 24 : el.variant === "label" ? 24 : el.variant === "highlight" ? 12 : 6;
   const baseFactor =
     el.font === "display" ? 0.68 : el.font === "hand" ? 0.48 : el.font === "serif" ? 0.56 : el.font === "condensed" ? 0.44 : el.font === "mono" ? 0.64 : 0.55;
-  const charFactor = el.upper ? baseFactor + 0.06 : baseFactor;
+  const charFactor = Math.max(0.2, (el.upper ? baseFactor + 0.06 : baseFactor) + (el.letterSpacing ?? 0));
   const listIndent = el.list ? el.size * 1.15 : 0;
   const availW = Math.max(100, el.w - padX - listIndent);
   const availH = Math.max(32, el.h - padY);
@@ -174,8 +174,15 @@ function resolveParentSurface(
   return bg;
 }
 
+/**
+ * Negrito em fontes de peso único (Archivo Black, Anton): em vez do negrito sintético borrado do
+ * navegador, um contorno fino na cor da letra engrossa o traço de leve.
+ */
+const FAUX_BOLD: CSSProperties = { fontWeight: 400, WebkitTextStroke: "0.028em currentColor" };
+
 function RichRuns({ text, markBg, markInk, isDisplay }: { text: string; markBg: string; markInk: string; isDisplay: boolean }) {
   const runs = parseMarks(text);
+  const bold: CSSProperties = isDisplay ? FAUX_BOLD : { fontWeight: 800 };
   return (
     <>
       {runs.map((run, idx) => {
@@ -199,9 +206,16 @@ function RichRuns({ text, markBg, markInk, isDisplay }: { text: string; markBg: 
         }
         if (run.bold) {
           return (
-            <strong key={idx} style={{ fontWeight: isDisplay ? 400 : 800 }}>
+            <strong key={idx} style={bold}>
               {run.text}
             </strong>
+          );
+        }
+        if (run.italic) {
+          return (
+            <em key={idx} style={{ fontStyle: "italic" }}>
+              {run.text}
+            </em>
           );
         }
         return <span key={idx}>{run.text}</span>;
@@ -930,7 +944,9 @@ export default function CanvasSlideView({
     const fontWeight = isDisplay ? 400 : el.weight;
 
     const tracking =
-      el.role === "chrome"
+      el.letterSpacing !== undefined && Number.isFinite(el.letterSpacing)
+        ? `${el.letterSpacing}em`
+        : el.role === "chrome"
         ? "0.02em"
         : el.upper && el.variant === "pill"
           ? "0.07em"

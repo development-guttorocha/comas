@@ -130,6 +130,8 @@ export type CanvasTextEl = ElBase & {
   lineHeight?: number;
   /** Cor do grifo `==texto==` (padrão: mostarda). */
   markColor?: CanvasColor;
+  /** Espaçamento entre letras em `em` (ex.: 0.05). Sem valor, o render escolhe pelo estilo. */
+  letterSpacing?: number;
 };
 
 export type CanvasShapeEl = ElBase & {
@@ -311,6 +313,17 @@ export const FONT_STACK: Record<CanvasFont, string> = {
   script: "var(--font-studio-script), 'Great Vibes', 'Brush Script MT', cursive",
 };
 
+/** Pesos que cada família realmente tem (ver `app/(pt)/layout.tsx`). Fora daqui o navegador inventa negrito. */
+export const FONT_WEIGHTS: Record<CanvasFont, number[]> = {
+  serif: [300, 400, 500, 600, 700, 800, 900],
+  sans: [300, 400, 500, 600, 700, 800, 900],
+  display: [400],
+  hand: [400, 500, 600, 700],
+  condensed: [400],
+  mono: [400, 700],
+  script: [400],
+};
+
 /* ---------------------------------------------------------------- ids */
 
 let counter = 0;
@@ -420,9 +433,11 @@ export function measureTextHeight(
     list?: "check" | "dot" | "number";
     minH?: number;
     maxH?: number;
+    /** Espaçamento extra entre letras, em `em`. */
+    letterSpacing?: number;
   },
 ): number {
-  const plain = rawText.replace(/==([^=]+)==/g, "$1").replace(/\*([^*\n]+)\*/g, "$1").trim();
+  const plain = stripMarks(rawText).trim();
   const variant = opts.variant ?? "plain";
   const padX =
     variant === "note" ? 76 : variant === "card" ? 68 : variant === "tarja" || variant === "marker" ? 56 : variant === "pill" ? 52 : variant === "label" ? 44 : variant === "highlight" ? 24 : 8;
@@ -437,7 +452,7 @@ export function measureTextHeight(
   const font = opts.font ?? "sans";
   const baseFactor =
     font === "display" ? 0.62 : font === "hand" || font === "script" ? 0.44 : font === "serif" ? 0.5 : font === "condensed" ? 0.4 : font === "mono" ? 0.62 : 0.51;
-  const charFactor = opts.upper ? baseFactor + 0.06 : baseFactor;
+  const charFactor = Math.max(0.2, (opts.upper ? baseFactor + 0.06 : baseFactor) + (opts.letterSpacing ?? 0));
   const listIndent = opts.list ? opts.size * 1.15 : 0;
   const availW = Math.max(110, opts.w - padX - listIndent);
   const maxChars = Math.max(5, Math.floor(availW / (opts.size * charFactor)));
@@ -5554,25 +5569,32 @@ export function readCanvas(value: unknown): StudioCanvas | null {
 
 /* ---------------------------------------------------------------- texto */
 
-export type TextRun = { text: string; mark?: boolean; bold?: boolean };
+export type TextRun = { text: string; mark?: boolean; bold?: boolean; italic?: boolean };
 
-/** `==grifo==` vira marca-texto e `*negrito*` vira negrito. */
+/**
+ * Marcas de texto: `==grifo==` vira marca-texto, `*negrito*` vira negrito e `_itálico_` vira itálico.
+ * O `_` só conta fora de palavras (`texto_em_ciclo` continua igual).
+ */
+const MARKS_RE = /==([^=]+)==|\*([^*\n]+)\*|(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu;
+
 export function parseMarks(text: string): TextRun[] {
   const runs: TextRun[] = [];
-  const re = /==([^=]+)==|\*([^*\n]+)\*/g;
+  const re = new RegExp(MARKS_RE.source, MARKS_RE.flags);
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     if (m.index > last) runs.push({ text: text.slice(last, m.index) });
     if (m[1] !== undefined) runs.push({ text: m[1], mark: true });
-    else runs.push({ text: m[2]!, bold: true });
+    else if (m[2] !== undefined) runs.push({ text: m[2], bold: true });
+    else runs.push({ text: m[3]!, italic: true });
     last = m.index + m[0].length;
   }
   if (last < text.length) runs.push({ text: text.slice(last) });
   return runs;
 }
 
-export const stripMarks = (text: string) => text.replace(/==([^=]+)==/g, "$1").replace(/\*([^*\n]+)\*/g, "$1");
+export const stripMarks = (text: string) =>
+  text.replace(new RegExp(MARKS_RE.source, MARKS_RE.flags), (_all, a?: string, b?: string, c?: string) => a ?? b ?? c ?? "");
 
 export function fillPlaceholders(text: string, vars: { handle: string; index: number; total: number }): string {
   const pageNum = String(vars.index + 1).padStart(2, "0");

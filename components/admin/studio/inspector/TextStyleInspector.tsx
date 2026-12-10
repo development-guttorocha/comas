@@ -1,16 +1,294 @@
 "use client";
 
-import type { CanvasTextEl } from "@/lib/social/canvas";
+import { useEffect, useRef, useState } from "react";
+import { FONT_WEIGHTS, type CanvasShadow, type CanvasTextEl } from "@/lib/social/canvas";
 import type { SocialPalette } from "@/lib/social/types";
+import st from "../studioEditor.module.css";
+import { ColorField } from "./ColorField";
 
 export type TextInspectorProps = {
   el: CanvasTextEl;
   palette: SocialPalette;
-  /** Aplica um patch no elemento selecionado (com histórico de desfazer). */
-  patch: (changes: Partial<CanvasTextEl>) => void;
+  /**
+   * Aplica um patch no elemento selecionado. Com `history: false` a mudança não cria um novo passo
+   * de desfazer (usado enquanto se arrasta um controle deslizante).
+   */
+  patch: (changes: Partial<CanvasTextEl>, opts?: { history?: boolean }) => void;
 };
 
-/** Controles avançados de text no painel do estúdio. */
-export function TextStyleInspector(_props: TextInspectorProps) {
-  return null;
+const WEIGHTS: Array<{ id: number; label: string }> = [
+  { id: 300, label: "Fina" },
+  { id: 400, label: "Normal" },
+  { id: 500, label: "Média" },
+  { id: 600, label: "Seminegrito" },
+  { id: 700, label: "Negrito" },
+  { id: 800, label: "Extra" },
+  { id: 900, label: "Máximo" },
+];
+
+const ALIGNS: Array<{ id: CanvasTextEl["align"]; label: string }> = [
+  { id: "left", label: "Esquerda" },
+  { id: "center", label: "Centro" },
+  { id: "right", label: "Direita" },
+];
+
+const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
+  { id: "none", label: "Sem sombra" },
+  { id: "soft", label: "Suave" },
+  { id: "hard", label: "Recortada" },
+  { id: "note", label: "Papel" },
+];
+
+/** Variantes com caixa desenhada (fundo, contorno e sombra fazem efeito). */
+const BOX_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "marker", "label", "highlight"]);
+/** Variantes em que o contorno aparece. */
+const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label"]);
+
+const round = (v: number, step: number) => Math.round(v / step) * step;
+
+/** Controles de estilo do texto selecionado no painel do estúdio. */
+export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
+  const weights = FONT_WEIGHTS[el.font] ?? [400];
+  const singleWeight = weights.length === 1;
+  const hasBox = BOX_VARIANTS.has(el.variant);
+  const hasBorder = BORDER_VARIANTS.has(el.variant);
+
+  return (
+    <div style={{ display: "grid", gap: 14, marginTop: 6 }}>
+      <SliderField
+        label="Tamanho da letra"
+        unit="px"
+        min={12}
+        max={1200}
+        step={1}
+        value={el.size}
+        onChange={(size, history) => patch({ size: Math.round(size) }, { history })}
+      />
+
+      <div>
+        <span className={st.sectionLabel}>Peso da letra</span>
+        <div className={st.pillGrid}>
+          {WEIGHTS.map(w => {
+            const available = weights.includes(w.id);
+            return (
+              <button
+                key={w.id}
+                type="button"
+                className={st.softChip}
+                disabled={!available}
+                title={available ? `${w.label} (${w.id})` : "Esta fonte não tem este peso"}
+                aria-pressed={(singleWeight ? 400 : el.weight) === w.id}
+                onClick={() => patch({ weight: w.id })}
+                style={{ fontWeight: w.id, opacity: available ? 1 : 0.35 }}
+              >
+                {w.label}
+              </button>
+            );
+          })}
+        </div>
+        {singleWeight ? <Hint>Esta fonte só tem um peso. Para destacar uma palavra, use *negrito* ou o grifo.</Hint> : null}
+      </div>
+
+      <div>
+        <span className={st.sectionLabel}>Alinhamento</span>
+        <div className={st.pillGrid}>
+          {ALIGNS.map(a => (
+            <button key={a.id} type="button" className={st.softChip} aria-pressed={el.align === a.id} onClick={() => patch({ align: a.id })}>
+              {a.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <span className={st.sectionLabel}>Estilo</span>
+        <div className={st.pillGrid}>
+          <button type="button" className={st.softChip} aria-pressed={Boolean(el.upper)} onClick={() => patch({ upper: !el.upper })}>
+            CAIXA ALTA
+          </button>
+          <button
+            type="button"
+            className={st.softChip}
+            aria-pressed={Boolean(el.italic)}
+            onClick={() => patch({ italic: !el.italic })}
+            style={{ fontStyle: "italic" }}
+          >
+            Itálico
+          </button>
+        </div>
+      </div>
+
+      <SliderField
+        label="Entrelinha"
+        min={0.7}
+        max={2.2}
+        step={0.02}
+        value={el.lineHeight ?? 1.2}
+        format={v => v.toFixed(2)}
+        onChange={(lineHeight, history) => patch({ lineHeight: round(lineHeight, 0.01) }, { history })}
+      />
+
+      <SliderField
+        label="Espaço entre letras"
+        unit="em"
+        min={-0.1}
+        max={0.5}
+        step={0.005}
+        value={el.letterSpacing ?? 0}
+        auto={el.letterSpacing === undefined}
+        format={v => v.toFixed(3)}
+        onChange={(letterSpacing, history) => patch({ letterSpacing: round(letterSpacing, 0.001) }, { history })}
+        onAuto={() => patch({ letterSpacing: undefined })}
+      />
+
+      <ColorField
+        label="Cor do grifo"
+        value={el.markColor ?? "note"}
+        palette={palette}
+        onChange={markColor => patch({ markColor: markColor === "note" ? undefined : markColor })}
+      />
+
+      {hasBox ? (
+        <>
+          <ColorField
+            label="Cor de fundo da caixa"
+            value={el.fill}
+            palette={palette}
+            allowNone
+            onChange={fill => patch({ fill })}
+          />
+
+          {hasBorder ? (
+            <>
+              <SliderField
+                label="Contorno"
+                unit="px"
+                min={0}
+                max={16}
+                step={1}
+                value={el.borderWidth ?? 0}
+                onChange={(borderWidth, history) =>
+                  patch({ borderWidth: Math.round(borderWidth) || undefined, borderColor: el.borderColor ?? "black" }, { history })
+                }
+              />
+              {el.borderWidth ? (
+                <ColorField label="Cor do contorno" value={el.borderColor ?? "black"} palette={palette} onChange={borderColor => patch({ borderColor })} />
+              ) : null}
+            </>
+          ) : null}
+
+          <div>
+            <span className={st.sectionLabel}>Sombra da caixa</span>
+            <div className={st.pillGrid}>
+              {SHADOWS.map(s => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={st.softChip}
+                  aria-pressed={(el.shadow ?? "none") === s.id}
+                  onClick={() => patch({ shadow: s.id })}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      ) : (
+        <Hint>Para usar fundo, contorno e sombra, escolha um formato de caixa (Pílula, Tarja, Post-it…).</Hint>
+      )}
+    </div>
+  );
+}
+
+function Hint({ children }: { children: React.ReactNode }) {
+  return <p style={{ margin: "6px 0 0", fontSize: 11.5, lineHeight: 1.35, color: "#6b6f86" }}>{children}</p>;
+}
+
+type SliderFieldProps = {
+  label: string;
+  unit?: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  /** Mostra "Automático" no lugar do número quando o valor não foi definido. */
+  auto?: boolean;
+  format?: (v: number) => string;
+  /** `history` é true só na primeira mudança de cada gesto (um passo de desfazer por arrasto). */
+  onChange: (value: number, history: boolean) => void;
+  onAuto?: () => void;
+};
+
+/** Campo numérico + controle deslizante; arrastar o controle gera um único passo de desfazer. */
+function SliderField({ label, unit, min, max, step, value, auto, format, onChange, onAuto }: SliderFieldProps) {
+  const dragging = useRef(false);
+  const recorded = useRef(false);
+  const show = (v: number) => (format ? format(v) : String(v));
+  const [draft, setDraft] = useState(show(value));
+  useEffect(() => setDraft(show(value)), [value]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  const commitDraft = () => {
+    const n = Number(draft.replace(",", "."));
+    if (Number.isFinite(n)) onChange(clamp(n), true);
+    else setDraft(show(value));
+  };
+
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <span className={st.sectionLabel} style={{ marginBottom: 0 }}>
+          {label}
+        </span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+          {onAuto ? (
+            <button type="button" className={st.softChip} aria-pressed={Boolean(auto)} onClick={onAuto} style={{ minHeight: 26, padding: "2px 8px" }}>
+              Automático
+            </button>
+          ) : null}
+          <input
+            type="text"
+            inputMode="decimal"
+            aria-label={`${label} (número)`}
+            value={auto ? "" : draft}
+            placeholder={auto ? "auto" : undefined}
+            onChange={e => setDraft(e.currentTarget.value)}
+            onBlur={commitDraft}
+            onKeyDown={e => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commitDraft();
+              }
+            }}
+            style={{ width: 64, padding: "4px 6px", border: "1px solid #e2e5f1", borderRadius: 8, fontSize: 12.5, textAlign: "right" }}
+          />
+          {unit ? <span style={{ fontSize: 11.5, color: "#6b6f86" }}>{unit}</span> : null}
+        </span>
+      </div>
+      <input
+        type="range"
+        aria-label={label}
+        min={min}
+        max={max}
+        step={step}
+        value={clamp(value)}
+        onPointerDown={() => {
+          dragging.current = true;
+          recorded.current = false;
+        }}
+        onPointerUp={() => {
+          dragging.current = false;
+          recorded.current = false;
+        }}
+        onChange={e => {
+          const v = Number(e.currentTarget.value);
+          const history = !dragging.current || !recorded.current;
+          if (dragging.current) recorded.current = true;
+          onChange(v, history);
+        }}
+        style={{ width: "100%", marginTop: 6, accentColor: "#190701" }}
+      />
+    </div>
+  );
 }
