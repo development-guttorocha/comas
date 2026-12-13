@@ -11,7 +11,7 @@ import {
   transcribeAudio,
   type StudioOutputKind,
 } from "@/lib/social/ai";
-import { hasValidWebhookToken, isSocialAuthenticated } from "@/lib/social/auth";
+import { requestWorkspaceId } from "@/lib/workspaces/request";
 import { STYLE_FAMILIES, type SlideContent, type StyleFamily } from "@/lib/social/canvas";
 import { uploadSocialMedia } from "@/lib/social/media";
 import { saveSocialPost } from "@/lib/social/store";
@@ -21,8 +21,8 @@ import { isValidTemplatePreset, type TemplatePreset } from "@/lib/social/types";
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
-  const authorized = hasValidWebhookToken(request) || (await isSocialAuthenticated());
-  if (!authorized) {
+  const ws = await requestWorkspaceId(request);
+  if (!ws) {
     return NextResponse.json(
       { error: "Não autorizado." },
       { status: 401, headers: { "Cache-Control": "no-store" } },
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
       if (image instanceof File) {
         const [seed, savedMedia] = await Promise.all([
           extractSeedFromImage(image),
-          uploadSocialMedia(image, "redacoes").catch(() => null),
+          uploadSocialMedia(ws, image, "redacoes").catch(() => null),
         ]);
         return NextResponse.json({ seed, mediaUrl: savedMedia?.url ?? null });
       }
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ transcript });
       }
       const post = await generateStudioDocument({ idea: transcript });
-      await saveSocialPost(post);
+      await saveSocialPost(ws, post);
       return NextResponse.json({
         transcript,
         post,
@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
         paletteId: body.paletteId,
         styleFamily: STYLE_FAMILIES.some(f => f.id === body.styleFamily) ? body.styleFamily : undefined,
       });
-      if (body.save) await saveSocialPost(post);
+      if (body.save) await saveSocialPost(ws, post);
       return NextResponse.json({
         post,
         editUrl: `/admin/estudio/${encodeURIComponent(post.id)}`,
@@ -176,7 +176,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (body?.save) {
-      await saveSocialPost(post);
+      await saveSocialPost(ws, post);
     }
 
     return NextResponse.json({

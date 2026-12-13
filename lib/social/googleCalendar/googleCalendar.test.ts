@@ -242,7 +242,7 @@ test("setGoogleEventLink and deleteGoogleEventLink abort without overwriting lin
 
   try {
     await assert.rejects(
-      setGoogleEventLink({
+      setGoogleEventLink("default", {
         postId: "post-1",
         eventId: "ev-1",
         calendarId: "primary",
@@ -250,7 +250,7 @@ test("setGoogleEventLink and deleteGoogleEventLink abort without overwriting lin
         syncedAt: "2026-12-10T20:00:00.000Z",
       }),
     );
-    await assert.rejects(deleteGoogleEventLink("post-1"));
+    await assert.rejects(deleteGoogleEventLink("default", "post-1"));
     assert.deepEqual(methods, ["GET", "GET"]);
   } finally {
     globalThis.fetch = previousFetch;

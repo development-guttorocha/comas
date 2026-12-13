@@ -5,12 +5,14 @@ import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
 import type { CalendarPost } from "./calendar";
 import { DEFAULT_SOCIAL_THEME, STARTER_POSTS } from "./presets";
 import type { SocialPost, SocialTheme, SocialTrashItem } from "./types";
+import { assertWorkspaceId, localStudioFile, settingsRowId } from "@/lib/workspaces/scope";
 
 export type StorageStatus = "supabase" | "supabase_missing_table" | "local";
 
-const LOCAL_DIR = path.join(process.cwd(), ".social-studio");
-const POSTS_FILE = path.join(LOCAL_DIR, "posts.json");
-const THEME_FILE = path.join(LOCAL_DIR, "theme.json");
+const postsFile = (ws: string) => localStudioFile(ws, "posts.json");
+const themeFile = (ws: string) => localStudioFile(ws, "theme.json");
+/** The brand/theme row of a workspace in social_settings (`default` keeps its historical id). */
+const themeRowId = (ws: string) => encodeURIComponent(settingsRowId(ws, "default"));
 const TIMEOUT_MS = 8_000;
 const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const TRASHED_POST_MESSAGE = "Este post está na lixeira. Restaure-o antes de editar.";
@@ -31,6 +33,7 @@ type SupabasePostRow = {
   source_idea?: string | null;
   created_at: string;
   updated_at: string;
+  workspace_id?: string;
 };
 
 function fromRow(row: SupabasePostRow): SocialPost {
@@ -51,8 +54,9 @@ function fromRow(row: SupabasePostRow): SocialPost {
   };
 }
 
-function toRow(post: SocialPost): SupabasePostRow {
+function toRow(ws: string, post: SocialPost): SupabasePostRow {
   return {
+    workspace_id: assertWorkspaceId(ws),
     id: post.id,
     title: post.title,
     format: post.format,
@@ -68,28 +72,29 @@ function toRow(post: SocialPost): SupabasePostRow {
   };
 }
 
-async function readLocalPosts(): Promise<LocalPost[]> {
+async function readLocalPosts(ws: string): Promise<LocalPost[]> {
   try {
-    const raw = await fs.readFile(POSTS_FILE, "utf8");
+    const raw = await fs.readFile(postsFile(ws), "utf8");
     return JSON.parse(raw) as LocalPost[];
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [...STARTER_POSTS];
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return ws === "default" ? [...STARTER_POSTS] : [];
     throw err;
   }
 }
 
-function withLocalPosts<T>(operation: (posts: LocalPost[], now: number) => { result: T; changed?: boolean }): Promise<T> {
+function withLocalPosts<T>(ws: string, operation: (posts: LocalPost[], now: number) => { result: T; changed?: boolean }): Promise<T> {
   const task = localPostsQueue.then(async () => {
-    const stored = await readLocalPosts();
+    const stored = await readLocalPosts(ws);
     const now = Date.now();
     const posts = stored.filter(post => !post.deletedAt || Date.parse(post.deletedAt) + TRASH_RETENTION_MS > now);
     const { result, changed } = operation(posts, now);
     if (changed || posts.length !== stored.length) {
-      await fs.mkdir(LOCAL_DIR, { recursive: true });
-      const tempFile = `${POSTS_FILE}.${randomUUID()}.tmp`;
+      const file = postsFile(ws);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      const tempFile = `${file}.${randomUUID()}.tmp`;
       try {
         await fs.writeFile(tempFile, `${JSON.stringify(posts, null, 2)}\n`, "utf8");
-        await fs.rename(tempFile, POSTS_FILE);
+        await fs.rename(tempFile, file);
       } finally {
         await fs.rm(tempFile, { force: true });
       }
@@ -100,22 +105,22 @@ function withLocalPosts<T>(operation: (posts: LocalPost[], now: number) => { res
   return task;
 }
 
-function listActiveLocalPosts() {
-  return withLocalPosts(posts => ({ result: posts.filter(post => !post.deletedAt) }));
+function listActiveLocalPosts(ws: string) {
+  return withLocalPosts(ws, posts => ({ result: posts.filter(post => !post.deletedAt) }));
 }
 
-async function readLocalTheme(): Promise<SocialTheme> {
+async function readLocalTheme(ws: string): Promise<SocialTheme> {
   try {
-    const raw = await fs.readFile(THEME_FILE, "utf8");
+    const raw = await fs.readFile(themeFile(ws), "utf8");
     return { ...DEFAULT_SOCIAL_THEME, ...(JSON.parse(raw) as Partial<SocialTheme>) };
   } catch {
     return DEFAULT_SOCIAL_THEME;
   }
 }
 
-async function writeLocalTheme(theme: SocialTheme): Promise<void> {
-  await fs.mkdir(LOCAL_DIR, { recursive: true });
-  await fs.writeFile(THEME_FILE, `${JSON.stringify(theme, null, 2)}\n`, "utf8");
+async function writeLocalTheme(ws: string, theme: SocialTheme): Promise<void> {
+  await fs.mkdir(path.dirname(themeFile(ws)), { recursive: true });
+  await fs.writeFile(themeFile(ws), `${JSON.stringify(theme, null, 2)}\n`, "utf8");
 }
 
 function isMissingTableResponse(status: number, bodyText = ""): boolean {
@@ -131,24 +136,24 @@ function parseSupabaseTheme(themeRows: Array<{ theme?: Partial<SocialTheme> }>):
   };
 }
 
-export async function listSocialState(): Promise<{
+export async function listSocialState(ws: string): Promise<{
   posts: SocialPost[];
   theme: SocialTheme;
   storage: StorageStatus;
 }> {
   const sb = getSupabaseConfig();
   if (!sb) {
-    const [posts, theme] = await Promise.all([listActiveLocalPosts(), readLocalTheme()]);
+    const [posts, theme] = await Promise.all([listActiveLocalPosts(ws), readLocalTheme(ws)]);
     return { posts, theme, storage: "local" };
   }
 
   const [postsRes, themeRes] = await Promise.all([
-    fetch(`${sb.url}/rest/v1/social_posts?select=*&deleted_at=is.null&order=updated_at.desc`, {
+    fetch(`${sb.url}/rest/v1/social_posts?select=*&workspace_id=eq.${assertWorkspaceId(ws)}&deleted_at=is.null&order=updated_at.desc`, {
       headers: supabaseHeaders(sb.key),
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }),
-    fetch(`${sb.url}/rest/v1/social_settings?id=eq.default&select=theme`, {
+    fetch(`${sb.url}/rest/v1/social_settings?id=eq.${themeRowId(ws)}&select=theme`, {
       headers: supabaseHeaders(sb.key),
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -180,7 +185,7 @@ export async function listSocialState(): Promise<{
 }
 
 /** Loads a single active social post by id without downloading the full post catalog. */
-export async function getSocialPostById(id: string): Promise<{
+export async function getSocialPostById(ws: string, id: string): Promise<{
   post: SocialPost | null;
   theme: SocialTheme;
   storage: StorageStatus;
@@ -188,11 +193,12 @@ export async function getSocialPostById(id: string): Promise<{
   const cleanId = id.trim();
   const sb = getSupabaseConfig();
   if (!sb) {
-    const [posts, theme] = await Promise.all([listActiveLocalPosts(), readLocalTheme()]);
+    const [posts, theme] = await Promise.all([listActiveLocalPosts(ws), readLocalTheme(ws)]);
     return { post: posts.find(p => p.id === cleanId) ?? null, theme, storage: "local" };
   }
 
   const query = new URLSearchParams({
+    workspace_id: `eq.${assertWorkspaceId(ws)}`,
     select: "*",
     id: `eq.${cleanId}`,
     deleted_at: "is.null",
@@ -204,7 +210,7 @@ export async function getSocialPostById(id: string): Promise<{
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }),
-    fetch(`${sb.url}/rest/v1/social_settings?id=eq.default&select=theme`, {
+    fetch(`${sb.url}/rest/v1/social_settings?id=eq.${themeRowId(ws)}&select=theme`, {
       headers: supabaseHeaders(sb.key),
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -234,14 +240,15 @@ export async function getSocialPostById(id: string): Promise<{
 }
 
 /** Lists both active posts and restorable trashed posts (within 30d retention) for media usage safety. */
-export async function listSocialPostsIncludingTrash(): Promise<SocialPost[]> {
+export async function listSocialPostsIncludingTrash(ws: string): Promise<SocialPost[]> {
   const sb = getSupabaseConfig();
   if (!sb) {
-    return withLocalPosts(posts => ({ result: posts }));
+    return withLocalPosts(ws, posts => ({ result: posts }));
   }
 
   const cutoff = new Date(Date.now() - TRASH_RETENTION_MS).toISOString();
   const query = new URLSearchParams({
+    workspace_id: `eq.${assertWorkspaceId(ws)}`,
     select: "*",
     or: `(deleted_at.is.null,deleted_at.gt.${cutoff})`,
     order: "updated_at.desc",
@@ -260,7 +267,7 @@ export async function listSocialPostsIncludingTrash(): Promise<SocialPost[]> {
   return rows.map(fromRow);
 }
 
-export async function saveSocialPost(post: SocialPost, updateOnly = false): Promise<{ post: SocialPost; storage: StorageStatus }> {
+export async function saveSocialPost(ws: string, post: SocialPost, updateOnly = false): Promise<{ post: SocialPost; storage: StorageStatus }> {
   const now = new Date().toISOString();
   const next: LocalPost = {
     ...post,
@@ -272,7 +279,7 @@ export async function saveSocialPost(post: SocialPost, updateOnly = false): Prom
 
   const sb = getSupabaseConfig();
   if (!sb) {
-    await withLocalPosts(posts => {
+    await withLocalPosts(ws, posts => {
       const idx = posts.findIndex(p => p.id === next.id);
       if (posts[idx]?.deletedAt) throw new SocialPostInTrashError();
       if (idx < 0 && updateOnly) throw new SocialPostUnavailableError();
@@ -283,14 +290,14 @@ export async function saveSocialPost(post: SocialPost, updateOnly = false): Prom
     return { post: next, storage: "local" };
   }
 
-  const query = new URLSearchParams({ id: `eq.${next.id}`, deleted_at: "is.null" });
+  const query = new URLSearchParams({ workspace_id: `eq.${assertWorkspaceId(ws)}`, id: `eq.${next.id}`, deleted_at: "is.null" });
   const url = `${sb.url}/rest/v1/social_posts`;
   const res = await fetch(updateOnly ? `${url}?${query}` : url, {
     method: updateOnly ? "PATCH" : "POST",
     headers: supabaseHeaders(sb.key, {
       Prefer: updateOnly ? "return=representation" : "resolution=merge-duplicates,return=representation",
     }),
-    body: JSON.stringify(toRow(next)),
+    body: JSON.stringify(toRow(ws, next)),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
@@ -328,15 +335,16 @@ function calendarPostFromRow({ id, title, format, planned_date }: CalendarPostRo
   return { id, title, format, plannedDate: planned_date };
 }
 
-export async function listCalendarPosts(): Promise<CalendarPost[]> {
+export async function listCalendarPosts(ws: string): Promise<CalendarPost[]> {
   const sb = getSupabaseConfig();
   if (!sb) {
-    return (await listActiveLocalPosts()).map(({ id, title, format, plannedDate }) => ({
+    return (await listActiveLocalPosts(ws)).map(({ id, title, format, plannedDate }) => ({
       id, title, format, plannedDate: plannedDate ?? null,
     }));
   }
 
   const query = new URLSearchParams({
+    workspace_id: `eq.${assertWorkspaceId(ws)}`,
     select: CALENDAR_COLUMNS,
     deleted_at: "is.null",
     order: "updated_at.desc,id.asc",
@@ -351,10 +359,10 @@ export async function listCalendarPosts(): Promise<CalendarPost[]> {
   return rows.map(calendarPostFromRow);
 }
 
-export async function setSocialPostPlannedDate(id: string, plannedDate: CalendarPost["plannedDate"]): Promise<CalendarPost | null> {
+export async function setSocialPostPlannedDate(ws: string, id: string, plannedDate: CalendarPost["plannedDate"]): Promise<CalendarPost | null> {
   const sb = getSupabaseConfig();
   if (!sb) {
-    return withLocalPosts(posts => {
+    return withLocalPosts(ws, posts => {
       const post = posts.find(post => post.id === id && !post.deletedAt);
       if (!post) return { result: null };
       post.plannedDate = plannedDate;
@@ -362,7 +370,7 @@ export async function setSocialPostPlannedDate(id: string, plannedDate: Calendar
     });
   }
 
-  const query = new URLSearchParams({ id: `eq.${id}`, deleted_at: "is.null", select: CALENDAR_COLUMNS });
+  const query = new URLSearchParams({ workspace_id: `eq.${assertWorkspaceId(ws)}`, id: `eq.${id}`, deleted_at: "is.null", select: CALENDAR_COLUMNS });
   const res = await fetch(`${sb.url}/rest/v1/social_posts?${query}`, {
     method: "PATCH",
     headers: supabaseHeaders(sb.key, { Prefer: "return=representation" }),
@@ -374,10 +382,10 @@ export async function setSocialPostPlannedDate(id: string, plannedDate: Calendar
   return rows[0] ? calendarPostFromRow(rows[0]) : null;
 }
 
-export async function listSocialTrash(): Promise<SocialTrashItem[]> {
+export async function listSocialTrash(ws: string): Promise<SocialTrashItem[]> {
   const sb = getSupabaseConfig();
   if (!sb) {
-    return withLocalPosts(posts => ({
+    return withLocalPosts(ws, posts => ({
       result: posts.flatMap(({ id, title, format, deletedAt }) =>
         deletedAt ? [trashItem(id, title, format, deletedAt)] : [],
       ).sort((a, b) => Date.parse(b.expiresAt) - Date.parse(a.expiresAt)),
@@ -386,6 +394,7 @@ export async function listSocialTrash(): Promise<SocialTrashItem[]> {
 
   const cutoff = new Date(Date.now() - TRASH_RETENTION_MS).toISOString();
   const query = new URLSearchParams({
+    workspace_id: `eq.${assertWorkspaceId(ws)}`,
     select: "id,title,format,deleted_at",
     deleted_at: `gt.${cutoff}`,
     order: "deleted_at.desc",
@@ -404,10 +413,10 @@ function trashItem(id: string, title: string, format: SocialPost["format"], dele
   return { id, title, format, expiresAt: new Date(Date.parse(deletedAt) + TRASH_RETENTION_MS).toISOString() };
 }
 
-export async function setSocialPostTrashed(id: string, trashed: boolean): Promise<boolean> {
+export async function setSocialPostTrashed(ws: string, id: string, trashed: boolean): Promise<boolean> {
   const sb = getSupabaseConfig();
   if (!sb) {
-    return withLocalPosts((posts, now) => {
+    return withLocalPosts(ws, (posts, now) => {
       const post = posts.find(p => p.id === id);
       if (!post || Boolean(post.deletedAt) === trashed) return { result: false };
       if (trashed) post.deletedAt = new Date(now).toISOString();
@@ -418,6 +427,7 @@ export async function setSocialPostTrashed(id: string, trashed: boolean): Promis
 
   const now = Date.now();
   const query = new URLSearchParams({
+    workspace_id: `eq.${assertWorkspaceId(ws)}`,
     id: `eq.${id}`,
     deleted_at: trashed ? "is.null" : `gt.${new Date(now - TRASH_RETENTION_MS).toISOString()}`,
     select: "id",
@@ -433,17 +443,17 @@ export async function setSocialPostTrashed(id: string, trashed: boolean): Promis
   return rows.length > 0;
 }
 
-export async function saveSocialTheme(theme: SocialTheme): Promise<SocialTheme> {
+export async function saveSocialTheme(ws: string, theme: SocialTheme): Promise<SocialTheme> {
   const sb = getSupabaseConfig();
   if (!sb) {
-    await writeLocalTheme(theme);
+    await writeLocalTheme(ws, theme);
     return theme;
   }
 
   const res = await fetch(`${sb.url}/rest/v1/social_settings`, {
     method: "POST",
     headers: supabaseHeaders(sb.key, { Prefer: "resolution=merge-duplicates,return=minimal" }),
-    body: JSON.stringify({ id: "default", theme, updated_at: new Date().toISOString() }),
+    body: JSON.stringify({ id: settingsRowId(ws, "default"), theme, updated_at: new Date().toISOString() }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 

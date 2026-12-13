@@ -6,6 +6,7 @@ import { getRuntimeEnv } from "@/lib/admin/apiKeys";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
 import { listSocialPostsIncludingTrash } from "./store";
 import type { SocialPost } from "./types";
+import { assertWorkspaceId, DEFAULT_WORKSPACE_ID, localStudioFile, settingsRowId } from "@/lib/workspaces/scope";
 
 export class MediaInUseError extends Error {
   inUseUrls: string[];
@@ -40,10 +41,35 @@ type StoredMediaRecord = {
   storagePath?: string;
 };
 
-const LOCAL_PUBLIC_DIR = path.join(process.cwd(), "public", "social-media");
-const LOCAL_INDEX_FILE = path.join(process.cwd(), ".social-studio", "media.json");
+/**
+ * Where a workspace's files live. The `default` workspace keeps today's paths; any other workspace gets its own
+ * `w/<id>/` prefix in Blob and in the Supabase bucket, and `public/social-media/ws/<id>/` locally.
+ */
+export function mediaBlobPath(ws: string, base: string): string {
+  return ws === DEFAULT_WORKSPACE_ID ? base : `w/${assertWorkspaceId(ws)}/${base}`;
+}
+const blobPrefixes = (ws: string) => [mediaBlobPath(ws, "social-media/"), mediaBlobPath(ws, "muapi/")];
+const localPublicDir = (ws: string) =>
+  ws === DEFAULT_WORKSPACE_ID
+    ? path.join(process.cwd(), "public", "social-media")
+    : path.join(process.cwd(), "public", "social-media", "ws", assertWorkspaceId(ws));
+const localPublicUrl = (ws: string, file: string) =>
+  ws === DEFAULT_WORKSPACE_ID ? `/social-media/${file}` : `/social-media/ws/${ws}/${file}`;
+
+/** True when the URL is a file this workspace stored itself (so it may delete it). */
+export function isWorkspaceMediaUrl(ws: string, url: string): boolean {
+  if (/^https?:\/\/[^/]*blob\.vercel-storage\.com\//i.test(url)) {
+    const pathname = decodeURIComponent(new URL(url).pathname.slice(1));
+    return blobPrefixes(ws).some(prefix => pathname.startsWith(prefix));
+  }
+  if (url.startsWith("/social-media/")) {
+    const rest = url.slice("/social-media/".length);
+    return ws === DEFAULT_WORKSPACE_ID ? !rest.includes("/") : rest.startsWith(`ws/${ws}/`) && !rest.slice(`ws/${ws}/`.length).includes("/");
+  }
+  return false;
+}
 const SUPABASE_BUCKET = "social-media";
-const SETTINGS_ID = "media_library";
+const SETTINGS_KEY = "media_library";
 const TIMEOUT_MS = 10_000;
 const DOCUMENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_CATALOG_RECORDS = 1000;
@@ -125,7 +151,7 @@ function collectBlockUrls(node: unknown, label: string, usage: Map<string, Set<s
   if (Array.isArray(rec.content)) collectBlockUrls(rec.content, label, usage);
 }
 
-async function collectDocumentImageUrls(usage: Map<string, Set<string>>): Promise<void> {
+async function collectDocumentImageUrls(ws: string, usage: Map<string, Set<string>>): Promise<void> {
   const sb = getSupabaseConfig();
   if (!sb) return;
   try {
@@ -133,6 +159,7 @@ async function collectDocumentImageUrls(usage: Map<string, Set<string>>): Promis
     const query = new URLSearchParams({
       select: "title,blocks",
       or: `(deleted_at.is.null,deleted_at.gt.${cutoff})`,
+      workspace_id: `eq.${assertWorkspaceId(ws)}`,
     });
     const res = await fetch(`${sb.url}/rest/v1/comas_documents?${query}`, {
       headers: supabaseHeaders(sb.key),
@@ -150,18 +177,18 @@ async function collectDocumentImageUrls(usage: Map<string, Set<string>>): Promis
   }
 }
 
-async function collectAllMediaUsage(): Promise<Map<string, string[]>> {
-  const posts = await listSocialPostsIncludingTrash().catch(() => [] as SocialPost[]);
+async function collectAllMediaUsage(ws: string): Promise<Map<string, string[]>> {
+  const posts = await listSocialPostsIncludingTrash(ws).catch(() => [] as SocialPost[]);
   const usage = collectPostImageUrls(posts);
-  await collectDocumentImageUrls(usage);
+  await collectDocumentImageUrls(ws, usage);
   const out = new Map<string, string[]>();
   for (const [url, titles] of usage) out.set(url, [...titles]);
   return out;
 }
 
-async function readLocalCatalog(): Promise<StoredMediaRecord[]> {
+async function readLocalCatalog(ws: string): Promise<StoredMediaRecord[]> {
   try {
-    const raw = await fs.readFile(LOCAL_INDEX_FILE, "utf8");
+    const raw = await fs.readFile(localStudioFile(ws, "media.json"), "utf8");
     const parsed = JSON.parse(raw) as StoredMediaRecord[];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -169,16 +196,16 @@ async function readLocalCatalog(): Promise<StoredMediaRecord[]> {
   }
 }
 
-async function writeLocalCatalog(records: StoredMediaRecord[]): Promise<void> {
-  await fs.mkdir(path.dirname(LOCAL_INDEX_FILE), { recursive: true });
-  await fs.writeFile(LOCAL_INDEX_FILE, `${JSON.stringify(records, null, 2)}\n`, "utf8");
+async function writeLocalCatalog(ws: string, records: StoredMediaRecord[]): Promise<void> {
+  await fs.mkdir(path.dirname(localStudioFile(ws, "media.json")), { recursive: true });
+  await fs.writeFile(localStudioFile(ws, "media.json"), `${JSON.stringify(records, null, 2)}\n`, "utf8");
 }
 
-async function readSupabaseCatalog(): Promise<StoredMediaRecord[] | null> {
+async function readSupabaseCatalog(ws: string): Promise<StoredMediaRecord[] | null> {
   const sb = getSupabaseConfig();
   if (!sb) return null;
   try {
-    const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${SETTINGS_ID}&select=theme`, {
+    const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${encodeURIComponent(settingsRowId(ws, SETTINGS_KEY))}&select=theme`, {
       headers: supabaseHeaders(sb.key),
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -191,14 +218,14 @@ async function readSupabaseCatalog(): Promise<StoredMediaRecord[] | null> {
   }
 }
 
-async function writeSupabaseCatalog(items: StoredMediaRecord[]): Promise<boolean> {
+async function writeSupabaseCatalog(ws: string, items: StoredMediaRecord[]): Promise<boolean> {
   const sb = getSupabaseConfig();
   if (!sb) return false;
   try {
     const res = await fetch(`${sb.url}/rest/v1/social_settings`, {
       method: "POST",
       headers: supabaseHeaders(sb.key, { Prefer: "resolution=merge-duplicates,return=minimal" }),
-      body: JSON.stringify({ id: SETTINGS_ID, theme: { items }, updated_at: new Date().toISOString() }),
+      body: JSON.stringify({ id: settingsRowId(ws, SETTINGS_KEY), theme: { items }, updated_at: new Date().toISOString() }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     return res.ok;
@@ -240,15 +267,15 @@ async function tryUploadSupabaseBucket(
 }
 
 /** Lists all social media files across Blob (paginated), Supabase/local catalog, and post/document references. */
-export async function listSocialMedia(): Promise<SocialMediaItem[]> {
+export async function listSocialMedia(ws: string): Promise<SocialMediaItem[]> {
   await getRuntimeEnv();
-  const usage = await collectAllMediaUsage();
+  const usage = await collectAllMediaUsage(ws);
 
   const byUrl = new Map<string, SocialMediaItem>();
 
   // 1. Vercel Blob (social-media/ + muapi/) — paginated across all pages
   if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
-    for (const prefix of ["social-media/", "muapi/"]) {
+    for (const prefix of blobPrefixes(ws)) {
       try {
         let cursor: string | undefined;
         for (let page = 0; page < 20; page++) {
@@ -260,7 +287,7 @@ export async function listSocialMedia(): Promise<SocialMediaItem[]> {
               name,
               size: blob.size,
               kind: isVideoName(name) ? "video" : "image",
-              folder: prefix.startsWith("muapi") ? "ia-muapi" : blob.pathname.split("/")[1] || "geral",
+              folder: prefix.endsWith("muapi/") ? "ia-muapi" : blob.pathname.slice(prefix.length).split("/")[0] || "geral",
               modified: blob.uploadedAt.toISOString(),
               source: "blob",
               usedIn: usage.get(blob.url) ?? [],
@@ -274,8 +301,8 @@ export async function listSocialMedia(): Promise<SocialMediaItem[]> {
   }
 
   // 2. Supabase catalog or local catalog
-  const sbCatalog = await readSupabaseCatalog();
-  const catalog = sbCatalog ?? (await readLocalCatalog());
+  const sbCatalog = await readSupabaseCatalog(ws);
+  const catalog = sbCatalog ?? (await readLocalCatalog(ws));
   for (const item of catalog) {
     if (!byUrl.has(item.url)) {
       byUrl.set(item.url, {
@@ -295,12 +322,12 @@ export async function listSocialMedia(): Promise<SocialMediaItem[]> {
 
   // 3. Local public/social-media scan (in dev or self-hosted)
   try {
-    const entries = await fs.readdir(LOCAL_PUBLIC_DIR, { withFileTypes: true });
+    const entries = await fs.readdir(localPublicDir(ws), { withFileTypes: true });
     for (const entry of entries) {
       if (!entry.isFile()) continue;
-      const url = `/social-media/${entry.name}`;
+      const url = localPublicUrl(ws, entry.name);
       if (byUrl.has(url)) continue;
-      const stat = await fs.stat(path.join(LOCAL_PUBLIC_DIR, entry.name));
+      const stat = await fs.stat(path.join(localPublicDir(ws), entry.name));
       byUrl.set(url, {
         url,
         name: entry.name,
@@ -337,7 +364,7 @@ export async function listSocialMedia(): Promise<SocialMediaItem[]> {
 }
 
 /** Saves an uploaded image or video and returns its ready-to-use URL + metadata. */
-export async function uploadSocialMedia(file: File, folder = "estudio"): Promise<SocialMediaItem> {
+export async function uploadSocialMedia(ws: string, file: File, folder = "estudio"): Promise<SocialMediaItem> {
   await getRuntimeEnv();
   const rawBuffer = Buffer.from(await file.arrayBuffer());
   const video = isVideoName(file.name) || file.type.startsWith("video/");
@@ -372,7 +399,7 @@ export async function uploadSocialMedia(file: File, folder = "estudio"): Promise
 
   // Tier 1: Vercel Blob
   if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
-    const uploaded = await put(`social-media/${safeFolder}/${stamp}-${finalName}`, finalBuffer, {
+    const uploaded = await put(mediaBlobPath(ws, `social-media/${safeFolder}/${stamp}-${finalName}`), finalBuffer, {
       access: "public",
       contentType,
     });
@@ -392,7 +419,7 @@ export async function uploadSocialMedia(file: File, folder = "estudio"): Promise
 
   // Tier 2: Supabase (Storage bucket -> fallback compressed inline data URL in social_settings)
   if (getSupabaseConfig()) {
-    const storagePath = `${safeFolder}/${stamp}-${finalName}`;
+    const storagePath = mediaBlobPath(ws, `${safeFolder}/${stamp}-${finalName}`);
     let url = await tryUploadSupabaseBucket(storagePath, finalBuffer, contentType);
     if (!url) {
       if (video && finalBuffer.byteLength > 3 * 1024 * 1024) {
@@ -402,7 +429,7 @@ export async function uploadSocialMedia(file: File, folder = "estudio"): Promise
       }
       url = `data:${contentType};base64,${finalBuffer.toString("base64")}`;
     }
-    const existing = (await readSupabaseCatalog()) ?? [];
+    const existing = (await readSupabaseCatalog(ws)) ?? [];
     const record: StoredMediaRecord = {
       url,
       name: finalName,
@@ -414,16 +441,16 @@ export async function uploadSocialMedia(file: File, folder = "estudio"): Promise
       modified: now,
       storagePath,
     };
-    await writeSupabaseCatalog([record, ...existing.filter(i => i.url !== url)].slice(0, MAX_CATALOG_RECORDS));
+    await writeSupabaseCatalog(ws, [record, ...existing.filter(i => i.url !== url)].slice(0, MAX_CATALOG_RECORDS));
     return { ...record, source: "supabase", usedIn: [] };
   }
 
   // Tier 3: Local filesystem (`public/social-media/` + `.social-studio/media.json`)
-  await fs.mkdir(LOCAL_PUBLIC_DIR, { recursive: true });
+  await fs.mkdir(localPublicDir(ws), { recursive: true });
   const storedFile = `${stamp}-${finalName}`;
-  await fs.writeFile(path.join(LOCAL_PUBLIC_DIR, storedFile), finalBuffer);
-  const url = `/social-media/${storedFile}`;
-  const existing = await readLocalCatalog();
+  await fs.writeFile(path.join(localPublicDir(ws), storedFile), finalBuffer);
+  const url = localPublicUrl(ws, storedFile);
+  const existing = await readLocalCatalog(ws);
   const record: StoredMediaRecord = {
     url,
     name: finalName,
@@ -434,12 +461,12 @@ export async function uploadSocialMedia(file: File, folder = "estudio"): Promise
     folder: safeFolder,
     modified: now,
   };
-  await writeLocalCatalog([record, ...existing.filter(i => i.url !== url)]);
+  await writeLocalCatalog(ws, [record, ...existing.filter(i => i.url !== url)]);
   return { ...record, source: "local", usedIn: [] };
 }
 
 /** Registers a newly generated AI image URL in the social media catalog so it appears in /admin/midia immediately. */
-export async function registerGeneratedMedia(url: string, name = "arte-ia.webp", folder = "ia"): Promise<void> {
+export async function registerGeneratedMedia(ws: string, url: string, name = "arte-ia.webp", folder = "ia"): Promise<void> {
   if (!url || url.includes(".public.blob.vercel-storage.com")) return;
   const record: StoredMediaRecord = {
     url,
@@ -450,22 +477,27 @@ export async function registerGeneratedMedia(url: string, name = "arte-ia.webp",
     modified: new Date().toISOString(),
   };
   if (getSupabaseConfig()) {
-    const existing = (await readSupabaseCatalog()) ?? [];
-    await writeSupabaseCatalog([record, ...existing.filter(i => i.url !== url)].slice(0, MAX_CATALOG_RECORDS));
+    const existing = (await readSupabaseCatalog(ws)) ?? [];
+    await writeSupabaseCatalog(ws, [record, ...existing.filter(i => i.url !== url)].slice(0, MAX_CATALOG_RECORDS));
   } else {
-    const existing = await readLocalCatalog();
-    await writeLocalCatalog([record, ...existing.filter(i => i.url !== url)]);
+    const existing = await readLocalCatalog(ws);
+    await writeLocalCatalog(ws, [record, ...existing.filter(i => i.url !== url)]);
   }
 }
 
 /** Removes media files from Blob, Supabase catalog/bucket, and local public folder. */
-export async function deleteSocialMedia(urls: string[], opts?: { force?: boolean }): Promise<number> {
+export async function deleteSocialMedia(ws: string, urls: string[], opts?: { force?: boolean }): Promise<number> {
   await getRuntimeEnv();
-  const target = new Set(urls.filter(Boolean));
+  // Only files this workspace stored (or listed in its own catalog) can be deleted from storage.
+  const catalogUrls = new Set([
+    ...((await readSupabaseCatalog(ws).catch(() => null)) ?? []).map(i => i.url),
+    ...(await readLocalCatalog(ws)).map(i => i.url),
+  ]);
+  const target = new Set(urls.filter(url => url && (isWorkspaceMediaUrl(ws, url) || catalogUrls.has(url))));
   if (!target.size) return 0;
 
   if (!opts?.force) {
-    const usage = await collectAllMediaUsage();
+    const usage = await collectAllMediaUsage(ws);
     const inUseUrls: string[] = [];
     const referencedBy = new Set<string>();
     for (const url of target) {
@@ -486,13 +518,13 @@ export async function deleteSocialMedia(urls: string[], opts?: { force?: boolean
   }
 
   if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
-    const blobUrls = [...target].filter(u => /^https?:\/\/.*blob\.vercel-storage\.com/i.test(u));
+    const blobUrls = [...target].filter(u => /^https?:\/\/.*blob\.vercel-storage\.com/i.test(u) && isWorkspaceMediaUrl(ws, u));
     if (blobUrls.length) await del(blobUrls).catch(() => {});
   }
 
   const sb = getSupabaseConfig();
   if (sb) {
-    const existing = (await readSupabaseCatalog()) ?? [];
+    const existing = (await readSupabaseCatalog(ws)) ?? [];
     const removed = existing.filter(i => target.has(i.url));
     for (const item of removed) {
       if (item.storagePath) {
@@ -505,18 +537,18 @@ export async function deleteSocialMedia(urls: string[], opts?: { force?: boolean
         }).catch(() => {});
       }
     }
-    await writeSupabaseCatalog(existing.filter(i => !target.has(i.url)));
+    await writeSupabaseCatalog(ws, existing.filter(i => !target.has(i.url)));
   }
 
-  const localCatalog = await readLocalCatalog();
+  const localCatalog = await readLocalCatalog(ws);
   if (localCatalog.length) {
-    await writeLocalCatalog(localCatalog.filter(i => !target.has(i.url)));
+    await writeLocalCatalog(ws, localCatalog.filter(i => !target.has(i.url)));
   }
 
   for (const url of target) {
-    if (url.startsWith("/social-media/")) {
+    if (url.startsWith("/social-media/") && isWorkspaceMediaUrl(ws, url)) {
       const name = path.basename(url);
-      await fs.unlink(path.join(LOCAL_PUBLIC_DIR, name)).catch(() => {});
+      await fs.unlink(path.join(localPublicDir(ws), name)).catch(() => {});
     }
   }
 

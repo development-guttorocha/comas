@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
+import { localStudioFile, settingsRowId } from "@/lib/workspaces/scope";
 
 export type ResourceCollectionItem = {
   id: string;
@@ -28,8 +29,8 @@ const EMPTY_STATE: ResourceCollectionsState = {
   collections: [],
 };
 
-const SETTINGS_ID = "resource_collections";
-const LOCAL_FILE = path.join(process.cwd(), ".social-studio", "resource-collections.json");
+const SETTINGS_KEY = "resource_collections";
+const LOCAL_NAME = "resource-collections.json";
 const TIMEOUT_MS = 8_000;
 
 function normalizeState(raw: unknown): ResourceCollectionsState {
@@ -46,25 +47,25 @@ function normalizeState(raw: unknown): ResourceCollectionsState {
   };
 }
 
-async function readLocal(): Promise<ResourceCollectionsState> {
+async function readLocal(ws: string): Promise<ResourceCollectionsState> {
   try {
-    const raw = await fs.readFile(LOCAL_FILE, "utf8");
+    const raw = await fs.readFile(localStudioFile(ws, LOCAL_NAME), "utf8");
     return normalizeState(JSON.parse(raw));
   } catch {
     return { ...EMPTY_STATE };
   }
 }
 
-async function writeLocal(state: ResourceCollectionsState): Promise<void> {
-  await fs.mkdir(path.dirname(LOCAL_FILE), { recursive: true });
-  await fs.writeFile(LOCAL_FILE, `${JSON.stringify(state, null, 2)}\n`, "utf8");
+async function writeLocal(ws: string, state: ResourceCollectionsState): Promise<void> {
+  await fs.mkdir(path.dirname(localStudioFile(ws, LOCAL_NAME)), { recursive: true });
+  await fs.writeFile(localStudioFile(ws, LOCAL_NAME), `${JSON.stringify(state, null, 2)}\n`, "utf8");
 }
 
-async function readSupabase(): Promise<ResourceCollectionsState | null> {
+async function readSupabase(ws: string): Promise<ResourceCollectionsState | null> {
   const sb = getSupabaseConfig();
   if (!sb) return null;
   try {
-    const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${SETTINGS_ID}&select=theme`, {
+    const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${encodeURIComponent(settingsRowId(ws, SETTINGS_KEY))}&select=theme`, {
       headers: supabaseHeaders(sb.key),
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -77,14 +78,14 @@ async function readSupabase(): Promise<ResourceCollectionsState | null> {
   }
 }
 
-async function writeSupabase(state: ResourceCollectionsState): Promise<boolean> {
+async function writeSupabase(ws: string, state: ResourceCollectionsState): Promise<boolean> {
   const sb = getSupabaseConfig();
   if (!sb) return false;
   try {
     const res = await fetch(`${sb.url}/rest/v1/social_settings`, {
       method: "POST",
       headers: supabaseHeaders(sb.key, { Prefer: "resolution=merge-duplicates,return=minimal" }),
-      body: JSON.stringify({ id: SETTINGS_ID, theme: state, updated_at: new Date().toISOString() }),
+      body: JSON.stringify({ id: settingsRowId(ws, SETTINGS_KEY), theme: state, updated_at: new Date().toISOString() }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     return res.ok;
@@ -93,15 +94,15 @@ async function writeSupabase(state: ResourceCollectionsState): Promise<boolean> 
   }
 }
 
-export async function getResourceCollections(): Promise<ResourceCollectionsState> {
-  const sb = await readSupabase();
+export async function getResourceCollections(ws: string): Promise<ResourceCollectionsState> {
+  const sb = await readSupabase(ws);
   if (sb !== null) return sb;
-  return readLocal();
+  return readLocal(ws);
 }
 
-export async function saveResourceCollections(next: ResourceCollectionsState): Promise<ResourceCollectionsState> {
+export async function saveResourceCollections(ws: string, next: ResourceCollectionsState): Promise<ResourceCollectionsState> {
   const clean = normalizeState(next);
-  const wroteCloud = await writeSupabase(clean);
-  if (!wroteCloud) await writeLocal(clean);
+  const wroteCloud = await writeSupabase(ws, clean);
+  if (!wroteCloud) await writeLocal(ws, clean);
   return clean;
 }

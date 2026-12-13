@@ -3,12 +3,14 @@ import { getRuntimeEnv } from "@/lib/admin/apiKeys";
 import { getConfiguredAiProvider } from "@/lib/social/ai";
 import {
   clearSessionCookie,
+  completeLogin,
   getSocialSession,
   hasValidWebhookToken,
   sendLoginCode,
   setSessionCookie,
-  verifyLoginCode,
 } from "@/lib/social/auth";
+import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
+import { requestWorkspaceId } from "@/lib/workspaces/request";
 import {
   getSocialPostById,
   listSocialState, listSocialTrash, saveSocialPost, saveSocialTheme, setSocialPostTrashed, SocialPostUnavailableError,
@@ -19,11 +21,7 @@ import type { SocialPost, SocialTheme } from "@/lib/social/types";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-async function authorize(request: NextRequest): Promise<boolean> {
-  if (hasValidWebhookToken(request)) return true;
-  const session = await getSocialSession();
-  return session.authenticated;
-}
+const authorize = (request: NextRequest) => requestWorkspaceId(request);
 
 export async function GET(request: NextRequest) {
   const session = await getSocialSession();
@@ -44,6 +42,8 @@ export async function GET(request: NextRequest) {
   }
 
   const env = await getRuntimeEnv();
+  // Automations with the webhook secret act on the default workspace; people on their session's one.
+  const ws = session.authenticated && session.workspace ? session.workspace.id : DEFAULT_WORKSPACE_ID;
 
   if (request.nextUrl.searchParams.get("session") === "1") {
     return NextResponse.json(
@@ -54,6 +54,9 @@ export async function GET(request: NextRequest) {
         missingEnv: session.missingEnv,
         authenticated: true,
         email: session.email,
+        workspace: session.workspace,
+        role: session.role,
+        workspaces: session.workspaces,
         aiProvider: getConfiguredAiProvider(env),
       },
       { headers: NO_STORE },
@@ -65,7 +68,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
     }
     try {
-      return NextResponse.json({ items: await listSocialTrash() }, { headers: NO_STORE });
+      return NextResponse.json({ items: await listSocialTrash(ws) }, { headers: NO_STORE });
     } catch {
       return NextResponse.json({ error: "Não foi possível carregar a lixeira." }, { status: 500, headers: NO_STORE });
     }
@@ -74,7 +77,7 @@ export async function GET(request: NextRequest) {
   const singleId = request.nextUrl.searchParams.get("id")?.trim();
   if (singleId) {
     try {
-      const result = await getSocialPostById(singleId);
+      const result = await getSocialPostById(ws, singleId);
       if (!result.post) {
         return NextResponse.json({ error: "Post não encontrado." }, { status: 404, headers: NO_STORE });
       }
@@ -101,7 +104,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const state = await listSocialState();
+    const state = await listSocialState(ws);
     return NextResponse.json(
       {
         ...state,
@@ -143,9 +146,9 @@ export async function POST(request: NextRequest) {
     const challengeToken = typeof body.challengeToken === "string" ? body.challengeToken : "";
     const code = typeof body.code === "string" ? body.code : "";
     try {
-      const { email } = verifyLoginCode(challengeToken, code);
-      const res = NextResponse.json({ ok: true, email }, { headers: NO_STORE });
-      setSessionCookie(res, email);
+      const { email, workspaceId } = await completeLogin(challengeToken, code);
+      const res = NextResponse.json({ ok: true, email, workspaceId }, { headers: NO_STORE });
+      setSessionCookie(res, email, { workspaceId, member: true });
       return res;
     } catch (err) {
       const message = err instanceof Error ? err.message : "Código inválido.";
@@ -159,7 +162,8 @@ export async function POST(request: NextRequest) {
     return res;
   }
 
-  if (!(await authorize(request))) {
+  const ws = await authorize(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
 
@@ -170,7 +174,7 @@ export async function POST(request: NextRequest) {
       }
       const id = typeof body.id === "string" ? body.id.trim() : "";
       if (!id) return NextResponse.json({ error: "Informe o post a restaurar." }, { status: 400, headers: NO_STORE });
-      if (!(await setSocialPostTrashed(id, false))) {
+      if (!(await setSocialPostTrashed(ws, id, false))) {
         return NextResponse.json({ error: "Este post já saiu da lixeira." }, { status: 404, headers: NO_STORE });
       }
       return NextResponse.json({ ok: true }, { headers: NO_STORE });
@@ -183,7 +187,7 @@ export async function POST(request: NextRequest) {
       if (!waCheck.empty && !waCheck.valid) {
         return NextResponse.json({ error: waCheck.error ?? "Número de WhatsApp inválido." }, { status: 400, headers: NO_STORE });
       }
-      const theme = await saveSocialTheme({
+      const theme = await saveSocialTheme(ws, {
         ...incoming,
         whatsappNumber: waCheck.valid ? waCheck.digits : "",
       });
@@ -198,7 +202,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const saved = await saveSocialPost(post, body.action === "update_post");
+    const saved = await saveSocialPost(ws, post, body.action === "update_post");
     return NextResponse.json(saved, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro ao salvar.";
@@ -207,7 +211,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!(await authorize(request))) {
+  const ws = await authorize(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
 
@@ -217,7 +222,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    await setSocialPostTrashed(id, true);
+    await setSocialPostTrashed(ws, id, true);
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro ao excluir.";

@@ -87,11 +87,11 @@ test("document trash filters active reads and restores only within 30 days", asy
     return Response.json([]);
   };
   try {
-    await listDocuments(1);
-    await getDocument(first);
-    await listTrashedDocuments(1);
-    await trashDocument(first);
-    await restoreDocument(first);
+    await listDocuments("default", 1);
+    await getDocument("default", first);
+    await listTrashedDocuments("default", 1);
+    await trashDocument("default", first);
+    await restoreDocument("default", first);
     assert.equal(calls[0].url.searchParams.get("deleted_at"), "is.null");
     assert.equal(calls[1].url.searchParams.get("deleted_at"), "is.null");
     assert.match(calls[2].url.searchParams.get("deleted_at") ?? "", /^gt\.\d{4}-/);
@@ -121,7 +121,7 @@ test("a late save cannot recreate a trashed document", async () => {
     return Response.json(calls.length === 1 ? [] : [{ revision: first, deleted_at: "2026-11-28T00:00:00Z" }]);
   };
   try {
-    const result = await writeDocument(first, { title: "Novo", blocks: [], baseRevision: first, revision: next });
+    const result = await writeDocument("default", first, { title: "Novo", blocks: [], baseRevision: first, revision: next });
     assert.equal(result, "trashed");
     assert.deepEqual(calls, [
       { method: "PATCH", deletedAtFilter: "is.null" },

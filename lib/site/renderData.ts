@@ -4,6 +4,7 @@ import { plainSiteText, publicPathForPage, type SitePage } from "./model";
 import { getSitePage } from "./store";
 import { listSocialState } from "@/lib/social/store";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
+import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 
 export function extractRecentSitePosts(posts: SocialPost[] | undefined, limit = 8): SitePostPreview[] {
   return (posts ?? [])
@@ -22,14 +23,18 @@ export function extractRecentSitePosts(posts: SocialPost[] | undefined, limit = 
     }));
 }
 
-export async function loadPublicSitePageData(slug: string): Promise<{
+/**
+ * Public pages are served from the `default` workspace until each workspace has its own domain
+ * (next stage: resolve the workspace from the request host).
+ */
+export async function loadPublicSitePageData(slug: string, ws: string = DEFAULT_WORKSPACE_ID): Promise<{
   page: SitePage | null;
   theme: SocialTheme | null;
   recentPosts: SitePostPreview[];
 }> {
   const [page, social] = await Promise.all([
-    getSitePage(slug),
-    listSocialState().catch(() => null),
+    getSitePage(ws, slug),
+    listSocialState(ws).catch(() => null),
   ]);
   if (!page) return { page: null, theme: social?.theme ?? null, recentPosts: [] };
 

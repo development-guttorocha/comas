@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readForm, UploadError } from "@/lib/admin/form";
-import { hasValidWebhookToken, isSocialAuthenticated } from "@/lib/social/auth";
+import { requestWorkspaceId } from "@/lib/workspaces/request";
 import { deleteSocialMedia, listSocialMedia, MediaInUseError, uploadSocialMedia } from "@/lib/social/media";
 
 export const runtime = "nodejs";
@@ -8,16 +8,15 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-async function authorized(request: NextRequest): Promise<boolean> {
-  return hasValidWebhookToken(request) || (await isSocialAuthenticated());
-}
+const authorized = (request: NextRequest) => requestWorkspaceId(request);
 
 export async function GET(request: NextRequest) {
-  if (!(await authorized(request))) {
+  const ws = await authorized(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
   try {
-    const items = await listSocialMedia();
+    const items = await listSocialMedia(ws);
     return NextResponse.json({ items, files: items }, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Não foi possível listar a mídia.";
@@ -26,7 +25,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await authorized(request))) {
+  const ws = await authorized(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
   try {
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "Escolha uma imagem ou vídeo para enviar." }, { status: 400, headers: NO_STORE });
     }
-    const saved = await uploadSocialMedia(file, folder);
+    const saved = await uploadSocialMedia(ws, file, folder);
     return NextResponse.json({ file: saved, item: saved }, { headers: NO_STORE });
   } catch (err) {
     const status = err instanceof UploadError ? err.status : 422;
@@ -46,7 +46,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!(await authorized(request))) {
+  const ws = await authorized(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
   const body = (await request.json().catch(() => null)) as { urls?: unknown; force?: unknown } | null;
@@ -54,7 +55,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Escolha os arquivos para excluir." }, { status: 400, headers: NO_STORE });
   }
   try {
-    const removed = await deleteSocialMedia(body.urls as string[], { force: body.force === true });
+    const removed = await deleteSocialMedia(ws, body.urls as string[], { force: body.force === true });
     return NextResponse.json({ removed }, { headers: NO_STORE });
   } catch (err) {
     if (err instanceof MediaInUseError) {
