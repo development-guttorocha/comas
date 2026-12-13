@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import SitePageView from "@/components/site/SitePageView";
 import { loadPublicSitePageData, metadataForSitePage } from "@/lib/site/renderData";
 import { getSocialSession } from "@/lib/social/auth";
-import { workspaceForRequestHeaders } from "@/lib/workspaces/domains";
+import { isLinkedSiteHost, workspaceForRequestHeaders } from "@/lib/workspaces/domains";
+import { DEFAULT_WORKSPACE_PATH } from "@/lib/workspaces/sitePath";
 
 export const dynamic = "force-dynamic";
 
@@ -26,14 +27,18 @@ export default async function CustomPublicSitePage({
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ slug }, query, session, hostWorkspace] = await Promise.all([
+  const hdrs = await headers();
+  const [{ slug }, query, session, hostWorkspace, linkedHost] = await Promise.all([
     params,
     searchParams,
     getSocialSession(),
-    headers().then(workspaceForRequestHeaders),
+    workspaceForRequestHeaders(hdrs),
+    isLinkedSiteHost(hdrs),
   ]);
   // `?preview=1` from the admin shows the signed-in person's own workspace, whatever the domain.
   const isPreview = query.preview === "1" && session.authenticated && Boolean(session.workspace);
+  // On the platform domain `/` is the Dot Comas landing; old /p/ links go to the Texto em Ciclo site path.
+  if (!isPreview && !linkedHost) redirect(`/${DEFAULT_WORKSPACE_PATH}/${encodeURIComponent(slug)}`);
   const ws = isPreview ? session.workspace!.id : hostWorkspace;
   const { page, theme, recentPosts } = await loadPublicSitePageData(slug, ws);
 

@@ -64,6 +64,17 @@ export async function workspaceForRequestHeaders(hdrs: { get(name: string): stri
   return workspaceForHost(hdrs.get("x-forwarded-host") || hdrs.get("host"));
 }
 
+/**
+ * Whether the request came in on a domain linked to a workspace in Espaços. Any other host (the platform
+ * domain, previews, localhost) shows the Dot Comas landing at `/`.
+ */
+export async function isLinkedSiteHost(hdrs: { get(name: string): string | null }): Promise<boolean> {
+  const host = normalizeHost(hdrs.get("x-forwarded-host") || hdrs.get("host"));
+  if (!host) return false;
+  const map = await loadDomainMap();
+  return map.has(host) || (host.startsWith("www.") && map.has(host.slice(4)));
+}
+
 export async function listWorkspaceDomains(workspaceId: string): Promise<string[]> {
   const ws = assertWorkspaceId(workspaceId);
   const res = await rest(`comas_workspace_domains?workspace_id=eq.${ws}&select=host&order=host.asc`);
