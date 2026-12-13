@@ -5,8 +5,8 @@ import { createProvider, matchesConfiguredHost, NO_STORE, reportError, requireCo
 
 export async function GET(request: NextRequest) {
   try {
-    const owner = await requireZernioOwner();
-    const config = await requireConfig();
+    const { email: owner, workspaceId } = await requireZernioOwner();
+    const config = await requireConfig(workspaceId);
     const { searchParams } = request.nextUrl;
     if (!config.connectEnabled || !matchesConfiguredHost(request, config.origin) ||
       !validConnectState(searchParams.get("comas_nonce"), request.cookies.get(CONNECT_COOKIE)?.value,

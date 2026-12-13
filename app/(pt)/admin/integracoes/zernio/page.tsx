@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
 import styles from "@/components/admin/admin.module.css";
-import { isEnvAllowedEmail, requireSocialSession } from "@/lib/social/auth";
+import { requireSocialSession, workspaceIdOf } from "@/lib/social/auth";
 import { SETTINGS_PATH } from "@/lib/social/zernio/oauth";
 import { connectionStatus, loadZernioConfig, reportError } from "@/lib/social/zernio/server";
 import { IntegrationError } from "@/lib/social/zernio/contracts";
@@ -29,13 +29,13 @@ export default async function ZernioSettingsPage({
   searchParams: Promise<{ conexao?: string }>;
 }) {
   const session = await requireSocialSession(SETTINGS_PATH);
-  if (!session.email || !isEnvAllowedEmail(session.email)) {
+  if (!session.email || session.role !== "owner") {
     return (
       <AdminShell crumbs={[{ label: "Conexões", href: "/admin/chaves" }, { label: "Instagram (Zernio)" }]}>
         <div className={styles.sheet}>
           <div className={styles.page}>
             <h1 className={styles.title}>Instagram via Zernio</h1>
-            <p className={styles.subtitle}>Acesso reservado aos administradores responsáveis pela integração.</p>
+            <p className={styles.subtitle}>Acesso reservado a quem é dono deste espaço.</p>
           </div>
         </div>
       </AdminShell>
@@ -44,7 +44,7 @@ export default async function ZernioSettingsPage({
 
   const { conexao } = await searchParams;
   let failure: string | null = null;
-  const status = await loadZernioConfig().then(connectionStatus).catch(error => {
+  const status = await loadZernioConfig(workspaceIdOf(session)).then(connectionStatus).catch(error => {
     reportError("connection_page", error);
     failure = error instanceof IntegrationError ? error.code : "integration_error";
     return null;

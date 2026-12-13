@@ -4,7 +4,7 @@ import { getRuntimeEnvSafe, listAccessEmails, listKeys } from "@/lib/admin/apiKe
 import { requireSocialSession, workspaceIdOf } from "@/lib/social/auth";
 import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { loadGoogleConfig, missingGoogleSettings } from "@/lib/social/googleCalendar/oauth";
-import { getGoogleConnection, GoogleStorageMissingError } from "@/lib/social/googleCalendar/store";
+import { getGoogleConnection, googleOwnerKey, GoogleStorageMissingError } from "@/lib/social/googleCalendar/store";
 import { getSupabaseConfig } from "@/lib/supabase";
 
 export const metadata: Metadata = {
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-async function loadGoogleCardStatus(email?: string): Promise<GoogleCardStatus> {
+async function loadGoogleCardStatus(ws: string, email?: string): Promise<GoogleCardStatus> {
   const config = await loadGoogleConfig();
   const sb = getSupabaseConfig();
   if (!config || !sb) {
@@ -28,7 +28,7 @@ async function loadGoogleCardStatus(email?: string): Promise<GoogleCardStatus> {
     return { configured: true, connected: false };
   }
   try {
-    const conn = await getGoogleConnection(email);
+    const conn = await getGoogleConnection(googleOwnerKey(ws, email));
     if (!conn) return { configured: true, connected: false };
     return {
       configured: true,
@@ -62,7 +62,7 @@ export default async function AdminKeysPage({
     listKeys(ws),
     showAccessEmails ? listAccessEmails() : Promise.resolve([]),
   ]);
-  const googleStatus = await loadGoogleCardStatus(session.email);
+  const googleStatus = await loadGoogleCardStatus(ws, session.email);
   return (
     <AdminKeys
       initial={keys}

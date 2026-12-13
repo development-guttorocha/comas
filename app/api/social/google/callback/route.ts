@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { resolveRequestSiteOrigin } from "@/lib/seo";
-import { getSocialSession } from "@/lib/social/auth";
+import { getSocialSession, workspaceIdOf } from "@/lib/social/auth";
 import { listWritableCalendars } from "@/lib/social/googleCalendar/client";
 import {
   loadGoogleConfig,
@@ -11,7 +11,7 @@ import {
   GoogleScopeError,
   GoogleTokenError,
 } from "@/lib/social/googleCalendar/oauth";
-import { getGoogleConnection, GoogleStorageMissingError, saveGoogleConnection } from "@/lib/social/googleCalendar/store";
+import { getGoogleConnection, googleOwnerKey, GoogleStorageMissingError, saveGoogleConnection } from "@/lib/social/googleCalendar/store";
 
 function finish(redirectUri: string, status: string) {
   const url = new URL("/admin/integracoes/google", redirectUri);
@@ -47,7 +47,8 @@ export async function GET(request: NextRequest) {
   try {
     const { accessToken, refreshToken } = await exchangeCode(config, code);
     const calendars = await listWritableCalendars(accessToken);
-    const existing = await getGoogleConnection(session.email).catch(() => null);
+    const ownerKey = googleOwnerKey(workspaceIdOf(session), session.email);
+    const existing = await getGoogleConnection(ownerKey).catch(() => null);
     const preserved = existing?.calendar_id
       ? calendars.find(item => item.id === existing.calendar_id)
       : undefined;
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
     const chosen = preserved ?? autoCalendar ?? null;
     const account = calendars.find(item => item.primary)?.id ?? chosen?.id ?? "Conta Google conectada";
     await saveGoogleConnection(
-      session.email,
+      ownerKey,
       encryptRefreshToken(refreshToken, session.email, config.tokenKey),
       account,
       chosen ? { id: chosen.id, name: chosen.name } : null,

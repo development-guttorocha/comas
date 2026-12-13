@@ -2,8 +2,8 @@ import { connectionStatus, loadZernioConfig, json, reportError, requireZernioOwn
 
 export async function GET() {
   try {
-    await requireZernioOwner();
-    return json(await connectionStatus(await loadZernioConfig()));
+    const { workspaceId } = await requireZernioOwner();
+    return json(await connectionStatus(await loadZernioConfig(workspaceId)));
   } catch (error) {
     return reportError("accounts", error);
   }

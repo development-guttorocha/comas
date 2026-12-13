@@ -1,12 +1,12 @@
 import type { NextRequest } from "next/server";
 import { getRuntimeEnvSafe } from "@/lib/admin/apiKeys";
 import { resolveRequestSiteOrigin } from "@/lib/seo";
-import { getSocialSession } from "@/lib/social/auth";
+import { getSocialSession, workspaceIdOf } from "@/lib/social/auth";
 import { getSupabaseConfig } from "@/lib/supabase";
 import { sameOrigin } from "@/lib/translations/auth";
 import { listWritableCalendars } from "@/lib/social/googleCalendar/client";
 import { decryptRefreshToken, loadGoogleConfig, GoogleTokenError, missingGoogleSettings, refreshAccessToken, revokeRefreshToken } from "@/lib/social/googleCalendar/oauth";
-import { deleteGoogleConnection, getGoogleConnection, GoogleStorageMissingError, selectGoogleCalendar } from "@/lib/social/googleCalendar/store";
+import { deleteGoogleConnection, getGoogleConnection, googleOwnerKey, GoogleStorageMissingError, selectGoogleCalendar } from "@/lib/social/googleCalendar/store";
 
 const headers = { "Cache-Control": "no-store" };
 const json = (body: object, status = 200) => Response.json(body, { status, headers });
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     return json({ configured: false, connected: false, missing, redirectUri, originMismatch });
   }
   try {
-    const connection = await getGoogleConnection(session.email);
+    const connection = await getGoogleConnection(googleOwnerKey(workspaceIdOf(session), session.email));
     if (!connection) return json({ configured: true, connected: false, redirectUri, originMismatch });
     const base = {
       configured: true, connected: true,
@@ -61,13 +61,13 @@ export async function PATCH(request: Request) {
   const config = await loadGoogleConfig();
   if (!config) return json({ error: "Integração Google ainda não configurada." }, 503);
   try {
-    const connection = await getGoogleConnection(session.email);
+    const connection = await getGoogleConnection(googleOwnerKey(workspaceIdOf(session), session.email));
     if (!connection) return json({ error: "Conecte sua conta Google primeiro." }, 404);
     const refreshToken = decryptRefreshToken(connection.encrypted_refresh_token, session.email, config.tokenKey);
     const calendars = await listWritableCalendars(await refreshAccessToken(config, refreshToken));
     const chosen = calendars.find(item => item.id === id);
     if (!chosen) return json({ error: "Este calendário não permite planejar eventos." }, 400);
-    await selectGoogleCalendar(session.email, chosen.id, chosen.name);
+    await selectGoogleCalendar(googleOwnerKey(workspaceIdOf(session), session.email), chosen.id, chosen.name);
     return json({ calendarId: chosen.id, calendarName: chosen.name });
   } catch (error) {
     if (error instanceof GoogleTokenError && error.kind === "invalid") return json({ error: "Conexão Google expirada. Conecte novamente." }, 409);
@@ -81,7 +81,7 @@ export async function DELETE(request: Request) {
   if (!sameOrigin(request)) return json({ error: "Origem inválida." }, 403);
   const config = await loadGoogleConfig();
   try {
-    const connection = await getGoogleConnection(session.email);
+    const connection = await getGoogleConnection(googleOwnerKey(workspaceIdOf(session), session.email));
     if (!connection) return json({ connected: false });
     let revoked = false;
     if (config) {
@@ -89,7 +89,7 @@ export async function DELETE(request: Request) {
         revoked = await revokeRefreshToken(decryptRefreshToken(connection.encrypted_refresh_token, session.email, config.tokenKey));
       } catch { /* Remove the local connection even if its old key is unavailable. */ }
     }
-    await deleteGoogleConnection(session.email);
+    await deleteGoogleConnection(googleOwnerKey(workspaceIdOf(session), session.email));
     return json({ connected: false, revoked });
   } catch {
     return json({ error: "Não foi possível desconectar a conta Google." }, 503);

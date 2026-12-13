@@ -7,6 +7,7 @@ import { decryptRefreshToken, loadGoogleConfig, GoogleTokenError, refreshAccessT
 import {
   deleteGoogleEventLink,
   getGoogleConnection,
+  googleOwnerKey,
   GoogleStorageMissingError,
   listGoogleEventLinks,
   setGoogleEventLink,
@@ -15,10 +16,10 @@ import { getSupabaseConfig } from "@/lib/supabase";
 
 const headers = { "Cache-Control": "no-store" };
 
-async function resolveGoogleAccess(email: string) {
+async function resolveGoogleAccess(ws: string, email: string) {
   const config = await loadGoogleConfig();
   if (!config || !getSupabaseConfig()) return { state: "unconfigured" as const };
-  const conn = await getGoogleConnection(email);
+  const conn = await getGoogleConnection(googleOwnerKey(ws, email));
   if (!conn) return { state: "disconnected" as const };
   if (!conn.calendar_id) return { state: "needs_calendar" as const };
   const refresh = decryptRefreshToken(conn.encrypted_refresh_token, email, config.tokenKey);
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const links = await listGoogleEventLinks(workspaceIdOf(session)).catch(() => ({}));
-    const access = await resolveGoogleAccess(session.email);
+    const access = await resolveGoogleAccess(workspaceIdOf(session), session.email);
     if (access.state === "unconfigured" || access.state === "disconnected") {
       return NextResponse.json({
         connected: false,
@@ -135,7 +136,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const access = await resolveGoogleAccess(session.email);
+    const access = await resolveGoogleAccess(workspaceIdOf(session), session.email);
     if (access.state === "unconfigured" || access.state === "disconnected") {
       return NextResponse.json({ synced: false, connected: false, calendarSelected: false }, { headers });
     }
