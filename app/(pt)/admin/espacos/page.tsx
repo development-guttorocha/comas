@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import AdminWorkspaces from "@/components/admin/AdminWorkspaces";
 import { requireSocialSession } from "@/lib/social/auth";
+import { listWorkspaceDomains } from "@/lib/workspaces/domains";
 import { DEFAULT_WORKSPACE, listWorkspaceMembers } from "@/lib/workspaces/workspaces";
 
 export const metadata: Metadata = {
@@ -14,7 +15,13 @@ export default async function AdminWorkspacesPage() {
   const session = await requireSocialSession("/admin/espacos");
   const active = session.workspace ?? DEFAULT_WORKSPACE;
   const role = session.role ?? "editor";
-  const members = role === "owner" ? await listWorkspaceMembers(active.id).catch(() => []) : null;
+  const owner = role === "owner";
+  const [members, domains] = owner
+    ? await Promise.all([
+        listWorkspaceMembers(active.id).catch(() => []),
+        listWorkspaceDomains(active.id).catch(() => []),
+      ])
+    : [null, null];
   return (
     <AdminWorkspaces
       active={active}
@@ -22,6 +29,7 @@ export default async function AdminWorkspacesPage() {
       workspaces={session.workspaces?.length ? session.workspaces : [active]}
       platformAdmin={session.platformAdmin === true}
       initialMembers={members}
+      initialDomains={domains}
       currentUserEmail={session.email ?? ""}
     />
   );

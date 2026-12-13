@@ -472,7 +472,8 @@ function SiteEditorInner({
   }
 
   const publicPath = publicPathForPage(page.slug);
-  const liveHref = page.published ? publicPath : `${publicPath}?preview=1`;
+  // Always through preview: it shows the signed-in workspace, whatever domain the admin runs on.
+  const liveHref = `${publicPath}?preview=1`;
   const current = SECTIONS.find(s => s.id === section)!;
   const isLinks = page.template === "links";
   const statusText = saveError ? "" : saving ? "Salvando…" : dirty ? "Alterações por salvar" : "✓ Salvo";

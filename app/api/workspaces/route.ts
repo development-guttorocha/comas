@@ -10,6 +10,7 @@ import {
   WorkspaceError,
   type WorkspaceRole,
 } from "@/lib/workspaces/workspaces";
+import { addWorkspaceDomain, listWorkspaceDomains, removeWorkspaceDomain } from "@/lib/workspaces/domains";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,13 +27,17 @@ export async function GET() {
   const session = await getSocialSession();
   if (!session.authenticated || !session.email || !session.workspace) return json({ error: "Não autorizado." }, 401);
   try {
-    const members = session.role === "owner" ? await listWorkspaceMembers(session.workspace.id) : undefined;
+    const owner = session.role === "owner";
+    const [members, domains] = owner
+      ? await Promise.all([listWorkspaceMembers(session.workspace.id), listWorkspaceDomains(session.workspace.id)])
+      : [undefined, undefined];
     return json({
       active: session.workspace,
       role: session.role,
       workspaces: session.workspaces ?? [],
       platformAdmin: session.platformAdmin === true,
       ...(members ? { members } : {}),
+      ...(domains ? { domains } : {}),
     });
   } catch (error) {
     return fail(error);
@@ -43,6 +48,7 @@ export async function GET() {
  * Actions:
  * - switch {workspaceId}: moves the session to another workspace the person belongs to;
  * - add_member {email, role} / remove_member {email}: owners of the active workspace only;
+ * - add_domain {host} / remove_domain {host}: owners; the domain then shows this workspace's public site;
  * - create {name, ownerEmail, id?}: platform administrators only (ALLOWED_ADMIN_EMAILS).
  */
 export async function POST(request: NextRequest) {
@@ -75,6 +81,14 @@ export async function POST(request: NextRequest) {
         await removeWorkspaceMember(active.id, target);
       }
       return json({ members: await listWorkspaceMembers(active.id) });
+    }
+
+    if (body.action === "add_domain" || body.action === "remove_domain") {
+      if (session.role !== "owner") return json({ error: "Só donos do espaço mudam o domínio do site." }, 403);
+      const host = String(body.host ?? "");
+      if (body.action === "add_domain") await addWorkspaceDomain(active.id, host);
+      else await removeWorkspaceDomain(active.id, host);
+      return json({ domains: await listWorkspaceDomains(active.id) });
     }
 
     if (body.action === "create") {

@@ -155,7 +155,8 @@ export default function AdminSiteList() {
           <div className="grid gap-3 sm:grid-cols-2">
             {pages.map(page => {
               const path = publicPathForPage(page.slug);
-              const previewPath = page.published ? path : `${path}?preview=1`;
+              // Always through preview: it shows the signed-in workspace, whatever domain the admin runs on.
+              const previewPath = `${path}?preview=1`;
               const waAudit = auditSitePageWhatsApp(page, theme?.whatsappNumber);
               return (
                 <Card key={page.slug} className="flex flex-col justify-between gap-4 p-4 transition-shadow hover:shadow-comas-card">

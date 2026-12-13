@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import SitePageView from "@/components/site/SitePageView";
 import { loadPublicSitePageData, metadataForSitePage } from "@/lib/site/renderData";
-import { isSocialAuthenticated } from "@/lib/social/auth";
+import { getSocialSession } from "@/lib/social/auth";
+import { workspaceForRequestHeaders } from "@/lib/workspaces/domains";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { page, theme } = await loadPublicSitePageData("home");
+  const ws = await workspaceForRequestHeaders(await headers());
+  const { page, theme } = await loadPublicSitePageData("home", ws);
   return metadataForSitePage(page, theme);
 }
 
@@ -16,13 +19,16 @@ export default async function HomePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [params, authenticated, { page, theme, recentPosts }] = await Promise.all([
+  const [params, session, hostWorkspace] = await Promise.all([
     searchParams,
-    isSocialAuthenticated(),
-    loadPublicSitePageData("home"),
+    getSocialSession(),
+    headers().then(workspaceForRequestHeaders),
   ]);
-
-  const isPreview = params.preview === "1" && authenticated;
+  const authenticated = session.authenticated;
+  // `?preview=1` from the admin shows the signed-in person's own workspace, whatever the domain.
+  const isPreview = params.preview === "1" && authenticated && Boolean(session.workspace);
+  const ws = isPreview ? session.workspace!.id : hostWorkspace;
+  const { page, theme, recentPosts } = await loadPublicSitePageData("home", ws);
   if (page && (page.published || isPreview)) {
     return (
       <SitePageView
