@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import {
-  hydrateRuntimeKeys,
+  buildRuntimeEnv,
+  getRuntimeEnv,
+  isPlatformKey,
   listKeys,
   reconcileKeyStore,
   removeKey,
@@ -63,7 +65,7 @@ test("reconcileKeyStore deduplicates custom entries against presets and preserve
   assert.equal(reconciled.meta["custom-replicate_dup"], undefined);
 });
 
-test("listKeys, hydrateRuntimeKeys, and removeKey handle deduplicated legacy Google OAuth custom entries safely", async () => {
+test("listKeys, getRuntimeEnv, and removeKey handle deduplicated legacy Google OAuth custom entries safely", async () => {
   const prevFetch = globalThis.fetch;
   const prevSupabaseUrl = process.env.SUPABASE_URL;
   const prevSupabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -130,7 +132,10 @@ test("listKeys, hydrateRuntimeKeys, and removeKey handle deduplicated legacy Goo
 
     assert.equal(rows.some(r => r.id.startsWith("custom-google_oauth_")), false);
 
-    await hydrateRuntimeKeys(true);
+    const env = await getRuntimeEnv(true);
+    assert.equal(env.GOOGLE_OAUTH_CLIENT_ID, "cid-prod-1234");
+    assert.equal(env.GOOGLE_OAUTH_CLIENT_SECRET, "csec-prod-5678");
+    // Google OAuth is a platform key, so it is still mirrored for synchronous readers.
     assert.equal(process.env.GOOGLE_OAUTH_CLIENT_ID, "cid-prod-1234");
     assert.equal(process.env.GOOGLE_OAUTH_CLIENT_SECRET, "csec-prod-5678");
 
@@ -152,4 +157,49 @@ test("listKeys, hydrateRuntimeKeys, and removeKey handle deduplicated legacy Goo
     if (prevClientSecret === undefined) delete process.env.GOOGLE_OAUTH_CLIENT_SECRET;
     else process.env.GOOGLE_OAUTH_CLIENT_SECRET = prevClientSecret;
   }
+});
+
+test("workspace keys reach the request environment but never process.env", () => {
+  const prev = process.env.OPENAI_API_KEY;
+  delete process.env.OPENAI_API_KEY;
+  try {
+    const env = buildRuntimeEnv(
+      {
+        custom: [{ id: "custom-replicate_api_token", label: "Replicate", env: "REPLICATE_API_TOKEN" }],
+        meta: { openai: { model: "gpt-x" } },
+        values: { OPENAI_API_KEY: "sk-workspace", REPLICATE_API_TOKEN: "r8-workspace" },
+      },
+      {},
+      { BLOB_READ_WRITE_TOKEN: "platform-blob" },
+    );
+    assert.equal(env.OPENAI_API_KEY, "sk-workspace");
+    assert.equal(env.OPENAI_MODEL, "gpt-x");
+    assert.equal(env.REPLICATE_API_TOKEN, "r8-workspace");
+    assert.equal(env.BLOB_READ_WRITE_TOKEN, "platform-blob");
+    assert.equal(Object.isFrozen(env), true);
+    assert.equal(process.env.OPENAI_API_KEY, undefined);
+    assert.equal(isPlatformKey("OPENAI_API_KEY"), false);
+    assert.equal(isPlatformKey("SUPABASE_SERVICE_ROLE_KEY"), true);
+  } finally {
+    if (prev === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = prev;
+  }
+});
+
+test("no module writes to process.env outside the platform-key mirror", async () => {
+  const { readFile, readdir } = await import("node:fs/promises");
+  const path = await import("node:path");
+  const roots = ["lib", "app"];
+  const offenders: string[] = [];
+  const walk = async (dir: string): Promise<void> => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { await walk(full); continue; }
+      if (!/\.(ts|tsx)$/.test(entry.name) || /\.test\.ts$/.test(entry.name)) continue;
+      const text = await readFile(full, "utf8");
+      if (/process\.env\[[^\]]+\]\s*=(?!=)|process\.env\.[A-Z_]+\s*=(?!=)|delete process\.env/.test(text)) offenders.push(full);
+    }
+  };
+  for (const root of roots) await walk(root);
+  assert.deepEqual(offenders, ["lib/admin/apiKeys.ts"]);
 });

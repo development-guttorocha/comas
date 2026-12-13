@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { put } from "@vercel/blob";
-import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
+import { getRuntimeEnv } from "@/lib/admin/apiKeys";
 import { hasValidWebhookToken, isSocialAuthenticated } from "@/lib/social/auth";
 import { registerGeneratedMedia } from "@/lib/social/media";
 import {
@@ -65,14 +65,14 @@ export async function GET(request: NextRequest) {
   if (!(await authorize(request))) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
-  await hydrateRuntimeKeys();
+  const env = await getRuntimeEnv();
 
   const requestId = request.nextUrl.searchParams.get("id")?.trim();
   const inlineDataUrl = request.nextUrl.searchParams.get("inline") === "1";
 
   try {
     if (requestId) {
-      const result = await getMuapiJobResult(requestId);
+      const result = await getMuapiJobResult(requestId, env);
       if (result.status === "completed" && result.outputs.length > 0) {
         const persisted = await persistAsset(result.outputs[0]!, inlineDataUrl);
         return NextResponse.json({ ...result, outputs: [persisted, ...result.outputs.slice(1)] });
@@ -80,11 +80,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(result);
     }
 
-    if (!isMuapiConfigured()) {
+    if (!isMuapiConfigured(env)) {
       return NextResponse.json({ configured: false, presets: MUAPI_PRESETS });
     }
 
-    const balance = await getMuapiBalance().catch(() => ({ configured: true, balance: null }));
+    const balance = await getMuapiBalance(env).catch(() => ({ configured: true, balance: null }));
     return NextResponse.json({
       ...balance,
       presets: MUAPI_PRESETS,
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
   if (!(await authorize(request))) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
-  await hydrateRuntimeKeys();
+  const env = await getRuntimeEnv();
 
   const body = (await request.json().catch(() => null)) as {
     model?: string;
@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
       model,
       prompt,
       params: body?.params,
-    });
+    }, env);
 
     // Sandbox keys return status="completed" immediately on submit
     if (job.status === "completed" && job.outputs.length > 0) {

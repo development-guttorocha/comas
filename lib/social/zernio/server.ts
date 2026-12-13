@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
+import { getRuntimeEnvSafe, type RuntimeEnv } from "@/lib/admin/apiKeys";
 import { getSocialSession, isEnvAllowedEmail } from "@/lib/social/auth";
 import { getSupabaseConfig } from "@/lib/supabase";
 import { IntegrationError, OBJECT_ID, OPERATION_ID } from "./contracts";
@@ -7,7 +7,7 @@ import { ZernioRestProvider } from "./provider";
 import { SupabaseScheduleStore } from "./store";
 
 /** Reads the Zernio settings. Without ZERNIO_PROFILE_ID the profile is found later from the key (see loadZernioConfig). */
-export function readZernioEnv(env: NodeJS.ProcessEnv = process.env) {
+export function readZernioEnv(env: RuntimeEnv = process.env) {
   const key = env.ZERNIO_API_KEY?.trim();
   if (!key) return null;
   const rawProfile = env.ZERNIO_PROFILE_ID?.trim();
@@ -42,8 +42,7 @@ const discoveredProfiles = new Map<string, string>();
  * workspace's default profile is asked from Zernio with the key, so the key alone is enough to connect.
  */
 export async function loadZernioConfig(fetcher: typeof fetch = fetch): Promise<ZernioConfig | null> {
-  await hydrateRuntimeKeys().catch(() => {});
-  const env = readZernioEnv();
+  const env = readZernioEnv(await getRuntimeEnvSafe());
   if (!env) return null;
   if (env.invalidProfileId) throw new IntegrationError("invalid_profile_id", 503);
   let profileId = env.profileId ?? discoveredProfiles.get(env.key) ?? null;

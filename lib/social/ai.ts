@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
+import { getRuntimeEnv, type RuntimeEnv } from "@/lib/admin/apiKeys";
 import { canvasFromCompiled, type SlideContent, type StyleFamily } from "./canvas";
 import { palettesForFamily, pickStudioStyle } from "./studioStyle";
 import { compileDocToSlides } from "./compileDoc";
@@ -147,12 +147,12 @@ function extractJson(text: string): Record<string, unknown> {
   return JSON.parse(cleaned) as Record<string, unknown>;
 }
 
-async function callOpenAI(systemPrompt: string, prompt: string): Promise<string> {
-  const key = process.env.OPENAI_API_KEY?.trim();
+async function callOpenAI(env: RuntimeEnv, systemPrompt: string, prompt: string): Promise<string> {
+  const key = env.OPENAI_API_KEY?.trim();
   if (!key) throw new Error("NO_KEY");
   const model =
-    process.env.OPENAI_MODEL?.trim() ||
-    process.env.SOCIAL_OPENAI_MODEL?.trim() ||
+    env.OPENAI_MODEL?.trim() ||
+    env.SOCIAL_OPENAI_MODEL?.trim() ||
     "gpt-4o-mini";
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -179,10 +179,10 @@ async function callOpenAI(systemPrompt: string, prompt: string): Promise<string>
   return data.choices?.[0]?.message?.content ?? "";
 }
 
-async function callDeepSeek(systemPrompt: string, prompt: string): Promise<string> {
-  const key = process.env.DEEPSEEK_API_KEY?.trim();
+async function callDeepSeek(env: RuntimeEnv, systemPrompt: string, prompt: string): Promise<string> {
+  const key = env.DEEPSEEK_API_KEY?.trim();
   if (!key) throw new Error("NO_KEY");
-  const model = process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
+  const model = env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
   const res = await fetch("https://api.deepseek.com/chat/completions", {
     method: "POST",
     headers: {
@@ -208,12 +208,12 @@ async function callDeepSeek(systemPrompt: string, prompt: string): Promise<strin
   return data.choices?.[0]?.message?.content ?? "";
 }
 
-async function callGemini(systemPrompt: string, prompt: string): Promise<string> {
-  const key = process.env.GEMINI_API_KEY?.trim();
+async function callGemini(env: RuntimeEnv, systemPrompt: string, prompt: string): Promise<string> {
+  const key = env.GEMINI_API_KEY?.trim();
   if (!key) throw new Error("NO_KEY");
   const model =
-    process.env.GEMINI_MODEL?.trim() ||
-    process.env.SOCIAL_GEMINI_MODEL?.trim() ||
+    env.GEMINI_MODEL?.trim() ||
+    env.SOCIAL_GEMINI_MODEL?.trim() ||
     "gemini-2.5-flash";
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
     method: "POST",
@@ -236,12 +236,12 @@ async function callGemini(systemPrompt: string, prompt: string): Promise<string>
   return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
 }
 
-async function callAnthropic(systemPrompt: string, prompt: string): Promise<string> {
-  const key = process.env.ANTHROPIC_API_KEY?.trim();
+async function callAnthropic(env: RuntimeEnv, systemPrompt: string, prompt: string): Promise<string> {
+  const key = env.ANTHROPIC_API_KEY?.trim();
   if (!key) throw new Error("NO_KEY");
   const model =
-    process.env.ANTHROPIC_MODEL?.trim() ||
-    process.env.SOCIAL_ANTHROPIC_MODEL?.trim() ||
+    env.ANTHROPIC_MODEL?.trim() ||
+    env.SOCIAL_ANTHROPIC_MODEL?.trim() ||
     "claude-sonnet-4-20250514";
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -268,24 +268,24 @@ async function callAnthropic(systemPrompt: string, prompt: string): Promise<stri
 
 export type AiTextProvider = "openai" | "gemini" | "anthropic" | "deepseek";
 
-export function getConfiguredAiProvider(): AiTextProvider | null {
-  if (process.env.OPENAI_API_KEY?.trim()) return "openai";
-  if (process.env.GEMINI_API_KEY?.trim()) return "gemini";
-  if (process.env.ANTHROPIC_API_KEY?.trim()) return "anthropic";
-  if (process.env.DEEPSEEK_API_KEY?.trim()) return "deepseek";
+export function getConfiguredAiProvider(env: RuntimeEnv): AiTextProvider | null {
+  if (env.OPENAI_API_KEY?.trim()) return "openai";
+  if (env.GEMINI_API_KEY?.trim()) return "gemini";
+  if (env.ANTHROPIC_API_KEY?.trim()) return "anthropic";
+  if (env.DEEPSEEK_API_KEY?.trim()) return "deepseek";
   return null;
 }
 
-async function runTextProvider(provider: AiTextProvider, systemPrompt: string, prompt: string): Promise<string> {
+async function runTextProvider(env: RuntimeEnv, provider: AiTextProvider, systemPrompt: string, prompt: string): Promise<string> {
   switch (provider) {
     case "openai":
-      return callOpenAI(systemPrompt, prompt);
+      return callOpenAI(env, systemPrompt, prompt);
     case "gemini":
-      return callGemini(systemPrompt, prompt);
+      return callGemini(env, systemPrompt, prompt);
     case "anthropic":
-      return callAnthropic(systemPrompt, prompt);
+      return callAnthropic(env, systemPrompt, prompt);
     case "deepseek":
-      return callDeepSeek(systemPrompt, prompt);
+      return callDeepSeek(env, systemPrompt, prompt);
   }
 }
 
@@ -294,17 +294,17 @@ export async function generateSocialDraft(input: {
   preset: TemplatePreset;
   slideCount?: number;
 }): Promise<SocialPost> {
-  await hydrateRuntimeKeys();
+  const env = await getRuntimeEnv();
   const slideCount = input.preset === "quick_tip" ? 1 : Math.min(10, Math.max(3, input.slideCount ?? 6));
   const systemPrompt = buildSystemPrompt(input.preset);
   const userPrompt = `${presetInstruction(input.preset, slideCount)}\n\nIDEIA / ANOTAÇÃO DA RENATA:\n"""\n${input.idea.trim()}\n"""`;
 
-  const provider = getConfiguredAiProvider();
+  const provider = getConfiguredAiProvider(env);
   if (!provider) {
     throw new Error("Nenhuma chave de IA configurada em /admin/chaves (OpenAI, Gemini, Anthropic ou DeepSeek).");
   }
 
-  const rawText = await runTextProvider(provider, systemPrompt, userPrompt);
+  const rawText = await runTextProvider(env, provider, systemPrompt, userPrompt);
 
   const parsed = extractJson(rawText);
   const slides = sanitizeSlides(parsed.slides);
@@ -337,8 +337,8 @@ export async function generateSocialReelDraft(input: {
   seconds?: number;
   personality?: "energetic" | "premium" | "corporate" | "playful";
 }): Promise<{ reel: NonNullable<SocialPost["reel"]>; tokens: number }> {
-  await hydrateRuntimeKeys();
-  const provider = getConfiguredAiProvider();
+  const env = await getRuntimeEnv();
+  const provider = getConfiguredAiProvider(env);
   if (!provider) {
     throw new Error("Nenhuma chave de IA configurada em /admin/chaves (OpenAI, Gemini, Anthropic ou DeepSeek).");
   }
@@ -385,7 +385,7 @@ IDEIA / TEMA:
 ${input.idea.trim() || "Por que dominar os eixos temáticos e a leitura de coletânea vale mais do que chutar o tema da redação"}
 """`;
 
-  const rawText = await runTextProvider(provider, reelSystemPrompt, prompt);
+  const rawText = await runTextProvider(env, provider, reelSystemPrompt, prompt);
 
   const parsed = extractJson(rawText);
   const openingLines = Array.isArray(parsed.openingLines)
@@ -453,9 +453,9 @@ ${input.idea.trim() || "Por que dominar os eixos temáticos e a leitura de colet
   return { reel, tokens: 1200 };
 }
 export async function transcribeAudio(file: File): Promise<string> {
-  await hydrateRuntimeKeys();
-  const groqKey = process.env.GROQ_API_KEY?.trim();
-  const openaiKey = process.env.OPENAI_API_KEY?.trim();
+  const env = await getRuntimeEnv();
+  const groqKey = env.GROQ_API_KEY?.trim();
+  const openaiKey = env.OPENAI_API_KEY?.trim();
 
   if (!groqKey && !openaiKey) {
     throw new Error("Configure OPENAI_API_KEY ou GROQ_API_KEY em /admin/chaves para transcrever áudios.");
@@ -499,8 +499,8 @@ export async function generateStudioDocument(input: {
   seed?: number;
   styleFamily?: StyleFamily;
 }): Promise<SocialPost> {
-  await hydrateRuntimeKeys();
-  const provider = getConfiguredAiProvider();
+  const env = await getRuntimeEnv();
+  const provider = getConfiguredAiProvider(env);
   if (!provider) {
     throw new Error("Nenhuma chave de IA configurada em /admin/chaves (OpenAI, Gemini, Anthropic ou DeepSeek).");
   }
@@ -561,7 +561,7 @@ PAUTA / SEMENTE DA RENATA:
 ${input.idea.trim()}
 """`;
 
-  const rawText = await runTextProvider(provider, systemPrompt, prompt);
+  const rawText = await runTextProvider(env, provider, systemPrompt, prompt);
 
   const parsed = extractJson(rawText);
   const rawBlocks = Array.isArray(parsed.blocks) ? parsed.blocks : [];
@@ -650,8 +650,8 @@ export async function rewriteSlideContent(input: {
   instruction: string;
   preset?: TemplatePreset;
 }): Promise<SlideContent> {
-  await hydrateRuntimeKeys();
-  const provider = getConfiguredAiProvider();
+  const env = await getRuntimeEnv();
+  const provider = getConfiguredAiProvider(env);
   if (!provider) {
     throw new Error("Configure uma chave de IA em /admin/chaves para usar IA no slide.");
   }
@@ -669,7 +669,7 @@ ${JSON.stringify(input.content, null, 2)}
 PEDIDO DA RENATA:
 "${input.instruction.trim()}"`;
 
-  const rawText = await runTextProvider(provider, systemPrompt, prompt);
+  const rawText = await runTextProvider(env, provider, systemPrompt, prompt);
   const parsed = extractJson(rawText);
   const next: SlideContent = { kind: input.content.kind };
   const keys = [
@@ -687,7 +687,7 @@ PEDIDO DA RENATA:
 
 /** Reads a photo of a student essay, book page, or screenshot using multimodal vision and extracts a pedagogical seed. */
 export async function extractSeedFromImage(file: File): Promise<string> {
-  await hydrateRuntimeKeys();
+  const env = await getRuntimeEnv();
   const raw = Buffer.from(await file.arrayBuffer());
   const jpeg = await sharp(raw)
     .rotate()
@@ -698,12 +698,12 @@ export async function extractSeedFromImage(file: File): Promise<string> {
   const instruction =
     "Você auxilia a professora de redação Renata Romero (@textoemciclo). Leia esta imagem (pode ser foto de redação manuscrita, proposta de banca, página de livro ou print de notícia) e extraia em 3 a 5 frases objetivas: o tema/assunto central, eventuais desvios ou acertos de escrita observáveis (com trechos literais se houver) e um ângulo pedagógico rico para virar post de redação.";
 
-  if (process.env.OPENAI_API_KEY?.trim()) {
-    const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
+  if (env.OPENAI_API_KEY?.trim()) {
+    const model = env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY.trim()}`,
+        Authorization: `Bearer ${env.OPENAI_API_KEY.trim()}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -727,10 +727,10 @@ export async function extractSeedFromImage(file: File): Promise<string> {
     }
   }
 
-  if (process.env.GEMINI_API_KEY?.trim()) {
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  if (env.GEMINI_API_KEY?.trim()) {
+    const model = env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY.trim())}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -754,12 +754,12 @@ export async function extractSeedFromImage(file: File): Promise<string> {
     }
   }
 
-  if (process.env.ANTHROPIC_API_KEY?.trim()) {
-    const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-20250514";
+  if (env.ANTHROPIC_API_KEY?.trim()) {
+    const model = env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-20250514";
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
-        "x-api-key": process.env.ANTHROPIC_API_KEY.trim(),
+        "x-api-key": env.ANTHROPIC_API_KEY.trim(),
         "anthropic-version": "2023-06-01",
         "Content-Type": "application/json",
       },

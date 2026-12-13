@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { del, list, put } from "@vercel/blob";
 import sharp from "sharp";
-import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
+import { getRuntimeEnv } from "@/lib/admin/apiKeys";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
 import { listSocialPostsIncludingTrash } from "./store";
 import type { SocialPost } from "./types";
@@ -241,7 +241,7 @@ async function tryUploadSupabaseBucket(
 
 /** Lists all social media files across Blob (paginated), Supabase/local catalog, and post/document references. */
 export async function listSocialMedia(): Promise<SocialMediaItem[]> {
-  await hydrateRuntimeKeys();
+  await getRuntimeEnv();
   const usage = await collectAllMediaUsage();
 
   const byUrl = new Map<string, SocialMediaItem>();
@@ -338,7 +338,7 @@ export async function listSocialMedia(): Promise<SocialMediaItem[]> {
 
 /** Saves an uploaded image or video and returns its ready-to-use URL + metadata. */
 export async function uploadSocialMedia(file: File, folder = "estudio"): Promise<SocialMediaItem> {
-  await hydrateRuntimeKeys();
+  await getRuntimeEnv();
   const rawBuffer = Buffer.from(await file.arrayBuffer());
   const video = isVideoName(file.name) || file.type.startsWith("video/");
   const safeFolder = folder.replace(/[^a-zA-Z0-9_-]/g, "") || "estudio";
@@ -460,7 +460,7 @@ export async function registerGeneratedMedia(url: string, name = "arte-ia.webp",
 
 /** Removes media files from Blob, Supabase catalog/bucket, and local public folder. */
 export async function deleteSocialMedia(urls: string[], opts?: { force?: boolean }): Promise<number> {
-  await hydrateRuntimeKeys();
+  await getRuntimeEnv();
   const target = new Set(urls.filter(Boolean));
   if (!target.size) return 0;
 

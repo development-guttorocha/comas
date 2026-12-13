@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
-import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
+import { getRuntimeEnvSafe, type RuntimeEnv } from "@/lib/admin/apiKeys";
 
 export const GOOGLE_STATE_COOKIE = "comas_google_calendar_oauth";
 export const CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
@@ -15,7 +15,7 @@ export type GoogleConfig = {
 };
 
 /** Production origin Vercel exposes to every function, without protocol. */
-export function productionOrigin(env: NodeJS.ProcessEnv = process.env): string | null {
+export function productionOrigin(env: RuntimeEnv = process.env): string | null {
   const host = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
   return host && /^[a-z0-9.-]+$/i.test(host) ? `https://${host}` : null;
 }
@@ -24,7 +24,7 @@ export function productionOrigin(env: NodeJS.ProcessEnv = process.env): string |
  * Key that encrypts the stored refresh token. GOOGLE_CALENDAR_TOKEN_KEY wins; without it the key is derived
  * from the same secret that signs admin sessions, so the integration only needs the Google client ID and secret.
  */
-function tokenKeyFrom(env: NodeJS.ProcessEnv): Buffer | null {
+function tokenKeyFrom(env: RuntimeEnv): Buffer | null {
   const rawKey = env.GOOGLE_CALENDAR_TOKEN_KEY?.trim() ?? "";
   if (rawKey) {
     if (!/^[A-Za-z0-9_-]{43}$/.test(rawKey)) return null;
@@ -36,7 +36,7 @@ function tokenKeyFrom(env: NodeJS.ProcessEnv): Buffer | null {
 }
 
 /** Names of the settings still missing, in the order Gutto has to fill them. */
-export function missingGoogleSettings(env: NodeJS.ProcessEnv = process.env): string[] {
+export function missingGoogleSettings(env: RuntimeEnv = process.env): string[] {
   const missing: string[] = [];
   if (!env.GOOGLE_OAUTH_CLIENT_ID?.trim()) missing.push("GOOGLE_OAUTH_CLIENT_ID");
   if (!env.GOOGLE_OAUTH_CLIENT_SECRET?.trim()) missing.push("GOOGLE_OAUTH_CLIENT_SECRET");
@@ -45,7 +45,7 @@ export function missingGoogleSettings(env: NodeJS.ProcessEnv = process.env): str
   return missing;
 }
 
-export function getGoogleConfig(env: NodeJS.ProcessEnv = process.env): GoogleConfig | null {
+export function getGoogleConfig(env: RuntimeEnv = process.env): GoogleConfig | null {
   const clientId = env.GOOGLE_OAUTH_CLIENT_ID?.trim() ?? "";
   const clientSecret = env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() ?? "";
   const origin = productionOrigin(env);
@@ -62,8 +62,7 @@ export function getGoogleConfig(env: NodeJS.ProcessEnv = process.env): GoogleCon
 
 /** Reads keys saved in Conexões (/admin/chaves) before the environment, like the AI routes do. */
 export async function loadGoogleConfig(): Promise<GoogleConfig | null> {
-  await hydrateRuntimeKeys().catch(() => {});
-  return getGoogleConfig();
+  return getGoogleConfig(await getRuntimeEnvSafe());
 }
 
 function sign(value: string, email: string, key: Buffer): string {

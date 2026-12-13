@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { getRuntimeEnvSafe } from "@/lib/admin/apiKeys";
 import { resolveRequestSiteOrigin } from "@/lib/seo";
 import { getSocialSession } from "@/lib/social/auth";
 import { getSupabaseConfig } from "@/lib/supabase";
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   const originMismatch = config ? new URL(config.redirectUri).origin !== requestOrigin : false;
 
   if (!config || !getSupabaseConfig()) {
-    const missing = [...missingGoogleSettings(), ...(getSupabaseConfig() ? [] : ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"])];
+    const missing = [...missingGoogleSettings(await getRuntimeEnvSafe()), ...(getSupabaseConfig() ? [] : ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"])];
     return json({ configured: false, connected: false, missing, redirectUri, originMismatch });
   }
   try {

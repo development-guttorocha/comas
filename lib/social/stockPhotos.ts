@@ -1,4 +1,4 @@
-import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
+import { getRuntimeEnv } from "@/lib/admin/apiKeys";
 
 export type StockProvider = "openverse" | "unsplash" | "pexels";
 
@@ -186,9 +186,9 @@ export async function searchStockPhotos(
   provider: StockProvider | "all" = "all",
   page = 1,
 ): Promise<StockSearchResult> {
-  await hydrateRuntimeKeys();
-  const unsplashKey = process.env.UNSPLASH_ACCESS_KEY?.trim() || "";
-  const pexelsKey = process.env.PEXELS_API_KEY?.trim() || "";
+  const env = await getRuntimeEnv();
+  const unsplashKey = env.UNSPLASH_ACCESS_KEY?.trim() || "";
+  const pexelsKey = env.PEXELS_API_KEY?.trim() || "";
   const providers = {
     openverse: true,
     unsplash: Boolean(unsplashKey),
