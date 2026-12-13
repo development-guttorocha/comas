@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
   if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
-  const env = await getRuntimeEnv();
+  const env = await getRuntimeEnv(ws);
 
   const requestId = request.nextUrl.searchParams.get("id")?.trim();
   const inlineDataUrl = request.nextUrl.searchParams.get("inline") === "1";
@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
   if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
-  const env = await getRuntimeEnv();
+  const env = await getRuntimeEnv(ws);
 
   const body = (await request.json().catch(() => null)) as {
     model?: string;

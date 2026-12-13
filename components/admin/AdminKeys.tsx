@@ -38,12 +38,15 @@ export default function AdminKeys({
   currentUserEmail,
   initialOpen,
   googleStatus,
+  showAccessEmails = true,
 }: {
   initial: KeyRow[];
   initialEmails?: AccessEmailRow[];
   currentUserEmail?: string;
   initialOpen?: string;
   googleStatus?: GoogleCardStatus;
+  /** The global access list belongs to the platform: only its admins see it, in the default workspace. */
+  showAccessEmails?: boolean;
 }) {
   const [keys, setKeys] = useState(initial);
   const [accessEmails, setAccessEmails] = useState<AccessEmailRow[]>(initialEmails);
@@ -248,7 +251,7 @@ export default function AdminKeys({
           </section>
 
           {/* ==================== PESSOAS COM ACESSO AO PAINEL ==================== */}
-          <section
+          {showAccessEmails && <section
             style={{
               padding: "20px 22px",
               borderRadius: 16,
@@ -333,7 +336,7 @@ export default function AdminKeys({
                 Nenhum e-mail listado ainda. Adicione acima ou defina <code className={styles.mono}>ALLOWED_ADMIN_EMAILS</code>.
               </p>
             )}
-          </section>
+          </section>}
 
           {/* ==================== CHAVES DE API ==================== */}
           <div className={styles.headerRow} style={{ marginTop: 8 }}>

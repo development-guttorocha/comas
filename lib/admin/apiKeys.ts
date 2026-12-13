@@ -5,12 +5,16 @@ import { head, list, put } from "@vercel/blob";
 import { OPENAI_KEY_EXPIRES } from "@/lib/admin/keyExpiry";
 import { REASONING_LEVELS } from "@/lib/admin/reasoningLevels";
 import { getSupabaseConfig, probeSupabaseSchema, supabaseHeaders } from "@/lib/supabase";
+import { assertWorkspaceId, DEFAULT_WORKSPACE_ID, settingsRowId } from "@/lib/workspaces/scope";
 
 /**
  * API keys managed from /admin/chaves in Comas.
  * - Locally: reads/writes `.env.local` and `.admin/api-keys.json`.
  * - In production (Vercel): encrypts values with AES-256-GCM and persists them in
- *   Supabase (`social_settings` id = "api_keys") or Vercel Blob, hydrating `process.env` at runtime.
+ *   Supabase (`social_settings` id = "api_keys") or Vercel Blob.
+ * - Each workspace has its own store: `default` keeps the ids and paths above, any other workspace uses the
+ *   row `<workspace>:api_keys`, the blob `comas-admin/w/<workspace>/…` and `.admin/ws/<workspace>/…` locally.
+ *   Other workspaces never see the deploy's own provider keys (see `workspaceBaseEnv`).
  */
 
 export type KeyProvider = {
@@ -73,6 +77,10 @@ const root = process.cwd();
 const ENV_FILE = path.join(root, ".env.local");
 const STORE_FILE = path.join(root, ".admin", "api-keys.json");
 const BLOB_PATH = "comas-admin/api-keys.enc.json";
+
+const isDefault = (ws: string) => assertWorkspaceId(ws) === DEFAULT_WORKSPACE_ID;
+const storeFileFor = (ws: string) => (isDefault(ws) ? STORE_FILE : path.join(root, ".admin", "ws", ws, "api-keys.json"));
+const blobPathFor = (ws: string) => (isDefault(ws) ? BLOB_PATH : `comas-admin/w/${ws}/api-keys.enc.json`);
 const TIMEOUT_MS = 8_000;
 const HYDRATE_TTL_MS = 15_000;
 export const ENV_NAME = /^[A-Z][A-Z0-9_]{1,63}$/;
@@ -131,11 +139,12 @@ function decryptValues(token: string | undefined): Record<string, string | null>
   }
 }
 
-async function readSupabaseStore(): Promise<Store | null> {
+async function readSupabaseStore(ws: string): Promise<Store | null> {
   const sb = getSupabaseConfig();
   if (!sb) return null;
   try {
-    const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.api_keys&select=theme`, {
+    const rowId = encodeURIComponent(settingsRowId(ws, "api_keys"));
+    const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${rowId}&select=theme`, {
       headers: supabaseHeaders(sb.key),
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -154,7 +163,7 @@ async function readSupabaseStore(): Promise<Store | null> {
   }
 }
 
-async function writeSupabaseStore(store: Store): Promise<{ ok: boolean; error?: string }> {
+async function writeSupabaseStore(ws: string, store: Store): Promise<{ ok: boolean; error?: string }> {
   const sb = getSupabaseConfig();
   if (!sb) return { ok: false };
   const payload: CloudPayload = {
@@ -167,7 +176,7 @@ async function writeSupabaseStore(store: Store): Promise<{ ok: boolean; error?: 
     const res = await fetch(`${sb.url}/rest/v1/social_settings`, {
       method: "POST",
       headers: supabaseHeaders(sb.key, { Prefer: "resolution=merge-duplicates,return=minimal" }),
-      body: JSON.stringify({ id: "api_keys", theme: payload, updated_at: new Date().toISOString() }),
+      body: JSON.stringify({ id: settingsRowId(ws, "api_keys"), theme: payload, updated_at: new Date().toISOString() }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (res.ok) return { ok: true };
@@ -195,11 +204,12 @@ async function writeSupabaseStore(store: Store): Promise<{ ok: boolean; error?: 
   }
 }
 
-async function readBlobStore(): Promise<Store | null> {
+async function readBlobStore(ws: string): Promise<Store | null> {
   if (!process.env.BLOB_READ_WRITE_TOKEN?.trim()) return null;
   try {
-    const { blobs } = await list({ prefix: BLOB_PATH, limit: 1 });
-    const item = blobs.find(b => b.pathname === BLOB_PATH) ?? blobs[0];
+    const blobPath = blobPathFor(ws);
+    const { blobs } = await list({ prefix: blobPath, limit: 1 });
+    const item = blobs.find(b => b.pathname === blobPath);
     if (!item) return { custom: [], meta: {}, values: {} };
     const info = await head(item.url);
     const res = await fetch(info.downloadUrl || item.url, { cache: "no-store" });
@@ -215,7 +225,7 @@ async function readBlobStore(): Promise<Store | null> {
   }
 }
 
-async function writeBlobStore(store: Store): Promise<boolean> {
+async function writeBlobStore(ws: string, store: Store): Promise<boolean> {
   if (!process.env.BLOB_READ_WRITE_TOKEN?.trim()) return false;
   try {
     const payload: CloudPayload = {
@@ -224,7 +234,7 @@ async function writeBlobStore(store: Store): Promise<boolean> {
       meta: store.meta,
       encryptedValues: encryptValues(store.values ?? {}),
     };
-    await put(BLOB_PATH, JSON.stringify(payload), {
+    await put(blobPathFor(ws), JSON.stringify(payload), {
       access: "public",
       addRandomSuffix: false,
       allowOverwrite: true,
@@ -236,20 +246,23 @@ async function writeBlobStore(store: Store): Promise<boolean> {
   }
 }
 
-async function readLocalStore(): Promise<Store> {
+async function readLocalStore(ws: string): Promise<Store> {
   try {
-    const data = JSON.parse(await fs.readFile(STORE_FILE, "utf8")) as Partial<Store>;
+    const data = JSON.parse(await fs.readFile(storeFileFor(ws), "utf8")) as Partial<Store>;
     return { custom: data.custom ?? [], meta: data.meta ?? {}, values: data.values ?? {} };
   } catch {
     return { custom: [], meta: {}, values: {} };
   }
 }
 
-async function writeLocalStore(store: Store): Promise<boolean> {
+async function writeLocalStore(ws: string, store: Store): Promise<boolean> {
   try {
     const { custom, meta } = store;
-    await fs.mkdir(path.dirname(STORE_FILE), { recursive: true });
-    await fs.writeFile(STORE_FILE, `${JSON.stringify({ custom, meta }, null, 2)}\n`, { mode: 0o600 });
+    const file = storeFileFor(ws);
+    // The default workspace keeps its values in .env.local; other workspaces keep them in their own file.
+    const content = isDefault(ws) ? { custom, meta } : { custom, meta, values: store.values ?? {} };
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, `${JSON.stringify(content, null, 2)}\n`, { mode: 0o600 });
     return true;
   } catch {
     return false;
@@ -364,11 +377,13 @@ export function reconcileKeyStore(store: KeyStore): KeyStore {
   };
 }
 
-async function readCombinedState(): Promise<{ store: Store; localEnv: Record<string, string> }> {
+async function readCombinedState(
+  ws: string = DEFAULT_WORKSPACE_ID,
+): Promise<{ store: Store; localEnv: Record<string, string> }> {
   const [cloud, local, localEnv] = await Promise.all([
-    readSupabaseStore().then(s => s ?? readBlobStore()),
-    readLocalStore(),
-    readEnvFile().then(parseEnv),
+    readSupabaseStore(ws).then(s => s ?? readBlobStore(ws)),
+    readLocalStore(ws),
+    isDefault(ws) ? readEnvFile().then(parseEnv) : Promise.resolve({} as Record<string, string>),
   ]);
 
   const customMap = new Map<string, KeyProvider>();
@@ -385,24 +400,36 @@ async function readCombinedState(): Promise<{ store: Store; localEnv: Record<str
   };
 }
 
-async function persistCombinedStore(store: Store, envUpdates: Array<[string, string | null]>): Promise<void> {
-  for (const [name, value] of envUpdates) {
-    applyPlatformVar(name, value);
+async function persistCombinedStore(
+  ws: string,
+  store: Store,
+  envUpdates: Array<[string, string | null]>,
+): Promise<void> {
+  const platform = isDefault(ws);
+  if (!platform && envUpdates.some(([name]) => isPlatformKey(name))) {
+    throw new Error("Esta chave é da plataforma e só pode ser alterada no espaço principal.");
   }
-  runtimeEnvCache = null;
+  if (platform) {
+    for (const [name, value] of envUpdates) {
+      applyPlatformVar(name, value);
+    }
+  }
+  runtimeEnvCache.delete(ws);
 
   let savedLocal = false;
   if (!process.env.VERCEL) {
-    for (const [name, value] of envUpdates) {
-      const ok = await writeLocalEnvVar(name, value);
-      if (ok) savedLocal = true;
+    if (platform) {
+      for (const [name, value] of envUpdates) {
+        const ok = await writeLocalEnvVar(name, value);
+        if (ok) savedLocal = true;
+      }
     }
-    const storeOk = await writeLocalStore(store);
+    const storeOk = await writeLocalStore(ws, store);
     savedLocal = savedLocal || storeOk;
   }
 
-  const sbResult = await writeSupabaseStore(store);
-  const savedBlob = sbResult.ok ? false : await writeBlobStore(store);
+  const sbResult = await writeSupabaseStore(ws, store);
+  const savedBlob = sbResult.ok ? false : await writeBlobStore(ws, store);
 
   if (!savedLocal && !sbResult.ok && !savedBlob) {
     throw new Error(
@@ -415,7 +442,34 @@ async function persistCombinedStore(store: Store, envUpdates: Array<[string, str
 /** The environment one request sees: platform variables plus the keys and models saved in /admin/chaves. */
 export type RuntimeEnv = Readonly<Record<string, string | undefined>>;
 
-let runtimeEnvCache: { at: number; env: RuntimeEnv } | null = null;
+const runtimeEnvCache = new Map<string, { at: number; env: RuntimeEnv }>();
+
+/** Provider keys, chosen models and integration settings: what each workspace brings for itself. */
+const WORKSPACE_SCOPED_ENV =
+  /(_API_KEY|_ACCESS_KEY|_API_TOKEN|_MODEL|_REASONING)$|^(ZERNIO|MUAPI|HIGGSFIELD|NOTION|REPLICATE|GROQ|PHOTOCRAFT|FIGCRAFT)_/;
+
+/**
+ * What a workspace other than `default` starts from: the deploy's environment without the provider keys and
+ * models it was given for the `default` workspace. Platform keys (database, login e-mail, Google OAuth client)
+ * stay, because every workspace runs on them.
+ */
+export function workspaceBaseEnv(base: Record<string, string | undefined> = PLATFORM_ENV): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(base)) {
+    if (isPlatformKey(k) || !WORKSPACE_SCOPED_ENV.test(k)) env[k] = v;
+  }
+  return env;
+}
+
+/** The workspace of the signed-in session; `default` outside a request (scripts, tests) or without a session. */
+async function currentWorkspaceId(): Promise<string> {
+  try {
+    const { sessionWorkspaceId } = await import("@/lib/workspaces/request");
+    return (await sessionWorkspaceId()) ?? DEFAULT_WORKSPACE_ID;
+  } catch {
+    return DEFAULT_WORKSPACE_ID;
+  }
+}
 
 /** Builds the request environment from the saved store without writing workspace keys to `process.env`. */
 export function buildRuntimeEnv(
@@ -428,7 +482,7 @@ export function buildRuntimeEnv(
     if (v) env[k] = v;
   }
   for (const [k, v] of Object.entries(store.values ?? {})) {
-    if (v === null) env[k] = PLATFORM_ENV[k];
+    if (v === null) env[k] = base === process.env ? PLATFORM_ENV[k] : base[k];
     else if (typeof v === "string" && v.trim()) env[k] = v.trim();
   }
   for (const p of [...PRESET_PROVIDERS, ...store.custom]) {
@@ -444,21 +498,34 @@ export function buildRuntimeEnv(
  * only platform keys (PLATFORM_KEY_ENVS) are mirrored there. Cached for a few seconds per instance; saving or
  * removing a key in /admin/chaves clears the cache.
  */
-export async function getRuntimeEnv(force = false): Promise<RuntimeEnv> {
-  if (!force && runtimeEnvCache && Date.now() - runtimeEnvCache.at < HYDRATE_TTL_MS) return runtimeEnvCache.env;
-  const { store, localEnv } = await readCombinedState();
+export async function getRuntimeEnv(workspaceId?: string, force = false): Promise<RuntimeEnv> {
+  const ws = assertWorkspaceId(workspaceId ?? (await currentWorkspaceId()));
+  const cached = runtimeEnvCache.get(ws);
+  if (!force && cached && Date.now() - cached.at < HYDRATE_TTL_MS) return cached.env;
+  if (!isDefault(ws)) {
+    // Platform keys may have been saved in the default workspace; keep process.env current for them.
+    await getRuntimeEnv(DEFAULT_WORKSPACE_ID).catch(() => null);
+    const { store } = await readCombinedState(ws);
+    const env = buildRuntimeEnv(store, {}, workspaceBaseEnv(process.env));
+    runtimeEnvCache.set(ws, { at: Date.now(), env });
+    return env;
+  }
+  const { store, localEnv } = await readCombinedState(ws);
   const env = buildRuntimeEnv(store, localEnv);
   for (const name of PLATFORM_KEY_ENVS) {
     if (name === EXTRA_EMAILS_ENV) continue;
     if (env[name]?.trim()) applyPlatformVar(name, env[name]!);
   }
-  runtimeEnvCache = { at: Date.now(), env };
+  runtimeEnvCache.set(ws, { at: Date.now(), env });
   return env;
 }
 
 /** Same as getRuntimeEnv, but a storage failure falls back to the platform environment instead of throwing. */
-export async function getRuntimeEnvSafe(): Promise<RuntimeEnv> {
-  return getRuntimeEnv().catch(() => Object.freeze({ ...process.env }));
+export async function getRuntimeEnvSafe(workspaceId?: string): Promise<RuntimeEnv> {
+  return getRuntimeEnv(workspaceId).catch(async () => {
+    const ws = workspaceId ?? (await currentWorkspaceId());
+    return Object.freeze(ws === DEFAULT_WORKSPACE_ID ? { ...process.env } : workspaceBaseEnv(process.env));
+  });
 }
 
 const mask = (v: string) => (v.length <= 8 ? "••••" : `${v.slice(0, 4)}…${v.slice(-4)}`);
@@ -472,43 +539,55 @@ function resolveKeyValue(
   envName: string,
   storeValues: Record<string, string | null>,
   localEnv: Record<string, string>,
+  ws: string = DEFAULT_WORKSPACE_ID,
 ): string {
+  const platform = isDefault(ws);
+  const live = platform ? process.env : workspaceBaseEnv(process.env);
+  const initial = platform ? PLATFORM_ENV : workspaceBaseEnv(PLATFORM_ENV);
   if (envName in storeValues) {
     const v = storeValues[envName];
-    if (v === null) return (PLATFORM_ENV[envName] ?? "").trim();
+    if (v === null) return (initial[envName] ?? "").trim();
     if (typeof v === "string" && v.trim()) return v.trim();
   }
-  const direct = (localEnv[envName] || process.env[envName] || PLATFORM_ENV[envName] || "").trim();
+  const direct = (localEnv[envName] || live[envName] || initial[envName] || "").trim();
   if (direct) return direct;
   for (const alt of ENV_FALLBACKS[envName] ?? []) {
-    const altVal = (localEnv[alt] || process.env[alt] || PLATFORM_ENV[alt] || "").trim();
+    const altVal = (localEnv[alt] || live[alt] || initial[alt] || "").trim();
     if (altVal) return altVal;
   }
   return "";
 }
 
-export async function listKeys(): Promise<KeyRow[]> {
-  const { store, localEnv } = await readCombinedState();
+/** Keys each workspace manages; the platform ones (database, login e-mail, Google OAuth) only in `default`. */
+function providersFor(ws: string, store: Store): KeyProvider[] {
+  const all = [...PRESET_PROVIDERS, ...store.custom];
+  return isDefault(ws) ? all : all.filter(p => !isPlatformKey(p.env));
+}
+
+export async function listKeys(workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<KeyRow[]> {
+  const ws = assertWorkspaceId(workspaceId);
+  const { store, localEnv } = await readCombinedState(ws);
   const storeValues = store.values ?? {};
-  return [...PRESET_PROVIDERS, ...store.custom].map(p => {
-    const value = resolveKeyValue(p.env, storeValues, localEnv);
+  const live = isDefault(ws) ? process.env : workspaceBaseEnv(process.env);
+  return providersFor(ws, store).map(p => {
+    const value = resolveKeyValue(p.env, storeValues, localEnv, ws);
     const meta = store.meta[p.id] ?? {};
     const expires = meta.expires ?? (p.id === "openai" ? OPENAI_KEY_EXPIRES : undefined);
     const modelEnv = modelEnvFor(p.env);
-    const model = meta.model ?? localEnv[modelEnv] ?? process.env[modelEnv];
+    const model = meta.model ?? localEnv[modelEnv] ?? live[modelEnv];
     const reasoningEnv = reasoningEnvFor(p.env);
-    const reasoning = meta.reasoning ?? localEnv[reasoningEnv] ?? process.env[reasoningEnv];
+    const reasoning = meta.reasoning ?? localEnv[reasoningEnv] ?? live[reasoningEnv];
     const masked = value ? (p.kind === "url" ? value : mask(value)) : "";
     return { ...p, ...meta, model, modelEnv, reasoning, reasoningEnv, expires, set: !!value, masked };
   });
 }
 
-async function findProvider(id: string) {
-  const { store, localEnv } = await readCombinedState();
+async function findProvider(ws: string, id: string) {
+  const { store, localEnv } = await readCombinedState(ws);
   return {
     store,
     localEnv,
-    provider: [...PRESET_PROVIDERS, ...store.custom].find(p => p.id === id),
+    provider: providersFor(ws, store).find(p => p.id === id),
   };
 }
 
@@ -521,8 +600,9 @@ export async function saveKey(input: {
   notes?: string;
   model?: string;
   reasoning?: string;
-}) {
-  const found = await findProvider(input.id ?? "");
+}, workspaceId: string = DEFAULT_WORKSPACE_ID) {
+  const ws = assertWorkspaceId(workspaceId);
+  const found = await findProvider(ws, input.id ?? "");
   const store: Store = {
     custom: [...found.store.custom],
     meta: { ...found.store.meta },
@@ -537,6 +617,9 @@ export async function saveKey(input: {
     }
     if ([...PRESET_PROVIDERS, ...store.custom].some(p => p.env === env)) {
       throw new Error(`${env} já está na lista.`);
+    }
+    if (!isDefault(ws) && isPlatformKey(env)) {
+      throw new Error("Esta chave é da plataforma e só pode ser alterada no espaço principal.");
     }
     provider = { id: `custom-${env.toLowerCase()}`, label, env };
     store.custom.push(provider);
@@ -580,13 +663,14 @@ export async function saveKey(input: {
   }
 
   store.meta[provider.id] = meta;
-  await persistCombinedStore(store, envUpdates);
+  await persistCombinedStore(ws, store, envUpdates);
   return provider.id;
 }
 
 /** Clears the value; a custom provider also leaves the list. */
-export async function removeKey(id: string) {
-  const { store: current, provider } = await findProvider(id);
+export async function removeKey(id: string, workspaceId: string = DEFAULT_WORKSPACE_ID) {
+  const ws = assertWorkspaceId(workspaceId);
+  const { store: current, provider } = await findProvider(ws, id);
   if (!provider) throw new Error("Chave não encontrada.");
   const store: Store = {
     custom: current.custom.filter(p => p.id !== id),
@@ -598,7 +682,7 @@ export async function removeKey(id: string) {
   store.values![modelEnvFor(provider.env)] = null;
   store.values![reasoningEnvFor(provider.env)] = null;
 
-  await persistCombinedStore(store, [
+  await persistCombinedStore(ws, store, [
     [provider.env, null],
     [modelEnvFor(provider.env), null],
     [reasoningEnvFor(provider.env), null],
@@ -629,11 +713,15 @@ function parseModels(kind: AiProviderTest, data: unknown): string[] {
 }
 
 /** Checks the key and, when it works, returns the models it can use. */
-export async function testKey(id: string): Promise<{ ok: boolean; message: string; models?: string[] }> {
-  const { store, localEnv, provider } = await findProvider(id);
+export async function testKey(
+  id: string,
+  workspaceId: string = DEFAULT_WORKSPACE_ID,
+): Promise<{ ok: boolean; message: string; models?: string[] }> {
+  const ws = assertWorkspaceId(workspaceId);
+  const { store, localEnv, provider } = await findProvider(ws, id);
   if (!provider) throw new Error("Chave não encontrada.");
   const storeValues = store.values ?? {};
-  const key = resolveKeyValue(provider.env, storeValues, localEnv);
+  const key = resolveKeyValue(provider.env, storeValues, localEnv, ws);
   if (!key) return { ok: false, message: "Nenhuma chave salva." };
   if (!provider.test) return { ok: false, message: "Sem teste automático para este provedor." };
   if (provider.test === "supabase") {
@@ -673,9 +761,9 @@ export async function testKey(id: string): Promise<{ ok: boolean; message: strin
 }
 
 /** Keys whose validity is near or past, for the admin's notices (OpenAI has its own). */
-export async function expiringKeys(warnDays = 21) {
+export async function expiringKeys(warnDays = 21, workspaceId: string = DEFAULT_WORKSPACE_ID) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  return (await listKeys()).filter(k => k.id !== "openai" && k.set && k.expires).map(k => {
+  return (await listKeys(workspaceId)).filter(k => k.id !== "openai" && k.set && k.expires).map(k => {
     const days = Math.round((new Date(`${k.expires}T00:00:00`).getTime() - today.getTime()) / 86_400_000);
     return { ...k, days };
   }).filter(k => k.days <= warnDays);
@@ -752,7 +840,7 @@ export async function addAccessEmail(rawEmail: string): Promise<AccessEmailRow[]
   const nextExtras = [...new Set([...currentExtras, email])];
   const joined = nextExtras.join(", ");
   store.values![EXTRA_EMAILS_ENV] = joined;
-  await persistCombinedStore(store, [[EXTRA_EMAILS_ENV, joined]]);
+  await persistCombinedStore(DEFAULT_WORKSPACE_ID, store, [[EXTRA_EMAILS_ENV, joined]]);
   process.env[EXTRA_EMAILS_ENV] = joined;
   lastExtraEmailsHydratedAt = Date.now();
   return listAccessEmails();
@@ -776,7 +864,7 @@ export async function removeAccessEmail(rawEmail: string): Promise<AccessEmailRo
   const nextExtras = currentExtras.filter(e => e !== email);
   const joined = nextExtras.length ? nextExtras.join(", ") : null;
   store.values![EXTRA_EMAILS_ENV] = joined;
-  await persistCombinedStore(store, [[EXTRA_EMAILS_ENV, joined]]);
+  await persistCombinedStore(DEFAULT_WORKSPACE_ID, store, [[EXTRA_EMAILS_ENV, joined]]);
   process.env[EXTRA_EMAILS_ENV] = nextExtras.join(", ");
   lastExtraEmailsHydratedAt = Date.now();
   return listAccessEmails();

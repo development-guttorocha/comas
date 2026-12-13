@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getRuntimeEnvSafe, type RuntimeEnv } from "@/lib/admin/apiKeys";
 import { getSocialSession, isEnvAllowedEmail } from "@/lib/social/auth";
 import { getSupabaseConfig } from "@/lib/supabase";
+import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { IntegrationError, OBJECT_ID, OPERATION_ID } from "./contracts";
 import { ZernioRestProvider } from "./provider";
 import { SupabaseScheduleStore } from "./store";
@@ -42,7 +43,9 @@ const discoveredProfiles = new Map<string, string>();
  * workspace's default profile is asked from Zernio with the key, so the key alone is enough to connect.
  */
 export async function loadZernioConfig(fetcher: typeof fetch = fetch): Promise<ZernioConfig | null> {
-  const env = readZernioEnv(await getRuntimeEnvSafe());
+  // Zernio still serves only the default workspace (its schedules are stored there); per-workspace profiles
+  // come with the next step, so its key is always read from the default workspace for now.
+  const env = readZernioEnv(await getRuntimeEnvSafe(DEFAULT_WORKSPACE_ID));
   if (!env) return null;
   if (env.invalidProfileId) throw new IntegrationError("invalid_profile_id", 503);
   let profileId = env.profileId ?? discoveredProfiles.get(env.key) ?? null;

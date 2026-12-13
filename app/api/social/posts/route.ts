@@ -41,9 +41,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const env = await getRuntimeEnv();
   // Automations with the webhook secret act on the default workspace; people on their session's one.
   const ws = session.authenticated && session.workspace ? session.workspace.id : DEFAULT_WORKSPACE_ID;
+  const env = await getRuntimeEnv(ws);
 
   if (request.nextUrl.searchParams.get("session") === "1") {
     return NextResponse.json(
