@@ -3,11 +3,13 @@ import { getRuntimeEnv, type RuntimeEnv } from "@/lib/admin/apiKeys";
 import { canvasFromCompiled, type SlideContent, type StyleFamily } from "./canvas";
 import { palettesForFamily, pickStudioStyle } from "./studioStyle";
 import { compileDocToSlides } from "./compileDoc";
+import { adaptForBrand, brandAuthor, brandIntro, currentBrandVoice, LEGACY_BRAND_VOICE, type BrandVoice } from "./brandVoice";
 import { getSocialKnowledgeBase, socialKnowledgePrompt } from "./knowledgeBase";
 import type { StudioAspect } from "./studioTypes";
 import { makeSlideId, SLIDE_LIMITS, type SlideKind, type SocialPost, type SocialSlide, type TemplatePreset } from "./types";
 
-function buildSystemPrompt(preset: TemplatePreset): string {
+export function buildSystemPrompt(preset: TemplatePreset, voice: BrandVoice = LEGACY_BRAND_VOICE): string {
+  if (!voice.legacy) return adaptForBrand(brandSystemPrompt(voice), voice);
   const kbBlock = socialKnowledgePrompt(preset);
 
   return `Você é a assistente editorial da professora Renata Romero, criadora do perfil @textoemciclo ("Texto em Ciclo").
@@ -15,7 +17,26 @@ function buildSystemPrompt(preset: TemplatePreset): string {
 ${kbBlock}
 
 Seu trabalho agora é transformar uma ideia bruta, notícia, obra literária/cultural, dúvida de aluno ou transcrição de aula da Renata em um post pronto para o Instagram (1080×1350), fiel à didática e à voz real do @textoemciclo.
+${slideRulesPrompt()}`;
+}
 
+/** System prompt for a workspace with its own brand: its persona instead of the Texto em Ciclo knowledge base. */
+function brandSystemPrompt(voice: BrandVoice): string {
+  return `${brandIntro(voice)}
+
+Seu trabalho agora é transformar uma ideia bruta, notícia, referência ou anotação da marca em um post pronto para o Instagram (1080×1350), fiel à voz da marca descrita acima. Se a diretriz do formato citar um nicho diferente do da marca, adapte a estrutura ao assunto da marca.
+${slideRulesPrompt()
+  .replace(/ \(curto, forte, específico para vestibulandos\)/, " (curto, forte e específico)")
+  .replace(/REGRAS DA LEGENDA[\s\S]*?(?=\nFORMATO DE RESPOSTA)/, `REGRAS DA LEGENDA ("caption"):
+- 1ª linha: gancho direto e específico para o público da marca.
+- Desenvolvimento curto (2 parágrafos enxutos) com o valor prático do conteúdo.
+- Fechamento com convite para salvar, comentar ou chamar na DM.
+- 5 a 7 hashtags reais do nicho da marca.
+`)}`;
+}
+
+function slideRulesPrompt(): string {
+  return `
 REGRAS ESTRITAS DE TAMANHO (para nunca quebrar o layout 1080x1350):
 - eyebrow: máximo ${SLIDE_LIMITS.eyebrow} caracteres
 - cover.title: máximo ${SLIDE_LIMITS.coverTitle} caracteres (curto, forte, específico para vestibulandos)
@@ -296,8 +317,9 @@ export async function generateSocialDraft(input: {
 }): Promise<SocialPost> {
   const env = await getRuntimeEnv();
   const slideCount = input.preset === "quick_tip" ? 1 : Math.min(10, Math.max(3, input.slideCount ?? 6));
-  const systemPrompt = buildSystemPrompt(input.preset);
-  const userPrompt = `${presetInstruction(input.preset, slideCount)}\n\nIDEIA / ANOTAÇÃO DA RENATA:\n"""\n${input.idea.trim()}\n"""`;
+  const voice = await currentBrandVoice();
+  const systemPrompt = buildSystemPrompt(input.preset, voice);
+  const userPrompt = `${adaptForBrand(`${presetInstruction(input.preset, slideCount)}\n\nIDEIA / ANOTAÇÃO DA RENATA:`, voice)}\n"""\n${input.idea.trim()}\n"""`;
 
   const provider = getConfiguredAiProvider(env);
   if (!provider) {
@@ -362,8 +384,11 @@ export async function generateSocialReelDraft(input: {
     playful: "tom leve, acolhedor e próximo de sala de aula",
   };
 
-  const reelSystemPrompt = `Você é a assistente editorial da professora Renata Romero (@textoemciclo).\n\n${getSocialKnowledgeBase().compact}`;
-  const prompt = `Crie um roteiro curto de vídeo tipográfico animado (Reels) para o perfil @textoemciclo, voltado a vestibulandos (ENEM, Fuvest, Vunesp, Unicamp, UERJ).
+  const voice = await currentBrandVoice();
+  const reelSystemPrompt = voice.legacy
+    ? `Você é a assistente editorial da professora Renata Romero (@textoemciclo).\n\n${getSocialKnowledgeBase().compact}`
+    : brandIntro(voice);
+  const prompt = adaptForBrand(`Crie um roteiro curto de vídeo tipográfico animado (Reels) para o perfil @textoemciclo, voltado a vestibulandos (ENEM, Fuvest, Vunesp, Unicamp, UERJ).
 Duração alvo: cerca de ${targetSeconds} segundos. Estilo de movimento/ritmo: ${motionTone[motion]}.
 Retorne APENAS um JSON válido com esta estrutura exata:
 {
@@ -382,8 +407,15 @@ Retorne APENAS um JSON válido com esta estrutura exata:
 
 IDEIA / TEMA:
 """
-${input.idea.trim() || "Por que dominar os eixos temáticos e a leitura de coletânea vale mais do que chutar o tema da redação"}
-"""`;
+__IDEIA__
+"""`, voice).replace(
+    "__IDEIA__",
+    () =>
+      input.idea.trim() ||
+      (voice.legacy
+        ? "Por que dominar os eixos temáticos e a leitura de coletânea vale mais do que chutar o tema da redação"
+        : "Uma ideia central da marca explicada em 3 passos práticos"),
+  );
 
   const rawText = await runTextProvider(env, provider, reelSystemPrompt, prompt);
 
@@ -436,8 +468,10 @@ ${input.idea.trim() || "Por que dominar os eixos temáticos e a leitura de colet
         kind: "quote",
         at: quoteAt,
         enter: "fade",
-        quote: clip(parsed.quote, 140) ?? "Tanto faz o tema se você domina estrutura e os eixos temáticos.",
-        author: "Renata · @textoemciclo",
+        quote:
+          clip(parsed.quote, 140) ??
+          (voice.legacy ? "Tanto faz o tema se você domina estrutura e os eixos temáticos." : voice.brandName),
+        author: brandAuthor(voice),
       },
       {
         id: "end-1",
@@ -445,7 +479,7 @@ ${input.idea.trim() || "Por que dominar os eixos temáticos e a leitura de colet
         at: endAt,
         enter: "fade",
         lines: [clip(parsed.endLine, 48) ?? "Vamos juntos? Salve esta dica :)"],
-        signature: "@textoemciclo",
+        signature: voice.legacy ? "@textoemciclo" : voice.handle || voice.brandName,
       },
     ],
   };
@@ -508,7 +542,8 @@ export async function generateStudioDocument(input: {
   const preset: TemplatePreset = input.preset ?? "repertorio_banca";
   const output: StudioOutputKind = input.output ?? (preset === "quick_tip" ? "single" : "carousel");
   const aspect: StudioAspect = output === "story" ? "story" : "carousel";
-  const systemPrompt = buildSystemPrompt(preset);
+  const voice = await currentBrandVoice();
+  const systemPrompt = buildSystemPrompt(preset, voice);
 
   const countGuide =
     output === "single"
@@ -517,7 +552,7 @@ export async function generateStudioDocument(input: {
         ? "Crie EXATAMENTE 4 blocos curtos e diretos pensados para sequência vertical de Stories (9:16), começando com socialCover e fechando com socialCta convidativo."
         : "Crie entre 5 e 7 blocos variando entre socialCover, socialStep, socialBeforeAfter, socialChecklist, socialQuote e socialCta conforme o conteúdo pedir. Sempre comece com socialCover e termine com socialCta.";
 
-  const prompt = `Transforme a pauta da professora Renata (@textoemciclo) em um post visual para o Estúdio (${output === "single" ? "Card Único" : output === "story" ? "Stories 9:16" : "Carrossel 4:5"}).
+  const prompt = adaptForBrand(`Transforme a pauta da professora Renata (@textoemciclo) em um post visual para o Estúdio (${output === "single" ? "Card Único" : output === "story" ? "Stories 9:16" : "Carrossel 4:5"}).
 Você pode destacar 1 ou 2 palavras-chave fortes cercando-as com ==duplo igual== (ex.: "agir pelo ==coração==").
 Retorne APENAS um JSON válido com esta estrutura:
 {
@@ -558,8 +593,8 @@ ${presetInstruction(preset, output === "single" ? 1 : output === "story" ? 4 : 6
 
 PAUTA / SEMENTE DA RENATA:
 """
-${input.idea.trim()}
-"""`;
+__IDEIA__
+"""`, voice).replace("__IDEIA__", () => input.idea.trim());
 
   const rawText = await runTextProvider(env, provider, systemPrompt, prompt);
 
@@ -656,18 +691,21 @@ export async function rewriteSlideContent(input: {
     throw new Error("Configure uma chave de IA em /admin/chaves para usar IA no slide.");
   }
 
-  const systemPrompt = buildSystemPrompt(input.preset ?? "repertorio_banca");
-  const prompt = `Reescreva APENAS os campos de texto deste slide do @textoemciclo seguindo o pedido da professora Renata.
+  const voice = await currentBrandVoice();
+  const systemPrompt = buildSystemPrompt(input.preset ?? "repertorio_banca", voice);
+  const prompt = adaptForBrand(`Reescreva APENAS os campos de texto deste slide do @textoemciclo seguindo o pedido da professora Renata.
 Mantenha o mesmo "kind" ("${input.content.kind}") e devolva SOMENTE um JSON válido com as chaves pertinentes entre:
 "kind", "eyebrow", "title", "subtitle", "body", "wrongLabel", "wrong", "rightLabel", "right", "note", "quote", "author", "step", "items", "cta".
 Para grifar 1 ou 2 palavras-chave em mostarda/destaque, envolva-as em ==duplo igual== (ex.: ==coração==).
 Para listas em "items", separe cada item com quebra de linha "\\n".
 
 CONTEÚDO ATUAL DO SLIDE:
-${JSON.stringify(input.content, null, 2)}
+__CONTEUDO__
 
 PEDIDO DA RENATA:
-"${input.instruction.trim()}"`;
+"__PEDIDO__"`, voice)
+    .replace("__CONTEUDO__", () => JSON.stringify(input.content, null, 2))
+    .replace("__PEDIDO__", () => input.instruction.trim());
 
   const rawText = await runTextProvider(env, provider, systemPrompt, prompt);
   const parsed = extractJson(rawText);
@@ -685,6 +723,15 @@ PEDIDO DA RENATA:
   return next;
 }
 
+const LEGACY_IMAGE_INSTRUCTION =
+  "Você auxilia a professora de redação Renata Romero (@textoemciclo). Leia esta imagem (pode ser foto de redação manuscrita, proposta de banca, página de livro ou print de notícia) e extraia em 3 a 5 frases objetivas: o tema/assunto central, eventuais desvios ou acertos de escrita observáveis (com trechos literais se houver) e um ângulo pedagógico rico para virar post de redação.";
+
+function brandImageInstruction(voice: BrandVoice): string {
+  return `${brandIntro(voice, "quem auxilia a equipe")}
+
+Leia esta imagem (foto, página, print de notícia ou anotação) e extraia em 3 a 5 frases objetivas: o assunto central, os pontos ou trechos que chamam atenção (com trechos literais se houver) e um ângulo rico para virar post da marca.`;
+}
+
 /** Reads a photo of a student essay, book page, or screenshot using multimodal vision and extracts a pedagogical seed. */
 export async function extractSeedFromImage(file: File): Promise<string> {
   const env = await getRuntimeEnv();
@@ -695,8 +742,8 @@ export async function extractSeedFromImage(file: File): Promise<string> {
     .jpeg({ quality: 82 })
     .toBuffer();
   const b64 = jpeg.toString("base64");
-  const instruction =
-    "Você auxilia a professora de redação Renata Romero (@textoemciclo). Leia esta imagem (pode ser foto de redação manuscrita, proposta de banca, página de livro ou print de notícia) e extraia em 3 a 5 frases objetivas: o tema/assunto central, eventuais desvios ou acertos de escrita observáveis (com trechos literais se houver) e um ângulo pedagógico rico para virar post de redação.";
+  const voice = await currentBrandVoice();
+  const instruction = voice.legacy ? LEGACY_IMAGE_INSTRUCTION : brandImageInstruction(voice);
 
   if (env.OPENAI_API_KEY?.trim()) {
     const model = env.OPENAI_MODEL?.trim() || "gpt-4o-mini";

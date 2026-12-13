@@ -502,6 +502,20 @@ export const DEFAULT_SOCIAL_THEME: SocialTheme = {
   showFooterHandle: true,
 };
 
+/** Starting theme of a workspace other than default: same look, no Texto em Ciclo identity. */
+export const NEUTRAL_SOCIAL_THEME: SocialTheme = {
+  ...DEFAULT_SOCIAL_THEME,
+  brandName: "Sua marca",
+  handle: "",
+  tagline: "",
+  whatsappNumber: "",
+};
+
+/** The theme a workspace starts from before it saves its own. */
+export function defaultThemeFor(ws: string): SocialTheme {
+  return ws === "default" ? DEFAULT_SOCIAL_THEME : NEUTRAL_SOCIAL_THEME;
+}
+
 export const STARTER_POSTS: SocialPost[] = [
   {
     id: "exemplo-repertorio-vunesp-vacinacao",

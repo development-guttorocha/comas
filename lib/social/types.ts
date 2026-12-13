@@ -106,6 +106,8 @@ export type SocialTheme = {
   displayFont: "serif" | "sans";
   showSlideNumbers: boolean;
   showFooterHandle: boolean;
+  /** How the AI should write for this brand: who speaks, for whom, tone and subjects. */
+  aiPersona?: string;
 };
 
 /** Character limits to prevent text overflow on 1080×1350px slides. */

@@ -190,6 +190,7 @@ export async function POST(request: NextRequest) {
       const theme = await saveSocialTheme(ws, {
         ...incoming,
         whatsappNumber: waCheck.valid ? waCheck.digits : "",
+        aiPersona: typeof incoming.aiPersona === "string" ? incoming.aiPersona.slice(0, 4000) : "",
       });
       return NextResponse.json({ theme }, { headers: NO_STORE });
     }
