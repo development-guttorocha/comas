@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
+import { getRuntimeEnv } from "@/lib/admin/apiKeys";
 import { generateSitePageWithAi } from "@/lib/site/ai";
 import { normalizeSitePage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
 import { extractRecentSitePosts } from "@/lib/site/renderData";
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   if (!(await authorized(request))) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
-  await hydrateRuntimeKeys();
+  await getRuntimeEnv();
 
   const slug = request.nextUrl.searchParams.get("slug")?.trim();
   try {
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
   if (!(await authorized(request))) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
-  await hydrateRuntimeKeys();
+  await getRuntimeEnv();
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) {

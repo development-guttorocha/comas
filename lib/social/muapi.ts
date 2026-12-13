@@ -1,3 +1,4 @@
+import type { RuntimeEnv } from "@/lib/admin/apiKeys";
 const DEFAULT_BASE_URL = "https://api.muapi.ai";
 
 export type MuapiMediaKind = "image" | "video" | "audio";
@@ -75,16 +76,16 @@ export type MuapiJobResponse = {
   error?: string;
 };
 
-function baseUrl(): string {
-  return (process.env.MUAPI_BASE_URL ?? DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
+function baseUrl(env: RuntimeEnv): string {
+  return (env.MUAPI_BASE_URL ?? DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
 }
 
-export function getMuapiKey(): string {
-  return (process.env.MUAPI_API_KEY ?? "").trim();
+export function getMuapiKey(env: RuntimeEnv): string {
+  return (env.MUAPI_API_KEY ?? "").trim();
 }
 
-export function isMuapiConfigured(): boolean {
-  return getMuapiKey().length > 0;
+export function isMuapiConfigured(env: RuntimeEnv): boolean {
+  return getMuapiKey(env).length > 0;
 }
 
 function normalizePrediction(raw: Record<string, unknown>, headers?: Headers): MuapiJobResponse {
@@ -119,14 +120,14 @@ function normalizePrediction(raw: Record<string, unknown>, headers?: Headers): M
   };
 }
 
-export async function getMuapiBalance(): Promise<{
+export async function getMuapiBalance(env: RuntimeEnv): Promise<{
   configured: boolean;
   balance?: number | string | null;
   raw?: Record<string, unknown>;
 }> {
-  const key = getMuapiKey();
+  const key = getMuapiKey(env);
   if (!key) return { configured: false };
-  const res = await fetch(`${baseUrl()}/api/v1/account/balance`, {
+  const res = await fetch(`${baseUrl(env)}/api/v1/account/balance`, {
     headers: { "x-api-key": key },
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
@@ -147,8 +148,8 @@ export async function submitMuapiJob(input: {
   model: string;
   prompt: string;
   params?: Record<string, unknown>;
-}): Promise<MuapiJobResponse> {
-  const key = getMuapiKey();
+}, env: RuntimeEnv): Promise<MuapiJobResponse> {
+  const key = getMuapiKey(env);
   if (!key) {
     throw new Error("MUAPI_API_KEY não configurada. Adicione na Vercel ou em .env.local.");
   }
@@ -165,7 +166,7 @@ export async function submitMuapiJob(input: {
     prompt: input.prompt.trim(),
   };
 
-  const res = await fetch(`${baseUrl()}/api/v1/${slug}`, {
+  const res = await fetch(`${baseUrl(env)}/api/v1/${slug}`, {
     method: "POST",
     headers: {
       "x-api-key": key,
@@ -184,8 +185,8 @@ export async function submitMuapiJob(input: {
   return normalizePrediction(raw, res.headers);
 }
 
-export async function getMuapiJobResult(requestId: string): Promise<MuapiJobResponse> {
-  const key = getMuapiKey();
+export async function getMuapiJobResult(requestId: string, env: RuntimeEnv): Promise<MuapiJobResponse> {
+  const key = getMuapiKey(env);
   if (!key) {
     throw new Error("MUAPI_API_KEY não configurada.");
   }
@@ -194,7 +195,7 @@ export async function getMuapiJobResult(requestId: string): Promise<MuapiJobResp
     throw new Error("request_id inválido.");
   }
 
-  const res = await fetch(`${baseUrl()}/api/v1/predictions/${encodeURIComponent(cleanId)}/result`, {
+  const res = await fetch(`${baseUrl(env)}/api/v1/predictions/${encodeURIComponent(cleanId)}/result`, {
     headers: { "x-api-key": key },
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),

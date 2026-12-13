@@ -77,7 +77,6 @@ const TIMEOUT_MS = 8_000;
 const HYDRATE_TTL_MS = 15_000;
 export const ENV_NAME = /^[A-Z][A-Z0-9_]{1,63}$/;
 
-let lastHydratedAt = 0;
 
 function getEncryptionSecret(): string {
   for (const candidate of [
@@ -290,7 +289,26 @@ async function writeLocalEnvVar(name: string, value: string | null): Promise<boo
   }
 }
 
-function applyRuntimeVar(name: string, value: string | null | undefined) {
+/**
+ * Keys that belong to the platform (one per deploy, whoever is signed in): the database, the login e-mail and
+ * the Google OAuth client. Only these may still be copied into `process.env`, because code that runs before a
+ * request has a workspace (the proxy, `getSupabaseConfig`) reads them synchronously. Every other key (AI,
+ * media, stock photos, custom keys, chosen models) stays out of `process.env` and is read per request through
+ * `getRuntimeEnv`, so one workspace's key can never be picked up by another workspace's request.
+ */
+export const PLATFORM_KEY_ENVS: ReadonlySet<string> = new Set([
+  "SUPABASE_URL",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "RESEND_API_KEY",
+  "GOOGLE_OAUTH_CLIENT_ID",
+  "GOOGLE_OAUTH_CLIENT_SECRET",
+  "EXTRA_ADMIN_EMAILS",
+]);
+
+export const isPlatformKey = (name: string) => PLATFORM_KEY_ENVS.has(name);
+
+function applyPlatformVar(name: string, value: string | null | undefined) {
+  if (!isPlatformKey(name)) return;
   if (value === null) {
     if (PLATFORM_ENV[name] !== undefined) process.env[name] = PLATFORM_ENV[name];
     else delete process.env[name];
@@ -369,8 +387,9 @@ async function readCombinedState(): Promise<{ store: Store; localEnv: Record<str
 
 async function persistCombinedStore(store: Store, envUpdates: Array<[string, string | null]>): Promise<void> {
   for (const [name, value] of envUpdates) {
-    applyRuntimeVar(name, value);
+    applyPlatformVar(name, value);
   }
+  runtimeEnvCache = null;
 
   let savedLocal = false;
   if (!process.env.VERCEL) {
@@ -385,8 +404,6 @@ async function persistCombinedStore(store: Store, envUpdates: Array<[string, str
   const sbResult = await writeSupabaseStore(store);
   const savedBlob = sbResult.ok ? false : await writeBlobStore(store);
 
-  lastHydratedAt = Date.now();
-
   if (!savedLocal && !sbResult.ok && !savedBlob) {
     throw new Error(
       sbResult.error ||
@@ -395,24 +412,53 @@ async function persistCombinedStore(store: Store, envUpdates: Array<[string, str
   }
 }
 
-/** Loads cloud/local saved keys and models into `process.env` so AI & media routes use them immediately. */
-export async function hydrateRuntimeKeys(force = false): Promise<void> {
-  if (!force && Date.now() - lastHydratedAt < HYDRATE_TTL_MS) return;
-  const { store, localEnv } = await readCombinedState();
+/** The environment one request sees: platform variables plus the keys and models saved in /admin/chaves. */
+export type RuntimeEnv = Readonly<Record<string, string | undefined>>;
+
+let runtimeEnvCache: { at: number; env: RuntimeEnv } | null = null;
+
+/** Builds the request environment from the saved store without writing workspace keys to `process.env`. */
+export function buildRuntimeEnv(
+  store: KeyStore,
+  localEnv: Record<string, string>,
+  base: Record<string, string | undefined> = process.env,
+): RuntimeEnv {
+  const env: Record<string, string | undefined> = { ...base };
   for (const [k, v] of Object.entries(localEnv)) {
-    if (v) process.env[k] = v;
+    if (v) env[k] = v;
   }
   for (const [k, v] of Object.entries(store.values ?? {})) {
-    applyRuntimeVar(k, v);
+    if (v === null) env[k] = PLATFORM_ENV[k];
+    else if (typeof v === "string" && v.trim()) env[k] = v.trim();
   }
-  const providers = [...PRESET_PROVIDERS, ...store.custom];
-  for (const p of providers) {
+  for (const p of [...PRESET_PROVIDERS, ...store.custom]) {
     const m = store.meta[p.id];
-    if (!m) continue;
-    if (m.model) process.env[modelEnvFor(p.env)] = m.model;
-    if (m.reasoning) process.env[reasoningEnvFor(p.env)] = m.reasoning;
+    if (m?.model) env[modelEnvFor(p.env)] = m.model;
+    if (m?.reasoning) env[reasoningEnvFor(p.env)] = m.reasoning;
   }
-  lastHydratedAt = Date.now();
+  return Object.freeze(env);
+}
+
+/**
+ * Keys and models for the current request. Read values from the returned object, never from `process.env`:
+ * only platform keys (PLATFORM_KEY_ENVS) are mirrored there. Cached for a few seconds per instance; saving or
+ * removing a key in /admin/chaves clears the cache.
+ */
+export async function getRuntimeEnv(force = false): Promise<RuntimeEnv> {
+  if (!force && runtimeEnvCache && Date.now() - runtimeEnvCache.at < HYDRATE_TTL_MS) return runtimeEnvCache.env;
+  const { store, localEnv } = await readCombinedState();
+  const env = buildRuntimeEnv(store, localEnv);
+  for (const name of PLATFORM_KEY_ENVS) {
+    if (name === EXTRA_EMAILS_ENV) continue;
+    if (env[name]?.trim()) applyPlatformVar(name, env[name]!);
+  }
+  runtimeEnvCache = { at: Date.now(), env };
+  return env;
+}
+
+/** Same as getRuntimeEnv, but a storage failure falls back to the platform environment instead of throwing. */
+export async function getRuntimeEnvSafe(): Promise<RuntimeEnv> {
+  return getRuntimeEnv().catch(() => Object.freeze({ ...process.env }));
 }
 
 const mask = (v: string) => (v.length <= 8 ? "••••" : `${v.slice(0, 4)}…${v.slice(-4)}`);

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import AdminKeys, { type GoogleCardStatus } from "@/components/admin/AdminKeys";
-import { listAccessEmails, listKeys } from "@/lib/admin/apiKeys";
+import { getRuntimeEnvSafe, listAccessEmails, listKeys } from "@/lib/admin/apiKeys";
 import { requireSocialSession } from "@/lib/social/auth";
 import { loadGoogleConfig, missingGoogleSettings } from "@/lib/social/googleCalendar/oauth";
 import { getGoogleConnection, GoogleStorageMissingError } from "@/lib/social/googleCalendar/store";
@@ -20,7 +20,7 @@ async function loadGoogleCardStatus(email?: string): Promise<GoogleCardStatus> {
     return {
       configured: false,
       connected: false,
-      missing: [...missingGoogleSettings(), ...(sb ? [] : ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"])],
+      missing: [...missingGoogleSettings(await getRuntimeEnvSafe()), ...(sb ? [] : ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"])],
     };
   }
   if (!email) {

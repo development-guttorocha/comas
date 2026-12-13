@@ -1,11 +1,11 @@
-import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
+import { getRuntimeEnv, type RuntimeEnv } from "@/lib/admin/apiKeys";
 import { getConfiguredAiProvider } from "@/lib/social/ai";
 import { getSocialKnowledgeBase } from "@/lib/social/knowledgeBase";
 import { normalizeSitePage, type SitePage, type SitePageTemplate } from "./model";
 import { applyWhatsAppToPage } from "./whatsapp";
 
-async function runPrompt(systemPrompt: string, userPrompt: string): Promise<string> {
-  const provider = getConfiguredAiProvider();
+async function runPrompt(env: RuntimeEnv, systemPrompt: string, userPrompt: string): Promise<string> {
+  const provider = getConfiguredAiProvider(env);
   if (!provider) {
     throw new Error("Configure uma chave de IA em /admin/chaves (OpenAI, Gemini, Anthropic ou DeepSeek).");
   }
@@ -15,10 +15,10 @@ async function runPrompt(systemPrompt: string, userPrompt: string): Promise<stri
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY?.trim()}`,
+        Authorization: `Bearer ${env.OPENAI_API_KEY?.trim()}`,
       },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
+        model: env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
@@ -33,8 +33,8 @@ async function runPrompt(systemPrompt: string, userPrompt: string): Promise<stri
   }
 
   if (provider === "gemini") {
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-    const key = process.env.GEMINI_API_KEY?.trim();
+    const model = env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+    const key = env.GEMINI_API_KEY?.trim();
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key ?? "")}`,
       {
@@ -54,12 +54,12 @@ async function runPrompt(systemPrompt: string, userPrompt: string): Promise<stri
   }
 
   if (provider === "anthropic") {
-    const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-20250514";
+    const model = env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-20250514";
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": process.env.ANTHROPIC_API_KEY?.trim() || "",
+        "x-api-key": env.ANTHROPIC_API_KEY?.trim() || "",
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
@@ -80,10 +80,10 @@ async function runPrompt(systemPrompt: string, userPrompt: string): Promise<stri
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY?.trim()}`,
+      Authorization: `Bearer ${env.DEEPSEEK_API_KEY?.trim()}`,
     },
     body: JSON.stringify({
-      model: process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat",
+      model: env.DEEPSEEK_MODEL?.trim() || "deepseek-chat",
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: systemPrompt },
@@ -114,7 +114,7 @@ export async function generateSitePageWithAi(input: {
   current: SitePage;
   brandWhatsApp?: string | null;
 }): Promise<SitePage> {
-  await hydrateRuntimeKeys();
+  const env = await getRuntimeEnv();
   const kb = getSocialKnowledgeBase().compact;
 
   const systemPrompt = `Você é a estrategista editorial e copywriter da professora Renata Romero (@textoemciclo).
@@ -180,7 +180,7 @@ Retorne APENAS um JSON válido com esta estrutura:
   }
 }`;
 
-  const raw = await runPrompt(systemPrompt, userPrompt);
+  const raw = await runPrompt(env, systemPrompt, userPrompt);
   const parsed = parseJsonObject(raw);
 
   const normalized = normalizeSitePage(

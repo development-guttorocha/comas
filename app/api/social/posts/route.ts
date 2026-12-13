@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { hydrateRuntimeKeys } from "@/lib/admin/apiKeys";
+import { getRuntimeEnv } from "@/lib/admin/apiKeys";
 import { getConfiguredAiProvider } from "@/lib/social/ai";
 import {
   clearSessionCookie,
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  await hydrateRuntimeKeys();
+  const env = await getRuntimeEnv();
 
   if (request.nextUrl.searchParams.get("session") === "1") {
     return NextResponse.json(
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
         missingEnv: session.missingEnv,
         authenticated: true,
         email: session.email,
-        aiProvider: getConfiguredAiProvider(),
+        aiProvider: getConfiguredAiProvider(env),
       },
       { headers: NO_STORE },
     );
@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
           post: session.authenticated ? studioViewOfLegacyPost(result.post) : result.post,
           theme: result.theme,
           storage: result.storage,
-          aiProvider: getConfiguredAiProvider(),
+          aiProvider: getConfiguredAiProvider(env),
           authMode: session.authMode,
           authRequired: session.authRequired,
           configured: session.configured,
@@ -106,7 +106,7 @@ export async function GET(request: NextRequest) {
       {
         ...state,
         posts: session.authenticated ? state.posts.map(studioViewOfLegacyPost) : state.posts,
-        aiProvider: getConfiguredAiProvider(),
+        aiProvider: getConfiguredAiProvider(env),
         authMode: session.authMode,
         authRequired: session.authRequired,
         configured: session.configured,
