@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   clearSessionCookie,
+  completeLogin,
   getSocialSession,
   sendLoginCode,
   setSessionCookie,
-  verifyLoginCode,
 } from "@/lib/social/auth";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -40,9 +40,9 @@ export async function POST(request: NextRequest) {
     try {
       const { hydrateExtraAdminEmails } = await import("@/lib/admin/apiKeys");
       await hydrateExtraAdminEmails(false);
-      const { email } = verifyLoginCode(challengeToken, code);
-      const res = NextResponse.json({ ok: true, email }, { headers: NO_STORE });
-      setSessionCookie(res, email);
+      const { email, workspaceId } = await completeLogin(challengeToken, code);
+      const res = NextResponse.json({ ok: true, email, workspaceId }, { headers: NO_STORE });
+      setSessionCookie(res, email, { workspaceId, member: true });
       return res;
     } catch (err) {
       const message = err instanceof Error ? err.message : "Código inválido.";
