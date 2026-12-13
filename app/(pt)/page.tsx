@@ -1,15 +1,30 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import ComasLanding, { comasLandingMetadata } from "@/components/comas-landing/ComasLanding";
 import SitePageView from "@/components/site/SitePageView";
 import { loadPublicSitePageData, metadataForSitePage } from "@/lib/site/renderData";
 import { getSocialSession } from "@/lib/social/auth";
-import { workspaceForRequestHeaders } from "@/lib/workspaces/domains";
+import { resolveRequestSiteOrigin } from "@/lib/seo";
+import { isLinkedSiteHost, workspaceForRequestHeaders } from "@/lib/workspaces/domains";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const ws = await workspaceForRequestHeaders(await headers());
+/**
+ * `/` is the Dot Comas landing on the platform domain. A domain linked to a workspace in Espaços keeps
+ * showing that workspace's site here, and `?preview=1` from the admin keeps showing the signed-in
+ * person's own site.
+ */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const hdrs = await headers();
+  if ((await searchParams).preview !== "1" && !(await isLinkedSiteHost(hdrs))) {
+    return comasLandingMetadata(resolveRequestSiteOrigin(hdrs));
+  }
+  const ws = await workspaceForRequestHeaders(hdrs);
   const { page, theme } = await loadPublicSitePageData("home", ws);
   return metadataForSitePage(page, theme);
 }
@@ -19,14 +34,17 @@ export default async function HomePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [params, session, hostWorkspace] = await Promise.all([
+  const hdrs = await headers();
+  const [params, session, hostWorkspace, linkedHost] = await Promise.all([
     searchParams,
     getSocialSession(),
-    headers().then(workspaceForRequestHeaders),
+    workspaceForRequestHeaders(hdrs),
+    isLinkedSiteHost(hdrs),
   ]);
   const authenticated = session.authenticated;
   // `?preview=1` from the admin shows the signed-in person's own workspace, whatever the domain.
   const isPreview = params.preview === "1" && authenticated && Boolean(session.workspace);
+  if (!isPreview && !linkedHost) return <ComasLanding />;
   const ws = isPreview ? session.workspace!.id : hostWorkspace;
   const { page, theme, recentPosts } = await loadPublicSitePageData("home", ws);
   if (page && (page.published || isPreview)) {

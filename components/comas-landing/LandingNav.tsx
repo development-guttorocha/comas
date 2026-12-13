@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ease, PEDIR_ESPACO_HREF, PEDIR_ESPACO_LABEL, primaryButton, secondaryLink, t } from "./styles";
+import { Logo } from "./Logo";
+import { ease, focus, PEDIR_ESPACO_HREF, PEDIR_ESPACO_LABEL, primaryButton, secondaryLink, t } from "./styles";
 
 const LINKS = [
   { href: "#como-funciona", label: "Como funciona" },
@@ -10,7 +11,6 @@ const LINKS = [
   { href: "#perguntas", label: "Perguntas" },
 ];
 
-const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-comas-ink";
 
 /** Floating translucent bar; on phones a full height menu whose links arrive one after another (skill B7). */
 export default function LandingNav() {
@@ -32,12 +32,10 @@ export default function LandingNav() {
       <header className="fixed inset-x-0 top-4 z-40 flex justify-center px-4">
         <nav
           aria-label="Principal"
-          className="flex w-full max-w-5xl items-center justify-between gap-4 rounded-full border border-comas-border bg-comas-bg/75 py-2 pr-2 pl-4 backdrop-blur-xl"
+          className="flex w-full max-w-5xl items-center justify-between gap-4 rounded-full border-2 border-[#190701] bg-white/70 py-2 pr-2 pl-4 backdrop-blur-xl"
         >
-          <Link href="/comas" aria-current="page" className={`flex items-center gap-2 rounded-full ${focus}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- small static brand mark */}
-            <img src="/logo-mark.svg" alt="" width={24} height={24} className="size-6" />
-            <span className={`${t.title3} whitespace-nowrap`}>Dot Comas</span>
+          <Link href="/" aria-current="page" className={`flex items-center rounded-lg ${focus}`}>
+            <Logo className="h-9 w-auto" />
           </Link>
           <ul className="m-0 hidden list-none items-center gap-1 p-0 md:flex">
             {LINKS.map((l) => (
@@ -54,7 +52,7 @@ export default function LandingNav() {
             </li>
           </ul>
           <span className="hidden md:block">
-            <a href={PEDIR_ESPACO_HREF} className={`${primaryButton} !px-4 !py-2 !text-sm`}>
+            <a href={PEDIR_ESPACO_HREF} className={`${primaryButton} !px-4 !py-1.5 !text-sm !shadow-[0_3px_0_#190701]`}>
               {PEDIR_ESPACO_LABEL}
             </a>
           </span>
@@ -64,7 +62,7 @@ export default function LandingNav() {
             aria-expanded={open}
             aria-controls="menu-celular"
             onClick={() => setOpen((v) => !v)}
-            className={`relative size-10 rounded-full bg-comas-ink text-comas-bg md:hidden ${focus}`}
+            className={`relative size-10 rounded-full bg-[#190701] text-white md:hidden ${focus}`}
           >
             <span
               className={`absolute top-1/2 left-1/2 h-0.5 w-4 -translate-x-1/2 bg-current transition-transform duration-500 ${ease} ${open ? "rotate-45" : "-translate-y-1"}`}
@@ -79,7 +77,7 @@ export default function LandingNav() {
       <div
         id="menu-celular"
         hidden={!open}
-        className="fixed inset-0 z-30 bg-comas-bg/95 px-6 pt-24 pb-10 backdrop-blur-2xl md:hidden"
+        className="fixed inset-0 z-30 bg-[#F6E9FF]/95 px-6 pt-24 pb-10 backdrop-blur-2xl md:hidden"
       >
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {[...LINKS, { href: "/admin/login", label: "Entrar" }].map((l, i) => (
@@ -88,7 +86,7 @@ export default function LandingNav() {
               style={{ animationDelay: `${Math.min(i * 60, 400)}ms` }}
               className="motion-safe:animate-[comas-menu-in_500ms_cubic-bezier(0.22,1,0.36,1)_both]"
             >
-              <a href={l.href} onClick={() => setOpen(false)} className={`${t.heading3} block rounded-lg py-2 text-comas-ink ${focus}`}>
+              <a href={l.href} onClick={() => setOpen(false)} className={`${t.heading3} block rounded-lg py-2 text-[#190701] ${focus}`}>
                 {l.label}
               </a>
             </li>

@@ -26,6 +26,8 @@ A skill diz que o pedido do usuário vence as regras dela. A identidade do Comas
 - **Cores:** use os tokens `comas-*` de `app/comas-tokens.css` (papel/linho quente e tinta café). O gradiente no texto do hero (B5) é opcional; nunca use gradiente no fundo.
 - **Elementos de colagem** (tarja mono, faixa de provas, seções numeradas, grifos) são bem vindos, como na landing atual do Texto em Ciclo.
 
+Exceção: quando o Gutto manda uma referência visual para uma página, ela vence a Colagem Editorial (use como clima, com desenho original, sem copiar a referência). A landing da plataforma na raiz `/` (`components/comas-landing/`) segue a linha ilustrada pastel que ele pediu em dez/2026: degradê lilás→pêssego, Fraunces macia e pesada (`--font-landing-display`), mascote vírgula, faixas coloridas e bordas pretas com sombra dura. Mantenha essa linha ao mexer nela.
+
 Todo o resto da skill vale como está: escala de tipo do Tailwind e estilos nomeados, espaçamentos da tabela B2, raios aninhados, ícones Phosphor (`@phosphor-icons/react`, instale só se ainda não existir), curva de movimento B7 com `prefers-reduced-motion`, estados completos, checagem a 390px, sem hífen na copy, sem palavras órfãs, sem palavras banidas.
 
 ## Fatos
