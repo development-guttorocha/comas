@@ -73,8 +73,10 @@ export class SupabaseScheduleStore implements ScheduleStore {
   }
 
   async reserve(input: ScheduleInput, hash: string): Promise<Intent> {
+    // The Zernio connection is still the platform's single profile, which publishes the `default`
+    // workspace; posts of other workspaces cannot be scheduled through it until each workspace has its own.
     const studio = await this.request("social_posts", {
-      id: `eq.${input.studioPostId}`, deleted_at: "is.null",
+      workspace_id: "eq.default", id: `eq.${input.studioPostId}`, deleted_at: "is.null",
       select: "id,format", limit: "1",
     });
     const [post] = await studio.json() as Array<{ id: string; format: string }>;

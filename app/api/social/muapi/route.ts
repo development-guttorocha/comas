@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { put } from "@vercel/blob";
 import { getRuntimeEnv } from "@/lib/admin/apiKeys";
-import { hasValidWebhookToken, isSocialAuthenticated } from "@/lib/social/auth";
-import { registerGeneratedMedia } from "@/lib/social/media";
+import { mediaBlobPath, registerGeneratedMedia } from "@/lib/social/media";
+import { requestWorkspaceId } from "@/lib/workspaces/request";
 import {
   getMuapiBalance,
   getMuapiJobResult,
@@ -13,19 +13,16 @@ import {
 
 export const maxDuration = 60;
 
-async function authorize(request: NextRequest): Promise<boolean> {
-  if (hasValidWebhookToken(request)) return true;
-  return isSocialAuthenticated();
-}
+const authorize = (request: NextRequest) => requestWorkspaceId(request);
 
 /**
  * Optionally mirrors a completed MuAPI asset URL into Vercel Blob when BLOB_READ_WRITE_TOKEN is set,
  * or returns a data URL for small images when requested (`inlineDataUrl=true` for client PNG export without CORS issues).
  */
-async function persistAsset(url: string, inlineDataUrl: boolean): Promise<string> {
+async function persistAsset(ws: string, url: string, inlineDataUrl: boolean): Promise<string> {
   try {
     if (!process.env.BLOB_READ_WRITE_TOKEN && !inlineDataUrl) {
-      await registerGeneratedMedia(url, "muapi-arte.webp", "ia-muapi").catch(() => {});
+      await registerGeneratedMedia(ws, url, "muapi-arte.webp", "ia-muapi").catch(() => {});
       return url;
     }
     const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
@@ -41,7 +38,7 @@ async function persistAsset(url: string, inlineDataUrl: boolean): Promise<string
           : contentType.includes("webp")
             ? "webp"
             : "png";
-      const uploaded = await put(`muapi/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`, buf, {
+      const uploaded = await put(mediaBlobPath(ws, `muapi/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`), buf, {
         access: "public",
         contentType,
       });
@@ -50,11 +47,11 @@ async function persistAsset(url: string, inlineDataUrl: boolean): Promise<string
 
     if (inlineDataUrl && contentType.startsWith("image/") && buf.byteLength <= 4 * 1024 * 1024) {
       const dataUrl = `data:${contentType};base64,${buf.toString("base64")}`;
-      await registerGeneratedMedia(dataUrl, `muapi-${Date.now().toString(36)}.webp`, "ia-muapi").catch(() => {});
+      await registerGeneratedMedia(ws, dataUrl, `muapi-${Date.now().toString(36)}.webp`, "ia-muapi").catch(() => {});
       return dataUrl;
     }
 
-    await registerGeneratedMedia(url, "muapi-arte.webp", "ia-muapi").catch(() => {});
+    await registerGeneratedMedia(ws, url, "muapi-arte.webp", "ia-muapi").catch(() => {});
     return url;
   } catch {
     return url;
@@ -62,7 +59,8 @@ async function persistAsset(url: string, inlineDataUrl: boolean): Promise<string
 }
 
 export async function GET(request: NextRequest) {
-  if (!(await authorize(request))) {
+  const ws = await authorize(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
   const env = await getRuntimeEnv();
@@ -74,7 +72,7 @@ export async function GET(request: NextRequest) {
     if (requestId) {
       const result = await getMuapiJobResult(requestId, env);
       if (result.status === "completed" && result.outputs.length > 0) {
-        const persisted = await persistAsset(result.outputs[0]!, inlineDataUrl);
+        const persisted = await persistAsset(ws, result.outputs[0]!, inlineDataUrl);
         return NextResponse.json({ ...result, outputs: [persisted, ...result.outputs.slice(1)] });
       }
       return NextResponse.json(result);
@@ -96,7 +94,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await authorize(request))) {
+  const ws = await authorize(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
   const env = await getRuntimeEnv();
@@ -123,7 +122,7 @@ export async function POST(request: NextRequest) {
 
     // Sandbox keys return status="completed" immediately on submit
     if (job.status === "completed" && job.outputs.length > 0) {
-      const persisted = await persistAsset(job.outputs[0]!, Boolean(body?.inline));
+      const persisted = await persistAsset(ws, job.outputs[0]!, Boolean(body?.inline));
       return NextResponse.json({ ...job, outputs: [persisted, ...job.outputs.slice(1)] });
     }
 

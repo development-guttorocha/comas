@@ -2,16 +2,19 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getEnvAllowedEmails } from "@/lib/social/auth";
 import { FEEDBACK_CATEGORIES, type CreatorFeedbackItem, type FeedbackCategory } from "./feedbackTypes";
+import { assertWorkspaceId, DEFAULT_WORKSPACE_ID, settingsRowId } from "@/lib/workspaces/scope";
 
 export { FEEDBACK_CATEGORIES, type CreatorFeedbackItem, type FeedbackCategory };
 
 const TIMEOUT_MS = 12_000;
-const SETTINGS_ID = "creator_feedback";
+const SETTINGS_KEY = "creator_feedback";
 const DEFAULT_AUTH_FROM = "Dot Comas <acesso@guttorocha.com.br>";
 const FALLBACK_RESEND_FROM = "Dot Comas <onboarding@resend.dev>";
 
-function localPath(): string {
-  return path.join(process.cwd(), ".data", "creator-feedback.json");
+function localPath(ws: string): string {
+  return ws === DEFAULT_WORKSPACE_ID
+    ? path.join(process.cwd(), ".data", "creator-feedback.json")
+    : path.join(process.cwd(), ".data", "ws", assertWorkspaceId(ws), "creator-feedback.json");
 }
 
 function getSupabaseConfig(): { url: string; key: string } | null {
@@ -46,9 +49,9 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-async function readLocalFeedback(): Promise<CreatorFeedbackItem[]> {
+async function readLocalFeedback(ws: string): Promise<CreatorFeedbackItem[]> {
   try {
-    const raw = await readFile(localPath(), "utf8");
+    const raw = await readFile(localPath(ws), "utf8");
     const parsed = JSON.parse(raw) as unknown;
     return Array.isArray(parsed) ? (parsed as CreatorFeedbackItem[]) : [];
   } catch {
@@ -56,19 +59,19 @@ async function readLocalFeedback(): Promise<CreatorFeedbackItem[]> {
   }
 }
 
-async function writeLocalFeedback(items: CreatorFeedbackItem[]): Promise<void> {
-  const file = localPath();
+async function writeLocalFeedback(ws: string, items: CreatorFeedbackItem[]): Promise<void> {
+  const file = localPath(ws);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, JSON.stringify(items, null, 2), "utf8");
 }
 
-export async function listCreatorFeedback(): Promise<CreatorFeedbackItem[]> {
+export async function listCreatorFeedback(ws: string): Promise<CreatorFeedbackItem[]> {
   const sb = getSupabaseConfig();
-  if (!sb) return readLocalFeedback();
+  if (!sb) return readLocalFeedback(ws);
 
   try {
     const res = await fetch(
-      `${sb.url}/rest/v1/social_settings?id=eq.${SETTINGS_ID}&select=theme`,
+      `${sb.url}/rest/v1/social_settings?id=eq.${encodeURIComponent(settingsRowId(ws, SETTINGS_KEY))}&select=theme`,
       { headers: supabaseHeaders(sb.key), cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) },
     );
     if (!res.ok) return [];
@@ -80,11 +83,11 @@ export async function listCreatorFeedback(): Promise<CreatorFeedbackItem[]> {
   }
 }
 
-async function saveCreatorFeedbackList(items: CreatorFeedbackItem[]): Promise<void> {
+async function saveCreatorFeedbackList(ws: string, items: CreatorFeedbackItem[]): Promise<void> {
   const trimmed = items.slice(0, 100);
   const sb = getSupabaseConfig();
   if (!sb) {
-    await writeLocalFeedback(trimmed);
+    await writeLocalFeedback(ws, trimmed);
     return;
   }
 
@@ -92,7 +95,7 @@ async function saveCreatorFeedbackList(items: CreatorFeedbackItem[]): Promise<vo
     method: "POST",
     headers: supabaseHeaders(sb.key, { Prefer: "resolution=merge-duplicates,return=minimal" }),
     body: JSON.stringify({
-      id: SETTINGS_ID,
+      id: settingsRowId(ws, SETTINGS_KEY),
       theme: { items: trimmed },
       updated_at: new Date().toISOString(),
     }),
@@ -160,7 +163,7 @@ async function sendFeedbackEmail(item: CreatorFeedbackItem): Promise<boolean> {
   }
 }
 
-export async function submitCreatorFeedback(input: {
+export async function submitCreatorFeedback(ws: string, input: {
   category?: unknown;
   rating?: unknown;
   message?: unknown;
@@ -196,8 +199,8 @@ export async function submitCreatorFeedback(input: {
   };
 
   item.emailed = await sendFeedbackEmail(item);
-  const existing = await listCreatorFeedback();
-  await saveCreatorFeedbackList([item, ...existing]);
+  const existing = await listCreatorFeedback(ws);
+  await saveCreatorFeedbackList(ws, [item, ...existing]);
 
   return { item, emailed: item.emailed };
 }

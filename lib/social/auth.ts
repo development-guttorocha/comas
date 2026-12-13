@@ -2,6 +2,7 @@ import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
+import type { Workspace, WorkspaceRole } from "@/lib/workspaces/workspaces";
 
 export const SOCIAL_COOKIE_NAME = "comas_session";
 const LEGACY_SOCIAL_COOKIE_NAME = "texto_em_ciclo_session";
@@ -21,7 +22,23 @@ export type SocialSession = {
   missingEnv: string[];
   authenticated: boolean;
   email?: string;
+  /** The workspace this session works in (set by getSocialSession after checking the membership). */
+  workspace?: Workspace;
+  role?: WorkspaceRole;
+  /** Every workspace the person belongs to, for the switcher. */
+  workspaces?: Workspace[];
+  /** Listed in ALLOWED_ADMIN_EMAILS: may create workspaces. */
+  platformAdmin?: boolean;
 };
+
+export type SessionTokenOptions = {
+  /** Active workspace id stored in the cookie. */
+  workspaceId?: string;
+  /** The caller already checked a workspace membership, so the e-mail need not be in the env allowlist. */
+  member?: boolean;
+};
+
+const TOKEN_WORKSPACE_ID = /^[a-z0-9][a-z0-9-]{1,47}$/;
 
 function firstNonEmpty(...values: Array<string | undefined>): string {
   for (const value of values) {
@@ -120,22 +137,24 @@ export function hasValidWebhookToken(request: Request): boolean {
   return safeEqual(bearer, webhookSecret);
 }
 
-export function makeSessionToken(rawEmail: string): string {
+export function makeSessionToken(rawEmail: string, opts: SessionTokenOptions = {}): string {
   const email = normalizeAuthEmail(rawEmail);
   const secret = getSigningSecret();
   if (!secret) {
     throw new Error("Segredo de sessão não configurado (defina AUTH_SECRET ou RESEND_API_KEY).");
   }
-  if (!isAllowedEmail(email)) {
+  if (!isAllowedEmail(email) && opts.member !== true) {
     throw new Error("E-mail não autorizado para iniciar sessão.");
   }
   const invited = !isEnvAllowedEmail(email);
+  const ws = opts.workspaceId && TOKEN_WORKSPACE_ID.test(opts.workspaceId) ? opts.workspaceId : undefined;
   const payloadB64 = Buffer.from(
     JSON.stringify({
       purpose: "session",
       email,
       exp: Date.now() + SESSION_TTL_MS,
       ...(invited ? { invited: true } : {}),
+      ...(ws ? { ws } : {}),
     }),
   ).toString("base64url");
   return `${payloadB64}.${signPayload(payloadB64, secret)}`;
@@ -143,8 +162,8 @@ export function makeSessionToken(rawEmail: string): string {
 
 export function verifySessionToken(
   token: string | undefined | null,
-  opts?: { allowColdInvited?: boolean },
-): { valid: boolean; email?: string } {
+  opts?: { allowColdInvited?: boolean; signatureOnly?: boolean },
+): { valid: boolean; email?: string; workspaceId?: string } {
   if (!token) return { valid: false };
   const secret = getSigningSecret();
   if (!secret) return { valid: false };
@@ -160,6 +179,7 @@ export function verifySessionToken(
       email?: string;
       exp?: number;
       invited?: boolean;
+      ws?: string;
     };
     if (parsed.purpose !== "session") return { valid: false };
     if (typeof parsed.exp !== "number" || !Number.isFinite(parsed.exp) || Date.now() > parsed.exp) {
@@ -167,6 +187,11 @@ export function verifySessionToken(
     }
     if (typeof parsed.email !== "string" || !EMAIL_RE.test(normalizeAuthEmail(parsed.email))) {
       return { valid: false };
+    }
+    const workspaceId = typeof parsed.ws === "string" && TOKEN_WORKSPACE_ID.test(parsed.ws) ? parsed.ws : undefined;
+    // The membership is checked by getSocialSession against the workspace tables; here only the signature.
+    if (opts?.signatureOnly) {
+      return { valid: true, email: normalizeAuthEmail(parsed.email), ...(workspaceId ? { workspaceId } : {}) };
     }
     if (isAllowedEmail(parsed.email)) {
       return { valid: true, email: normalizeAuthEmail(parsed.email) };
@@ -210,7 +235,7 @@ function readCookieFromHeader(cookieHeader: string | null, name: string): string
 
 export function buildSocialSessionFromToken(
   token: string | undefined | null,
-  opts?: { allowColdInvited?: boolean },
+  opts?: { allowColdInvited?: boolean; signatureOnly?: boolean },
 ): SocialSession {
   const missingEnv = getMissingAuthEnv();
   const configured = missingEnv.length === 0;
@@ -242,7 +267,9 @@ export function getRequestSocialSession(request: Request): SocialSession {
   const token =
     readCookieFromHeader(cookieHeader, SOCIAL_COOKIE_NAME) ||
     readCookieFromHeader(cookieHeader, LEGACY_SOCIAL_COOKIE_NAME);
-  return buildSocialSessionFromToken(token, { allowColdInvited: true });
+  // The proxy only gates page shells: a signed, unexpired cookie passes, and every page and API route
+  // checks the workspace membership through getSocialSession before reading or writing data.
+  return buildSocialSessionFromToken(token, { signatureOnly: true });
 }
 
 export function isRequestSocialAuthenticated(request: Request): boolean {
@@ -259,7 +286,30 @@ export async function getSocialSession(): Promise<SocialSession> {
     const { hydrateExtraAdminEmails } = await import("@/lib/admin/apiKeys");
     await hydrateExtraAdminEmails(false);
   }
-  return buildSocialSessionFromToken(token);
+  return resolveWorkspaceSession(token);
+}
+
+/** Checks the signed cookie, then the workspace membership of its e-mail; no membership, no session. */
+export async function resolveWorkspaceSession(token: string | undefined | null): Promise<SocialSession> {
+  const base = buildSocialSessionFromToken(token, { signatureOnly: true });
+  if (!base.authenticated || !base.email) return base;
+  const { envMemberships, isPlatformAdmin, listMembershipsFor, pickActiveMembership } = await import(
+    "@/lib/workspaces/workspaces"
+  );
+  // A database outage must not lock the platform owners out, nor let anyone else in.
+  const memberships = await listMembershipsFor(base.email).catch(() => envMemberships(base.email!));
+  const preferred = verifySessionToken(token, { signatureOnly: true }).workspaceId;
+  const active = pickActiveMembership(memberships, preferred);
+  if (!active) {
+    return { ...base, authenticated: false, email: undefined };
+  }
+  return {
+    ...base,
+    workspace: active.workspace,
+    role: active.role,
+    workspaces: memberships.map(m => m.workspace),
+    platformAdmin: isPlatformAdmin(base.email),
+  };
 }
 
 export async function isSocialAuthenticated(): Promise<boolean> {
@@ -299,8 +349,8 @@ export async function requireSocialSession(currentPath = "/admin/estudio"): Prom
   return session;
 }
 
-export function setSessionCookie(res: NextResponse, email: string): void {
-  res.cookies.set(SOCIAL_COOKIE_NAME, makeSessionToken(email), {
+export function setSessionCookie(res: NextResponse, email: string, opts: SessionTokenOptions = {}): void {
+  res.cookies.set(SOCIAL_COOKIE_NAME, makeSessionToken(email, opts), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -380,7 +430,7 @@ export async function sendLoginCode(rawEmail: string): Promise<{ challengeToken:
     );
   }
 
-  if (!isAllowedEmail(email)) {
+  if (!isAllowedEmail(email) && !(await hasWorkspaceAccess(email))) {
     throw new Error("E-mail não autorizado para este painel.");
   }
 
@@ -472,13 +522,38 @@ export function verifyLoginCode(challengeToken: string, inputCode: string): { em
   if (Date.now() > parsed.exp) {
     throw new Error("Código expirado. Peça um novo código.");
   }
-  if (!isAllowedEmail(parsed.email)) {
-    throw new Error("E-mail não autorizado para este painel.");
-  }
-
   const expectedHash = hashOtpCode(parsed.email, cleanCode, secret);
   if (!safeEqual(expectedHash, parsed.codeHash)) {
     throw new Error("Código incorreto.");
   }
   return { email: normalizeAuthEmail(parsed.email) };
+}
+
+async function hasWorkspaceAccess(email: string): Promise<boolean> {
+  const { listMembershipsFor } = await import("@/lib/workspaces/workspaces");
+  const memberships = await listMembershipsFor(email, { fresh: true }).catch(() => []);
+  return memberships.length > 0;
+}
+
+/**
+ * Finishes the login: checks the code (verifyLoginCode) and that the e-mail still belongs to a workspace,
+ * and returns the workspace the session starts in.
+ */
+export async function completeLogin(
+  challengeToken: string,
+  inputCode: string,
+  preferredWorkspaceId?: string | null,
+): Promise<{ email: string; workspaceId: string }> {
+  const { email } = verifyLoginCode(challengeToken, inputCode);
+  const { listMembershipsFor, pickActiveMembership } = await import("@/lib/workspaces/workspaces");
+  const memberships = await listMembershipsFor(email, { fresh: true });
+  const active = pickActiveMembership(memberships, preferredWorkspaceId);
+  if (!active) throw new Error("E-mail não autorizado para este painel.");
+  return { email, workspaceId: active.workspace.id };
+}
+
+/** The workspace id of an authenticated session (getSocialSession always sets one when it authenticates). */
+export function workspaceIdOf(session: SocialSession): string {
+  if (!session.authenticated || !session.workspace) throw new Error("Sessão sem espaço.");
+  return session.workspace.id;
 }

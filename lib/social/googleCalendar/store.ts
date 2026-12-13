@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
+import { localStudioFile, settingsRowId } from "@/lib/workspaces/scope";
 
 export type GoogleConnection = {
   owner_email: string;
@@ -26,8 +27,8 @@ export class GoogleStorageMissingError extends Error {
   }
 }
 
-const LINKS_SETTINGS_ID = "google_event_links";
-const LOCAL_LINKS_FILE = path.join(process.cwd(), ".social-studio", "google-event-links.json");
+const LINKS_SETTINGS_KEY = "google_event_links";
+const LOCAL_LINKS_NAME = "google-event-links.json";
 
 async function rows<T>(query: Record<string, string>, method = "GET", body?: object): Promise<T[]> {
   const config = getSupabaseConfig();
@@ -76,9 +77,9 @@ export async function deleteGoogleConnection(owner: string): Promise<void> {
 
 /* ==================== G02: Post <-> Google Event ID links ==================== */
 
-async function readLocalLinks(): Promise<Record<string, GoogleEventLink>> {
+async function readLocalLinks(ws: string): Promise<Record<string, GoogleEventLink>> {
   try {
-    const raw = await fs.readFile(LOCAL_LINKS_FILE, "utf8");
+    const raw = await fs.readFile(localStudioFile(ws, LOCAL_LINKS_NAME), "utf8");
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" ? (parsed as Record<string, GoogleEventLink>) : {};
   } catch {
@@ -86,15 +87,15 @@ async function readLocalLinks(): Promise<Record<string, GoogleEventLink>> {
   }
 }
 
-async function writeLocalLinks(map: Record<string, GoogleEventLink>): Promise<void> {
-  await fs.mkdir(path.dirname(LOCAL_LINKS_FILE), { recursive: true });
-  await fs.writeFile(LOCAL_LINKS_FILE, `${JSON.stringify(map, null, 2)}\n`, "utf8");
+async function writeLocalLinks(ws: string, map: Record<string, GoogleEventLink>): Promise<void> {
+  await fs.mkdir(path.dirname(localStudioFile(ws, LOCAL_LINKS_NAME)), { recursive: true });
+  await fs.writeFile(localStudioFile(ws, LOCAL_LINKS_NAME), `${JSON.stringify(map, null, 2)}\n`, "utf8");
 }
 
-export async function readGoogleEventLinksStrict(): Promise<Record<string, GoogleEventLink>> {
+export async function readGoogleEventLinksStrict(ws: string): Promise<Record<string, GoogleEventLink>> {
   const sb = getSupabaseConfig();
   if (sb) {
-    const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${LINKS_SETTINGS_ID}&select=theme`, {
+    const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${encodeURIComponent(settingsRowId(ws, LINKS_SETTINGS_KEY))}&select=theme`, {
       headers: supabaseHeaders(sb.key),
       cache: "no-store",
       signal: AbortSignal.timeout(8_000),
@@ -108,27 +109,27 @@ export async function readGoogleEventLinksStrict(): Promise<Record<string, Googl
     }
     return {};
   }
-  return readLocalLinks();
+  return readLocalLinks(ws);
 }
 
-export async function listGoogleEventLinks(options?: { strict?: boolean }): Promise<Record<string, GoogleEventLink>> {
+export async function listGoogleEventLinks(ws: string, options?: { strict?: boolean }): Promise<Record<string, GoogleEventLink>> {
   if (options?.strict) {
-    return readGoogleEventLinksStrict();
+    return readGoogleEventLinksStrict(ws);
   }
   try {
-    return await readGoogleEventLinksStrict();
+    return await readGoogleEventLinksStrict(ws);
   } catch {
     return {};
   }
 }
 
-async function persistGoogleEventLinks(links: Record<string, GoogleEventLink>): Promise<void> {
+async function persistGoogleEventLinks(ws: string, links: Record<string, GoogleEventLink>): Promise<void> {
   const sb = getSupabaseConfig();
   if (sb) {
     const res = await fetch(`${sb.url}/rest/v1/social_settings`, {
       method: "POST",
       headers: supabaseHeaders(sb.key, { Prefer: "resolution=merge-duplicates,return=minimal" }),
-      body: JSON.stringify({ id: LINKS_SETTINGS_ID, theme: { links }, updated_at: new Date().toISOString() }),
+      body: JSON.stringify({ id: settingsRowId(ws, LINKS_SETTINGS_KEY), theme: { links }, updated_at: new Date().toISOString() }),
       signal: AbortSignal.timeout(8_000),
     }).catch(() => null);
     if (!res || !res.ok) {
@@ -136,18 +137,18 @@ async function persistGoogleEventLinks(links: Record<string, GoogleEventLink>): 
     }
     return;
   }
-  await writeLocalLinks(links);
+  await writeLocalLinks(ws, links);
 }
 
-export async function setGoogleEventLink(link: GoogleEventLink): Promise<void> {
-  const links = await readGoogleEventLinksStrict();
+export async function setGoogleEventLink(ws: string, link: GoogleEventLink): Promise<void> {
+  const links = await readGoogleEventLinksStrict(ws);
   links[link.postId] = link;
-  await persistGoogleEventLinks(links);
+  await persistGoogleEventLinks(ws, links);
 }
 
-export async function deleteGoogleEventLink(postId: string): Promise<void> {
-  const links = await readGoogleEventLinksStrict();
+export async function deleteGoogleEventLink(ws: string, postId: string): Promise<void> {
+  const links = await readGoogleEventLinksStrict(ws);
   if (!(postId in links)) return;
   delete links[postId];
-  await persistGoogleEventLinks(links);
+  await persistGoogleEventLinks(ws, links);
 }

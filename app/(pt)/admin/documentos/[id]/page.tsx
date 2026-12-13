@@ -8,7 +8,7 @@ import admin from "@/components/admin/admin.module.css";
 import styles from "@/components/admin/documents/documents.module.css";
 import { isDocumentId } from "@/lib/documents/model";
 import { getDocument } from "@/lib/documents/store";
-import { requireSocialSession } from "@/lib/social/auth";
+import { requireSocialSession, workspaceIdOf } from "@/lib/social/auth";
 
 export const metadata: Metadata = {
   title: "Editar documento · Comas",
@@ -19,9 +19,9 @@ const listPath = "/admin/documentos";
 
 export default async function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { email } = await requireSocialSession(isDocumentId(id) ? `${listPath}/${id}` : listPath);
-  const doc = isDocumentId(id) ? await getDocument(id).catch(() => undefined) : null;
-  const accountKey = createHash("sha256").update(email!).digest("hex");
+  const session = await requireSocialSession(isDocumentId(id) ? `${listPath}/${id}` : listPath);
+  const doc = isDocumentId(id) ? await getDocument(workspaceIdOf(session), id).catch(() => undefined) : null;
+  const accountKey = createHash("sha256").update(session.email!).digest("hex");
 
   return (
     <AdminShell crumbs={[{ label: "Documentos", href: listPath }, { label: "Editar documento" }]}>

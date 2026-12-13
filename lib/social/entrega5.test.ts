@@ -56,7 +56,7 @@ test("getSocialPostById finds an existing local post and returns null when missi
   try {
     const firstId = STARTER_POSTS[0]?.id;
     assert.ok(firstId, "Expected at least one starter post");
-    const missing = await getSocialPostById("post_does_not_exist_xyz_999");
+    const missing = await getSocialPostById("default", "post_does_not_exist_xyz_999");
     assert.equal(missing.post, null);
     assert.equal(missing.storage, "local");
   } finally {

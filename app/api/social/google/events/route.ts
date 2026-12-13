@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sameOrigin } from "@/lib/translations/auth";
-import { getSocialSession } from "@/lib/social/auth";
+import { getSocialSession, workspaceIdOf } from "@/lib/social/auth";
 import { isCalendarDate } from "@/lib/social/calendar";
 import { deleteCalendarEvent, listCalendarEvents, upsertCalendarEvent } from "@/lib/social/googleCalendar/client";
 import { decryptRefreshToken, loadGoogleConfig, GoogleTokenError, refreshAccessToken } from "@/lib/social/googleCalendar/oauth";
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const links = await listGoogleEventLinks().catch(() => ({}));
+    const links = await listGoogleEventLinks(workspaceIdOf(session)).catch(() => ({}));
     const access = await resolveGoogleAccess(session.email);
     if (access.state === "unconfigured" || access.state === "disconnected") {
       return NextResponse.json({
@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
       }, { headers });
     }
 
-    const links = await listGoogleEventLinks({ strict: true });
+    const links = await listGoogleEventLinks(workspaceIdOf(session), { strict: true });
     const existing = links[postId];
 
     if (plannedDate === null) {
@@ -157,7 +157,7 @@ export async function POST(request: NextRequest) {
         if (removed.scopeMissing) {
           return NextResponse.json({ synced: false, needsReconnect: true }, { headers });
         }
-        await deleteGoogleEventLink(postId);
+        await deleteGoogleEventLink(workspaceIdOf(session), postId);
       }
       return NextResponse.json({ synced: true, removed: true }, { headers });
     }
@@ -174,7 +174,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ synced: false, needsReconnect: true }, { headers });
     }
 
-    await setGoogleEventLink({
+    await setGoogleEventLink(workspaceIdOf(session), {
       postId,
       eventId: upserted.eventId,
       calendarId: access.calendarId,

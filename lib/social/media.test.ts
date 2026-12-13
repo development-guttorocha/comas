@@ -16,7 +16,7 @@ test("uploadSocialMedia optimizes PNG to WebP, lists it in Mídia, and deletes c
     .toBuffer();
 
   const file = new File([new Uint8Array(pngBuffer)], "Prova Redacao Teste.png", { type: "image/png" });
-  const saved = await uploadSocialMedia(file, "teste-automatizado");
+  const saved = await uploadSocialMedia("default", file, "teste-automatizado");
 
   assert.ok(saved.url);
   assert.equal(saved.kind, "image");
@@ -24,12 +24,12 @@ test("uploadSocialMedia optimizes PNG to WebP, lists it in Mídia, and deletes c
   assert.equal(saved.width, 320);
   assert.equal(saved.height, 400);
 
-  const all = await listSocialMedia();
+  const all = await listSocialMedia("default");
   assert.equal(all.some(item => item.url === saved.url), true);
 
-  const removed = await deleteSocialMedia([saved.url]);
+  const removed = await deleteSocialMedia("default", [saved.url]);
   assert.equal(removed, 1);
 
-  const after = await listSocialMedia();
+  const after = await listSocialMedia("default");
   assert.equal(after.some(item => item.url === saved.url && item.source !== "post"), false);
 });
