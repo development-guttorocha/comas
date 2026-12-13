@@ -8,6 +8,7 @@ import {
   CalendarIcon,
   CloseIcon,
   GearIcon,
+  GridIcon,
   HomeIcon,
   ImageIcon,
   ImagesIcon,
@@ -37,7 +38,7 @@ const NAV: Array<{ href: string; label: string; icon: ReactNode; match: string[]
   { href: "/admin/marca", label: "Identidade", icon: <GearIcon />, match: ["/admin/marca"] },
 ];
 
-const MORE_MATCHES = ["/admin/modelos", "/admin/biblioteca", "/admin/documentos", "/admin/reels", "/admin/midia", "/admin/galeria", "/admin/site", "/admin/paginas", "/admin/marca", "/admin/chaves", "/admin/integracoes"];
+const MORE_MATCHES = ["/admin/modelos", "/admin/biblioteca", "/admin/documentos", "/admin/reels", "/admin/midia", "/admin/galeria", "/admin/site", "/admin/paginas", "/admin/marca", "/admin/chaves", "/admin/integracoes", "/admin/espacos"];
 
 const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 const currentArea = (pathname: string) => NAV.find(item => item.match.some(href => within(pathname, href)))?.href;
@@ -234,6 +235,15 @@ function AdminFrame({ crumbs, actions, immersive, children }: Parameters<typeof 
         <MessageIcon />
         <span className={styles.navLabel}>Feedback</span>
       </button>
+      <Link
+        href="/admin/espacos"
+        className={styles.railButton}
+        onNavigate={closeNavigation}
+        aria-current={within(pathname, "/admin/espacos") ? "page" : undefined}
+      >
+        <GridIcon />
+        <span className={styles.navLabel}>Espaços</span>
+      </Link>
       <Link
         href="/admin/chaves"
         className={styles.railButton}
