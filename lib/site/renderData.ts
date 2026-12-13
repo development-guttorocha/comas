@@ -23,10 +23,7 @@ export function extractRecentSitePosts(posts: SocialPost[] | undefined, limit = 
     }));
 }
 
-/**
- * Public pages are served from the `default` workspace until each workspace has its own domain
- * (next stage: resolve the workspace from the request host).
- */
+/** A workspace's public page; the public routes find the workspace from the request host (lib/workspaces/domains). */
 export async function loadPublicSitePageData(slug: string, ws: string = DEFAULT_WORKSPACE_ID): Promise<{
   page: SitePage | null;
   theme: SocialTheme | null;

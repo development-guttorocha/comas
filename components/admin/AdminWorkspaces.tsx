@@ -29,6 +29,7 @@ export default function AdminWorkspaces({
   workspaces,
   platformAdmin,
   initialMembers,
+  initialDomains,
   currentUserEmail,
 }: {
   active: Workspace;
@@ -36,9 +37,12 @@ export default function AdminWorkspaces({
   workspaces: Workspace[];
   platformAdmin: boolean;
   initialMembers: WorkspaceMember[] | null;
+  initialDomains: string[] | null;
   currentUserEmail: string;
 }) {
   const [members, setMembers] = useState(initialMembers);
+  const [domains, setDomains] = useState(initialDomains);
+  const [newDomain, setNewDomain] = useState("");
   const [busy, setBusy] = useState(false);
   const [newMember, setNewMember] = useState({ email: "", role: "editor" as WorkspaceRole });
   const [newSpace, setNewSpace] = useState({ name: "", ownerEmail: "" });
@@ -86,6 +90,26 @@ export default function AdminWorkspaces({
     if (!data) return;
     setMembers(data.members);
     show(`${email} saiu do espaço.`);
+  }
+
+  async function addDomain(event: FormEvent) {
+    event.preventDefault();
+    const data = await run(() =>
+      api<{ domains: string[] }>("/api/workspaces", { method: "POST", body: { action: "add_domain", host: newDomain } }),
+    );
+    if (!data) return;
+    setDomains(data.domains);
+    setNewDomain("");
+    show("Domínio ligado. Falta adicioná-lo ao projeto na Vercel e apontar o DNS.");
+  }
+
+  async function removeDomain(host: string) {
+    const data = await run(() =>
+      api<{ domains: string[] }>("/api/workspaces", { method: "POST", body: { action: "remove_domain", host } }),
+    );
+    if (!data) return;
+    setDomains(data.domains);
+    show(`${host} voltou a mostrar o site principal.`);
   }
 
   async function createSpace(event: FormEvent) {
@@ -195,6 +219,51 @@ export default function AdminWorkspaces({
                   </div>
                 ))}
               </div>
+            </section>
+          ) : null}
+
+          {domains ? (
+            <section style={box} aria-label="Domínio do site">
+              <div>
+                <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--ink)" }}>Domínio do site</h2>
+                <p className={styles.subtitle} style={{ marginTop: 4 }}>
+                  Quem abrir estes endereços vê o site publicado de {active.name}. O domínio também precisa estar no projeto da Vercel, com o DNS apontado para ela.
+                </p>
+              </div>
+              <form onSubmit={addDomain} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                <input
+                  required
+                  className={styles.input}
+                  style={{ flex: "1 1 240px", width: "auto" }}
+                  placeholder="meusite.com.br"
+                  value={newDomain}
+                  onChange={e => setNewDomain(e.target.value)}
+                />
+                <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={busy}>
+                  <PlusIcon />Ligar domínio
+                </button>
+              </form>
+              {domains.length ? (
+                <div className={styles.rows}>
+                  {domains.map(host => (
+                    <div key={host} className={styles.row} style={row}>
+                      <a href={`https://${host}`} target="_blank" rel="noreferrer" style={{ fontSize: 13.5, fontWeight: 600 }}>{host}</a>
+                      <button
+                        type="button"
+                        className={`${styles.button} ${styles.ghost} ${styles.small}`}
+                        disabled={busy}
+                        onClick={() => void removeDomain(host)}
+                      >
+                        <TrashIcon />Remover
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className={styles.hint} style={{ margin: 0 }}>
+                  Nenhum domínio ligado. {active.id === "default" ? "O site principal continua no endereço atual do Comas." : "Sem domínio, o site deste espaço não aparece publicamente."}
+                </p>
+              )}
             </section>
           ) : null}
 
