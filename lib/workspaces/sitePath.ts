@@ -9,7 +9,7 @@ export const DEFAULT_WORKSPACE_PATH = "texto-em-ciclo";
 
 /** First path segments the app already uses, or keeps for itself; no workspace may take one as its id. */
 export const RESERVED_WORKSPACE_PATHS = new Set([
-  "admin", "api", "p", "w", "default", DEFAULT_WORKSPACE_PATH,
+  "admin", "api", "p", "w", "comas", "default", DEFAULT_WORKSPACE_PATH,
   "login", "logout", "entrar", "sair", "site", "sites", "app", "static", "public", "assets", "media",
   "_next", "favicon", "robots", "sitemap", "manifest", "icon", "apple-icon", "opengraph-image",
 ]);

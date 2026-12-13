@@ -30,3 +30,7 @@ These defaults are optimized for AI coding agents (and humans) working on apps t
 - `npm run check` runs the type check, the unit tests (`lib/**/*.test.ts`, Node test runner) and `scripts/check-admin.mjs` (pages, uploads and API routes against the running dev server).
 - After changing the admin, uploads, API routes, case pages or the reel, run the `testador` agent (`.claude/agents/testador.md`) with what changed and the flow to try, and report its result. Do not report a change as done while a check fails.
 - Admin routes read uploads only through `readForm` in `lib/admin/form.ts`, never `request.formData()`: every admin route passes through `proxy.ts`, which cuts bodies past `experimental.proxyClientMaxBodySize` in `next.config.ts` (keep it equal to `UPLOAD_LIMIT_MB`).
+
+## Landing pages
+
+- Para criar ou refazer uma landing, use o agente `landing` (`.claude/agents/landing.md`). Ele segue a skill `.claude/skills/landing-page-design` (instalada com `npx skills add elayadesign/ai-design-skills@landing-page-design`), com a tipografia e as cores da Colagem Editorial vencendo as regras visuais da skill.
