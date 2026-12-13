@@ -819,7 +819,7 @@ function SiteEditorInner({
         return (
           <>
             <Field label="Instagram">
-              <Text value={page.contact.instagramHandle} onChange={v => patch("contact", { instagramHandle: v })} placeholder="@textoemciclo" />
+              <Text value={page.contact.instagramHandle} onChange={v => patch("contact", { instagramHandle: v })} placeholder="@seuperfil" />
             </Field>
             <Field
               label="Número do WhatsApp (com DDD)"
@@ -1068,7 +1068,7 @@ function SiteEditorInner({
               </button>
             </div>
             <p className={se.hint}>
-              A IA escreve capa, método, cursos, depoimentos, dúvidas e o texto do Google na voz do Texto em Ciclo. Fotos e links que você já colocou ficam como estão.
+              A IA escreve capa, método, cursos, depoimentos, dúvidas e o texto do Google na voz da marca, como definida em Identidade. Fotos e links que você já colocou ficam como estão.
             </p>
             <Field label="O que esta página precisa destacar?">
               <Area

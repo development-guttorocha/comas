@@ -108,7 +108,7 @@ function SectionHead({
   );
 }
 
-/** Public editorial page renderer for Texto em Ciclo (used both live on `/` & `/p/[slug]` and inside the split preview). */
+/** Public editorial page renderer for the workspace's site (used both live on `/` & `/p/[slug]` and inside the split preview). */
 export default function SitePageView({
   page,
   theme,
@@ -122,7 +122,8 @@ export default function SitePageView({
   const ink = palette.primary || "#190701";
   const accent = palette.accent || ink;
   const surface = palette.surface || "#FFFFFF";
-  const handle = page.contact.instagramHandle || activeTheme.handle || "@textoemciclo";
+  // Without a theme (old callers) the page keeps the Texto em Ciclo @; a workspace without an @ shows none.
+  const handle = page.contact.instagramHandle || activeTheme.handle || (theme ? "" : "@textoemciclo");
   const brand = activeTheme.brandName || "Texto em Ciclo";
   const isLinks = page.template === "links";
   const visiblePosts = page.recentPosts.enabled ? recentPosts.slice(0, page.recentPosts.limit) : [];
@@ -343,7 +344,9 @@ export default function SitePageView({
           ) : null}
         </main>
         <footer data-site-section="contact" className={`${mono} flex flex-wrap justify-center gap-x-5 gap-y-2 px-5 pb-10 text-[11px] tracking-[0.08em] uppercase text-(--sp-muted)`}>
-          <a href={instagramUrl(handle)} target="_blank" rel="noreferrer" className="hover:text-(--sp-ink)">{handle}</a>
+          {handle ? (
+            <a href={instagramUrl(handle)} target="_blank" rel="noreferrer" className="hover:text-(--sp-ink)">{handle}</a>
+          ) : null}
           {footerWhatsAppHref ? (
             <a href={footerWhatsAppHref} target="_blank" rel="noreferrer" className="hover:text-(--sp-ink)">WhatsApp</a>
           ) : null}
@@ -729,9 +732,11 @@ export default function SitePageView({
             ) : null}
           </div>
           <nav aria-label="Contato" className={`${mono} flex flex-wrap gap-x-6 gap-y-2 text-[11px] tracking-[0.1em] uppercase`}>
-            <a href={instagramUrl(handle)} target="_blank" rel="noreferrer" className="hover:text-(--sp-accent)">
-              Instagram {handle}
-            </a>
+            {handle ? (
+              <a href={instagramUrl(handle)} target="_blank" rel="noreferrer" className="hover:text-(--sp-accent)">
+                Instagram {handle}
+              </a>
+            ) : null}
             {footerWhatsAppHref ? (
               <a href={footerWhatsAppHref} target="_blank" rel="noreferrer" className="hover:text-(--sp-accent)">
                 WhatsApp

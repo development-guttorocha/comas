@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
 import type { CalendarPost } from "./calendar";
-import { DEFAULT_SOCIAL_THEME, STARTER_POSTS } from "./presets";
+import { defaultThemeFor, STARTER_POSTS } from "./presets";
 import type { SocialPost, SocialTheme, SocialTrashItem } from "./types";
 import { assertWorkspaceId, localStudioFile, settingsRowId } from "@/lib/workspaces/scope";
 
@@ -112,9 +112,9 @@ function listActiveLocalPosts(ws: string) {
 async function readLocalTheme(ws: string): Promise<SocialTheme> {
   try {
     const raw = await fs.readFile(themeFile(ws), "utf8");
-    return { ...DEFAULT_SOCIAL_THEME, ...(JSON.parse(raw) as Partial<SocialTheme>) };
+    return { ...defaultThemeFor(ws), ...(JSON.parse(raw) as Partial<SocialTheme>) };
   } catch {
-    return DEFAULT_SOCIAL_THEME;
+    return defaultThemeFor(ws);
   }
 }
 
@@ -127,12 +127,13 @@ function isMissingTableResponse(status: number, bodyText = ""): boolean {
   return status === 404 || bodyText.includes("does not exist") || bodyText.includes("PGRST205");
 }
 
-function parseSupabaseTheme(themeRows: Array<{ theme?: Partial<SocialTheme> }>): SocialTheme {
-  if (!themeRows[0]?.theme) return DEFAULT_SOCIAL_THEME;
+function parseSupabaseTheme(ws: string, themeRows: Array<{ theme?: Partial<SocialTheme> }>): SocialTheme {
+  const base = defaultThemeFor(ws);
+  if (!themeRows[0]?.theme) return base;
   return {
-    ...DEFAULT_SOCIAL_THEME,
+    ...base,
     ...themeRows[0].theme,
-    palette: { ...DEFAULT_SOCIAL_THEME.palette, ...themeRows[0].theme.palette },
+    palette: { ...base.palette, ...themeRows[0].theme.palette },
   };
 }
 
@@ -163,22 +164,22 @@ export async function listSocialState(ws: string): Promise<{
   if (!postsRes.ok) {
     const text = await postsRes.text().catch(() => "");
     if (isMissingTableResponse(postsRes.status, text)) {
-      return { posts: STARTER_POSTS, theme: DEFAULT_SOCIAL_THEME, storage: "supabase_missing_table" };
+      return { posts: STARTER_POSTS, theme: defaultThemeFor(ws), storage: "supabase_missing_table" };
     }
     throw new Error(`Supabase indisponível (${postsRes.status}): ${text.slice(0, 180)}`);
   }
 
   if (themeRes.status === 404) {
-    return { posts: STARTER_POSTS, theme: DEFAULT_SOCIAL_THEME, storage: "supabase_missing_table" };
+    return { posts: STARTER_POSTS, theme: defaultThemeFor(ws), storage: "supabase_missing_table" };
   }
 
   const rows = (await postsRes.json()) as SupabasePostRow[];
   const posts = rows.map(fromRow);
 
-  let theme = DEFAULT_SOCIAL_THEME;
+  let theme = defaultThemeFor(ws);
   if (themeRes.ok) {
     const themeRows = (await themeRes.json()) as Array<{ theme?: Partial<SocialTheme> }>;
-    theme = parseSupabaseTheme(themeRows);
+    theme = parseSupabaseTheme(ws, themeRows);
   }
 
   return { posts, theme, storage: "supabase" };
@@ -222,7 +223,7 @@ export async function getSocialPostById(ws: string, id: string): Promise<{
     if (isMissingTableResponse(postRes.status, text)) {
       return {
         post: STARTER_POSTS.find(p => p.id === cleanId) ?? null,
-        theme: DEFAULT_SOCIAL_THEME,
+        theme: defaultThemeFor(ws),
         storage: "supabase_missing_table",
       };
     }
@@ -230,10 +231,10 @@ export async function getSocialPostById(ws: string, id: string): Promise<{
   }
 
   const rows = (await postRes.json()) as SupabasePostRow[];
-  let theme = DEFAULT_SOCIAL_THEME;
+  let theme = defaultThemeFor(ws);
   if (themeRes.ok) {
     const themeRows = (await themeRes.json()) as Array<{ theme?: Partial<SocialTheme> }>;
-    theme = parseSupabaseTheme(themeRows);
+    theme = parseSupabaseTheme(ws, themeRows);
   }
 
   return { post: rows[0] ? fromRow(rows[0]) : null, theme, storage: "supabase" };

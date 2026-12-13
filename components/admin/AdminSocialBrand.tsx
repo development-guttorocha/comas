@@ -36,6 +36,12 @@ const BRAND_FIELDS: FieldDef[] = [
   },
   { key: "showSlideNumbers", label: "Mostrar numeração de slides (01/05 →)", type: "boolean" },
   { key: "showFooterHandle", label: "Mostrar @ no rodapé dos slides", type: "boolean" },
+  {
+    key: "aiPersona",
+    label: "Como a IA deve escrever",
+    type: "textarea",
+    hint: "Quem fala, para quem, tom de voz, assuntos e palavras a evitar. A IA do Estúdio, dos Reels e do Site segue este texto. Em branco no espaço principal, ela mantém a voz original do Texto em Ciclo.",
+  },
 ];
 
 const PALETTE_FIELDS: FieldDef[] = [
@@ -156,6 +162,7 @@ export default function AdminSocialBrand() {
     displayFont: theme.displayFont,
     showSlideNumbers: theme.showSlideNumbers,
     showFooterHandle: theme.showFooterHandle,
+    aiPersona: theme.aiPersona ?? "",
   };
   const whatsappCheck = validateWhatsAppNumber(theme.whatsappNumber);
 
@@ -190,11 +197,19 @@ export default function AdminSocialBrand() {
             type="button"
             className={styles.button}
             onClick={() => {
-              setTheme(DEFAULT_SOCIAL_THEME);
+              // Visual defaults only: name, @, tagline, WhatsApp and the AI persona belong to this workspace.
+              setTheme(t => ({
+                ...DEFAULT_SOCIAL_THEME,
+                brandName: t.brandName,
+                handle: t.handle,
+                tagline: t.tagline,
+                whatsappNumber: t.whatsappNumber,
+                aiPersona: t.aiPersona,
+              }));
               setDirty(true);
             }}
           >
-            Restaurar padrão
+            Restaurar visual padrão
           </button>
           <button type="button" className={`${styles.button} ${styles.primary}`} disabled={saving} onClick={() => void save()}>
             Salvar
@@ -225,6 +240,7 @@ export default function AdminSocialBrand() {
                       displayFont: next.displayFont === "sans" ? "sans" : "serif",
                       showSlideNumbers: Boolean(next.showSlideNumbers),
                       showFooterHandle: Boolean(next.showFooterHandle),
+                      aiPersona: typeof next.aiPersona === "string" ? next.aiPersona : "",
                     }));
                     setDirty(true);
                   }}

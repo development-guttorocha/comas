@@ -147,7 +147,7 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
       const now = new Date().toISOString();
       const title = idea.trim() ? idea.trim().slice(0, 64) : "Novo vídeo";
       const doc: ReelDoc = {
-        ...newReel(theme.palette.accent || FALLBACK_ACCENT, title, selectedTrack?.id ?? "bull", theme.handle || "@textoemciclo"),
+        ...newReel(theme.palette.accent || FALLBACK_ACCENT, title, selectedTrack?.id ?? "bull", theme.handle || theme.brandName),
         aspect: "9:16",
       };
       const post: SocialPost = {
@@ -185,7 +185,7 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
           seconds: 30,
           track: selectedTrack?.id ?? "bull",
           personality: "energetic",
-          notes: idea.trim() || "Dica prática de redação e escrita para o Instagram @textoemciclo",
+          notes: idea.trim(),
         }),
       });
       const genData = await genRes.json();

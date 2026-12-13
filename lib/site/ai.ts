@@ -1,5 +1,6 @@
 import { getRuntimeEnv, type RuntimeEnv } from "@/lib/admin/apiKeys";
 import { getConfiguredAiProvider } from "@/lib/social/ai";
+import { adaptForBrand, brandIntro, currentBrandVoice } from "@/lib/social/brandVoice";
 import { getSocialKnowledgeBase } from "@/lib/social/knowledgeBase";
 import { normalizeSitePage, type SitePage, type SitePageTemplate } from "./model";
 import { applyWhatsAppToPage } from "./whatsapp";
@@ -107,7 +108,7 @@ function parseJsonObject(raw: string): Record<string, unknown> {
   return JSON.parse(cleaned.slice(start, end + 1)) as Record<string, unknown>;
 }
 
-/** Generates a complete Texto em Ciclo site page draft in Renata's voice, keeping slug & existing links intact. */
+/** Generates a complete site page draft in the workspace's brand voice (Texto em Ciclo in default), keeping slug & existing links intact. */
 export async function generateSitePageWithAi(input: {
   brief: string;
   template: SitePageTemplate;
@@ -115,13 +116,14 @@ export async function generateSitePageWithAi(input: {
   brandWhatsApp?: string | null;
 }): Promise<SitePage> {
   const env = await getRuntimeEnv();
-  const kb = getSocialKnowledgeBase().compact;
-
-  const systemPrompt = `Você é a estrategista editorial e copywriter da professora Renata Romero (@textoemciclo).
+  const voice = await currentBrandVoice();
+  const systemPrompt = voice.legacy
+    ? `Você é a estrategista editorial e copywriter da professora Renata Romero (@textoemciclo).
 Escreva em português do Brasil claro, acolhedor, autoral e sem clichês de marketing agressivo.
-${kb}`;
+${getSocialKnowledgeBase().compact}`
+    : brandIntro(voice, "a estrategista editorial e copywriter");
 
-  const userPrompt = `Crie o conteúdo completo de uma página web do tipo "${input.template}" (${
+  const userPrompt = adaptForBrand(`Crie o conteúdo completo de uma página web do tipo "${input.template}" (${
     input.template === "links"
       ? "página de links da bio do Instagram"
       : input.template === "course"
@@ -131,7 +133,7 @@ ${kb}`;
 
 OBJETIVO / BRIEFING:
 """
-${input.brief.trim() || "Apresentar o método Texto em Ciclo da Professora Renata Romero, cursos, mentorias e forma de contato."}
+__BRIEF__
 """
 
 Retorne APENAS um JSON válido com esta estrutura:
@@ -178,7 +180,14 @@ Retorne APENAS um JSON válido com esta estrutura:
     "title": "Título SEO (máx 60 caracteres)",
     "description": "Descrição para Google e WhatsApp (máx 155 caracteres)"
   }
-}`;
+}`, voice).replace(
+    "__BRIEF__",
+    () =>
+      input.brief.trim() ||
+      (voice.legacy
+        ? "Apresentar o método Texto em Ciclo da Professora Renata Romero, cursos, mentorias e forma de contato."
+        : `Apresentar ${voice.brandName}, o que oferece e a forma de contato.`),
+  );
 
   const raw = await runPrompt(env, systemPrompt, userPrompt);
   const parsed = parseJsonObject(raw);
