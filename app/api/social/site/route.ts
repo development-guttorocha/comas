@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
-  await getRuntimeEnv();
+  await getRuntimeEnv(ws);
 
   const slug = request.nextUrl.searchParams.get("slug")?.trim();
   try {
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
   if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
-  await getRuntimeEnv();
+  await getRuntimeEnv(ws);
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) {

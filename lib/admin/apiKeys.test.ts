@@ -132,7 +132,7 @@ test("listKeys, getRuntimeEnv, and removeKey handle deduplicated legacy Google O
 
     assert.equal(rows.some(r => r.id.startsWith("custom-google_oauth_")), false);
 
-    const env = await getRuntimeEnv(true);
+    const env = await getRuntimeEnv("default", true);
     assert.equal(env.GOOGLE_OAUTH_CLIENT_ID, "cid-prod-1234");
     assert.equal(env.GOOGLE_OAUTH_CLIENT_SECRET, "csec-prod-5678");
     // Google OAuth is a platform key, so it is still mirrored for synchronous readers.
