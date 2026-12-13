@@ -262,10 +262,12 @@ function SiteEditorInner({
   initialPage,
   theme,
   recentPosts,
+  publicBase,
 }: {
   initialPage: SitePage;
   theme: SocialTheme;
   recentPosts: SitePostPreview[];
+  publicBase?: string;
 }) {
   const pickMedia = useMediaPicker();
   const editVersionRef = useRef(0);
@@ -434,7 +436,7 @@ function SiteEditorInner({
     updatePage(() => next);
     const ok = await save(next, true);
     if (ok) {
-      show(next.published ? `Página publicada em ${publicPathForPage(next.slug)}.` : "A página voltou para rascunho.", "good");
+      show(next.published ? `Página publicada em ${publicPathForPage(next.slug, publicBase)}.` : "A página voltou para rascunho.", "good");
     }
   }
 
@@ -471,7 +473,7 @@ function SiteEditorInner({
     }
   }
 
-  const publicPath = publicPathForPage(page.slug);
+  const publicPath = publicPathForPage(page.slug, publicBase);
   // Always through preview: it shows the signed-in workspace, whatever domain the admin runs on.
   const liveHref = `${publicPath}?preview=1`;
   const current = SECTIONS.find(s => s.id === section)!;
@@ -1096,7 +1098,7 @@ function SiteEditorInner({
   );
 }
 
-export default function AdminSiteEditor({ slug }: { slug: string }) {
+export default function AdminSiteEditor({ slug, publicBase }: { slug: string; publicBase?: string }) {
   const [page, setPage] = useState<SitePage | null | undefined>(undefined);
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const [recentPosts, setRecentPosts] = useState<SitePostPreview[]>([]);
@@ -1168,7 +1170,7 @@ export default function AdminSiteEditor({ slug }: { slug: string }) {
         </div>
       ) : (
         <MediaProvider folder="site" slug={page.slug} source="social">
-          <SiteEditorInner initialPage={page} theme={theme} recentPosts={recentPosts} />
+          <SiteEditorInner initialPage={page} theme={theme} recentPosts={recentPosts} publicBase={publicBase} />
         </MediaProvider>
       )}
     </AdminShell>

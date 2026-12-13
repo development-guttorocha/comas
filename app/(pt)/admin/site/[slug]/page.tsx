@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import AdminSiteEditor from "@/components/admin/site/AdminSiteEditor";
+import { sessionWorkspaceId } from "@/lib/workspaces/request";
+import { workspaceSiteBase } from "@/lib/workspaces/paths";
 
 export const metadata: Metadata = {
   title: "Editar página · Site · Dot Comas",
@@ -13,6 +15,6 @@ export default async function AdminSiteSlugPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { slug } = await params;
-  return <AdminSiteEditor slug={slug} />;
+  const [{ slug }, ws] = await Promise.all([params, sessionWorkspaceId()]);
+  return <AdminSiteEditor slug={slug} publicBase={ws ? workspaceSiteBase(ws) : undefined} />;
 }

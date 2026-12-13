@@ -106,7 +106,9 @@ export function sanitizeSiteSlug(raw: string): string {
   return cleaned || `pagina-${Date.now().toString(36)}`;
 }
 
-export function publicPathForPage(slug: string): string {
+/** Public path of a page; with a workspace base ("/teste-gutto") it is the path under the platform domain. */
+export function publicPathForPage(slug: string, base = ""): string {
+  if (base) return slug === "home" ? base : `${base}/${slug}`;
   return slug === "home" ? "/" : `/p/${slug}`;
 }
 

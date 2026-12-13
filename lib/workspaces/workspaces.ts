@@ -1,5 +1,6 @@
 import { getEnvAllowedEmails, getExtraAllowedEmails, normalizeAuthEmail } from "@/lib/social/auth";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
+import { isReservedWorkspaceId } from "./sitePath";
 
 /**
  * Espaços (tenants) e membros.
@@ -183,6 +184,8 @@ export async function createWorkspace(input: { name: string; ownerEmail: string;
   if (!name) throw new WorkspaceError("Dê um nome ao espaço.");
   const id = (input.id?.trim() || slugifyWorkspaceId(name)).toLowerCase();
   if (!WORKSPACE_ID.test(id)) throw new WorkspaceError("Identificador inválido: use letras minúsculas, números e hífens.");
+  // The id is also the site's address (/<id>), so it cannot take a path the app already uses.
+  if (isReservedWorkspaceId(id)) throw new WorkspaceError(`O identificador "${id}" é reservado. Escolha outro nome.`);
   const owner = normalizeAuthEmail(input.ownerEmail);
   if (!EMAIL_RE.test(owner)) throw new WorkspaceError("Informe o e-mail de quem será dono do espaço.");
   try {
