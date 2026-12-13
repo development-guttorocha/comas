@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { getRuntimeEnvSafe, type RuntimeEnv } from "@/lib/admin/apiKeys";
-import { getSocialSession, isEnvAllowedEmail } from "@/lib/social/auth";
+import { getSocialSession } from "@/lib/social/auth";
 import { getSupabaseConfig } from "@/lib/supabase";
-import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
+import { assertWorkspaceId, DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { IntegrationError, OBJECT_ID, OPERATION_ID } from "./contracts";
 import { ZernioRestProvider } from "./provider";
 import { SupabaseScheduleStore } from "./store";
@@ -28,6 +28,8 @@ export function readZernioEnv(env: RuntimeEnv = process.env) {
 }
 
 export type ZernioConfig = {
+  /** The workspace whose Zernio key this is; its schedules only reach that workspace's posts. */
+  workspaceId?: string;
   key: string;
   profileId: string;
   accountId: string | null;
@@ -39,13 +41,30 @@ export type ZernioConfig = {
 const discoveredProfiles = new Map<string, string>();
 
 /**
+ * Switches of the deploy, set once in Vercel: the public origin and whether connecting and scheduling are allowed.
+ * Every workspace follows them; the key, the profile and the Instagram account are each workspace's own.
+ */
+const DEPLOY_SWITCHES = ["ZERNIO_APP_ORIGIN", "ZERNIO_CONNECT_ENABLED", "ZERNIO_SCHEDULING_ENABLED", "VERCEL_PROJECT_PRODUCTION_URL"];
+
+async function zernioEnvFor(workspaceId: string): Promise<RuntimeEnv> {
+  const env = await getRuntimeEnvSafe(workspaceId);
+  if (workspaceId === DEFAULT_WORKSPACE_ID) return env;
+  const deploy = await getRuntimeEnvSafe(DEFAULT_WORKSPACE_ID);
+  const merged: Record<string, string | undefined> = { ...env };
+  for (const name of DEPLOY_SWITCHES) merged[name] = deploy[name];
+  return merged;
+}
+
+/**
  * Settings for a request: keys saved in Conexões are loaded first, and when ZERNIO_PROFILE_ID is absent the
  * workspace's default profile is asked from Zernio with the key, so the key alone is enough to connect.
  */
-export async function loadZernioConfig(fetcher: typeof fetch = fetch): Promise<ZernioConfig | null> {
-  // Zernio still serves only the default workspace (its schedules are stored there); per-workspace profiles
-  // come with the next step, so its key is always read from the default workspace for now.
-  const env = readZernioEnv(await getRuntimeEnvSafe(DEFAULT_WORKSPACE_ID));
+export async function loadZernioConfig(
+  workspaceId: string,
+  fetcher: typeof fetch = fetch,
+): Promise<ZernioConfig | null> {
+  const ws = assertWorkspaceId(workspaceId);
+  const env = readZernioEnv(await zernioEnvFor(ws));
   if (!env) return null;
   if (env.invalidProfileId) throw new IntegrationError("invalid_profile_id", 503);
   let profileId = env.profileId ?? discoveredProfiles.get(env.key) ?? null;
@@ -54,20 +73,23 @@ export async function loadZernioConfig(fetcher: typeof fetch = fetch): Promise<Z
     discoveredProfiles.set(env.key, profileId);
   }
   const { invalidProfileId: _ignored, ...rest } = env;
-  return { ...rest, profileId };
+  return { ...rest, profileId, workspaceId: ws };
 }
 
 export const NO_STORE = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 
-export async function requireZernioOwner() {
+/** The integration is managed by the owners of the session's workspace, with that workspace's Zernio key. */
+export async function requireZernioOwner(): Promise<{ email: string; workspaceId: string }> {
   const session = await getSocialSession();
-  if (!session.authenticated || !session.email) throw new IntegrationError("authentication_required", 401);
-  if (!isEnvAllowedEmail(session.email)) throw new IntegrationError("owner_required", 403);
-  return session.email;
+  if (!session.authenticated || !session.email || !session.workspace) {
+    throw new IntegrationError("authentication_required", 401);
+  }
+  if (session.role !== "owner") throw new IntegrationError("owner_required", 403);
+  return { email: session.email, workspaceId: session.workspace.id };
 }
 
-export async function requireConfig() {
-  const config = await loadZernioConfig();
+export async function requireConfig(workspaceId: string) {
+  const config = await loadZernioConfig(workspaceId);
   if (!config) throw new IntegrationError("integration_unconfigured", 503);
   return config;
 }
@@ -108,10 +130,10 @@ export function createProvider(config: ZernioConfig) {
   return new ZernioRestProvider(config.key, config.profileId);
 }
 
-export function createStore(profileId: string) {
+export function createStore(config: Pick<ZernioConfig, "profileId" | "workspaceId">) {
   const supabase = getSupabaseConfig();
   if (!supabase) throw new IntegrationError("schedule_storage_unavailable", 503);
-  return new SupabaseScheduleStore(supabase, profileId);
+  return new SupabaseScheduleStore(supabase, config.profileId, fetch, config.workspaceId ?? DEFAULT_WORKSPACE_ID);
 }
 
 export function operationId(id: string) {

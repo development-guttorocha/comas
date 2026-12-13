@@ -4,17 +4,19 @@ O Comas mantém a edição e o calendário editorial, e a Zernio executa a publi
 
 ## Ativação
 
+Cada espaço do Comas tem a própria chave, perfil e conta do Instagram, salvos nas Conexões dele, e só agenda os próprios posts. `ZERNIO_APP_ORIGIN`, `ZERNIO_CONNECT_ENABLED` e `ZERNIO_SCHEDULING_ENABLED` são do deploy e valem para todos os espaços. Um espaço novo não usa a chave da Vercel: ela fica só para o espaço principal.
+
 1. Aplique `supabase/social_zernio.sql` depois dos schemas do Estúdio e da lixeira. Use o armazenamento Supabase já associado ao Comas. O calendário local continua disponível sem a integração.
 2. Configure `ZERNIO_API_KEY` como segredo server-side (nas variáveis da Vercel ou em Conexões, `/admin/chaves`). `ZERNIO_PROFILE_ID` é opcional: sem ele o Comas usa o perfil padrão que a chave enxerga (`GET /v1/profiles`). Restrinja a chave ao perfil e aos recursos necessários. `ZERNIO_APP_ORIGIN` é opcional na Vercel: sem ele vale o domínio de produção do projeto.
-3. Com autorização do proprietário, habilite `ZERNIO_CONNECT_ENABLED=true` e abra `/admin/integracoes/zernio` com uma conta da lista principal de administradores. O Instagram precisa ser Business ou Creator. O botão inicia consentimento para publicação. O callback verifica o estado e consulta a API para confirmar a conta. A reconexão de contas existentes pode ser administrada no dashboard da Zernio.
+3. Com autorização do proprietário, habilite `ZERNIO_CONNECT_ENABLED=true` e abra `/admin/integracoes/zernio` com uma conta que seja dona do espaço. O Instagram precisa ser Business ou Creator. O botão inicia consentimento para publicação. O callback verifica o estado e consulta a API para confirmar a conta. A reconexão de contas existentes pode ser administrada no dashboard da Zernio.
 4. Determine se o workspace permite escritas na API sem violar a restrição de custo. Com uma única conta do Instagram conectada, ela é usada automaticamente; com mais de uma, configure `ZERNIO_INSTAGRAM_ACCOUNT_ID`. Use `ZERNIO_SCHEDULING_ENABLED=true` somente após autorizar as escritas. O padrão dos dois controles é desativado.
-5. Para receber eventos, configure `ZERNIO_WEBHOOK_SECRET` no servidor e o mesmo valor na assinatura da Zernio, limitado ao perfil. O destino é `/api/social/zernio/webhook`. Eventos usados são `post.scheduled`, `post.published`, `post.partial`, `post.failed` e `post.cancelled`. A rota responde 204 após persistir a projeção.
+5. Para receber eventos, configure `ZERNIO_WEBHOOK_SECRET` no servidor e o mesmo valor na assinatura da Zernio, limitado ao perfil. O destino é `/api/social/zernio/webhook` para o espaço principal e `/api/social/zernio/webhook?espaco=<id>` para os outros, cada um com o `ZERNIO_WEBHOOK_SECRET` salvo nas Conexões do próprio espaço. Eventos usados são `post.scheduled`, `post.published`, `post.partial`, `post.failed` e `post.cancelled`. A rota responde 204 após persistir a projeção.
 
 [Conexão de contas](https://docs.zernio.com/guides/connecting-accounts) · [Chaves com escopo](https://docs.zernio.com/multi-tenant#scoped-api-keys) · [Webhooks](https://docs.zernio.com/webhooks) · [Limites e escritas](https://docs.zernio.com/guides/rate-limits)
 
 ## Contratos para o Estúdio e o calendário
 
-Integração sob `/api/social/zernio` com sessão de administrador da lista principal. As mutações de navegador exigem a origem canônica. O webhook usa autenticação por assinatura própria.
+Integração sob `/api/social/zernio` com sessão de quem é dono do espaço ativo. As mutações de navegador exigem a origem canônica. O webhook usa autenticação por assinatura própria.
 
 | Método e caminho | Contrato |
 | --- | --- |

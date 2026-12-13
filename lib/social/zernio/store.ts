@@ -1,4 +1,5 @@
 import { supabaseHeaders, type SupabaseConfig } from "@/lib/supabase";
+import { assertWorkspaceId, DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { IntegrationError, type PostStatus, type ProviderPost, type ScheduleInput } from "./contracts";
 
 export type Intent = {
@@ -46,7 +47,11 @@ export class SupabaseScheduleStore implements ScheduleStore {
     private readonly db: SupabaseConfig,
     private readonly profileId: string,
     private readonly fetcher: typeof fetch = fetch,
-  ) {}
+    /** Schedules are kept by Zernio profile; a workspace's profile may only publish that workspace's posts. */
+    private readonly workspaceId: string = DEFAULT_WORKSPACE_ID,
+  ) {
+    assertWorkspaceId(workspaceId);
+  }
 
   private async request(table: string, query: Record<string, string>, options: {
     method?: "POST" | "PATCH";
@@ -73,10 +78,8 @@ export class SupabaseScheduleStore implements ScheduleStore {
   }
 
   async reserve(input: ScheduleInput, hash: string): Promise<Intent> {
-    // The Zernio connection is still the platform's single profile, which publishes the `default`
-    // workspace; posts of other workspaces cannot be scheduled through it until each workspace has its own.
     const studio = await this.request("social_posts", {
-      workspace_id: "eq.default", id: `eq.${input.studioPostId}`, deleted_at: "is.null",
+      workspace_id: `eq.${this.workspaceId}`, id: `eq.${input.studioPostId}`, deleted_at: "is.null",
       select: "id,format", limit: "1",
     });
     const [post] = await studio.json() as Array<{ id: string; format: string }>;

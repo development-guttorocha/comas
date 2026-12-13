@@ -2,10 +2,10 @@ import { createStore, json, operationId, reportError, requireConfig, requireZern
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    await requireZernioOwner();
-    const { profileId } = await requireConfig();
+    const { workspaceId } = await requireZernioOwner();
+    const config = await requireConfig(workspaceId);
     const id = operationId((await params).id);
-    return json(await createStore(profileId).status(id));
+    return json(await createStore(config).status(id));
   } catch (error) {
     return reportError("schedule_status", error);
   }

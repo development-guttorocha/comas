@@ -13,8 +13,8 @@ function dateParam(value: string | null): number {
 
 export async function GET(request: Request) {
   try {
-    await requireZernioOwner();
-    const config = await loadZernioConfig();
+    const { workspaceId } = await requireZernioOwner();
+    const config = await loadZernioConfig(workspaceId);
     if (!config) return json({ state: "unconfigured", schedules: [], truncated: false });
     const query = new URL(request.url).searchParams;
     const from = dateParam(query.get("from"));
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     if (!Number.isFinite(from) || !Number.isFinite(until) || until <= from || until - from > 62 * 86_400_000) {
       throw new IntegrationError("invalid_calendar_range");
     }
-    return json({ state: "available", ...await createStore(config.profileId).list(
+    return json({ state: "available", ...await createStore(config).list(
       new Date(from).toISOString(), new Date(until).toISOString(),
     ) });
   } catch (error) {
@@ -32,8 +32,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requireZernioOwner();
-    const config = await requireConfig();
+    const { workspaceId } = await requireZernioOwner();
+    const config = await requireConfig(workspaceId);
     requireSameOrigin(request, config);
     if (!config.schedulingEnabled) throw new IntegrationError("scheduling_disabled", 403);
     const provider = createProvider(config);
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       method: "POST", headers: request.headers, body: new Uint8Array(body),
     }), { maxMb: 25 });
     const input = parseSchedule(form);
-    const status = await schedulePost(input, provider, createStore(config.profileId), accountId);
+    const status = await schedulePost(input, provider, createStore(config), accountId);
     return json(status);
   } catch (error) {
     return reportError("schedule", error instanceof UploadError ? new IntegrationError("invalid_upload", error.status) : error);

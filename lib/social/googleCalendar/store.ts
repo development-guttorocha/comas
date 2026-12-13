@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
-import { localStudioFile, settingsRowId } from "@/lib/workspaces/scope";
+import { assertWorkspaceId, DEFAULT_WORKSPACE_ID, localStudioFile, settingsRowId } from "@/lib/workspaces/scope";
 
 export type GoogleConnection = {
   owner_email: string;
@@ -41,6 +41,15 @@ async function rows<T>(query: Record<string, string>, method = "GET", body?: obj
   if (response.status === 404) throw new GoogleStorageMissingError();
   if (!response.ok) throw new Error("Armazenamento da conexão indisponível.");
   return await response.json() as T[];
+}
+
+/**
+ * Row key of a person's Google connection in a workspace: the e-mail in `default` (today's rows), and
+ * `<workspace>:<e-mail>` elsewhere, so each workspace can use its own calendar. The token stays encrypted with
+ * the e-mail alone.
+ */
+export function googleOwnerKey(workspaceId: string, email: string): string {
+  return workspaceId === DEFAULT_WORKSPACE_ID ? email : `${assertWorkspaceId(workspaceId)}:${email}`;
 }
 
 export async function getGoogleConnection(owner: string): Promise<GoogleConnection | null> {

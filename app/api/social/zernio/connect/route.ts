@@ -5,8 +5,8 @@ import { createProvider, NO_STORE, reportError, requireConfig, requireSameOrigin
 
 export async function POST(request: Request) {
   try {
-    const owner = await requireZernioOwner();
-    const config = await requireConfig();
+    const { email: owner, workspaceId } = await requireZernioOwner();
+    const config = await requireConfig(workspaceId);
     requireSameOrigin(request, config);
     if (!config.connectEnabled) throw new IntegrationError("connection_disabled", 403);
     const provider = createProvider(config);

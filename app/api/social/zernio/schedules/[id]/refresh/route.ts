@@ -5,11 +5,11 @@ import {
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    await requireZernioOwner();
-    const config = await requireConfig();
+    const { workspaceId } = await requireZernioOwner();
+    const config = await requireConfig(workspaceId);
     requireSameOrigin(request, config);
     const id = operationId((await params).id);
-    return json(await refreshPost(id, createProvider(config), createStore(config.profileId)));
+    return json(await refreshPost(id, createProvider(config), createStore(config)));
   } catch (error) {
     return reportError("schedule_refresh", error);
   }
