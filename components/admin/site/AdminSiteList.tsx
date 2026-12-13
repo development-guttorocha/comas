@@ -29,7 +29,7 @@ const TEMPLATE_LABELS: Record<SitePageTemplate, { label: string; desc: string }>
   },
 };
 
-export default function AdminSiteList() {
+export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
   const router = useRouter();
   const [pages, setPages] = useState<SitePage[] | null>(null);
   const [theme, setTheme] = useState<SocialTheme | null>(null);
@@ -84,7 +84,7 @@ export default function AdminSiteList() {
 
   async function handleDelete(page: SitePage) {
     if (page.slug === "home") return;
-    if (!window.confirm(`Excluir permanentemente a página "${page.name}" (${publicPathForPage(page.slug)})?`)) return;
+    if (!window.confirm(`Excluir permanentemente a página "${page.name}" (${publicPathForPage(page.slug, publicBase)})?`)) return;
     try {
       await api(`/api/social/site?slug=${encodeURIComponent(page.slug)}`, { method: "DELETE" });
       setPages(prev => (prev ? prev.filter(p => p.slug !== page.slug) : prev));
@@ -95,7 +95,7 @@ export default function AdminSiteList() {
   }
 
   function copyPublicUrl(page: SitePage) {
-    const path = publicPathForPage(page.slug);
+    const path = publicPathForPage(page.slug, publicBase);
     const full = typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
     navigator.clipboard?.writeText(full).then(
       () => show(`Link copiado: ${path}`, "good"),
@@ -154,7 +154,7 @@ export default function AdminSiteList() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {pages.map(page => {
-              const path = publicPathForPage(page.slug);
+              const path = publicPathForPage(page.slug, publicBase);
               // Always through preview: it shows the signed-in workspace, whatever domain the admin runs on.
               const previewPath = `${path}?preview=1`;
               const waAudit = auditSitePageWhatsApp(page, theme?.whatsappNumber);

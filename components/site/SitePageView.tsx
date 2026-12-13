@@ -24,6 +24,8 @@ type Props = {
   theme?: SocialTheme | null;
   recentPosts?: SitePostPreview[];
   previewBanner?: boolean;
+  /** Where the brand in the header leads: "/" on a domain, "/teste-gutto" under the platform domain. */
+  homeHref?: string;
   isEditorPreview?: boolean;
 };
 
@@ -115,6 +117,7 @@ export default function SitePageView({
   recentPosts = [],
   previewBanner = false,
   isEditorPreview = false,
+  homeHref = "/",
 }: Props) {
   const activeTheme = theme ?? DEFAULT_SOCIAL_THEME;
   const palette = activeTheme.palette;
@@ -378,7 +381,7 @@ export default function SitePageView({
       {/* Barra do topo */}
       <header className="sticky top-0 z-30 border-b border-(--sp-line) bg-(--sp-bg)/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-5 py-3.5 @3xl:px-10">
-          <Link href="/" className="flex min-w-0 items-baseline gap-2.5 text-(--sp-ink)">
+          <Link href={homeHref} className="flex min-w-0 items-baseline gap-2.5 text-(--sp-ink)">
             <span className={`${serif} truncate text-[21px] leading-none tracking-[-0.01em]`}>{brand}</span>
             <span className={`${mono} hidden text-[10px] tracking-[0.12em] uppercase text-(--sp-muted) @xl:inline`}>{handle}</span>
           </Link>

@@ -6,6 +6,7 @@ import AdminShell from "./AdminShell";
 import { api, Toast, useToast } from "./client";
 import { CheckIcon, PlusIcon, TrashIcon } from "./icons";
 import styles from "./admin.module.css";
+import { workspaceSiteBase } from "@/lib/workspaces/sitePath";
 
 export type WorkspaceMember = { email: string; role: WorkspaceRole; source: "env" | "database" };
 
@@ -229,6 +230,13 @@ export default function AdminWorkspaces({
                 <p className={styles.subtitle} style={{ marginTop: 4 }}>
                   Quem abrir estes endereços vê o site publicado de {active.name}. O domínio também precisa estar no projeto da Vercel, com o DNS apontado para ela.
                 </p>
+                <p className={styles.subtitle} style={{ marginTop: 4 }}>
+                  Sem domínio, o site fica em{" "}
+                  <a href={workspaceSiteBase(active.id)} target="_blank" rel="noreferrer">
+                    <code>{workspaceSiteBase(active.id)}</code>
+                  </a>{" "}
+                  neste endereço do Comas.
+                </p>
               </div>
               <form onSubmit={addDomain} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
                 <input
@@ -261,7 +269,7 @@ export default function AdminWorkspaces({
                 </div>
               ) : (
                 <p className={styles.hint} style={{ margin: 0 }}>
-                  Nenhum domínio ligado. {active.id === "default" ? "O site principal continua no endereço atual do Comas." : "Sem domínio, o site deste espaço não aparece publicamente."}
+                  Nenhum domínio ligado. {active.id === "default" ? "O site principal continua na raiz do Comas e em /texto-em-ciclo." : `O site deste espaço aparece em ${workspaceSiteBase(active.id)}.`}
                 </p>
               )}
             </section>
