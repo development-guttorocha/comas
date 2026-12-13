@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getSocialSession } from "@/lib/social/auth";
+import { getSocialSession, workspaceIdOf } from "@/lib/social/auth";
 import { listCreatorFeedback, submitCreatorFeedback } from "@/lib/social/feedback";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -11,7 +11,7 @@ export async function GET() {
   }
 
   try {
-    const items = await listCreatorFeedback();
+    const items = await listCreatorFeedback(workspaceIdOf(session));
     return NextResponse.json({ items }, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro ao carregar mensagens.";
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const result = await submitCreatorFeedback({
+    const result = await submitCreatorFeedback(workspaceIdOf(session), {
       category: body.category,
       rating: body.rating,
       message: body.message,

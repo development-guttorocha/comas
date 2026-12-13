@@ -551,3 +551,9 @@ export async function completeLogin(
   if (!active) throw new Error("E-mail não autorizado para este painel.");
   return { email, workspaceId: active.workspace.id };
 }
+
+/** The workspace id of an authenticated session (getSocialSession always sets one when it authenticates). */
+export function workspaceIdOf(session: SocialSession): string {
+  if (!session.authenticated || !session.workspace) throw new Error("Sessão sem espaço.");
+  return session.workspace.id;
+}

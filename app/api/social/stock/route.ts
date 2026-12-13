@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { hasValidWebhookToken, isSocialAuthenticated } from "@/lib/social/auth";
+import { requestWorkspaceId } from "@/lib/workspaces/request";
 import { uploadSocialMedia } from "@/lib/social/media";
 import {
   isAllowedStockImageUrl,
@@ -13,12 +13,11 @@ export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_DOWNLOAD_BYTES = 12 * 1024 * 1024;
 
-async function authorized(request: NextRequest): Promise<boolean> {
-  return hasValidWebhookToken(request) || (await isSocialAuthenticated());
-}
+const authorized = (request: NextRequest) => requestWorkspaceId(request);
 
 export async function GET(request: NextRequest) {
-  if (!(await authorized(request))) {
+  const ws = await authorized(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
   const q = request.nextUrl.searchParams.get("q")?.trim() ?? "";
@@ -38,7 +37,8 @@ export async function GET(request: NextRequest) {
 
 /** Downloads a chosen stock image server-side and mirrors it into Comas Media so PNG export never hits CORS. */
 export async function POST(request: NextRequest) {
-  if (!(await authorized(request))) {
+  const ws = await authorized(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
   const body = (await request.json().catch(() => null)) as { url?: unknown; title?: unknown } | null;
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     const ext = contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : "jpg";
     const slug = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-|-$/g, "") || "foto";
     const file = new File([buf], `${slug}.${ext}`, { type: contentType });
-    const saved = await uploadSocialMedia(file, "banco-gratuito");
+    const saved = await uploadSocialMedia(ws, file, "banco-gratuito");
     return NextResponse.json({ file: saved, url: saved.url }, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro ao importar foto gratuita.";

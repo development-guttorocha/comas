@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { hasValidWebhookToken, isSocialAuthenticated } from "@/lib/social/auth";
+import { requestWorkspaceId } from "@/lib/workspaces/request";
 import { readCanvas } from "@/lib/social/canvas";
 import {
   deleteCustomTemplate,
@@ -14,16 +14,15 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-async function authorized(request: NextRequest): Promise<boolean> {
-  return hasValidWebhookToken(request) || (await isSocialAuthenticated());
-}
+const authorized = (request: NextRequest) => requestWorkspaceId(request);
 
 export async function GET(request: NextRequest) {
-  if (!(await authorized(request))) {
+  const ws = await authorized(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
   try {
-    const items = await listCustomTemplates();
+    const items = await listCustomTemplates(ws);
     return NextResponse.json({ items }, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Não foi possível carregar seus modelos.";
@@ -32,7 +31,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await authorized(request))) {
+  const ws = await authorized(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
   };
 
   try {
-    const items = await saveCustomTemplate(template);
+    const items = await saveCustomTemplate(ws, template);
     return NextResponse.json({ item: template, items }, { status: 201, headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Não foi possível salvar o modelo.";
@@ -71,7 +71,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!(await authorized(request))) {
+  const ws = await authorized(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
   const id = request.nextUrl.searchParams.get("id")?.trim();
@@ -79,7 +80,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Informe o modelo para remover." }, { status: 400, headers: NO_STORE });
   }
   try {
-    const items = await deleteCustomTemplate(id);
+    const items = await deleteCustomTemplate(ws, id);
     return NextResponse.json({ items }, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Não foi possível remover o modelo.";

@@ -5,7 +5,7 @@ import { normalizeSitePage, type SitePage, type SitePageTemplate } from "@/lib/s
 import { extractRecentSitePosts } from "@/lib/site/renderData";
 import { createSitePage, deleteSitePage, getSitePage, listSitePages, saveSitePage } from "@/lib/site/store";
 import { auditSitePageWhatsApp } from "@/lib/site/whatsapp";
-import { hasValidWebhookToken, isSocialAuthenticated } from "@/lib/social/auth";
+import { requestWorkspaceId } from "@/lib/workspaces/request";
 import { listSocialState } from "@/lib/social/store";
 
 export const runtime = "nodejs";
@@ -14,12 +14,11 @@ export const maxDuration = 60;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-async function authorized(request: NextRequest): Promise<boolean> {
-  return hasValidWebhookToken(request) || (await isSocialAuthenticated());
-}
+const authorized = (request: NextRequest) => requestWorkspaceId(request);
 
 export async function GET(request: NextRequest) {
-  if (!(await authorized(request))) {
+  const ws = await authorized(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
   await getRuntimeEnv();
@@ -28,8 +27,8 @@ export async function GET(request: NextRequest) {
   try {
     if (slug) {
       const [page, social] = await Promise.all([
-        getSitePage(slug),
-        listSocialState().catch(() => null),
+        getSitePage(ws, slug),
+        listSocialState(ws).catch(() => null),
       ]);
       if (!page) {
         return NextResponse.json({ error: "Página não encontrada." }, { status: 404, headers: NO_STORE });
@@ -42,8 +41,8 @@ export async function GET(request: NextRequest) {
     }
 
     const [pages, social] = await Promise.all([
-      listSitePages(),
-      listSocialState().catch(() => null),
+      listSitePages(ws),
+      listSocialState(ws).catch(() => null),
     ]);
     return NextResponse.json({ pages, theme: social?.theme ?? null }, { headers: NO_STORE });
   } catch (err) {
@@ -53,7 +52,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await authorized(request))) {
+  const ws = await authorized(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
   await getRuntimeEnv();
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
       const slug = typeof body.slug === "string" ? body.slug : undefined;
       const template: SitePageTemplate =
         body.template === "links" || body.template === "course" ? body.template : "landing";
-      const page = await createSitePage({ name, slug, template });
+      const page = await createSitePage(ws, { name, slug, template });
       return NextResponse.json({ page }, { headers: NO_STORE });
     }
 
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
       if (!rawCurrent?.slug || typeof rawCurrent.slug !== "string") {
         return NextResponse.json({ error: "Página base ausente." }, { status: 400, headers: NO_STORE });
       }
-      const social = await listSocialState().catch(() => null);
+      const social = await listSocialState(ws).catch(() => null);
       const current = normalizeSitePage(rawCurrent, rawCurrent.slug);
       const generated = await generateSitePageWithAi({
         brief,
@@ -94,9 +94,9 @@ export async function POST(request: NextRequest) {
     if (!page?.slug || typeof page.slug !== "string") {
       return NextResponse.json({ error: "Informe o slug da página." }, { status: 400, headers: NO_STORE });
     }
-    const social = await listSocialState().catch(() => null);
+    const social = await listSocialState(ws).catch(() => null);
     const brandWhatsApp = social?.theme?.whatsappNumber;
-    const saved = await saveSitePage({ ...page, slug: page.slug }, { brandWhatsApp });
+    const saved = await saveSitePage(ws, { ...page, slug: page.slug }, { brandWhatsApp });
     return NextResponse.json(
       { page: saved, whatsappAudit: auditSitePageWhatsApp(saved, brandWhatsApp) },
       { headers: NO_STORE },
@@ -108,7 +108,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!(await authorized(request))) {
+  const ws = await authorized(request);
+  if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
   const slug = request.nextUrl.searchParams.get("slug")?.trim();
@@ -116,7 +117,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Informe ?slug=..." }, { status: 400, headers: NO_STORE });
   }
   try {
-    const removed = await deleteSitePage(slug);
+    const removed = await deleteSitePage(ws, slug);
     if (!removed) {
       return NextResponse.json({ error: "Página não encontrada." }, { status: 404, headers: NO_STORE });
     }

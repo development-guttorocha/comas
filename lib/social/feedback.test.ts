@@ -16,11 +16,11 @@ test("submitCreatorFeedback validates message and persists feedback locally with
 
   try {
     await assert.rejects(
-      () => submitCreatorFeedback({ category: "help", rating: 5, message: "oi" }),
+      () => submitCreatorFeedback("default", { category: "help", rating: 5, message: "oi" }),
       /mensagem um pouco maior/i,
     );
 
-    const { item, emailed } = await submitCreatorFeedback({
+    const { item, emailed } = await submitCreatorFeedback("default", {
       category: "suggestion",
       rating: 5,
       message: "Seria ótimo poder agendar posts direto no calendário!",
@@ -34,7 +34,7 @@ test("submitCreatorFeedback validates message and persists feedback locally with
     assert.equal(item.page, "/admin/estudio");
     assert.equal(item.senderEmail, "renata@textoemciclo.com.br");
 
-    const saved = await listCreatorFeedback();
+    const saved = await listCreatorFeedback("default");
     assert.ok(saved.some(x => x.id === item.id && x.message === item.message));
   } finally {
     await rm(file, { force: true }).catch(() => {});

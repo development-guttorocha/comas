@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readForm, UploadError } from "@/lib/admin/form";
 import { MAX_STUDIO_LAYOUT_BYTES, screenLayoutToStudio } from "@/lib/screenDesign/studioImport";
 import { extractSeedFromImage, generateStudioDocument } from "@/lib/social/ai";
-import { getSocialSession } from "@/lib/social/auth";
+import { sessionWorkspaceId } from "@/lib/workspaces/request";
 import { blocksFromCanvas, canvasFromCompiled, DEFAULT_PALETTE_ID } from "@/lib/social/canvas";
 import { compileDocToSlides } from "@/lib/social/compileDoc";
 import { saveSocialPost } from "@/lib/social/store";
@@ -18,7 +18,8 @@ function error(message: string, status: number) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await getSocialSession()).authenticated) return error("Não autorizado.", 401);
+  const ws = await sessionWorkspaceId();
+  if (!ws) return error("Não autorizado.", 401);
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return error("Origem inválida.", 403);
 
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
           blocks: genBlocks,
         },
       };
-      const saved = await saveSocialPost(post);
+      const saved = await saveSocialPost(ws, post);
       return NextResponse.json({ id: saved.post.id, count: canvas.slides.length }, { status: 201, headers: NO_STORE });
     } catch (cause) {
       return error(cause instanceof Error ? cause.message : "Não foi possível ler o print com IA.", 422);
@@ -100,7 +101,7 @@ export async function POST(request: NextRequest) {
     },
   };
   try {
-    const saved = await saveSocialPost(post);
+    const saved = await saveSocialPost(ws, post);
     return NextResponse.json({ id: saved.post.id, count: imported.count }, { status: 201, headers: NO_STORE });
   } catch {
     return error("Não foi possível guardar a arte. Tente novamente.", 503);

@@ -5,7 +5,7 @@ import { NewDocumentButton, RetryDocumentButton } from "@/components/admin/docum
 import DocumentListClient from "@/components/admin/documents/DocumentListClient";
 import admin from "@/components/admin/admin.module.css";
 import styles from "@/components/admin/documents/documents.module.css";
-import { requireSocialSession } from "@/lib/social/auth";
+import { requireSocialSession, workspaceIdOf } from "@/lib/social/auth";
 import { listDocuments } from "@/lib/documents/store";
 
 export const metadata: Metadata = {
@@ -14,10 +14,10 @@ export const metadata: Metadata = {
 };
 
 export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ pagina?: string | string[] }> }) {
-  await requireSocialSession("/admin/documentos");
+  const session = await requireSocialSession("/admin/documentos");
   const { pagina } = await searchParams;
   const page = typeof pagina === "string" && /^\d{1,6}$/.test(pagina) ? Math.max(1, Number(pagina)) : 1;
-  const result = await listDocuments(page).catch(() => null);
+  const result = await listDocuments(workspaceIdOf(session), page).catch(() => null);
 
   return (
     <AdminShell

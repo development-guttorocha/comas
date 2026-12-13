@@ -47,10 +47,10 @@ test("gravação concorrente não apaga o modelo salvo pela outra aba", async ()
   }) as typeof fetch;
   try {
     const { saveCustomTemplate, deleteCustomTemplate } = await import("./customTemplates");
-    const saved = await saveCustomTemplate(tpl("c"));
+    const saved = await saveCustomTemplate("default", tpl("c"));
     assert.deepEqual(saved.map(t => t.id).sort(), ["a", "b", "c"]);
     assert.deepEqual(row.theme.items.map(t => t.id).sort(), ["a", "b", "c"]);
-    const afterDelete = await deleteCustomTemplate("a");
+    const afterDelete = await deleteCustomTemplate("default", "a");
     assert.deepEqual(afterDelete.map(t => t.id).sort(), ["b", "c"]);
   } finally {
     globalThis.fetch = realFetch;

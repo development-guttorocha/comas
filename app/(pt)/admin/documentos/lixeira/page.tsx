@@ -5,7 +5,7 @@ import { RestoreDocumentButton, RetryDocumentButton } from "@/components/admin/d
 import admin from "@/components/admin/admin.module.css";
 import styles from "@/components/admin/documents/documents.module.css";
 import { listTrashedDocuments } from "@/lib/documents/store";
-import { requireSocialSession } from "@/lib/social/auth";
+import { requireSocialSession, workspaceIdOf } from "@/lib/social/auth";
 
 export const metadata: Metadata = {
   title: "Lixeira de documentos · Comas",
@@ -15,10 +15,10 @@ export const metadata: Metadata = {
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "America/Sao_Paulo" });
 
 export default async function DocumentsTrashPage({ searchParams }: { searchParams: Promise<{ pagina?: string | string[] }> }) {
-  await requireSocialSession("/admin/documentos/lixeira");
+  const session = await requireSocialSession("/admin/documentos/lixeira");
   const { pagina } = await searchParams;
   const page = typeof pagina === "string" && /^\d{1,6}$/.test(pagina) ? Math.max(1, Number(pagina)) : 1;
-  const result = await listTrashedDocuments(page).catch(() => null);
+  const result = await listTrashedDocuments(workspaceIdOf(session), page).catch(() => null);
 
   return <AdminShell crumbs={[{ label: "Documentos", href: "/admin/documentos" }, { label: "Lixeira" }]}>
     <div className={styles.workspace}>

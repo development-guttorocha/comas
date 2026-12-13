@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sameOrigin } from "@/lib/translations/auth";
-import { getSocialSession } from "@/lib/social/auth";
+import { sessionWorkspaceId } from "@/lib/workspaces/request";
 import { calendarToday, isCalendarDate } from "@/lib/social/calendar";
 import { listCalendarPosts, setSocialPostPlannedDate } from "@/lib/social/store";
 
@@ -11,10 +11,11 @@ function error(message: string, status: number) {
 }
 
 export async function GET() {
-  if (!(await getSocialSession()).authenticated) return error("Não autorizado.", 401);
+  const ws = await sessionWorkspaceId();
+  if (!ws) return error("Não autorizado.", 401);
 
   try {
-    return NextResponse.json({ posts: await listCalendarPosts(), today: calendarToday() }, { headers });
+    return NextResponse.json({ posts: await listCalendarPosts(ws), today: calendarToday() }, { headers });
   } catch {
     return error("Não foi possível carregar o calendário.", 503);
   }
@@ -22,7 +23,8 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   if (!sameOrigin(request)) return error("Origem inválida.", 403);
-  if (!(await getSocialSession()).authenticated) return error("Não autorizado.", 401);
+  const ws = await sessionWorkspaceId();
+  if (!ws) return error("Não autorizado.", 401);
 
   const body = await request.json().catch(() => null);
   const id = typeof body?.id === "string" ? body.id.trim() : "";
@@ -32,7 +34,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    const post = await setSocialPostPlannedDate(id, plannedDate);
+    const post = await setSocialPostPlannedDate(ws, id, plannedDate);
     if (!post) return error("Este post não está disponível no calendário.", 404);
     return NextResponse.json({ post }, { headers });
   } catch {
