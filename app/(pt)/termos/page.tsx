@@ -61,7 +61,7 @@ export default function TermosPage() {
 
       <h2>5. Planos e pagamento</h2>
       <p>
-        No lançamento, o acesso ao izibizi é liberado por pedido, sem cobrança. Podemos oferecer planos pagos no futuro.
+        O acesso ao izibizi é liberado por pedido, pelo formulário Pedir meu espaço, e a aprovação leva até 5 dias. Por tempo limitado, o izibizi é gratuito. Podemos oferecer planos pagos no futuro.
         Se isso acontecer, as opções, os limites e os valores em reais serão informados com clareza antes, e nenhuma
         cobrança será feita sem que você escolha um plano e aceite os termos dele. Pagamentos serão processados por
         terceiros, sem guardar os dados do seu cartão nos nossos servidores.

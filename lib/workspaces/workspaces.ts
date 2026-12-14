@@ -166,6 +166,19 @@ export async function listWorkspaceMembers(workspaceId: string): Promise<Array<{
   return [...byEmail.values()];
 }
 
+/** Whether a workspace already uses this id. Without the tables only the reserved/default ids count as taken. */
+export async function workspaceIdTaken(id: string): Promise<boolean> {
+  if (id === DEFAULT_WORKSPACE.id || isReservedWorkspaceId(id)) return true;
+  if (!getSupabaseConfig() || !WORKSPACE_ID.test(id)) return false;
+  try {
+    const rows = await rest<WorkspaceRow[]>(`comas_workspaces?id=eq.${encodeURIComponent(id)}&select=id`);
+    return rows.length > 0;
+  } catch (error) {
+    if (error instanceof WorkspaceStorageMissingError) return false;
+    throw error;
+  }
+}
+
 export function slugifyWorkspaceId(name: string): string {
   const base = name
     .normalize("NFD")

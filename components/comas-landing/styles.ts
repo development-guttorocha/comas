@@ -45,8 +45,10 @@ export const t = {
 /** B7 base curve. */
 export const ease = "ease-[cubic-bezier(0.22,1,0.36,1)]";
 
-/** Where "Pedir meu espaço" leads. Placeholder until Gutto gives the real contact. */
-export const PEDIR_ESPACO_HREF = "mailto:guttorsbueno@gmail.com?subject=Quero%20um%20espa%C3%A7o%20no%20izibizi";
+/** Where "Pedir meu espaço" leads: the request form, sent through Resend. */
+export const PEDIR_ESPACO_HREF = "/pedir-espaco";
+/** Plain contact for questions (footer). */
+export const CONTATO_HREF = "mailto:guttorsbueno@gmail.com?subject=Contato%20pelo%20site%20do%20izibizi";
 export const PEDIR_ESPACO_LABEL = "Pedir meu espaço";
 
 export const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B4532A]";
