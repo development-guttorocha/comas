@@ -60,7 +60,16 @@ export default function TermosPage() {
       <p>Podemos suspender espaços que descumpram estas regras, avisando quando for possível.</p>
 
       <h2>5. Planos e pagamento</h2>
-      <p>{"{{condicoes-de-plano-e-pagamento}}"}</p>
+      <p>
+        No lançamento, o acesso ao Dot Comas é liberado por pedido, sem cobrança. Podemos oferecer planos pagos no futuro.
+        Se isso acontecer, as opções, os limites e os valores em reais serão informados com clareza antes, e nenhuma
+        cobrança será feita sem que você escolha um plano e aceite os termos dele. Pagamentos serão processados por
+        terceiros, sem guardar os dados do seu cartão nos nossos servidores.
+      </p>
+      <p>
+        Custos das chaves próprias de IA ou de serviços que você conecta (como OpenAI ou Zernio) são cobrados por esses
+        fornecedores, direto na sua conta com eles.
+      </p>
 
       <h2>6. Disponibilidade</h2>
       <p>
