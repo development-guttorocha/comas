@@ -19,7 +19,7 @@ function requestHost(request: NextRequest): string {
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
-  // izb.me/<espaço> is a site; izb.me itself, the admin and the legal pages belong to the platform domain.
+  // izbz.app/<espaço> is a site; izbz.app itself, the admin and the legal pages belong to the platform domain.
   const shortHost = shortSiteHost();
   if (shortHost && requestHost(request) === shortHost && isPlatformPath(pathname)) {
     return NextResponse.redirect(new URL(`${pathname}${request.nextUrl.search}`, platformOrigin(shortHost)), 308);
