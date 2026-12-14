@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Experimental Comas Reel -> Concat editable project via external MCP process.
+ * Experimental izibizi Reel -> Concat editable project via external MCP process.
  * Requires an installed, trusted, unmodified Concat binary. No Concat source is bundled.
  *
  * Run: npm run video:concat:import -- --bundle ~/Downloads/comas-reel-concat.zip
@@ -123,7 +123,7 @@ const BUNDLE_KNOWN = new Set([
 ]);
 
 /**
- * Extract only data files produced by the Comas bundle builder.
+ * Extract only data files produced by the izibizi bundle builder.
  * This directory must remain available: Concat stores paths to its media files.
  */
 async function prepareBundle(parsed) {
@@ -136,7 +136,7 @@ async function prepareBundle(parsed) {
   const zip = await JSZip.loadAsync(archive);
   const paths = Object.keys(zip.files).filter(name => !zip.files[name].dir);
   if (paths.length > 135 || !paths.includes("reel.json") || !paths.includes("content/reel-tracks.json") || !paths.includes("manifest.json")) {
-    throw new Error("Este ZIP não é um pacote Comas válido.");
+    throw new Error("Este ZIP não é um pacote izibizi válido.");
   }
   if (paths.some(name => !BUNDLE_KNOWN.has(name) && !BUNDLE_MEDIA_NAME.test(name))) {
     throw new Error("O pacote contém um caminho de arquivo não permitido.");
@@ -145,7 +145,7 @@ async function prepareBundle(parsed) {
   if (manifest.format !== "comas-concat-bundle" || manifest.version !== 1) {
     throw new Error("Formato do pacote não suportado.");
   }
-  const out = resolve(parsed.out || join(homedir(), "Documents", "Comas - Concat"));
+  const out = resolve(parsed.out || join(homedir(), "Documents", "izibizi - Concat"));
   const packageName = safeName(basename(input, extname(input)));
   const root = join(out, ".comas-bundles", packageName + "-" + randomUUID().slice(0, 10));
   mkdirSync(root, { recursive: true });
@@ -184,9 +184,9 @@ function loadPlan(parsed) {
 }
 
 async function execute({ root, plan }, parsed) {
-  const outputDir = resolve(parsed.out || join(homedir(), "Documents", "Comas - Concat"));
+  const outputDir = resolve(parsed.out || join(homedir(), "Documents", "izibizi - Concat"));
   mkdirSync(outputDir, { recursive: true });
-  const projectName = safeName(parsed.name || "Comas - " + plan.title);
+  const projectName = safeName(parsed.name || "izibizi - " + plan.title);
   const target = join(outputDir, projectName);
   if (existsSync(target)) throw new Error("Projeto já existe. Escolha outro --name para não sobrescrever nada: " + target);
   const binary = parsed.concatBin || process.env.CONCAT_BIN;

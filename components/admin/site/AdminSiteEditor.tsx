@@ -12,6 +12,7 @@ import {
   type SitePageTemplate,
   type SiteTestimonialItem,
 } from "@/lib/site/model";
+import { publicSiteUrl } from "@/lib/workspaces/sitePath";
 import {
   applyWhatsAppToPage,
   auditSitePageWhatsApp,
@@ -436,7 +437,7 @@ function SiteEditorInner({
     updatePage(() => next);
     const ok = await save(next, true);
     if (ok) {
-      show(next.published ? `Página publicada em ${publicPathForPage(next.slug, publicBase)}.` : "A página voltou para rascunho.", "good");
+      show(next.published ? `Página publicada em ${publicSiteUrl(publicPathForPage(next.slug, publicBase))}.` : "A página voltou para rascunho.", "good");
     }
   }
 
@@ -963,7 +964,7 @@ function SiteEditorInner({
                     Voltar para rascunho
                   </button>
                 ) : null}
-                <span className={se.menuNote}>Endereço: {publicPath}</span>
+                <span className={se.menuNote}>Endereço: {publicSiteUrl(publicPath)}</span>
               </div>
             ) : null}
           </div>

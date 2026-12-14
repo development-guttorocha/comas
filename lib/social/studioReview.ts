@@ -54,7 +54,7 @@ function snippet(text: string): string {
 }
 
 /**
- * Deterministic A01/A02 review for Dot Comas Studio canvases:
+ * Deterministic A01/A02 review for izibizi Studio canvases:
  * checks WCAG AA text contrast, reading density, safe-area overflow, and caption readiness.
  */
 export function reviewStudioCanvas(

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import AdminEditorialCalendar from "@/components/admin/studio/AdminEditorialCalendar";
 
 export const metadata: Metadata = {
-  title: "Calendário · Comas",
+  title: "Calendário · izibizi",
   robots: { index: false, follow: false },
 };
 

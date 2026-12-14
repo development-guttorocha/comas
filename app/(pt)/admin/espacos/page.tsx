@@ -5,7 +5,7 @@ import { listWorkspaceDomains } from "@/lib/workspaces/domains";
 import { DEFAULT_WORKSPACE, listWorkspaceMembers } from "@/lib/workspaces/workspaces";
 
 export const metadata: Metadata = {
-  title: "Espaços · Admin · Comas",
+  title: "Espaços · Admin · izibizi",
   robots: { index: false, follow: false },
 };
 

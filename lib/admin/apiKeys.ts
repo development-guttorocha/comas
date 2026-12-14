@@ -8,7 +8,7 @@ import { getSupabaseConfig, probeSupabaseSchema, supabaseHeaders } from "@/lib/s
 import { assertWorkspaceId, DEFAULT_WORKSPACE_ID, settingsRowId } from "@/lib/workspaces/scope";
 
 /**
- * API keys managed from /admin/chaves in Comas.
+ * API keys managed from /admin/chaves in izibizi.
  * - Locally: reads/writes `.env.local` and `.admin/api-keys.json`.
  * - In production (Vercel): encrypts values with AES-256-GCM and persists them in
  *   Supabase (`social_settings` id = "api_keys") or Vercel Blob.

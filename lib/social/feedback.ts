@@ -8,8 +8,8 @@ export { FEEDBACK_CATEGORIES, type CreatorFeedbackItem, type FeedbackCategory };
 
 const TIMEOUT_MS = 12_000;
 const SETTINGS_KEY = "creator_feedback";
-const DEFAULT_AUTH_FROM = "Dot Comas <acesso@guttorocha.com.br>";
-const FALLBACK_RESEND_FROM = "Dot Comas <onboarding@resend.dev>";
+const DEFAULT_AUTH_FROM = "izibizi <acesso@guttorocha.com.br>";
+const FALLBACK_RESEND_FROM = "izibizi <onboarding@resend.dev>";
 
 function localPath(ws: string): string {
   return ws === DEFAULT_WORKSPACE_ID
@@ -115,10 +115,10 @@ async function sendFeedbackEmail(item: CreatorFeedbackItem): Promise<boolean> {
 
   const cat = FEEDBACK_CATEGORIES.find(c => c.id === item.category) ?? FEEDBACK_CATEGORIES[0]!;
   const stars = item.rating ? `${"★".repeat(item.rating)}${"☆".repeat(5 - item.rating)} (${item.rating}/5)` : "Sem nota";
-  const subject = `[Comas · Feedback] ${cat.emoji} ${cat.label}${item.rating ? ` · ${item.rating}/5` : ""}`;
+  const subject = `[izibizi · Feedback] ${cat.emoji} ${cat.label}${item.rating ? ` · ${item.rating}/5` : ""}`;
   const html = `
     <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#181926;line-height:1.6">
-      <h2 style="margin:0 0 8px;font-size:18px">${cat.emoji} Nova mensagem na plataforma Comas</h2>
+      <h2 style="margin:0 0 8px;font-size:18px">${cat.emoji} Nova mensagem na plataforma izibizi</h2>
       <p style="margin:0 0 16px;color:#5a607a;font-size:13px">
         <strong>De:</strong> ${escapeHtml(item.senderEmail || "Usuário autenticado")}<br/>
         <strong>Categoria:</strong> ${escapeHtml(cat.label)}<br/>

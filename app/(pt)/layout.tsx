@@ -51,12 +51,12 @@ const studioScript = Great_Vibes({
 });
 
 export const metadata: Metadata = {
-  title: "Dot Comas · Estúdio",
+  title: "izibizi · Estúdio",
   description: "Estúdio editorial de criação de posts, vídeos, documentos e calendário.",
   robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,
-    title: "Dot Comas",
+    title: "izibizi",
     statusBarStyle: "default",
   },
 };

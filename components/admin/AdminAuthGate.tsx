@@ -204,8 +204,8 @@ export function AdminLoginScreen({
           <div style={{ display: "grid", gap: 6 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- static brand lockup */}
             <img
-              src="/brand/dot-comas-logo.png"
-              alt="Dot Comas"
+              src="/brand/izibizi-logo.png"
+              alt="izibizi"
               style={{ height: 34, width: "auto", objectFit: "contain", display: "block" }}
             />
           </div>

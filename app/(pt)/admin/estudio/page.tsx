@@ -5,7 +5,7 @@ import AdminStudioList from "@/components/admin/studio/AdminStudioList";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Meus posts · Dot Comas",
+  title: "Meus posts · izibizi",
   robots: { index: false, follow: false },
 };
 

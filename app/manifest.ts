@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Dot Comas — Estúdio Editorial",
-    short_name: "Dot Comas",
+    name: "izibizi · Estúdio Editorial",
+    short_name: "izibizi",
     description: "Estúdio de criação de posts, vídeos, documentos e calendário editorial.",
     start_url: "/admin",
     scope: "/",
@@ -14,7 +14,7 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "pt-BR",
     icons: [
       {
-        src: "/brand/dot-comas-icon.png",
+        src: "/brand/izibizi-icon-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "any",

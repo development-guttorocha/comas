@@ -12,11 +12,11 @@ const GOOGLE_LOGIN_ERRORS: Record<string, string> = {
   google_cancelado: "Login com Google cancelado.",
   google_resposta: "O Google não devolveu a autorização. Tente de novo.",
   google_falha: "Não foi possível confirmar o login com o Google.",
-  google_nao_autorizado: "Esta conta Google não tem acesso a nenhum espaço do Comas.",
+  google_nao_autorizado: "Esta conta Google não tem acesso a nenhum espaço do izibizi.",
 };
 
 export const metadata: Metadata = {
-  title: "Entrar · Admin · Comas",
+  title: "Entrar · Admin · izibizi",
   robots: { index: false, follow: false },
 };
 

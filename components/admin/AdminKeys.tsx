@@ -178,7 +178,7 @@ export default function AdminKeys({
                 Integrações do Estúdio
               </h2>
               <p className={styles.subtitle} style={{ marginTop: 4 }}>
-                Conecte sua agenda do Google e sua conta profissional do Instagram para sincronizar e agendar posts sem sair do Dot Comas.
+                Conecte sua agenda do Google e sua conta profissional do Instagram para sincronizar e agendar posts sem sair do izibizi.
               </p>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 10 }}>

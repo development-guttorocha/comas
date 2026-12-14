@@ -4,7 +4,7 @@ import { sessionWorkspaceId } from "@/lib/workspaces/request";
 import { workspaceSiteBase } from "@/lib/workspaces/paths";
 
 export const metadata: Metadata = {
-  title: "Editar página · Site · Dot Comas",
+  title: "Editar página · Site · izibizi",
   robots: { index: false, follow: false },
 };
 

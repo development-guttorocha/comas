@@ -1,5 +1,5 @@
 /**
- * Portable, data-only Comas -> Concat transfer bundle.
+ * Portable, data-only izibizi -> Concat transfer bundle.
  * All assets are copied under public/media, without embedding authentication
  * tokens, cookies, remote credentials, executables or the Concat AGPL engine.
  */
@@ -189,9 +189,9 @@ export async function buildConcatBundle(
     "",
     "1. Guarde este arquivo ZIP no seu computador, sem alterar as midias dentro dele.",
     "2. Instale e autorize separadamente a versao oficial do Concat.",
-    "3. Tenha o repositorio do Comas com Node.js 22+ e dependencias instaladas.",
-    "4. No terminal, na pasta do Comas, execute:",
-    '   CONCAT_BIN="/CAMINHO/Concat.app/Contents/MacOS/concat" npm run video:concat:import -- --bundle "/CAMINHO/comas-reel-concat.zip" --out "$HOME/Documents/Comas - Concat"',
+    "3. Tenha o repositorio do izibizi com Node.js 22+ e dependencias instaladas.",
+    "4. No terminal, na pasta do izibizi, execute:",
+    '   CONCAT_BIN="/CAMINHO/Concat.app/Contents/MacOS/concat" npm run video:concat:import -- --bundle "/CAMINHO/comas-reel-concat.zip" --out "$HOME/Documents/izibizi - Concat"',
     "",
     "O importador descompacta automaticamente num lugar permanente e cria",
     "um NOVO projeto Concat, sem modificar o Reel rapido original.",
@@ -200,7 +200,7 @@ export async function buildConcatBundle(
     "Transicoes GSAP, fontes e layouts complexos podem exigir ajustes manuais.",
     "Confira manifest.json no pacote para verificar arquivos ausentes.",
     "",
-    "Para retornar ao Comas, exporte um MP4 no Concat e, no editor do Reel,",
+    "Para retornar ao izibizi, exporte um MP4 no Concat e, no editor do Reel,",
     "abra a secao Editor avancado e envie o MP4 em 'Trazer o video exportado de volta'.",
     "A copia sera guardada na biblioteca, vinculada ao Reel, sem sobrescrever cenas.",
     "Nao inclua chaves, cookies ou arquivos privados no pacote.",

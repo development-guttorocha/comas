@@ -112,15 +112,15 @@ export async function listCalendarEvents(
   return { events };
 }
 
-/** G02: Push or update a Comas editorial post as an all-day event on Google Calendar. */
+/** G02: Push or update a izibizi editorial post as an all-day event on Google Calendar. */
 export async function upsertCalendarEvent(
   accessToken: string,
   calendarId: string,
   input: { eventId?: string | null; postId: string; title: string; date: string; formatLabel?: string },
 ): Promise<{ eventId: string; scopeMissing?: boolean }> {
   const payload = {
-    summary: `[Dot Comas] ${input.title || "Post editorial"}`,
-    description: `Planejado no Estúdio Dot Comas (${input.formatLabel || "Post"}). ID: ${input.postId}`,
+    summary: `[izibizi] ${input.title || "Post editorial"}`,
+    description: `Planejado no Estúdio izibizi (${input.formatLabel || "Post"}). ID: ${input.postId}`,
     start: { date: input.date },
     end: { date: nextCalendarDay(input.date) },
     extendedProperties: {

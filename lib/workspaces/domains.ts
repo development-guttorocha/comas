@@ -66,7 +66,7 @@ export async function workspaceForRequestHeaders(hdrs: { get(name: string): stri
 
 /**
  * Whether the request came in on a domain linked to a workspace in Espaços. Any other host (the platform
- * domain, previews, localhost) shows the Dot Comas landing at `/`.
+ * domain, previews, localhost) shows the izibizi landing at `/`.
  */
 export async function isLinkedSiteHost(hdrs: { get(name: string): string | null }): Promise<boolean> {
   const host = normalizeHost(hdrs.get("x-forwarded-host") || hdrs.get("host"));

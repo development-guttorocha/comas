@@ -8,7 +8,7 @@ import Reveal from "./Reveal";
 import { focus, ghostButton, PEDIR_ESPACO_HREF, PEDIR_ESPACO_LABEL, primaryButton, t } from "./styles";
 import TaglineReveal from "./TaglineReveal";
 
-const TITLE = "Dot Comas · O CMS social para creators";
+const TITLE = "izibizi · O CMS social para creators";
 const DESCRIPTION =
   "Crie posts com IA na sua voz, organize modelos e mídia, agende no Instagram e mantenha o seu site, tudo num espaço só. Feito para creators.";
 
@@ -18,7 +18,7 @@ export function comasLandingMetadata(origin: string): Metadata {
     description: DESCRIPTION,
     robots: { index: true, follow: true },
     alternates: { canonical: `${origin}/` },
-    openGraph: { type: "website", locale: "pt_BR", siteName: "Dot Comas", title: TITLE, description: DESCRIPTION, url: `${origin}/` },
+    openGraph: { type: "website", locale: "pt_BR", siteName: "izibizi", title: TITLE, description: DESCRIPTION, url: `${origin}/` },
     twitter: { card: "summary", title: TITLE, description: DESCRIPTION },
   };
 }
@@ -58,7 +58,7 @@ const STEPS: Array<{ n: string; eyebrow: string; title: string; text: string; ar
     n: "05",
     eyebrow: "Site",
     title: "Tenha um site que se atualiza sozinho",
-    text: "Página principal, links da bio e páginas de oferta num editor só. Os posts mais recentes aparecem lá sem você mexer. Use o endereço do Comas ou o seu domínio.",
+    text: "Página principal, links da bio e páginas de oferta num editor só. Os posts mais recentes aparecem lá sem você mexer. Use o endereço do izibizi ou o seu domínio.",
     art: <SitePhone className="mx-auto" />,
   },
 ];
@@ -82,7 +82,7 @@ const FAQ = [
     a: "Não. Os modelos já trazem layout, tipografia e elementos gráficos resolvidos. Você troca texto, foto e estilo, e ajusta qualquer elemento no editor quando quiser.",
   },
   {
-    q: "Para quem é o Dot Comas?",
+    q: "Para quem é o izibizi?",
     a: "Para creators, pequenas marcas e times de conteúdo que publicam toda semana e querem ideia, post, agenda e site no mesmo lugar.",
   },
   {
@@ -150,7 +150,7 @@ export default function ComasLanding() {
         </section>
 
         {/* Formatos */}
-        <section aria-label="O que cabe no Dot Comas" className="mt-20 border-y border-[#E2DCD2] bg-white/60 px-6 py-8">
+        <section aria-label="O que cabe no izibizi" className="mt-20 border-y border-[#E2DCD2] bg-white/60 px-6 py-8">
           <ul className={`${t.title4} m-0 mx-auto flex max-w-5xl list-none flex-wrap justify-center gap-x-8 gap-y-3 p-0 text-[#7A6E66]`}>
             {["Carrosséis", "Posts", "Stories", "Reels", "Calendário", "Publicação", "Site e links", "Mídia", "Equipe"].map((x) => (
               <li key={x}>{x}</li>
@@ -166,7 +166,7 @@ export default function ComasLanding() {
               Conteúdo não devia morar em <Accent>cinco abas</Accent>
             </h2>
             <p className={`${t.body3} mt-6 mb-0 max-w-[460px] text-[#4A3F38]`}>
-              Cada troca de ferramenta custa tempo e o visual da marca se perde no caminho. O Dot Comas junta as etapas num
+              Cada troca de ferramenta custa tempo e o visual da marca se perde no caminho. O izibizi junta as etapas num
               espaço só, e a identidade que você define vale para tudo.
             </p>
           </div>
@@ -182,7 +182,7 @@ export default function ComasLanding() {
               </ul>
             </div>
             <div className="rounded-2xl bg-[#190701] p-6 text-[#F1EFE8]">
-              <p className={`${t.title4} m-0 text-[#F1EFE8]/70`}>Com o Dot Comas</p>
+              <p className={`${t.title4} m-0 text-[#F1EFE8]/70`}>Com o izibizi</p>
               <p className={`${t.heading5} mt-4 mb-0`}>Um espaço da sua marca</p>
               <p className={`${t.body6} mt-3 mb-0 text-[#F1EFE8]/80`}>Ideia, post, agenda, publicação e site, com a mesma identidade.</p>
             </div>
@@ -222,7 +222,7 @@ export default function ComasLanding() {
         {/* Tagline */}
         <section aria-label="Resumo" className="mt-24 bg-[#190701] px-6 py-24 text-[#F1EFE8] md:py-32">
           <div className="mx-auto max-w-6xl">
-            <TaglineReveal lines={["Você cuida da ideia.", "O Dot Comas cuida do post,", "da agenda e do _site._"]} />
+            <TaglineReveal lines={["Você cuida da ideia.", "O izibizi cuida do post,", "da agenda e do _site._"]} />
           </div>
         </section>
 
@@ -300,7 +300,7 @@ export default function ComasLanding() {
 
       <footer className="border-t border-[#E2DCD2] px-6 py-10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6">
-          <Logo className="h-7 w-auto" />
+          <Logo className="text-[24px]" />
           <nav aria-label="Rodapé">
             <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0">
               <li>
@@ -330,7 +330,7 @@ export default function ComasLanding() {
               </li>
             </ul>
           </nav>
-          <p className={`${t.body6} m-0 w-full text-[#7A6E66] md:w-auto`}>© {new Date().getFullYear()} Dot Comas</p>
+          <p className={`${t.body6} m-0 w-full text-[#7A6E66] md:w-auto`}>© {new Date().getFullYear()} izibizi</p>
         </div>
       </footer>
     </div>

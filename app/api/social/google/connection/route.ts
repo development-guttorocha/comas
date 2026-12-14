@@ -13,7 +13,7 @@ const json = (body: object, status = 200) => Response.json(body, { status, heade
 
 export async function GET(request: NextRequest) {
   const session = await getSocialSession();
-  if (!session.authenticated || !session.email) return json({ error: "Entre novamente no Comas." }, 401);
+  if (!session.authenticated || !session.email) return json({ error: "Entre novamente no izibizi." }, 401);
   const requestOrigin = resolveRequestSiteOrigin(request.headers);
   const config = await loadGoogleConfig(requestOrigin);
   const redirectUri = config?.redirectUri ?? `${requestOrigin}/api/social/google/callback`;
@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: Request) {
   const session = await getSocialSession();
-  if (!session.authenticated || !session.email) return json({ error: "Entre novamente no Comas." }, 401);
+  if (!session.authenticated || !session.email) return json({ error: "Entre novamente no izibizi." }, 401);
   if (!sameOrigin(request)) return json({ error: "Origem inválida." }, 403);
   const raw = await request.arrayBuffer().catch(() => null);
   if (!raw || raw.byteLength > 2048) return json({ error: "Escolha um calendário válido." }, 400);
@@ -77,7 +77,7 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   const session = await getSocialSession();
-  if (!session.authenticated || !session.email) return json({ error: "Entre novamente no Comas." }, 401);
+  if (!session.authenticated || !session.email) return json({ error: "Entre novamente no izibizi." }, 401);
   if (!sameOrigin(request)) return json({ error: "Origem inválida." }, 403);
   const config = await loadGoogleConfig();
   try {

@@ -9,8 +9,8 @@ export default function LegalPage({ title, updated, children }: { title: string;
     <div className="min-h-screen bg-[#F7F6F2] text-[#190701] [color-scheme:light]">
       <header className="border-b border-[#E2DCD2] px-6 py-5">
         <div className="mx-auto flex max-w-3xl items-center justify-between">
-          <Link href="/" className={`rounded-lg ${focus}`} aria-label="Dot Comas, página inicial">
-            <Logo className="h-8 w-auto" />
+          <Link href="/" className={`rounded-lg ${focus}`} aria-label="izibizi, página inicial">
+            <Logo className="text-[28px]" />
           </Link>
           <Link href="/" className={`${t.buttonSm} rounded-full px-3 py-2 text-[#4A3F38] hover:text-[#190701] ${focus}`}>
             ← Voltar
@@ -34,7 +34,7 @@ export default function LegalPage({ title, updated, children }: { title: string;
           <Link href="/privacidade" className={`${t.body6} rounded text-[#4A3F38] hover:text-[#190701] ${focus}`}>
             Política de privacidade
           </Link>
-          <span className={`${t.body6} text-[#7A6E66]`}>© {new Date().getFullYear()} Dot Comas</span>
+          <span className={`${t.body6} text-[#7A6E66]`}>© {new Date().getFullYear()} izibizi</span>
         </nav>
       </footer>
     </div>

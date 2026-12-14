@@ -7,8 +7,8 @@ const VERCEL_PROD_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
   : "";
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || VERCEL_PROD_URL || "https://comas-sepia.vercel.app").replace(/\/$/, "");
-export const SITE_NAME = "Dot Comas";
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || VERCEL_PROD_URL || "https://izibizi.app").replace(/\/$/, "");
+export const SITE_NAME = "izibizi";
 
 export function resolveRequestSiteOrigin(
   hdrs?: { get(name: string): string | null } | null,
@@ -35,7 +35,7 @@ export function resolveRequestSiteOrigin(
     return `https://${vercelProd}`;
   }
 
-  return "https://comas-sepia.vercel.app";
+  return "https://izibizi.app";
 }
 
 /** An address on the site, absolute: what search engines and AI crawlers keep. */

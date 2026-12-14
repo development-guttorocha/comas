@@ -1,5 +1,5 @@
 /**
- * Experimental, one-way Comas Reel -> editable Concat title timeline.
+ * Experimental, one-way izibizi Reel -> editable Concat title timeline.
  *
  * This is an independent adapter to the public Concat MCP interface.
  * It does not contain or relicense Concat's AGPL source.
@@ -122,9 +122,9 @@ export function buildConcatTransferPlan(doc: ReelDoc, track: ReelTrack): ConcatT
     };
   });
   const warnings = [
-    "Migração unilateral: o Reel original permanece no Comas; edições no Concat não voltam automaticamente.",
+    "Migração unilateral: o Reel original permanece no izibizi; edições no Concat não voltam automaticamente.",
     "As animações GSAP, templates especiais, câmeras, mockups, ritmo de palavras e transições não têm equivalência 1:1 neste adaptador.",
-    "A exportação é um ponto de partida editável em Concat, não uma reprodução fiel de cada cena do Comas.",
+    "A exportação é um ponto de partida editável em Concat, não uma reprodução fiel de cada cena do izibizi.",
   ];
   if (doc.scenes.some(s => s.kind === "screens" && ((s.shots?.length ?? 0) > 1 || (s.boards?.length ?? 0) > 1))) {
     warnings.push("Cenas com várias telas mantêm apenas a primeira imagem nesta fase.");
@@ -136,7 +136,7 @@ export function buildConcatTransferPlan(doc: ReelDoc, track: ReelTrack): ConcatT
     warnings.push("Transições de entrada devem ser recriadas no editor avançado.");
   }
   return {
-    title: doc.title || "Reel Comas",
+    title: doc.title || "Reel izibizi",
     aspect,
     video: { width, height, rateNum: 30, rateDen: 1, canvas: "#111111" },
     scenes,

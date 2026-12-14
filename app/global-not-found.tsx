@@ -3,7 +3,7 @@ import "@/app/globals.css";
 import NotFound from "@/app/(pt)/not-found";
 
 export const metadata: Metadata = {
-  title: "Página não encontrada · Dot Comas",
+  title: "Página não encontrada · izibizi",
   robots: { index: false, follow: true },
 };
 

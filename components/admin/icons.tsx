@@ -59,7 +59,7 @@ export function LogoMark() {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- static brand mark
     <img
-      src="/brand/dot-comas-icon.png"
+      src="/brand/izibizi-icon.png"
       alt=""
       width={30}
       height={30}

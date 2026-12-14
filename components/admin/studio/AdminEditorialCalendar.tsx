@@ -349,16 +349,16 @@ export default function AdminEditorialCalendar() {
       const syncResult = await syncPostToGoogle(post);
       if (!post.plannedDate) {
         if (syncResult.needsReconnect || syncResult.error) {
-          show(`Post movido para Sem data no Comas, mas não atualizou o Google Calendar: ${syncResult.error || "reconecte sua conta"}.`, "bad");
+          show(`Post movido para Sem data no izibizi, mas não atualizou o Google Calendar: ${syncResult.error || "reconecte sua conta"}.`, "bad");
         } else {
           show("Post movido para Sem data.", "good");
         }
       } else if (syncResult.synced) {
         show("Data salva e sincronizada com Google Calendar!", "good");
       } else if (syncResult.needsReconnect) {
-        show("Data salva no Comas, mas a conexão Google expirou. Reconecte em Google Calendar.", "bad");
+        show("Data salva no izibizi, mas a conexão Google expirou. Reconecte em Google Calendar.", "bad");
       } else if (syncResult.error) {
-        show(`Data salva no Comas, mas falhou no Google Calendar: ${syncResult.error}`, "bad");
+        show(`Data salva no izibizi, mas falhou no Google Calendar: ${syncResult.error}`, "bad");
       } else {
         show("Data salva no calendário.", "good");
       }

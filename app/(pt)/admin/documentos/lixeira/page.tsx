@@ -8,7 +8,7 @@ import { listTrashedDocuments } from "@/lib/documents/store";
 import { requireSocialSession, workspaceIdOf } from "@/lib/social/auth";
 
 export const metadata: Metadata = {
-  title: "Lixeira de documentos · Comas",
+  title: "Lixeira de documentos · izibizi",
   robots: { index: false, follow: false },
 };
 

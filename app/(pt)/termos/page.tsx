@@ -3,8 +3,8 @@ import Link from "next/link";
 import LegalPage, { LEGAL } from "@/components/comas-landing/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Termos de uso · Dot Comas",
-  description: "As regras de uso da plataforma Dot Comas.",
+  title: "Termos de uso · izibizi",
+  description: "As regras de uso da plataforma izibizi.",
   robots: { index: true, follow: true },
 };
 
@@ -12,8 +12,8 @@ export default function TermosPage() {
   return (
     <LegalPage title="Termos de uso" updated={LEGAL.updated}>
       <p>
-        Estes termos regem o uso do Dot Comas, plataforma de criação, organização, agendamento e publicação de conteúdo
-        para redes sociais e sites, oferecida por {LEGAL.controller}, CNPJ {LEGAL.document} (“Dot Comas”, “nós”). Ao usar a
+        Estes termos regem o uso do izibizi, plataforma de criação, organização, agendamento e publicação de conteúdo
+        para redes sociais e sites, oferecida por {LEGAL.controller}, CNPJ {LEGAL.document} (“izibizi”, “nós”). Ao usar a
         plataforma, você concorda com estes termos e com a <Link href="/privacidade">Política de privacidade</Link>.
       </p>
 
@@ -46,7 +46,7 @@ export default function TermosPage() {
       <h2>3. Integrações</h2>
       <p>
         Ao conectar Google Calendar, Instagram ou serviços de IA, você também fica sujeito aos termos desses serviços. O
-        Dot Comas age só dentro do que você autoriza e você pode desconectar a qualquer momento. Não respondemos por
+        izibizi age só dentro do que você autoriza e você pode desconectar a qualquer momento. Não respondemos por
         mudanças, limites ou indisponibilidade desses serviços, como regras de publicação da Meta.
       </p>
 
@@ -61,7 +61,7 @@ export default function TermosPage() {
 
       <h2>5. Planos e pagamento</h2>
       <p>
-        No lançamento, o acesso ao Dot Comas é liberado por pedido, sem cobrança. Podemos oferecer planos pagos no futuro.
+        No lançamento, o acesso ao izibizi é liberado por pedido, sem cobrança. Podemos oferecer planos pagos no futuro.
         Se isso acontecer, as opções, os limites e os valores em reais serão informados com clareza antes, e nenhuma
         cobrança será feita sem que você escolha um plano e aceite os termos dele. Pagamentos serão processados por
         terceiros, sem guardar os dados do seu cartão nos nossos servidores.
