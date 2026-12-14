@@ -1,5 +1,5 @@
 import { getEnvAllowedEmails } from "@/lib/social/auth";
-import { APPROVAL_DAYS, SPACE_HOST, type SpaceRequest } from "./spaceRequest";
+import { APPROVAL_DAYS, SOCIAL_FIELDS, SPACE_HOST, type SpaceRequest } from "./spaceRequest";
 
 // Same sender as the login e-mails; falls back to Resend's test sender while the domain isn't verified.
 const DEFAULT_FROM = "izibizi <oi@guttorocha.com.br>";
@@ -64,7 +64,7 @@ export async function sendSpaceRequestToTeam(req: SpaceRequest): Promise<boolean
       ${row("E-mail", req.email)}
       ${row("Telefone", req.phone)}
       ${row("CPF/CNPJ", req.document)}
-      ${row("Instagram", req.instagram ? `@${req.instagram}` : "")}
+      ${SOCIAL_FIELDS.map(f => row(f.label, req[f.key] ? (f.kind === "handle" ? `@${req[f.key]}` : req[f.key]) : "")).join("")}
       ${row("Endereço postal", req.address)}
     </table>
     <p style="margin:18px 0 0;color:#7A6E66;font-size:13px">Para aprovar, crie o espaço "${escapeHtml(req.slug)}" em Espaços com ${escapeHtml(req.email)} como dono.</p>

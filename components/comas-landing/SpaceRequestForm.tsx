@@ -7,6 +7,8 @@ import {
   formatDocument,
   formatPhone,
   parseSpaceRequest,
+  REQUIRED_SOCIAL_MESSAGE,
+  SOCIAL_FIELDS,
   slugProblem,
   SPACE_HOST,
   toSlug,
@@ -18,7 +20,7 @@ import { focus, primaryButton, t } from "./styles";
 type Field = keyof SpaceRequest;
 type SlugStatus = { state: "idle" | "checking" | "ok" | "bad"; message?: string };
 
-const EMPTY: SpaceRequest = { slug: "", name: "", email: "", phone: "", document: "", instagram: "", address: "" };
+const EMPTY: SpaceRequest = { slug: "", name: "", email: "", phone: "", document: "", address: "", instagram: "", tiktok: "", youtube: "", x: "", linkedin: "", site: "" };
 
 const inputBase = `${t.body3} block w-full rounded-xl border bg-white px-4 py-3 text-[#190701] placeholder:text-[#A79C93] transition-colors duration-200 outline-none focus:border-[#190701] focus-visible:ring-2 focus-visible:ring-[#B4532A]/40`;
 
@@ -120,7 +122,7 @@ export default function SpaceRequestForm() {
     const slugBad = slugStatus.state === "bad" ? slugStatus.message : undefined;
     const all: SpaceRequestErrors = { ...found, ...(slugBad && !found.slug ? { slug: slugBad } : {}) };
     setErrors(all);
-    setTouched({ slug: true, name: true, email: true, phone: true, document: true, instagram: true, address: true });
+    setTouched(Object.fromEntries(Object.keys(EMPTY).map(k => [k, true])) as Partial<Record<Field, boolean>>);
     const first = (Object.keys(EMPTY) as Field[]).find(f => all[f]);
     if (first) {
       document.getElementById(id(first))?.focus();
@@ -187,6 +189,9 @@ export default function SpaceRequestForm() {
     ) : (
       "É o endereço do seu site e do seu espaço. Letras minúsculas, números e hífens."
     );
+
+  const socialGroupError =
+    shown("instagram") === REQUIRED_SOCIAL_MESSAGE || shown("tiktok") === REQUIRED_SOCIAL_MESSAGE ? REQUIRED_SOCIAL_MESSAGE : undefined;
 
   const border = (f: Field, extra?: string) => (shown(f) || (f === "slug" && slugMsg) ? "border-[#C9623F]" : extra ?? "border-[#D5CDC2]");
 
@@ -278,28 +283,7 @@ export default function SpaceRequestForm() {
               className={`${inputBase} ${border("document")}`}
             />
           </FieldShell>
-          <FieldShell id={id("instagram")} label="Instagram" optional error={shown("instagram")}>
-            <div
-              className={`flex items-stretch overflow-hidden rounded-xl border bg-white transition-colors duration-200 focus-within:border-[#190701] focus-within:ring-2 focus-within:ring-[#B4532A]/40 ${border("instagram")}`}
-            >
-              <span className={`${t.body3} flex items-center pl-4 text-[#7A6E66] select-none`} aria-hidden>
-                @
-              </span>
-              <input
-                id={id("instagram")}
-                name="instagram"
-                value={values.instagram}
-                onChange={e => set("instagram", e.target.value.replace(/^@+/, ""))}
-                onBlur={() => blur("instagram")}
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                aria-invalid={Boolean(shown("instagram"))}
-                aria-describedby={`${id("instagram")}-msg`}
-                className={`${t.body3} min-w-0 flex-1 bg-transparent py-3 pr-4 pl-1 text-[#190701] outline-none`}
-              />
-            </div>
-          </FieldShell>
+          <div className="md:col-span-2">
           <FieldShell id={id("address")} label="Endereço" optional error={shown("address")}>
             <input
               id={id("address")}
@@ -313,7 +297,62 @@ export default function SpaceRequestForm() {
               className={`${inputBase} ${border("address")}`}
             />
           </FieldShell>
+          </div>
         </div>
+
+        <fieldset className="m-0 grid gap-4 border-0 p-0" aria-describedby={`${uid}-social-msg`}>
+          <legend className={`${t.title4} mb-1 p-0 text-[#190701]`}>Redes sociais</legend>
+          {socialGroupError ? (
+            <p id={`${uid}-social-msg`} role="alert" className={`${t.body6} m-0 -mt-1 text-[#A23A1B]`}>
+              {socialGroupError}
+            </p>
+          ) : (
+            <p id={`${uid}-social-msg`} className={`${t.body6} m-0 -mt-1 text-[#7A6E66]`}>
+              {REQUIRED_SOCIAL_MESSAGE} As outras são opcionais.
+            </p>
+          )}
+          <div className="grid gap-4 md:grid-cols-2">
+            {SOCIAL_FIELDS.map(f => {
+              const ownError = shown(f.key) && shown(f.key) !== REQUIRED_SOCIAL_MESSAGE ? shown(f.key) : undefined;
+              return (
+                <div key={f.key}>
+                  <label htmlFor={id(f.key)} className={`${t.caption4} mb-1.5 block text-[#4A3F38]`}>
+                    {f.label}
+                  </label>
+                  <div
+                    className={`flex items-stretch overflow-hidden rounded-xl border bg-white transition-colors duration-200 focus-within:border-[#190701] focus-within:ring-2 focus-within:ring-[#B4532A]/40 ${border(f.key)}`}
+                  >
+                    {f.kind === "handle" && (
+                      <span className={`${t.body3} flex items-center pl-4 text-[#7A6E66] select-none`} aria-hidden>
+                        @
+                      </span>
+                    )}
+                    <input
+                      id={id(f.key)}
+                      name={f.key}
+                      value={values[f.key]}
+                      onChange={e => set(f.key, f.kind === "handle" ? e.target.value.replace(/^@+/, "") : e.target.value)}
+                      onBlur={() => blur(f.key)}
+                      placeholder={"placeholder" in f ? f.placeholder : undefined}
+                      inputMode={f.kind === "url" ? "url" : undefined}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      aria-invalid={Boolean(shown(f.key))}
+                      aria-describedby={ownError ? `${id(f.key)}-msg` : `${uid}-social-msg`}
+                      className={`${t.body3} min-w-0 flex-1 bg-transparent py-3 pr-4 ${f.kind === "handle" ? "pl-1" : "pl-4"} text-[#190701] placeholder:text-[#A79C93] outline-none`}
+                    />
+                  </div>
+                  {ownError && (
+                    <p id={`${id(f.key)}-msg`} role="alert" className={`${t.body6} mt-1.5 mb-0 text-[#A23A1B]`}>
+                      {ownError}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
 
         {/* Honeypot: hidden from people and assistive tech. */}
         <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
