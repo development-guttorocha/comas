@@ -97,7 +97,7 @@ const FAQ = [
     q: "Posso usar a minha própria chave de IA?",
     a: "Pode. O dono do espaço cadastra as chaves em Conexões, e elas valem só para aquele espaço.",
   },
-  { q: "Quanto custa?", a: "{{preco}}" },
+  { q: "Quanto custa?", a: "No lançamento, o espaço é liberado por pedido, sem cobrança. Se planos pagos chegarem, você fica sabendo antes e só paga se escolher um." },
   {
     q: "Como eu começo?",
     a: "Peça o seu espaço pelo botão desta página. A gente abre o espaço com você, ajuda a montar a identidade e você já sai com os primeiros posts.",
