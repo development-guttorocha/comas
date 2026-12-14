@@ -35,7 +35,7 @@ const oauthErrorMessages: Record<string, string> = {
   cliente: "O Google não reconheceu o Client ID e o Client Secret. Confira se o Client Secret salvo na Vercel ou em Conexões é o mesmo do cliente OAuth no Google Cloud.",
   uri: "O Google não aceitou a URI de retorno deste endereço. Confira se ela está cadastrada no cliente OAuth; mudanças podem levar alguns minutos.",
   codigo: "O código do Google expirou ou já foi usado. Clique em Conectar Google de novo.",
-  refresh: "O Google não devolveu acesso permanente. Remova o acesso do Comas em myaccount.google.com/permissions e conecte de novo.",
+  refresh: "O Google não devolveu acesso permanente. Remova o acesso do izibizi em myaccount.google.com/permissions e conecte de novo.",
   indisponivel: "O Google está temporariamente indisponível para concluir a conexão. Tente novamente em instantes.",
   origem: "Este endereço não corresponde à URI de retorno configurada para o Google Calendar.",
   config: "Credenciais do Google Calendar ou banco ainda não configurados.",

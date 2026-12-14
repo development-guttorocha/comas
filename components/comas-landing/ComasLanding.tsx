@@ -8,7 +8,7 @@ import Reveal from "./Reveal";
 import { focus, ghostButton, PEDIR_ESPACO_HREF, PEDIR_ESPACO_LABEL, primaryButton, t } from "./styles";
 import TaglineReveal from "./TaglineReveal";
 
-const TITLE = "izibizi · O CMS social para creators";
+const TITLE = "izibizi · CMS: Creators Management System";
 const DESCRIPTION =
   "Crie posts com IA na sua voz, organize modelos e mídia, agende no Instagram e mantenha o seu site, tudo num espaço só. Feito para creators.";
 
@@ -121,7 +121,7 @@ export default function ComasLanding() {
         <section className="relative px-6 pt-36 md:pt-44">
           <div className="mx-auto max-w-[760px] text-center">
             <p className={`${t.caption4} m-0 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-[#4A3F38] ring-1 ring-black/10`}>
-              <span className="size-1.5 rounded-full bg-[#B4532A]" /> CMS social para creators
+              <span className="size-1.5 rounded-full bg-[#B4532A]" /> CMS: Creators Management System
             </p>
             <h1 className={`${t.heading1} mx-auto mt-6 mb-0 max-w-[680px]`}>
               Do rascunho ao feed,

@@ -85,7 +85,7 @@ function BrandPanel() {
       <div className="relative p-12 xl:p-14">
         <p className={`${t.caption4} inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 text-[#E6DED1]`}>
           <span className="size-1.5 rounded-full bg-[#B4532A]" />
-          CMS social para creators
+          CMS: Creators Management System
         </p>
         <p className={`${t.heading2} mt-8 max-w-[14ch] leading-[1.02] text-[#F1EFE8]`}>
           Do rascunho ao feed, <span className={`${t.accent} text-[#E6DED1]`}>num só lugar.</span>
