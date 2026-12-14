@@ -545,6 +545,18 @@ export async function completeLogin(
   preferredWorkspaceId?: string | null,
 ): Promise<{ email: string; workspaceId: string }> {
   const { email } = verifyLoginCode(challengeToken, inputCode);
+  return completeVerifiedLogin(email, preferredWorkspaceId);
+}
+
+/**
+ * Finishes a login whose e-mail was already proven (code by e-mail, or Google with a verified address):
+ * the e-mail must still belong to a workspace, and the session starts in the preferred one when allowed.
+ */
+export async function completeVerifiedLogin(
+  rawEmail: string,
+  preferredWorkspaceId?: string | null,
+): Promise<{ email: string; workspaceId: string }> {
+  const email = normalizeAuthEmail(rawEmail);
   const { listMembershipsFor, pickActiveMembership } = await import("@/lib/workspaces/workspaces");
   const memberships = await listMembershipsFor(email, { fresh: true });
   const active = pickActiveMembership(memberships, preferredWorkspaceId);

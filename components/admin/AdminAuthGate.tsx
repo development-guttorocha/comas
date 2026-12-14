@@ -55,17 +55,22 @@ export function AdminLoginScreen({
   initialSession,
   nextPath = "/admin/estudio",
   onAuthenticated,
+  googleLogin = false,
+  initialError = "",
 }: {
   initialSession?: SocialSession;
   nextPath?: string;
   onAuthenticated?: () => void;
+  /** Shows "Entrar com Google" (the platform's Google client is configured). */
+  googleLogin?: boolean;
+  initialError?: string;
 }) {
   const router = useRouter();
   const [session, setSession] = useState<SocialSession | null>(initialSession ?? null);
   const [emailInput, setEmailInput] = useState("");
   const [codeInput, setCodeInput] = useState("");
   const [challengeToken, setChallengeToken] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -281,6 +286,18 @@ export function AdminLoginScreen({
               >
                 {busy ? "Enviando código…" : "Enviar código"}
               </button>
+              {googleLogin ? (
+                <>
+                  <span className={styles.hint} style={{ margin: 0, textAlign: "center" }}>ou</span>
+                  <a
+                    className={styles.button}
+                    style={{ justifyContent: "center", textAlign: "center", textDecoration: "none" }}
+                    href={`/api/auth/google/start?next=${encodeURIComponent(safeClientNextPath(nextPath))}`}
+                  >
+                    Entrar com Google
+                  </a>
+                </>
+              ) : null}
             </form>
           ) : (
             <form onSubmit={handleVerifyCode} style={{ display: "grid", gap: 12 }}>
