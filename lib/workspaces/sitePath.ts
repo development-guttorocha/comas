@@ -30,7 +30,7 @@ export function workspaceSiteBase(ws: string): string {
 }
 
 /**
- * Optional short domain for the sites (`izb.me`): `izb.me/<espaço>` serves the same pages as
+ * Optional short domain for the sites (`izbz.app`): `izbz.app/<espaço>` serves the same pages as
  * `<plataforma>/<espaço>`. Set NEXT_PUBLIC_SHORT_SITE_HOST in the deploy once the domain points to it.
  */
 export function shortSiteHost(env: Record<string, string | undefined> = { NEXT_PUBLIC_SHORT_SITE_HOST: process.env.NEXT_PUBLIC_SHORT_SITE_HOST }): string {
