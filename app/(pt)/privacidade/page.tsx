@@ -25,8 +25,8 @@ export default function PrivacidadePage() {
       <h3>Pedido de espaço</h3>
       <ul>
         <li>
-          Nome, e-mail, telefone, CPF ou CNPJ, o endereço de espaço que você escolhe e, se informar, o @ do Instagram e o
-          endereço postal. Usamos esses dados para analisar o pedido, criar o espaço e falar com você sobre ele. Eles
+          Nome, e-mail, telefone, CPF ou CNPJ, o endereço de espaço que você escolhe, as redes sociais que você informar
+          (Instagram ou TikTok, e se quiser YouTube, X, LinkedIn e site) e, se informar, o endereço postal. Usamos esses dados para analisar o pedido, criar o espaço e falar com você sobre ele. Eles
           chegam à nossa equipe por e-mail, enviado pela Resend.
         </li>
       </ul>

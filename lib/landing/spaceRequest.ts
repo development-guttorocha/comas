@@ -11,8 +11,50 @@ export type SpaceRequest = {
   phone: string;
   document: string;
   instagram: string;
+  tiktok: string;
+  youtube: string;
+  x: string;
+  linkedin: string;
+  site: string;
   address: string;
 };
+
+/** Social fields shown in the form, in order. Instagram or TikTok is required. */
+export const SOCIAL_FIELDS = [
+  { key: "instagram", label: "Instagram", kind: "handle" },
+  { key: "tiktok", label: "TikTok", kind: "handle" },
+  { key: "youtube", label: "YouTube", kind: "handle" },
+  { key: "x", label: "X (Twitter)", kind: "handle" },
+  { key: "linkedin", label: "LinkedIn", kind: "url", placeholder: "linkedin.com/in/seu-perfil" },
+  { key: "site", label: "Site", kind: "url", placeholder: "seusite.com.br" },
+] as const;
+
+export type SocialKey = (typeof SOCIAL_FIELDS)[number]["key"];
+export const REQUIRED_SOCIAL_MESSAGE = "Informe pelo menos o Instagram ou o TikTok.";
+
+const HANDLE_HOSTS: Record<string, RegExp> = {
+  instagram: /^https?:\/\/(www\.)?instagram\.com\//i,
+  tiktok: /^https?:\/\/(www\.)?tiktok\.com\//i,
+  youtube: /^https?:\/\/(www\.|m\.)?youtube\.com\//i,
+  x: /^https?:\/\/(www\.)?(x|twitter)\.com\//i,
+};
+
+/** Accepts "@perfil", "perfil" or a profile URL and keeps just the handle. */
+export function toHandle(key: string, raw: string): string {
+  return raw
+    .trim()
+    .replace(HANDLE_HOSTS[key] ?? /^$/, "")
+    .replace(/^@+/, "")
+    .replace(/[/?#].*$/, "");
+}
+
+const HANDLE_RE: Record<string, RegExp> = {
+  instagram: /^[a-z0-9._]{1,30}$/i,
+  tiktok: /^[a-z0-9._]{2,24}$/i,
+  youtube: /^[a-z0-9._-]{3,30}$/i,
+  x: /^[a-z0-9_]{1,15}$/i,
+};
+const URL_LIKE = /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i;
 
 export type SpaceRequestErrors = Partial<Record<keyof SpaceRequest, string>>;
 
@@ -99,7 +141,12 @@ export function parseSpaceRequest(input: Record<string, unknown>): { data: Space
     email: clean(input.email, 160).toLowerCase(),
     phone: clean(input.phone, 30),
     document: clean(input.document, 30),
-    instagram: clean(input.instagram, 60).replace(/^@+/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/\/.*$/, ""),
+    instagram: toHandle("instagram", clean(input.instagram, 120)),
+    tiktok: toHandle("tiktok", clean(input.tiktok, 120)),
+    youtube: toHandle("youtube", clean(input.youtube, 120)),
+    x: toHandle("x", clean(input.x, 120)),
+    linkedin: clean(input.linkedin, 200),
+    site: clean(input.site, 200),
     address: clean(input.address, 240),
   };
   const errors: SpaceRequestErrors = {};
@@ -113,6 +160,16 @@ export function parseSpaceRequest(input: Record<string, unknown>): { data: Space
   if (doc.length === 11 ? !isValidCpf(doc) : doc.length === 14 ? !isValidCnpj(doc) : true) {
     errors.document = "Informe um CPF ou CNPJ válido.";
   }
-  if (data.instagram && !/^[a-z0-9._]{1,30}$/i.test(data.instagram)) errors.instagram = "Use só o @, sem espaços.";
+  for (const f of SOCIAL_FIELDS) {
+    const v = data[f.key];
+    if (!v) continue;
+    if (f.kind === "handle" ? !HANDLE_RE[f.key]!.test(v) : !URL_LIKE.test(v)) {
+      errors[f.key] = f.kind === "handle" ? "Use só o @, sem espaços." : "Informe um endereço válido.";
+    }
+  }
+  if (!data.instagram && !data.tiktok) {
+    errors.instagram ??= REQUIRED_SOCIAL_MESSAGE;
+    errors.tiktok ??= REQUIRED_SOCIAL_MESSAGE;
+  }
   return { data, errors };
 }
