@@ -43,10 +43,10 @@ export default function LegalPage({ title, updated, children }: { title: string;
 
 /** Who runs the service. Placeholders until Gutto fills in the company details. */
 export const LEGAL = {
-  controller: "{{razao-social}}",
-  document: "{{cnpj}}",
-  address: "{{endereco}}",
-  email: "{{email-de-contato}}",
-  city: "{{cidade-do-foro}}",
+  controller: "GUSTAVO ROCHA SOUZA BUENO LTDA - ME",
+  document: "50.455.636/0001-04",
+  address: "Osasco, SP, Brasil (atuação online em todo o território nacional)",
+  email: "guttorsbueno@gmail.com",
+  city: "Osasco, Estado de São Paulo",
   updated: "14 de dezembro de 2026",
 };
