@@ -10,6 +10,7 @@ import {
   encryptRefreshToken,
   GoogleScopeError,
   GoogleTokenError,
+  tokenErrorStatus,
 } from "@/lib/social/googleCalendar/oauth";
 import { getGoogleConnection, googleOwnerKey, GoogleStorageMissingError, saveGoogleConnection } from "@/lib/social/googleCalendar/store";
 
@@ -66,8 +67,9 @@ export async function GET(request: NextRequest) {
     if (error instanceof GoogleStorageMissingError) return finish(config.redirectUri, "tabela");
     if (error instanceof GoogleScopeError) return finish(config.redirectUri, "escopo");
     if (error instanceof GoogleTokenError) {
-      return finish(config.redirectUri, error.kind === "unavailable" ? "indisponivel" : "token");
+      return finish(config.redirectUri, error.kind === "unavailable" ? "indisponivel" : tokenErrorStatus(error.reason));
     }
+    console.warn("[google] falha ao concluir a conexão:", error instanceof Error ? error.message : error);
     return finish(config.redirectUri, "falha");
   }
 }
