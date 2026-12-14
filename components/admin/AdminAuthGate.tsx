@@ -5,6 +5,18 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { SocialSession } from "@/lib/social/auth";
 import { LogoMark } from "./icons";
 import styles from "./admin.module.css";
+import {
+  Accent,
+  GoogleIcon,
+  LoginHeading,
+  LoginLayout,
+  LoginNotice,
+  loginField,
+  loginLabel,
+  loginPrimary,
+  loginSecondary,
+  loginTextButton,
+} from "./login/LoginLayout";
 
 let cachedSession: SocialSession | null = null;
 
@@ -183,74 +195,42 @@ export function AdminLoginScreen({
 
   const missingEnv = session?.missingEnv ?? [];
   const configured = session ? session.configured : true;
+  const googleHref = `/api/auth/google/start?next=${encodeURIComponent(safeClientNextPath(nextPath))}`;
 
   return (
-    <div className={styles.app} style={{ gridTemplateColumns: "1fr", gridTemplateRows: "1fr" }}>
-      <div className={styles.lock} data-locked="true" style={{ background: "var(--bg)" }}>
-        <div
-          className={styles.panel}
-          style={{
-            width: "min(410px, 92vw)",
-            padding: 24,
-            display: "grid",
-            gap: 16,
-            textAlign: "left",
-            borderRadius: 12,
-            border: "1px solid var(--line-strong)",
-          }}
-          role="dialog"
-          aria-label="Entrar no Admin"
-        >
-          <div style={{ display: "grid", gap: 6 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- static brand lockup */}
-            <img
-              src="/brand/izibizi-logo.png"
-              alt="izibizi"
-              style={{ height: 34, width: "auto", objectFit: "contain", display: "block" }}
-            />
-          </div>
-          {/* The studio's own language at the door: condensed headline with a red tarja, like the posts. */}
-          <h1 className={styles.loginTitle}>Entrar no <mark>estúdio</mark></h1>
-
-          {!session ? (
-            <p className={styles.hint} style={{ margin: 0 }}>
+    <LoginLayout>
+      <section aria-label="Entrar no izibizi" className="grid gap-8">
+        {!session ? (
+          <>
+            <LoginHeading lead="Só um instante.">
+              Entre no seu <Accent>espaço</Accent>
+            </LoginHeading>
+            <p className="flex items-center gap-3 text-sm text-[#7A6E66]" role="status">
+              <span className="size-4 animate-spin rounded-full border-2 border-[#D5CDC2] border-t-[#190701]" aria-hidden />
               Verificando sessão…
             </p>
-          ) : !configured ? (
-            <div style={{ display: "grid", gap: 12 }}>
-              <span className={styles.chip} data-tone="warn" style={{ justifySelf: "start" }}>
-                Configuração necessária
-              </span>
-              <p className={styles.hint} style={{ margin: 0, lineHeight: 1.55 }}>
-                O acesso ao painel está bloqueado até que as variáveis de autenticação estejam definidas no{" "}
-                <code className={styles.mono}>.env.local</code> (ambiente local) ou na Vercel (produção):
-              </p>
-              <div style={{ display: "grid", gap: 8 }}>
+          </>
+        ) : !configured ? (
+          <>
+            <LoginHeading lead="O acesso fica bloqueado até as variáveis de autenticação estarem definidas no .env.local (local) ou na Vercel (produção).">
+              Falta <Accent>configurar</Accent> o acesso
+            </LoginHeading>
+            <div className="grid gap-3">
+              <LoginNotice tone="warn">Configuração necessária</LoginNotice>
+              <ul className="grid gap-2">
                 {missingEnv.map(envName => (
-                  <div
-                    key={envName}
-                    style={{
-                      padding: "10px 12px",
-                      borderRadius: 8,
-                      background: "var(--field)",
-                      border: "1px solid var(--line)",
-                      display: "grid",
-                      gap: 4,
-                    }}
-                  >
-                    <code className={styles.mono} style={{ fontSize: 12, color: "var(--ink)" }}>
-                      {envName}
-                    </code>
-                    <span className={styles.hint} style={{ fontSize: 12 }}>
+                  <li key={envName} className="grid gap-1 rounded-xl border border-[#E2DCD2] bg-white px-4 py-3">
+                    <code className="font-[family-name:var(--font-studio-mono)] text-xs font-bold text-[#190701]">{envName}</code>
+                    <span className="text-xs leading-relaxed text-[#7A6E66]">
                       {ENV_HINTS[envName] ?? "Obrigatória para autenticação."}
                     </span>
-                  </div>
+                  </li>
                 ))}
-              </div>
-              {error ? <span className={styles.chip} data-tone="bad">{error}</span> : null}
+              </ul>
+              {error ? <LoginNotice tone="bad">{error}</LoginNotice> : null}
               <button
                 type="button"
-                className={`${styles.button} ${styles.primary}`}
+                className={loginPrimary}
                 disabled={busy}
                 aria-busy={busy}
                 onClick={() => void refreshConfig()}
@@ -258,62 +238,70 @@ export function AdminLoginScreen({
                 {busy ? "Verificando…" : "Verificar novamente"}
               </button>
             </div>
-          ) : !challengeToken ? (
-            <form onSubmit={handleRequestCode} style={{ display: "grid", gap: 12 }}>
-              <p className={styles.hint} style={{ margin: 0 }}>
-                Digite seu e-mail e enviamos um código de 6 dígitos para entrar.
-              </p>
-              <label className={styles.field}>
-                <span className={styles.label}>E-mail</span>
-                <input
-                  type="email"
-                  name="email"
-                  autoComplete="email"
-                  className={styles.input}
-                  placeholder="voce@textoemciclo.com.br"
-                  value={emailInput}
-                  onChange={e => setEmailInput(e.target.value)}
-                  required
-                  autoFocus
-                />
-              </label>
-              {error ? <span className={styles.chip} data-tone="bad">{error}</span> : null}
-              <button
-                type="submit"
-                className={`${styles.button} ${styles.primary}`}
-                aria-busy={busy}
-                disabled={busy}
-              >
-                {busy ? "Enviando código…" : "Enviar código"}
-              </button>
+          </>
+        ) : !challengeToken ? (
+          <>
+            <LoginHeading lead="Sem senha: enviamos um código de 6 dígitos para o seu e-mail.">
+              Entre no seu <Accent>espaço</Accent>
+            </LoginHeading>
+            <div className="grid gap-5">
               {googleLogin ? (
                 <>
-                  <span className={styles.hint} style={{ margin: 0, textAlign: "center" }}>ou</span>
-                  <a
-                    className={styles.button}
-                    style={{ justifyContent: "center", textAlign: "center", textDecoration: "none" }}
-                    href={`/api/auth/google/start?next=${encodeURIComponent(safeClientNextPath(nextPath))}`}
-                  >
+                  <a className={loginSecondary} href={googleHref}>
+                    <GoogleIcon />
                     Entrar com Google
                   </a>
+                  <div className="flex items-center gap-4 text-xs font-medium text-[#7A6E66]" aria-hidden>
+                    <span className="h-px flex-1 bg-[#E2DCD2]" />
+                    ou com e-mail
+                    <span className="h-px flex-1 bg-[#E2DCD2]" />
+                  </div>
                 </>
               ) : null}
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyCode} style={{ display: "grid", gap: 12 }}>
-              <p className={styles.hint} style={{ margin: 0 }}>
-                Enviamos um código de 6 dígitos para{" "}
-                <strong style={{ color: "var(--ink)" }}>{emailInput.trim()}</strong>.
-              </p>
-              <label className={styles.field}>
-                <span className={styles.label}>Código de 6 dígitos</span>
+              <form onSubmit={handleRequestCode} className="grid gap-4">
+                <label>
+                  <span className={loginLabel}>E-mail</span>
+                  <input
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    className={loginField}
+                    placeholder="voce@seudominio.com"
+                    value={emailInput}
+                    onChange={e => setEmailInput(e.target.value)}
+                    required
+                    autoFocus
+                  />
+                </label>
+                {error ? <LoginNotice tone="bad">{error}</LoginNotice> : null}
+                <button type="submit" className={loginPrimary} aria-busy={busy} disabled={busy}>
+                  {busy ? "Enviando código…" : "Enviar código"}
+                </button>
+              </form>
+            </div>
+          </>
+        ) : (
+          <>
+            <LoginHeading
+              lead={
+                <>
+                  Enviamos um código de 6 dígitos para{" "}
+                  <strong className="font-semibold [overflow-wrap:anywhere] text-[#190701]">{emailInput.trim()}</strong>. Ele vale por 10 minutos.
+                </>
+              }
+            >
+              Confira o seu <Accent>e-mail</Accent>
+            </LoginHeading>
+            <form onSubmit={handleVerifyCode} className="grid gap-4">
+              <label>
+                <span className={loginLabel}>Código de 6 dígitos</span>
                 <input
                   type="text"
                   name="code"
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={7}
-                  className={`${styles.input} ${styles.mono}`}
+                  className={`${loginField} h-14 text-center font-[family-name:var(--font-studio-mono)] text-2xl tracking-[0.4em] placeholder:tracking-[0.4em]`}
                   placeholder="000000"
                   value={codeInput}
                   onChange={e => setCodeInput(e.target.value.replace(/[^\d\s-]/g, ""))}
@@ -321,20 +309,15 @@ export function AdminLoginScreen({
                   autoFocus
                 />
               </label>
-              {info && !error ? <span className={styles.chip} data-tone="good">{info}</span> : null}
-              {error ? <span className={styles.chip} data-tone="bad">{error}</span> : null}
-              <button
-                type="submit"
-                className={`${styles.button} ${styles.primary}`}
-                aria-busy={busy}
-                disabled={busy}
-              >
+              {info && !error ? <LoginNotice tone="good">{info}</LoginNotice> : null}
+              {error ? <LoginNotice tone="bad">{error}</LoginNotice> : null}
+              <button type="submit" className={loginPrimary} aria-busy={busy} disabled={busy}>
                 {busy ? "Verificando…" : "Entrar no painel"}
               </button>
-              <div style={{ display: "flex", gap: 8, justifyContent: "space-between", flexWrap: "wrap" }}>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <button
                   type="button"
-                  className={`${styles.button} ${styles.ghost} ${styles.small}`}
+                  className={loginTextButton}
                   disabled={busy}
                   onClick={() => void sendCode(emailInput)}
                 >
@@ -342,7 +325,7 @@ export function AdminLoginScreen({
                 </button>
                 <button
                   type="button"
-                  className={`${styles.button} ${styles.ghost} ${styles.small}`}
+                  className={loginTextButton}
                   disabled={busy}
                   onClick={() => {
                     setChallengeToken("");
@@ -355,10 +338,10 @@ export function AdminLoginScreen({
                 </button>
               </div>
             </form>
-          )}
-        </div>
-      </div>
-    </div>
+          </>
+        )}
+      </section>
+    </LoginLayout>
   );
 }
 
