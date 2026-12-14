@@ -85,7 +85,7 @@ export function FloatCard({ title, detail, className = "", tone = "good" }: { ti
 
 const NAV = ["Início", "Meus posts", "Modelos", "Calendário", "Biblioteca", "Site", "Identidade"];
 
-/** The Dot Comas workspace as a desktop app window: sidebar, idea box, week and recent posts. */
+/** The izibizi workspace as a desktop app window: sidebar, idea box, week and recent posts. */
 export function AppWindow({ className = "" }: { className?: string }) {
   const week = [
     { d: "seg", n: "14", post: null },
@@ -100,7 +100,7 @@ export function AppWindow({ className = "" }: { className?: string }) {
         <span className="size-3 rounded-full bg-[#E2DCD2]" />
         <span className="size-3 rounded-full bg-[#E2DCD2]" />
         <span className="size-3 rounded-full bg-[#E2DCD2]" />
-        <span className="mx-auto rounded-md bg-white px-4 py-1 text-xs text-[#7A6E66] ring-1 ring-black/5">dotcomas.app/inicio</span>
+        <span className="mx-auto rounded-md bg-white px-4 py-1 text-xs text-[#7A6E66] ring-1 ring-black/5">izibizi.app/inicio</span>
       </div>
       <div className="grid grid-cols-[180px_1fr] max-md:grid-cols-1">
         <aside className="border-r border-[#EDE8E0] bg-[#FAF9F6] p-4 max-md:hidden">

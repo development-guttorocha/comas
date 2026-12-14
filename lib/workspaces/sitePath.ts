@@ -28,3 +28,26 @@ export function workspacePath(ws: string): string {
 export function workspaceSiteBase(ws: string): string {
   return `/${workspacePath(ws)}`;
 }
+
+/**
+ * Optional short domain for the sites (`izb.me`): `izb.me/<espaço>` serves the same pages as
+ * `<plataforma>/<espaço>`. Set NEXT_PUBLIC_SHORT_SITE_HOST in the deploy once the domain points to it.
+ */
+export function shortSiteHost(env: Record<string, string | undefined> = { NEXT_PUBLIC_SHORT_SITE_HOST: process.env.NEXT_PUBLIC_SHORT_SITE_HOST }): string {
+  const raw = (env.NEXT_PUBLIC_SHORT_SITE_HOST ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(raw) ? raw : "";
+}
+
+/**
+ * The address to share for a site path. A workspace path ("/teste-gutto", "/teste-gutto/links") goes on the
+ * short domain when there is one; anything else stays on `origin` (or relative without one).
+ */
+export function publicSiteUrl(path: string, origin = "", host = shortSiteHost()): string {
+  return host && path.startsWith("/") && !isPlatformPath(path.split(/[?#]/)[0]!) ? `https://${host}${path}` : `${origin}${path}`;
+}
+
+/** Whether a path's first segment belongs to the platform (admin, legal pages, old /p/ links) and not to a site. */
+export function isPlatformPath(pathname: string): boolean {
+  const first = pathname.split("/")[1] ?? "";
+  return first === "" || (RESERVED_WORKSPACE_PATHS.has(first) && first !== DEFAULT_WORKSPACE_PATH);
+}

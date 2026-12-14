@@ -158,7 +158,7 @@ export default function ImportEditableLayout() {
 
             <p className={styles.rowMeta} style={{ margin: 0, whiteSpace: "normal" }}>
               {mode === "screenshot"
-                ? "A IA lê textos, estrutura e destaques da imagem e gera páginas totalmente editáveis no Estúdio Dot Comas."
+                ? "A IA lê textos, estrutura e destaques da imagem e gera páginas totalmente editáveis no Estúdio izibizi."
                 : "Camadas agrupadas são simplificadas. Confira fontes, cortes e espaçamentos na nova arte antes de publicar."}
             </p>
             {error ? <p className={styles.error} role="alert">{error}</p> : null}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AreaIndex } from "@/components/admin/AdminShell";
 
 export const metadata: Metadata = {
-  title: "Biblioteca · Dot Comas",
+  title: "Biblioteca · izibizi",
   robots: { index: false, follow: false },
 };
 

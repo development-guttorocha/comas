@@ -11,7 +11,7 @@ import { isLinkedSiteHost, workspaceForRequestHeaders } from "@/lib/workspaces/d
 export const dynamic = "force-dynamic";
 
 /**
- * `/` is the Dot Comas landing on the platform domain. A domain linked to a workspace in Espaços keeps
+ * `/` is the izibizi landing on the platform domain. A domain linked to a workspace in Espaços keeps
  * showing that workspace's site here, and `?preview=1` from the admin keeps showing the signed-in
  * person's own site.
  */

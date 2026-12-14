@@ -9,7 +9,7 @@ import { requireSocialSession, workspaceIdOf } from "@/lib/social/auth";
 import { listDocuments } from "@/lib/documents/store";
 
 export const metadata: Metadata = {
-  title: "Documentos · Dot Comas",
+  title: "Documentos · izibizi",
   robots: { index: false, follow: false },
 };
 

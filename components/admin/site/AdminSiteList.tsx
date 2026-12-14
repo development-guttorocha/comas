@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { plainSiteText, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
+import { publicSiteUrl } from "@/lib/workspaces/sitePath";
 import { auditSitePageWhatsApp } from "@/lib/site/whatsapp";
 import type { SocialTheme } from "@/lib/social/types";
 import AdminShell from "../AdminShell";
@@ -96,9 +97,9 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
 
   function copyPublicUrl(page: SitePage) {
     const path = publicPathForPage(page.slug, publicBase);
-    const full = typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+    const full = publicSiteUrl(path, typeof window !== "undefined" ? window.location.origin : "");
     navigator.clipboard?.writeText(full).then(
-      () => show(`Link copiado: ${path}`, "good"),
+      () => show(`Link copiado: ${full}`, "good"),
       () => show(`Endereço: ${path}`),
     );
   }

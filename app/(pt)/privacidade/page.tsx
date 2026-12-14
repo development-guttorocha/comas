@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import LegalPage, { LEGAL } from "@/components/comas-landing/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Política de privacidade · Dot Comas",
-  description: "Como o Dot Comas coleta, usa, guarda e protege dados pessoais, incluindo dados do Google Calendar e do Instagram.",
+  title: "Política de privacidade · izibizi",
+  description: "Como o izibizi coleta, usa, guarda e protege dados pessoais, incluindo dados do Google Calendar e do Instagram.",
   robots: { index: true, follow: true },
 };
 
@@ -11,7 +11,7 @@ export default function PrivacidadePage() {
   return (
     <LegalPage title="Política de privacidade" updated={LEGAL.updated}>
       <p>
-        Esta política explica como o Dot Comas (“Dot Comas”, “nós”) trata dados pessoais de quem usa a plataforma e de
+        Esta política explica como o izibizi (“izibizi”, “nós”) trata dados pessoais de quem usa a plataforma e de
         quem visita os sites publicados nela. Ela segue a Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).
       </p>
 
@@ -72,8 +72,8 @@ export default function PrivacidadePage() {
       </p>
       <ul>
         <li>mostrar as agendas em que você pode escrever, para você escolher uma;</li>
-        <li>criar, atualizar e apagar na agenda escolhida os eventos dos posts que você agenda no Dot Comas;</li>
-        <li>mostrar no calendário do Dot Comas os eventos dessa agenda no período que você está vendo.</li>
+        <li>criar, atualizar e apagar na agenda escolhida os eventos dos posts que você agenda no izibizi;</li>
+        <li>mostrar no calendário do izibizi os eventos dessa agenda no período que você está vendo.</li>
       </ul>
       <p>
         Guardamos apenas o token de atualização, criptografado, o e-mail da conta Google e a agenda escolhida. Os eventos
@@ -89,7 +89,7 @@ export default function PrivacidadePage() {
         , incluindo os requisitos de Uso Limitado.
       </p>
       <p>
-        Você pode desconectar o Google Calendar a qualquer momento no Dot Comas ou em{" "}
+        Você pode desconectar o Google Calendar a qualquer momento no izibizi ou em{" "}
         <a href="https://myaccount.google.com/permissions" rel="noreferrer" target="_blank">
           myaccount.google.com/permissions
         </a>
@@ -135,7 +135,7 @@ export default function PrivacidadePage() {
         Dados (ANPD).
       </p>
 
-      <h2>10. Sites publicados no Dot Comas</h2>
+      <h2>10. Sites publicados no izibizi</h2>
       <p>
         Cada espaço é responsável pelo conteúdo do próprio site e pelos dados que coletar dos visitantes dele. Quando
         hospedamos esses sites, atuamos como operador em nome do dono do espaço.

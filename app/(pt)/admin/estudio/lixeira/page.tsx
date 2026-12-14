@@ -3,7 +3,7 @@ import AdminStudioTrash from "@/components/admin/studio/AdminStudioTrash";
 import { requireSocialSession } from "@/lib/social/auth";
 
 export const metadata: Metadata = {
-  title: "Lixeira · Comas",
+  title: "Lixeira · izibizi",
   robots: { index: false, follow: false },
 };
 

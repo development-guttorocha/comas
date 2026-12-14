@@ -37,7 +37,7 @@ export default async function CustomPublicSitePage({
   ]);
   // `?preview=1` from the admin shows the signed-in person's own workspace, whatever the domain.
   const isPreview = query.preview === "1" && session.authenticated && Boolean(session.workspace);
-  // On the platform domain `/` is the Dot Comas landing; old /p/ links go to the Texto em Ciclo site path.
+  // On the platform domain `/` is the izibizi landing; old /p/ links go to the Texto em Ciclo site path.
   if (!isPreview && !linkedHost) redirect(`/${DEFAULT_WORKSPACE_PATH}/${encodeURIComponent(slug)}`);
   const ws = isPreview ? session.workspace!.id : hostWorkspace;
   const { page, theme, recentPosts } = await loadPublicSitePageData(slug, ws);

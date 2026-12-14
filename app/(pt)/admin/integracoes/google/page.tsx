@@ -6,7 +6,7 @@ import admin from "@/components/admin/admin.module.css";
 import { requireSocialSession } from "@/lib/social/auth";
 
 export const metadata: Metadata = {
-  title: "Google Calendar · Comas",
+  title: "Google Calendar · izibizi",
   robots: { index: false, follow: false },
 };
 

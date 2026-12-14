@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/** Downloads a chosen stock image server-side and mirrors it into Comas Media so PNG export never hits CORS. */
+/** Downloads a chosen stock image server-side and mirrors it into izibizi Media so PNG export never hits CORS. */
 export async function POST(request: NextRequest) {
   const ws = await authorized(request);
   if (!ws) {
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const res = await fetch(rawUrl, {
-      headers: { "User-Agent": "DotComasStudio/1.0" },
+      headers: { "User-Agent": "IzibiziStudio/1.0" },
       signal: AbortSignal.timeout(15_000),
       redirect: "follow",
     });

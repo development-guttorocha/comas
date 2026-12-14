@@ -11,7 +11,7 @@ import { getDocument } from "@/lib/documents/store";
 import { requireSocialSession, workspaceIdOf } from "@/lib/social/auth";
 
 export const metadata: Metadata = {
-  title: "Editar documento · Comas",
+  title: "Editar documento · izibizi",
   robots: { index: false, follow: false },
 };
 

@@ -56,14 +56,14 @@ export function buildSitemapEntries(pages: SitePage[], origin: string): Metadata
 }
 
 export function resolveAppleWebAppTitle(page: SitePage, theme?: SocialTheme | null): string {
-  const raw = plainSiteText(page.seo.title || page.hero.title || page.name || theme?.brandName || "Dot Comas").trim();
-  return raw || "Dot Comas";
+  const raw = plainSiteText(page.seo.title || page.hero.title || page.name || theme?.brandName || "izibizi").trim();
+  return raw || "izibizi";
 }
 
 export function metadataForSitePage(page: SitePage | null, theme?: SocialTheme | null): Metadata {
   if (!page || !page.published) {
     return {
-      title: "Dot Comas · Estúdio",
+      title: "izibizi · Estúdio",
       robots: { index: false, follow: false },
     };
   }

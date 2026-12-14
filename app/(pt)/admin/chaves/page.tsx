@@ -8,7 +8,7 @@ import { getGoogleConnection, googleOwnerKey, GoogleStorageMissingError } from "
 import { getSupabaseConfig } from "@/lib/supabase";
 
 export const metadata: Metadata = {
-  title: "Conexões e Acesso · Admin · Comas",
+  title: "Conexões e Acesso · Admin · izibizi",
   robots: { index: false, follow: false },
 };
 

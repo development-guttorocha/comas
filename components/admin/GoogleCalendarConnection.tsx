@@ -25,7 +25,7 @@ const oauthSuccessMessages: Record<string, string> = {
 };
 
 const oauthErrorMessages: Record<string, string> = {
-  cancelado: "A autorização foi cancelada. O calendário do Comas continua disponível.",
+  cancelado: "A autorização foi cancelada. O calendário do izibizi continua disponível.",
   recusado: "O Google recusou a autorização. Verifique se sua conta tem acesso de teste no aplicativo OAuth.",
   estado: "A tentativa de conexão expirou. Inicie novamente.",
   sessao: "A sessão mudou durante a conexão. Entre novamente e tente outra vez.",
@@ -109,7 +109,7 @@ export default function GoogleCalendarConnection({ oauth }: { oauth?: string }) 
   }
 
   async function disconnect() {
-    if (!window.confirm("Desconectar a conta Google? Seus posts e datas no Comas permanecem. Eventos já sincronizados no Google não serão removidos automaticamente.")) return;
+    if (!window.confirm("Desconectar a conta Google? Seus posts e datas no izibizi permanecem. Eventos já sincronizados no Google não serão removidos automaticamente.")) return;
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await api<{ connected: false; revoked?: boolean }>("/api/social/google/connection", { method: "DELETE" });
@@ -121,8 +121,8 @@ export default function GoogleCalendarConnection({ oauth }: { oauth?: string }) 
       }));
       setChoice("");
       setNotice(result.revoked === false
-        ? "Conexão removida do Comas. Se desejar, revogue também o acesso nas configurações da sua Conta Google."
-        : "Conta Google desconectada. O calendário do Comas permanece disponível.");
+        ? "Conexão removida do izibizi. Se desejar, revogue também o acesso nas configurações da sua Conta Google."
+        : "Conta Google desconectada. O calendário do izibizi permanece disponível.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível desconectar.");
     } finally {
@@ -140,11 +140,11 @@ export default function GoogleCalendarConnection({ oauth }: { oauth?: string }) 
     ) : null}
     {loading && !connection ? <p role="status">Carregando conexão…</p> : !connection ? <p role="status">Conexão indisponível no momento.</p> : !connection.configured ? <>
       <h2>Integração ainda não configurada</h2>
-      <p>O calendário editorial do Comas continua funcionando. Para liberar a conexão, crie um cliente OAuth do tipo “Aplicativo web” no Google Cloud com a URI de retorno <code>{connection.redirectUri || (typeof window === "undefined" ? "/api/social/google/callback" : `${window.location.origin}/api/social/google/callback`)}</code> e cadastre em Conexões (ou nas variáveis da Vercel):</p>
+      <p>O calendário editorial do izibizi continua funcionando. Para liberar a conexão, crie um cliente OAuth do tipo “Aplicativo web” no Google Cloud com a URI de retorno <code>{connection.redirectUri || (typeof window === "undefined" ? "/api/social/google/callback" : `${window.location.origin}/api/social/google/callback`)}</code> e cadastre em Conexões (ou nas variáveis da Vercel):</p>
       {connection.missing?.length ? <ul>{connection.missing.map(name => <li key={name}><code>{name}</code></li>)}</ul> : null}
     </> : !connection.connected ? <>
       <h2>Conectar Google Calendar</h2>
-      <p>Autorize o Comas a ler seus compromissos externos e sincronizar suas pautas editoriais com o Google Calendar.</p>
+      <p>Autorize o izibizi a ler seus compromissos externos e sincronizar suas pautas editoriais com o Google Calendar.</p>
       <a className={`${admin.button} ${admin.primary}`} href="/api/social/google/connect">Conectar Google</a>
     </> : <>
       <div className={styles.account}>
@@ -165,7 +165,7 @@ export default function GoogleCalendarConnection({ oauth }: { oauth?: string }) 
         <button type="button" className={`${admin.button} ${admin.primary}`} disabled={!choice || choice === connection.calendarId || busy}
           onClick={() => void selectCalendar()}>{busy ? "Salvando…" : "Salvar escolha"}</button>
         {!connection.calendars?.length && <p>Nenhum calendário com permissão de edição foi encontrado nesta conta.</p>}
-      </div> : <p>{connection.state === "reauthorize" ? "O acesso expirou. Conecte a conta novamente para escolher um calendário." : "Não foi possível consultar o Google agora. Sua escolha salva permanece no Comas."}</p>}
+      </div> : <p>{connection.state === "reauthorize" ? "O acesso expirou. Conecte a conta novamente para escolher um calendário." : "Não foi possível consultar o Google agora. Sua escolha salva permanece no izibizi."}</p>}
       <div className={styles.secondaryActions}>
         <a className={admin.button} href="/api/social/google/connect">Conectar novamente</a>
         <button type="button" className={`${admin.button} ${admin.ghost} ${admin.danger}`} disabled={busy}

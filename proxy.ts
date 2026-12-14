@@ -1,8 +1,29 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { clearSessionCookie, isRequestSocialAuthenticated, sanitizeNextPath } from "@/lib/social/auth";
+import { isPlatformPath, shortSiteHost } from "@/lib/workspaces/sitePath";
+
+/** Where the platform lives (izibizi.app): the short site domain sends everything that is not a site there. */
+function platformOrigin(shortHost: string): string {
+  const fallback = "https://izibizi.app";
+  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
+  if (!site || !/^https?:\/\/[^/\s]+$/i.test(site)) return fallback;
+  // Never send the short domain back to itself.
+  return new URL(site).hostname.replace(/^www\./, "") === shortHost ? fallback : site;
+}
+
+function requestHost(request: NextRequest): string {
+  const raw = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
+  return raw.split(",")[0]!.trim().toLowerCase().replace(/:\d+$/, "").replace(/^www\./, "");
+}
 
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+
+  // izb.me/<espaço> is a site; izb.me itself, the admin and the legal pages belong to the platform domain.
+  const shortHost = shortSiteHost();
+  if (shortHost && requestHost(request) === shortHost && isPlatformPath(pathname)) {
+    return NextResponse.redirect(new URL(`${pathname}${request.nextUrl.search}`, platformOrigin(shortHost)), 308);
+  }
 
   if (pathname === "/admin/login") {
     if (request.nextUrl.searchParams.get("revoked") === "1") {

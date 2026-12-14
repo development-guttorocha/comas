@@ -4,7 +4,7 @@ import AdminTemplatePacks from "@/components/admin/studio/AdminTemplatePacks";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Modelos · Dot Comas",
+  title: "Modelos · izibizi",
   robots: { index: false, follow: false },
 };
 

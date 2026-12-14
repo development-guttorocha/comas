@@ -84,7 +84,7 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
   {
     id: "espresso_creme",
     label: "Espresso & Papel Quente",
-    description: "Identidade editorial Dot Comas: papel creme quente, tinta espresso profunda e destaque terracota.",
+    description: "Identidade editorial izibizi: papel creme quente, tinta espresso profunda e destaque terracota.",
     palette: {
       background: "#F7F5F3",
       surface: "#FFFFFF",

@@ -34,7 +34,7 @@ export default function LandingNav() {
           className="flex w-full max-w-5xl items-center justify-between gap-4 rounded-full border border-black/10 bg-white/75 shadow-[0_8px_24px_-16px_rgba(25,7,1,0.25)] py-2 pr-2 pl-4 backdrop-blur-xl"
         >
           <Link href="/" aria-current="page" className={`flex items-center rounded-lg ${focus}`}>
-            <Logo className="h-8 w-auto" />
+            <Logo className="text-[28px]" />
           </Link>
           <ul className="m-0 hidden list-none items-center gap-1 p-0 md:flex">
             {LINKS.map((l) => (

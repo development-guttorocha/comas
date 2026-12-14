@@ -16,7 +16,7 @@ const slashItems = new Set(["paragraph", "heading", "heading_2", "heading_3", "b
 
 async function uploadOrEncodeImage(file: File): Promise<string> {
   if (file.size > 15 * 1024 * 1024) throw new Error("Escolha uma imagem de até 15 MB.");
-  // First try uploading to Comas Media library so documents aren't bloated with base64.
+  // First try uploading to izibizi Media library so documents aren't bloated with base64.
   try {
     const form = new FormData();
     form.set("folder", "documentos");

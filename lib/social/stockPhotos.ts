@@ -56,7 +56,7 @@ async function searchOpenverse(query: string, page: number): Promise<StockPhoto[
       mature: "false",
     });
     const res = await fetch(`https://api.openverse.org/v1/images/?${params}`, {
-      headers: { Accept: "application/json", "User-Agent": "DotComasStudio/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "IzibiziStudio/1.0" },
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
     });

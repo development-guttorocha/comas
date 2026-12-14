@@ -12,13 +12,13 @@ const FAILURES: Record<string, string> = {
   provider_access_denied: "A Zernio recusou a chave ZERNIO_API_KEY. Gere uma chave nova em zernio.com → Settings → API Keys, com acesso ao perfil, e troque o valor na Vercel ou em Conexões.",
   provider_billing_required: "A Zernio pede faturamento ativo neste workspace antes de liberar a API. Confira o plano em zernio.com.",
   provider_profile_missing: "A chave não enxerga nenhum perfil na Zernio. Crie um perfil no dashboard da Zernio ou informe ZERNIO_PROFILE_ID.",
-  invalid_profile_id: "ZERNIO_PROFILE_ID não tem o formato de um ID da Zernio (24 caracteres hexadecimais). Corrija ou apague a variável para o Comas usar o perfil padrão.",
+  invalid_profile_id: "ZERNIO_PROFILE_ID não tem o formato de um ID da Zernio (24 caracteres hexadecimais). Corrija ou apague a variável para o izibizi usar o perfil padrão.",
   provider_unavailable: "A Zernio não respondeu a tempo. Recarregue a página em instantes.",
   provider_rate_limited: "A Zernio limitou as consultas por alguns instantes. Recarregue a página em um minuto.",
 };
 
 export const metadata: Metadata = {
-  title: "Instagram via Zernio · Dot Comas",
+  title: "Instagram via Zernio · izibizi",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
@@ -66,7 +66,7 @@ export default async function ZernioSettingsPage({
             <div>
               <h1 className={styles.title}>Instagram via Zernio</h1>
               <p className={styles.subtitle}>
-                Agende carrosséis e imagens direto do Estúdio Dot Comas para o seu perfil profissional do Instagram.
+                Agende carrosséis e imagens direto do Estúdio izibizi para o seu perfil profissional do Instagram.
               </p>
             </div>
           </div>

@@ -420,7 +420,7 @@ export function createStarterSitePage(
       whatsappNumber: "",
       whatsappUrl: "",
       email: "",
-      footerNote: "Texto em Ciclo · Feito no Dot Comas",
+      footerNote: "Texto em Ciclo · Feito no izibizi",
     },
     seo: {
       title: "Texto em Ciclo · Redação com a Professora Renata Romero",

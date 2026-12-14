@@ -3,7 +3,7 @@ import BackgroundRemoval from "@/components/admin/BackgroundRemoval";
 import { requireSocialSession } from "@/lib/social/auth";
 
 export const metadata: Metadata = {
-  title: "Remover fundo · Admin · Comas",
+  title: "Remover fundo · Admin · izibizi",
   robots: { index: false, follow: false },
 };
 

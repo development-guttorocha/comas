@@ -5,7 +5,7 @@ import AdminReelsGallery from "@/components/admin/AdminReelsGallery";
 import { requireSocialSession } from "@/lib/social/auth";
 
 export const metadata: Metadata = {
-  title: "Vídeos (Reels) · Admin · Comas",
+  title: "Vídeos (Reels) · Admin · izibizi",
   robots: { index: false, follow: false },
 };
 

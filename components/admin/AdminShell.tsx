@@ -208,7 +208,7 @@ function AdminFrame({ crumbs, actions, immersive, children }: Parameters<typeof 
     <>
       <Link href="/admin/inicio" className={styles.brand} onNavigate={closeNavigation}>
         <span className={styles.logo}><LogoMark /></span>
-        <span className={styles.navLabel}>Dot Comas</span>
+        <span className={styles.navLabel}>izibizi</span>
       </Link>
       {NAV.map(item => (
         <Link

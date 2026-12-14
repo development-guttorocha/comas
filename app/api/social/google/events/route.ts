@@ -32,7 +32,7 @@ async function resolveGoogleAccess(ws: string, email: string) {
   };
 }
 
-/** G03: List external events from the user's selected Google Calendar + Comas sync links. */
+/** G03: List external events from the user's selected Google Calendar + izibizi sync links. */
 export async function GET(request: NextRequest) {
   const session = await getSocialSession();
   if (!session.authenticated || !session.email) {
@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
       }, { headers });
     }
 
-    // Deduplicate events created by Dot Comas so they never appear twice.
+    // Deduplicate events created by izibizi so they never appear twice.
     const externalEvents = events.filter(ev => !ev.comasPostId && !Object.values(links).some(l => l.eventId === ev.id));
     return NextResponse.json({
       connected: true,
@@ -112,7 +112,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/** G02: Push, update, or delete a Dot Comas editorial event in the selected Google Calendar. */
+/** G02: Push, update, or delete a izibizi editorial event in the selected Google Calendar. */
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) {
     return NextResponse.json({ error: "Origem inválida." }, { status: 403, headers });
