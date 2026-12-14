@@ -45,11 +45,31 @@ export function missingGoogleSettings(env: RuntimeEnv = process.env): string[] {
   return missing;
 }
 
-export function getGoogleConfig(env: RuntimeEnv = process.env): GoogleConfig | null {
+/** https origin, or http on localhost; anything else is not used to build a return address. */
+function usableOrigin(origin: string | undefined): string | null {
+  if (!origin) return null;
+  try {
+    const url = new URL(origin);
+    const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+    return url.protocol === "https:" || local ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * With `requestOrigin` the return address is this same host's callback, so Google connects from every address
+ * of the app (comas-sepia, dotcomas...). Google itself only accepts the URIs registered in the OAuth client.
+ * Without it (token refresh, status) GOOGLE_OAUTH_REDIRECT_URI or the production domain is used.
+ */
+export function getGoogleConfig(env: RuntimeEnv = process.env, requestOrigin?: string): GoogleConfig | null {
   const clientId = env.GOOGLE_OAUTH_CLIENT_ID?.trim() ?? "";
   const clientSecret = env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() ?? "";
   const origin = productionOrigin(env);
-  const redirectUri = env.GOOGLE_OAUTH_REDIRECT_URI?.trim() || (origin ? `${origin}/api/social/google/callback` : "");
+  const fromRequest = usableOrigin(requestOrigin);
+  const redirectUri = fromRequest
+    ? `${fromRequest}/api/social/google/callback`
+    : env.GOOGLE_OAUTH_REDIRECT_URI?.trim() || (origin ? `${origin}/api/social/google/callback` : "");
   let url: URL;
   try { url = new URL(redirectUri); } catch { return null; }
   const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
@@ -61,8 +81,8 @@ export function getGoogleConfig(env: RuntimeEnv = process.env): GoogleConfig | n
 }
 
 /** Reads keys saved in Conexões (/admin/chaves) before the environment, like the AI routes do. */
-export async function loadGoogleConfig(): Promise<GoogleConfig | null> {
-  return getGoogleConfig(await getRuntimeEnvSafe());
+export async function loadGoogleConfig(requestOrigin?: string): Promise<GoogleConfig | null> {
+  return getGoogleConfig(await getRuntimeEnvSafe(), requestOrigin);
 }
 
 function sign(value: string, email: string, key: Buffer): string {

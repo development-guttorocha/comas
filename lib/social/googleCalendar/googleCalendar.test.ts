@@ -141,6 +141,18 @@ test("client ID and secret are enough on Vercel: return URI and token key come f
   assert.equal(getGoogleConfig({ ...env, GOOGLE_CALENDAR_TOKEN_KEY: "short" }), null);
 });
 
+test("the return URI follows the address the connection starts from", () => {
+  const env = {
+    GOOGLE_OAUTH_CLIENT_ID: "id", GOOGLE_OAUTH_CLIENT_SECRET: "secret", RESEND_API_KEY: "re_session_secret",
+    GOOGLE_OAUTH_REDIRECT_URI: "https://comas-sepia.vercel.app/api/social/google/callback",
+  } as unknown as NodeJS.ProcessEnv;
+  assert.equal(getGoogleConfig(env)?.redirectUri, "https://comas-sepia.vercel.app/api/social/google/callback");
+  assert.equal(getGoogleConfig(env, "https://dotcomas.vercel.app")?.redirectUri, "https://dotcomas.vercel.app/api/social/google/callback");
+  assert.equal(getGoogleConfig(env, "http://localhost:3000")?.redirectUri, "http://localhost:3000/api/social/google/callback");
+  // A plain http host is never used as the return address.
+  assert.equal(getGoogleConfig(env, "http://evil.example")?.redirectUri, "https://comas-sepia.vercel.app/api/social/google/callback");
+});
+
 test("a token encrypted with another key asks for a new consent", () => {
   const sealed = encryptRefreshToken("refresh", "autora@example.com", key);
   assert.throws(() => decryptRefreshToken(sealed, "autora@example.com", Buffer.alloc(32, 9)),

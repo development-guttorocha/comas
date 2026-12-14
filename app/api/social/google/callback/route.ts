@@ -28,7 +28,7 @@ function finish(redirectUri: string, status: string) {
 export async function GET(request: NextRequest) {
   const requestOrigin = resolveRequestSiteOrigin(request.headers);
   const session = await getSocialSession();
-  const config = await loadGoogleConfig();
+  const config = await loadGoogleConfig(requestOrigin);
   if (!config) return NextResponse.json({ error: "Integração Google ainda não configurada." }, { status: 503 });
   if (new URL(config.redirectUri).origin !== requestOrigin) {
     return NextResponse.json({ error: "Endereço de retorno inválido." }, { status: 403 });
