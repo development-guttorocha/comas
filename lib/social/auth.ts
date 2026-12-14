@@ -396,7 +396,7 @@ async function postResendOtpEmail({
       subject: `Seu código de acesso: ${code} · izibizi`,
       html: `
         <div style="font-family:sans-serif;max-width:460px;margin:0 auto;padding:24px;color:#1e2a2f">
-          <h2 style="margin:0 0 12px">izibizi · Admin</h2>
+          <img src="${(process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://izibizi.app").replace(/\/+$/, "")}/brand/izibizi-logo.png" alt="izibizi" width="132" height="41" style="display:block;margin:0 0 18px;border:0" />
           <p style="margin:0 0 18px;font-size:15px;line-height:1.5">
             Use o código abaixo para entrar no painel. Ele expira em 10 minutos.
           </p>
