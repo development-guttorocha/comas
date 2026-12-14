@@ -51,9 +51,9 @@ export default function LandingNav() {
             </li>
           </ul>
           <span className="hidden md:block">
-            <a href={PEDIR_ESPACO_HREF} className={`${primaryButton} !px-4 !py-2 !text-sm`}>
+            <Link href={PEDIR_ESPACO_HREF} className={`${primaryButton} !px-4 !py-2 !text-sm`}>
               {PEDIR_ESPACO_LABEL}
-            </a>
+            </Link>
           </span>
           <button
             type="button"
@@ -91,14 +91,13 @@ export default function LandingNav() {
             </li>
           ))}
         </ul>
-        <a
-          href={PEDIR_ESPACO_HREF}
+        <Link href={PEDIR_ESPACO_HREF}
           onClick={() => setOpen(false)}
           className={`${primaryButton} mt-8 motion-safe:animate-[comas-menu-in_500ms_cubic-bezier(0.22,1,0.36,1)_both]`}
           style={{ animationDelay: "240ms" }}
         >
           {PEDIR_ESPACO_LABEL}
-        </a>
+        </Link>
       </div>
     </>
   );

@@ -22,6 +22,14 @@ export default function PrivacidadePage() {
       </p>
 
       <h2>2. Quais dados tratamos</h2>
+      <h3>Pedido de espaço</h3>
+      <ul>
+        <li>
+          Nome, e-mail, telefone, CPF ou CNPJ, o endereço de espaço que você escolhe e, se informar, o @ do Instagram e o
+          endereço postal. Usamos esses dados para analisar o pedido, criar o espaço e falar com você sobre ele. Eles
+          chegam à nossa equipe por e-mail, enviado pela Resend.
+        </li>
+      </ul>
       <h3>Conta e espaço</h3>
       <ul>
         <li>E-mail usado para entrar e o espaço (marca) de que você é membro ou dono.</li>

@@ -5,7 +5,7 @@ import LandingNav from "./LandingNav";
 import { Logo } from "./Logo";
 import { AppWindow, BrandKit, CalendarMock, ChatPhone, FloatCard, SitePhone, StyleGrid } from "./Mockups";
 import Reveal from "./Reveal";
-import { focus, ghostButton, PEDIR_ESPACO_HREF, PEDIR_ESPACO_LABEL, primaryButton, t } from "./styles";
+import { CONTATO_HREF, focus, ghostButton, PEDIR_ESPACO_HREF, PEDIR_ESPACO_LABEL, primaryButton, t } from "./styles";
 import TaglineReveal from "./TaglineReveal";
 
 const TITLE = "izibizi · O CMS social para creators";
@@ -97,7 +97,8 @@ const FAQ = [
     q: "Posso usar a minha própria chave de IA?",
     a: "Pode. O dono do espaço cadastra as chaves em Conexões, e elas valem só para aquele espaço.",
   },
-  { q: "Quanto custa?", a: "No lançamento, o espaço é liberado por pedido, sem cobrança. Se planos pagos chegarem, você fica sabendo antes e só paga se escolher um." },
+  { q: "Quanto custa?", a: "O izibizi está gratuito por tempo limitado. Se planos pagos chegarem, você fica sabendo antes e só paga se escolher um." },
+  { q: "Como peço meu espaço?", a: "Pelo botão Pedir meu espaço: você escolhe o endereço izibizi.app/sua-marca e manda seus dados. A aprovação leva até 5 dias e você recebe um e-mail para entrar." },
   {
     q: "Como eu começo?",
     a: "Peça o seu espaço pelo botão desta página. A gente abre o espaço com você, ajuda a montar a identidade e você já sai com os primeiros posts.",
@@ -133,9 +134,9 @@ export default function ComasLanding() {
               espaço da sua marca.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <a href={PEDIR_ESPACO_HREF} className={primaryButton}>
+              <Link href={PEDIR_ESPACO_HREF} className={primaryButton}>
                 {PEDIR_ESPACO_LABEL} <span aria-hidden>→</span>
-              </a>
+              </Link>
               <a href="#como-funciona" className={ghostButton}>
                 Ver como funciona
               </a>
@@ -290,9 +291,9 @@ export default function ComasLanding() {
               A gente abre o seu espaço com você e monta a identidade junto. Sem cadastro de cartão.
             </p>
             <div className="mt-10 flex flex-wrap justify-center gap-3">
-              <a href={PEDIR_ESPACO_HREF} className={`${primaryButton} !bg-[#F1EFE8] !text-[#190701] hover:!bg-white`}>
+              <Link href={PEDIR_ESPACO_HREF} className={`${primaryButton} !bg-[#F1EFE8] !text-[#190701] hover:!bg-white`}>
                 {PEDIR_ESPACO_LABEL} <span aria-hidden>→</span>
-              </a>
+              </Link>
             </div>
           </div>
         </section>
@@ -314,7 +315,7 @@ export default function ComasLanding() {
                 </Link>
               </li>
               <li>
-                <a href={PEDIR_ESPACO_HREF} className={`${t.body6} rounded text-[#4A3F38] hover:text-[#190701] ${focus}`}>
+                <a href={CONTATO_HREF} className={`${t.body6} rounded text-[#4A3F38] hover:text-[#190701] ${focus}`}>
                   Contato
                 </a>
               </li>
