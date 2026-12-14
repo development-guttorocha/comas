@@ -8,7 +8,7 @@ import { t } from "./styles";
  * (skill B11). One scroll listener throttled through requestAnimationFrame; with reduced motion the
  * text shows at full color right away.
  */
-export default function TaglineReveal({ lines }: { lines: string[] }) {
+export default function TaglineReveal({ lines, className = "" }: { lines: string[]; className?: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const words = lines.map((line) => line.split(" "));
   const total = words.reduce((n, w) => n + w.length, 0);
@@ -47,7 +47,7 @@ export default function TaglineReveal({ lines }: { lines: string[] }) {
 
   let index = 0;
   return (
-    <p ref={ref} className={`${t.heading2} m-0 max-w-[680px] text-comas-ink`}>
+    <p ref={ref} className={`${t.heading2} m-0 max-w-[760px] ${className}`}>
       {words.map((line, li) => (
         <span key={li} className="block">
           {line.map((word, wi) => {
@@ -58,7 +58,7 @@ export default function TaglineReveal({ lines }: { lines: string[] }) {
               <span
                 key={wi}
                 data-word
-                className={`transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${italic ? "italic" : ""} ${i < active ? "opacity-100" : "opacity-30"}`}
+                className={`transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${italic ? t.accent : ""} ${i < active ? "opacity-100" : "opacity-30"}`}
               >
                 {text}
                 {wi < line.length - 1 ? " " : ""}

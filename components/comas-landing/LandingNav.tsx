@@ -7,7 +7,6 @@ import { ease, focus, PEDIR_ESPACO_HREF, PEDIR_ESPACO_LABEL, primaryButton, seco
 
 const LINKS = [
   { href: "#como-funciona", label: "Como funciona" },
-  { href: "#recursos", label: "Recursos" },
   { href: "#perguntas", label: "Perguntas" },
 ];
 
@@ -32,10 +31,10 @@ export default function LandingNav() {
       <header className="fixed inset-x-0 top-4 z-40 flex justify-center px-4">
         <nav
           aria-label="Principal"
-          className="flex w-full max-w-5xl items-center justify-between gap-4 rounded-full border-2 border-[#190701] bg-white/70 py-2 pr-2 pl-4 backdrop-blur-xl"
+          className="flex w-full max-w-5xl items-center justify-between gap-4 rounded-full border border-black/10 bg-white/75 shadow-[0_8px_24px_-16px_rgba(25,7,1,0.25)] py-2 pr-2 pl-4 backdrop-blur-xl"
         >
           <Link href="/" aria-current="page" className={`flex items-center rounded-lg ${focus}`}>
-            <Logo className="h-9 w-auto" />
+            <Logo className="h-8 w-auto" />
           </Link>
           <ul className="m-0 hidden list-none items-center gap-1 p-0 md:flex">
             {LINKS.map((l) => (
@@ -52,7 +51,7 @@ export default function LandingNav() {
             </li>
           </ul>
           <span className="hidden md:block">
-            <a href={PEDIR_ESPACO_HREF} className={`${primaryButton} !px-4 !py-1.5 !text-sm !shadow-[0_3px_0_#190701]`}>
+            <a href={PEDIR_ESPACO_HREF} className={`${primaryButton} !px-4 !py-2 !text-sm`}>
               {PEDIR_ESPACO_LABEL}
             </a>
           </span>
@@ -62,7 +61,7 @@ export default function LandingNav() {
             aria-expanded={open}
             aria-controls="menu-celular"
             onClick={() => setOpen((v) => !v)}
-            className={`relative size-10 rounded-full bg-[#190701] text-white md:hidden ${focus}`}
+            className={`relative size-10 rounded-full bg-[#190701] text-[#F1EFE8] md:hidden ${focus}`}
           >
             <span
               className={`absolute top-1/2 left-1/2 h-0.5 w-4 -translate-x-1/2 bg-current transition-transform duration-500 ${ease} ${open ? "rotate-45" : "-translate-y-1"}`}
@@ -77,7 +76,7 @@ export default function LandingNav() {
       <div
         id="menu-celular"
         hidden={!open}
-        className="fixed inset-0 z-30 bg-[#F6E9FF]/95 px-6 pt-24 pb-10 backdrop-blur-2xl md:hidden"
+        className="fixed inset-0 z-30 bg-[#F7F6F2]/95 px-6 pt-24 pb-10 backdrop-blur-2xl md:hidden"
       >
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {[...LINKS, { href: "/admin/login", label: "Entrar" }].map((l, i) => (

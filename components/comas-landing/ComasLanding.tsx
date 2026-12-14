@@ -1,25 +1,16 @@
 import type { Metadata } from "next";
-import { Fraunces } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CalendarCard, ChatPhone, CommaRibbon, HERO_RIBBON, IdentityCard, Mascot, PostFan, SiteCard, Sparkle, STEPS_RIBBON } from "./Illustrations";
 import LandingNav from "./LandingNav";
 import { Logo } from "./Logo";
+import { AppWindow, BrandKit, CalendarMock, ChatPhone, FloatCard, SitePhone, StyleGrid } from "./Mockups";
 import Reveal from "./Reveal";
-import { focus, PALETTE, PEDIR_ESPACO_HREF, PEDIR_ESPACO_LABEL, primaryButton, t } from "./styles";
+import { focus, ghostButton, PEDIR_ESPACO_HREF, PEDIR_ESPACO_LABEL, primaryButton, t } from "./styles";
 import TaglineReveal from "./TaglineReveal";
 
-/** Soft, chunky display serif for the landing headings only. */
-const landingDisplay = Fraunces({
-  variable: "--font-landing-display",
-  subsets: ["latin"],
-  axes: ["SOFT", "WONK", "opsz"],
-  display: "swap",
-});
-
-const TITLE = "Dot Comas · O CMS social dos creators";
+const TITLE = "Dot Comas · O CMS social para creators";
 const DESCRIPTION =
-  "Crie posts com IA na sua voz, organize modelos e mídia, agende no Instagram e mantenha o seu site, tudo num espaço só. Feito por creators, para creators.";
+  "Crie posts com IA na sua voz, organize modelos e mídia, agende no Instagram e mantenha o seu site, tudo num espaço só. Feito para creators.";
 
 export function comasLandingMetadata(origin: string): Metadata {
   return {
@@ -27,52 +18,62 @@ export function comasLandingMetadata(origin: string): Metadata {
     description: DESCRIPTION,
     robots: { index: true, follow: true },
     alternates: { canonical: `${origin}/` },
-    openGraph: {
-      type: "website",
-      locale: "pt_BR",
-      siteName: "Dot Comas",
-      title: TITLE,
-      description: DESCRIPTION,
-      url: `${origin}/`,
-      images: [{ url: `${origin}/comas/post-dica.webp`, width: 319, height: 400, alt: "Post criado no Dot Comas" }],
-    },
+    openGraph: { type: "website", locale: "pt_BR", siteName: "Dot Comas", title: TITLE, description: DESCRIPTION, url: `${origin}/` },
     twitter: { card: "summary", title: TITLE, description: DESCRIPTION },
   };
 }
 
-const FEATURES: Array<{ eyebrow: string; title: string; text: string; art: ReactNode }> = [
+const TOOLS_BEFORE = ["Bloco de notas para as ideias", "Editor de imagem para os posts", "Planilha para o calendário", "App para agendar", "Outra ferramenta para o site"];
+
+const STEPS: Array<{ n: string; eyebrow: string; title: string; text: string; art: ReactNode }> = [
   {
+    n: "01",
     eyebrow: "Identidade",
-    title: "A IA escreve com a sua voz",
-    text: "Defina cores, fontes e a persona do seu perfil uma vez. Cada ideia que você manda vira post já com a sua cara, então você revisa em vez de reescrever.",
-    art: <IdentityCard className="py-8" />,
+    title: "Ensine a sua marca uma vez",
+    text: "Cores, fontes, @ e a persona que a IA vai usar para escrever. Tudo que o estúdio cria depois já sai com a sua cara.",
+    art: <BrandKit className="mx-auto max-w-[360px]" />,
   },
   {
+    n: "02",
+    eyebrow: "Criar com IA",
+    title: "Mande a ideia como numa conversa",
+    text: "Texto, áudio, foto ou link. O estúdio devolve o carrossel, o post ou o story pronto para ajustar, com legenda e na sua voz.",
+    art: <ChatPhone className="mx-auto" />,
+  },
+  {
+    n: "03",
     eyebrow: "Modelos",
-    title: "Posts que não parecem template",
-    text: "Mais de 32 modelos de carrossel, post único e story em sete estilos editoriais. Trocar o estilo muda layout, tipografia e foto, não só a cor.",
-    art: <PostFan />,
+    title: "Escolha um estilo que não parece template",
+    text: "Mais de 32 modelos em sete estilos editoriais. Trocar o estilo muda layout, tipografia e foto, e qualquer elemento pode ser ajustado no editor.",
+    art: <StyleGrid className="mx-auto max-w-[380px]" />,
   },
   {
-    eyebrow: "Calendário",
-    title: "A semana inteira num olhar",
-    text: "Arraste os posts para os dias, sincronize com o Google Calendar e deixe a publicação no Instagram agendada de dentro do estúdio.",
-    art: <CalendarCard className="py-10" />,
+    n: "04",
+    eyebrow: "Calendário e publicação",
+    title: "Planeje a semana e deixe o Instagram com a gente",
+    text: "Arraste posts para os dias, sincronize com o Google Calendar e agende a publicação no Instagram sem baixar arquivo nem copiar legenda.",
+    art: <CalendarMock className="mx-auto max-w-[420px]" />,
   },
   {
+    n: "05",
     eyebrow: "Site",
-    title: "O seu site, no mesmo lugar",
-    text: "Página principal, turmas e links da bio num editor só, com os posts mais recentes aparecendo sozinhos. Use o endereço do Comas ou o seu domínio.",
-    art: <SiteCard className="py-8" />,
+    title: "Tenha um site que se atualiza sozinho",
+    text: "Página principal, links da bio e páginas de oferta num editor só. Os posts mais recentes aparecem lá sem você mexer. Use o endereço do Comas ou o seu domínio.",
+    art: <SitePhone className="mx-auto" />,
   },
 ];
 
-const EXTRAS = ["Reels com roteiro", "Documentos e aulas", "Biblioteca de mídia", "Remover fundo", "Equipe no espaço", "Domínio próprio"];
+const FACTS = [
+  { value: "32+", label: "modelos de carrossel, post e story" },
+  { value: "7", label: "estilos editoriais para trocar com um clique" },
+  { value: "1", label: "espaço por marca, com equipe e site próprios" },
+];
 
-const STEPS = [
-  { title: "Monte a sua identidade", text: "Paleta, fontes, @ e a persona que a IA vai usar.", pose: "wave" as const, shoe: PALETTE.pink, tilt: "-rotate-2" },
-  { title: "Mande uma ideia", text: "Texto, áudio, foto ou link. O estúdio devolve o post pronto para ajustar.", pose: "phone" as const, shoe: PALETTE.butter, tilt: "rotate-1 md:-translate-y-6" },
-  { title: "Agende e publique", text: "Coloque no calendário e deixe o Instagram e o site com a gente.", pose: "cheer" as const, shoe: PALETTE.violet, tilt: "rotate-2" },
+const TRUST = [
+  "Cada espaço tem posts, mídia, chaves e conexões só dele",
+  "O Instagram é conectado pela sua própria conta",
+  "Use a sua chave de IA, válida só no seu espaço",
+  "A equipe entra no espaço; chaves e conexões ficam com o dono",
 ];
 
 const FAQ = [
@@ -81,16 +82,16 @@ const FAQ = [
     a: "Não. Os modelos já trazem layout, tipografia e elementos gráficos resolvidos. Você troca texto, foto e estilo, e ajusta qualquer elemento no editor quando quiser.",
   },
   {
+    q: "Para quem é o Dot Comas?",
+    a: "Para creators, pequenas marcas e times de conteúdo que publicam toda semana e querem ideia, post, agenda e site no mesmo lugar.",
+  },
+  {
     q: "Em quais redes dá para publicar?",
-    a: "Hoje a publicação automática é no Instagram, conectado pela sua conta. Os posts também podem ser baixados como imagem para outras redes.",
+    a: "Hoje a publicação automática é no Instagram, conectado pela sua conta. Os posts também podem ser baixados como imagem para usar em outras redes.",
   },
   {
     q: "Posso trabalhar com a minha equipe?",
     a: "Pode. Cada espaço tem membros, e todos veem os mesmos posts, modelos, calendário e site. Só o dono mexe em chaves e conexões.",
-  },
-  {
-    q: "Meus posts ficam separados dos de outros creators?",
-    a: "Ficam. Cada espaço tem posts, mídia, identidade, chaves e conexões próprias. Nada de um espaço aparece em outro.",
   },
   {
     q: "Posso usar a minha própria chave de IA?",
@@ -103,186 +104,234 @@ const FAQ = [
   },
 ];
 
-function Pill({ children }: { children: ReactNode }) {
-  return <p className={`${t.caption3} m-0 inline-block rounded-full border-2 border-[#190701] bg-white px-3 py-1 text-[#190701]`}>{children}</p>;
+function Accent({ children }: { children: ReactNode }) {
+  return <em className={t.accent}>{children}</em>;
 }
 
 export default function ComasLanding() {
   return (
-    <div
-      className={`${landingDisplay.variable} min-h-screen overflow-x-clip bg-[linear-gradient(180deg,#E9D9FF_0%,#F6D3F0_22%,#FFD6DE_45%,#FFDCC2_68%,#FFEDB0_100%)] text-[#190701] [color-scheme:light]`}
-    >
-      <a href="#conteudo" className={`${t.buttonSm} sr-only z-50 rounded-full bg-[#190701] px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-4 focus:left-4`}>
+    <div className="min-h-screen overflow-x-clip bg-[#F7F6F2] text-[#190701] [color-scheme:light]">
+      <a href="#conteudo" className={`${t.buttonSm} sr-only z-50 rounded-full bg-[#190701] px-4 py-2 text-[#F1EFE8] focus:not-sr-only focus:fixed focus:top-4 focus:left-4`}>
         Pular para o conteúdo
       </a>
       <LandingNav />
 
       <main id="conteudo">
         {/* Hero */}
-        <section className="relative isolate pt-32 pb-8 md:pt-40 md:pb-16">
-          <CommaRibbon d={HERO_RIBBON} className="absolute inset-x-0 bottom-0 -z-10 aspect-[12/7] w-full" />
-          <Sparkle className="absolute top-36 left-[6%] size-6 md:size-8" />
-          <Sparkle className="absolute top-[30%] left-[50%] hidden size-5 md:block" color={PALETTE.butter} />
-          <Sparkle className="absolute top-28 right-[8%] size-10" />
-          <div className="mx-auto grid max-w-6xl gap-12 px-6 pb-24 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-start md:pb-40">
-            <div>
-              <Pill>Para creators, por creators</Pill>
-              <h1 className={`${t.heading1} mt-6 mb-0 max-w-[680px]`}>
-                O CMS social
-                <br />
-                dos creators
-              </h1>
-              <p className={`${t.body3} mt-6 mb-0 max-w-[520px] md:text-lg`}>
-                Crie, organize, agende e publique os seus posts, reels e o seu site num espaço só. Você manda a ideia como numa
-                conversa e o Dot Comas devolve o post pronto, com a sua cara.
-              </p>
-              <div className="mt-8">
-                <a href={PEDIR_ESPACO_HREF} className={primaryButton}>
-                  {PEDIR_ESPACO_LABEL} <span aria-hidden>→</span>
-                </a>
-              </div>
-              <p className={`${t.body6} mt-4 mb-0 text-[#4A403A]`}>32+ modelos em 7 estilos · publicação no Instagram</p>
+        <section className="relative px-6 pt-36 md:pt-44">
+          <div className="mx-auto max-w-[760px] text-center">
+            <p className={`${t.caption4} m-0 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-[#4A3F38] ring-1 ring-black/10`}>
+              <span className="size-1.5 rounded-full bg-[#B4532A]" /> CMS social para creators
+            </p>
+            <h1 className={`${t.heading1} mx-auto mt-6 mb-0 max-w-[680px]`}>
+              Do rascunho ao feed,
+              <br />
+              <Accent>num só lugar.</Accent>
+            </h1>
+            <p className={`${t.body3} mx-auto mt-6 mb-0 max-w-[560px] text-[#4A3F38] md:text-lg`}>
+              Crie posts com IA na sua voz, organize modelos e mídia, agende no Instagram e mantenha o seu site. Tudo no
+              espaço da sua marca.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <a href={PEDIR_ESPACO_HREF} className={primaryButton}>
+                {PEDIR_ESPACO_LABEL} <span aria-hidden>→</span>
+              </a>
+              <a href="#como-funciona" className={ghostButton}>
+                Ver como funciona
+              </a>
             </div>
-            <div className="relative mx-auto">
-              <ChatPhone className="relative z-10 rotate-3" />
-              <Mascot pose="wave" className="absolute -bottom-20 -left-10 z-20 w-32 md:-left-32 md:w-44" />
-            </div>
+          </div>
+
+          <div className="relative mx-auto mt-16 max-w-5xl md:mt-20">
+            <AppWindow />
+            <FloatCard title="Carrossel pronto" detail="5 slides na sua paleta" tone="accent" className="absolute -top-6 -left-4 hidden md:flex lg:-left-16" />
+            <FloatCard title="Agendado no Instagram" detail="qui, 19h" className="absolute -right-4 -bottom-6 hidden md:flex lg:-right-16" />
           </div>
         </section>
 
-        {/* Recursos */}
-        <section id="recursos" className="mx-auto max-w-6xl px-6 py-24">
-          <div className="text-center">
-            <Pill>Recursos</Pill>
-            <h2 className={`${t.heading2} mx-auto mt-4 mb-0 max-w-[680px]`}>Tudo que um creator gerencia</h2>
+        {/* Formatos */}
+        <section aria-label="O que cabe no Dot Comas" className="mt-20 border-y border-[#E2DCD2] bg-white/60 px-6 py-8">
+          <ul className={`${t.title4} m-0 mx-auto flex max-w-5xl list-none flex-wrap justify-center gap-x-8 gap-y-3 p-0 text-[#7A6E66]`}>
+            {["Carrosséis", "Posts", "Stories", "Reels", "Calendário", "Publicação", "Site e links", "Mídia", "Equipe"].map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Problema */}
+        <Reveal className="mx-auto grid max-w-6xl gap-12 px-6 py-24 md:grid-cols-2 md:items-center md:py-32">
+          <div>
+            <p className={`${t.eyebrow} m-0`}>O problema</p>
+            <h2 className={`${t.heading2} mt-3 mb-0`}>
+              Conteúdo não devia morar em <Accent>cinco abas</Accent>
+            </h2>
+            <p className={`${t.body3} mt-6 mb-0 max-w-[460px] text-[#4A3F38]`}>
+              Cada troca de ferramenta custa tempo e o visual da marca se perde no caminho. O Dot Comas junta as etapas num
+              espaço só, e a identidade que você define vale para tudo.
+            </p>
           </div>
-          <div className="mt-16 flex flex-col gap-24">
-            {FEATURES.map((f, i) => (
-              <Reveal key={f.title} className="grid items-center gap-10 md:grid-cols-2">
-                <div className={i % 2 ? "md:order-2" : ""}>{f.art}</div>
-                <div className={`max-w-[440px] ${i % 2 ? "md:order-1 md:justify-self-end" : ""}`}>
-                  <p className={`${t.caption3} m-0 text-[#7C5CFF]`}>{f.eyebrow}</p>
-                  <h3 className={`${t.heading3} mt-2 mb-0`}>{f.title}</h3>
-                  <p className={`${t.body3} mt-4 mb-0 text-[#4A403A]`}>{f.text}</p>
-                </div>
-              </Reveal>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl bg-white p-6 ring-1 ring-black/5">
+              <p className={`${t.title4} m-0 text-[#7A6E66]`}>Hoje</p>
+              <ul className="m-0 mt-4 flex list-none flex-col gap-3 p-0">
+                {TOOLS_BEFORE.map((x) => (
+                  <li key={x} className={`${t.body6} text-[#7A6E66] line-through decoration-[#B4532A]/60`}>
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-2xl bg-[#190701] p-6 text-[#F1EFE8]">
+              <p className={`${t.title4} m-0 text-[#F1EFE8]/70`}>Com o Dot Comas</p>
+              <p className={`${t.heading5} mt-4 mb-0`}>Um espaço da sua marca</p>
+              <p className={`${t.body6} mt-3 mb-0 text-[#F1EFE8]/80`}>Ideia, post, agenda, publicação e site, com a mesma identidade.</p>
+            </div>
+          </div>
+        </Reveal>
+
+        {/* Como funciona */}
+        <section id="como-funciona" className="mx-auto max-w-6xl px-6 pb-12">
+          <div className="mx-auto max-w-[680px] text-center">
+            <p className={`${t.eyebrow} m-0`}>Como funciona</p>
+            <h2 className={`${t.heading2} mt-3 mb-0`}>
+              Da ideia ao feed, <Accent>passo a passo</Accent>
+            </h2>
+          </div>
+          <ol className="m-0 mt-20 flex list-none flex-col gap-24 p-0 md:gap-32">
+            {STEPS.map((s, i) => (
+              <li key={s.n}>
+                <Reveal className="grid items-center gap-10 md:grid-cols-2 md:gap-16">
+                  <div className={i % 2 ? "md:order-2" : ""}>
+                    <div className="rounded-3xl bg-[#EEEAE2] px-6 py-12 md:px-10 md:py-16">{s.art}</div>
+                  </div>
+                  <div className={i % 2 ? "md:order-1" : ""}>
+                    <p className={`${t.caption4} m-0 flex items-center gap-3 text-[#7A6E66]`}>
+                      <span className="font-semibold text-[#190701]">{s.n}</span>
+                      <span className="h-px w-8 bg-[#D5CDC2]" />
+                      <span>{s.eyebrow}</span>
+                    </p>
+                    <h3 className={`${t.heading3} mt-4 mb-0 max-w-[460px]`}>{s.title}</h3>
+                    <p className={`${t.body3} mt-4 mb-0 max-w-[460px] text-[#4A3F38]`}>{s.text}</p>
+                  </div>
+                </Reveal>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* Tagline */}
+        <section aria-label="Resumo" className="mt-24 bg-[#190701] px-6 py-24 text-[#F1EFE8] md:py-32">
+          <div className="mx-auto max-w-6xl">
+            <TaglineReveal lines={["Você cuida da ideia.", "O Dot Comas cuida do post,", "da agenda e do _site._"]} />
+          </div>
+        </section>
+
+        {/* Números e confiança */}
+        <Reveal className="mx-auto grid max-w-6xl gap-6 px-6 py-24 md:py-32">
+          <div className="grid gap-6 sm:grid-cols-3">
+            {FACTS.map((f) => (
+              <div key={f.label} className="rounded-2xl bg-white p-6 ring-1 ring-black/5">
+                <p className={`${t.heading2} m-0`}>{f.value}</p>
+                <p className={`${t.body6} mt-2 mb-0 text-[#7A6E66]`}>{f.label}</p>
+              </div>
             ))}
           </div>
-          <Reveal className="mt-24 text-center">
-            <p className={`${t.title3} m-0`}>E mais:</p>
-            <ul className="m-0 mt-4 flex list-none flex-wrap justify-center gap-2 p-0">
-              {EXTRAS.map((x) => (
-                <li key={x} className={`${t.body6} rounded-full border-2 border-[#190701] bg-white px-4 py-2 font-semibold`}>
+          <div className="rounded-3xl bg-white p-8 ring-1 ring-black/5 md:grid md:grid-cols-2 md:gap-12 md:p-12">
+            <div>
+              <p className={`${t.eyebrow} m-0`}>Seu espaço, suas regras</p>
+              <h2 className={`${t.heading3} mt-3 mb-0`}>
+                Seus dados ficam <Accent>no seu espaço</Accent>
+              </h2>
+            </div>
+            <ul className="m-0 mt-8 flex list-none flex-col gap-4 p-0 md:mt-0">
+              {TRUST.map((x) => (
+                <li key={x} className={`${t.body3} flex gap-3 text-[#4A3F38]`}>
+                  <svg viewBox="0 0 16 16" className="mt-1 size-4 shrink-0 text-[#1F7A55]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M3 8.5 6.5 12 13 4.5" />
+                  </svg>
                   {x}
                 </li>
               ))}
             </ul>
-          </Reveal>
-        </section>
-
-        {/* Tagline */}
-        <section aria-label="Resumo" className="mx-auto max-w-6xl px-6 py-24">
-          <TaglineReveal lines={["Você manda a ideia.", "O Comas transforma em post,", "agenda a publicação", "e leva para o seu site."]} />
-        </section>
-
-        {/* Como funciona */}
-        <section id="como-funciona" className="relative isolate py-24">
-          <CommaRibbon d={STEPS_RIBBON} height={300} className="absolute inset-x-0 top-1/2 -z-10 aspect-[4/1] w-full" />
-          <div className="mx-auto max-w-6xl px-6">
-            <div className="text-center">
-              <Pill>Como funciona</Pill>
-              <h2 className={`${t.heading2} mx-auto mt-4 mb-0 max-w-[680px]`}>Da ideia ao feed em 3 passos</h2>
-            </div>
-            <ol className="m-0 mt-16 grid list-none gap-8 p-0 md:grid-cols-3">
-              {STEPS.map((s, i) => (
-                <li key={s.title} className={`rounded-3xl border-[3px] border-[#190701] bg-[#FFF8EC] p-6 text-center shadow-[0_6px_0_#190701] ${s.tilt}`}>
-                  <p className={`${t.caption3} m-0 text-[#6E635C]`}>Passo {i + 1}</p>
-                  <Mascot pose={s.pose} shoe={s.shoe} className="mx-auto my-4 h-36 w-auto" />
-                  <h3 className={`${t.heading5} m-0`}>{s.title}</h3>
-                  <p className={`${t.body6} mt-2 mb-0 text-[#4A403A]`}>{s.text}</p>
-                </li>
-              ))}
-            </ol>
           </div>
-        </section>
-
-        {/* Prova */}
-        <Reveal className="mx-auto max-w-4xl px-6 py-24 text-center">
-          <Pill>Em uso</Pill>
-          <h2 className={`${t.heading3} mx-auto mt-4 mb-0 max-w-[680px]`}>Nasceu dentro de um perfil de verdade</h2>
-          <p className={`${t.body3} mx-auto mt-4 mb-0 max-w-[560px] text-[#4A403A]`}>
-            O Dot Comas foi construído para o Texto em Ciclo, um perfil de ensino de redação. Os posts desta página saíram do
-            estúdio, e o site deles roda no próprio Comas.
-          </p>
-          <Link
-            href="/texto-em-ciclo"
-            className={`${t.buttonSm} mt-6 inline-flex items-center gap-2 rounded-full border-2 border-[#190701] bg-white px-4 py-2 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-px ${focus}`}
-          >
-            Ver o site do Texto em Ciclo <span aria-hidden>→</span>
-          </Link>
         </Reveal>
 
         {/* FAQ */}
-        <Reveal id="perguntas" className="mx-auto max-w-3xl px-6 py-24">
-          <div className="text-center">
-            <Pill>Perguntas</Pill>
-            <h2 className={`${t.heading2} mt-4 mb-0`}>Ficou alguma dúvida?</h2>
+        <Reveal id="perguntas" className="mx-auto grid max-w-6xl gap-12 px-6 pb-24 md:grid-cols-[1fr_1.6fr] md:pb-32">
+          <div>
+            <p className={`${t.eyebrow} m-0`}>Perguntas</p>
+            <h2 className={`${t.heading2} mt-3 mb-0`}>
+              Antes de <Accent>começar</Accent>
+            </h2>
+            <p className={`${t.body3} mt-4 mb-0 text-[#4A3F38]`}>O que creators mais perguntam antes de pedir um espaço.</p>
           </div>
-          <div className="mt-12 flex flex-col gap-4">
+          <div className="border-t border-[#E2DCD2]">
             {FAQ.map((f) => (
-              <details key={f.q} className="group rounded-2xl border-2 border-[#190701] bg-white px-5 py-4 shadow-[0_4px_0_#190701]">
+              <details key={f.q} className="group border-b border-[#E2DCD2] py-5">
                 <summary className={`${t.title2} flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg ${focus} [&::-webkit-details-marker]:hidden`}>
                   {f.q}
-                  <span
-                    aria-hidden
-                    className="grid size-8 shrink-0 place-items-center rounded-lg border-2 border-[#190701] bg-[#FFD84D] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-open:rotate-45"
-                  >
+                  <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#4A3F38] ring-1 ring-black/10 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-open:rotate-45">
                     +
                   </span>
                 </summary>
-                <p className={`${t.body3} mt-3 mb-0 text-[#4A403A]`}>{f.a}</p>
+                <p className={`${t.body3} mt-3 mb-0 max-w-[600px] text-[#4A3F38]`}>{f.a}</p>
               </details>
             ))}
           </div>
         </Reveal>
 
         {/* CTA final */}
-        <section className="relative isolate mx-auto max-w-6xl px-6 pt-24 pb-16 text-center">
-          <Sparkle className="absolute top-16 left-[12%] hidden size-8 md:block" />
-          <Sparkle className="absolute top-32 right-[14%] hidden size-6 md:block" color={PALETTE.violet} />
-          <Mascot pose="cheer" shoe={PALETTE.violet} className="absolute top-6 left-2 hidden w-32 -rotate-12 md:block" />
-          <Mascot pose="phone" shoe={PALETTE.pink} className="absolute top-28 right-2 hidden w-32 rotate-6 md:block" />
-          <h2 className={`${t.heading1} mx-auto m-0 max-w-[680px]`}>
-            Seu conteúdo,
-            <br />
-            do rascunho ao feed
-          </h2>
-          <p className={`${t.body3} mx-auto mt-6 mb-0 max-w-[520px]`}>
-            A gente abre o seu espaço junto com você. Sem cadastro de cartão.
-          </p>
-          <a href={PEDIR_ESPACO_HREF} className={`${primaryButton} ${t.buttonLg} mt-10 w-full max-w-3xl py-4`}>
-            {PEDIR_ESPACO_LABEL} <span aria-hidden>→</span>
-          </a>
+        <section className="px-6 pb-24">
+          <div className="mx-auto max-w-6xl overflow-hidden rounded-3xl bg-[#190701] px-6 py-20 text-center text-[#F1EFE8] md:py-24">
+            <h2 className={`${t.heading1} mx-auto m-0 max-w-[680px]`}>
+              Pronto para criar <Accent>com calma?</Accent>
+            </h2>
+            <p className={`${t.body3} mx-auto mt-6 mb-0 max-w-[480px] text-[#F1EFE8]/80`}>
+              A gente abre o seu espaço com você e monta a identidade junto. Sem cadastro de cartão.
+            </p>
+            <div className="mt-10 flex flex-wrap justify-center gap-3">
+              <a href={PEDIR_ESPACO_HREF} className={`${primaryButton} !bg-[#F1EFE8] !text-[#190701] hover:!bg-white`}>
+                {PEDIR_ESPACO_LABEL} <span aria-hidden>→</span>
+              </a>
+            </div>
+          </div>
         </section>
       </main>
 
-      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8">
-        <Logo className="h-6 w-auto" />
-        <nav aria-label="Rodapé">
-          <ul className="m-0 flex list-none gap-4 p-0">
-            <li>
-              <Link href="/admin/login" className={`${t.body6} rounded hover:opacity-60 ${focus}`}>
-                Entrar
-              </Link>
-            </li>
-            <li>
-              <a href={PEDIR_ESPACO_HREF} className={`${t.body6} rounded hover:opacity-60 ${focus}`}>
-                Contato
-              </a>
-            </li>
-          </ul>
-        </nav>
-        <p className={`${t.body6} m-0 w-full text-[#6E635C] md:w-auto`}>© {new Date().getFullYear()} Dot Comas</p>
+      <footer className="border-t border-[#E2DCD2] px-6 py-10">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6">
+          <Logo className="h-7 w-auto" />
+          <nav aria-label="Rodapé">
+            <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0">
+              <li>
+                <a href="#como-funciona" className={`${t.body6} rounded text-[#4A3F38] hover:text-[#190701] ${focus}`}>
+                  Como funciona
+                </a>
+              </li>
+              <li>
+                <Link href="/admin/login" className={`${t.body6} rounded text-[#4A3F38] hover:text-[#190701] ${focus}`}>
+                  Entrar
+                </Link>
+              </li>
+              <li>
+                <a href={PEDIR_ESPACO_HREF} className={`${t.body6} rounded text-[#4A3F38] hover:text-[#190701] ${focus}`}>
+                  Contato
+                </a>
+              </li>
+              <li>
+                <Link href="/termos" className={`${t.body6} rounded text-[#4A3F38] hover:text-[#190701] ${focus}`}>
+                  Termos de uso
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacidade" className={`${t.body6} rounded text-[#4A3F38] hover:text-[#190701] ${focus}`}>
+                  Privacidade
+                </Link>
+              </li>
+            </ul>
+          </nav>
+          <p className={`${t.body6} m-0 w-full text-[#7A6E66] md:w-auto`}>© {new Date().getFullYear()} Dot Comas</p>
+        </div>
       </footer>
     </div>
   );
