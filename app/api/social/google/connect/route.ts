@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   if (!session.authenticated || !session.email) {
     return redirectNoStore(new URL("/admin/login?next=%2Fadmin%2Fintegracoes%2Fgoogle", requestOrigin));
   }
-  const config = await loadGoogleConfig();
+  const config = await loadGoogleConfig(requestOrigin);
   if (!config || !getSupabaseConfig()) {
     return redirectNoStore(new URL("/admin/integracoes/google?oauth=config", requestOrigin));
   }

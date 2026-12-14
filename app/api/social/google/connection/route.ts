@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const session = await getSocialSession();
   if (!session.authenticated || !session.email) return json({ error: "Entre novamente no Comas." }, 401);
   const requestOrigin = resolveRequestSiteOrigin(request.headers);
-  const config = await loadGoogleConfig();
+  const config = await loadGoogleConfig(requestOrigin);
   const redirectUri = config?.redirectUri ?? `${requestOrigin}/api/social/google/callback`;
   const originMismatch = config ? new URL(config.redirectUri).origin !== requestOrigin : false;
 
