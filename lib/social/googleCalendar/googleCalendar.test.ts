@@ -3,7 +3,7 @@ import test from "node:test";
 import { listCalendarEvents, listWritableCalendars } from "./client";
 import {
   authorizationUrl, CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_SCOPE, CALENDAR_SCOPES, createOAuthState, decryptRefreshToken,
-  encryptRefreshToken, exchangeCode, getGoogleConfig, GoogleScopeError, GoogleTokenError, missingGoogleSettings, refreshAccessToken, verifyOAuthState,
+  encryptRefreshToken, exchangeCode, getGoogleConfig, googleErrorCode, tokenErrorStatus, GoogleScopeError, GoogleTokenError, missingGoogleSettings, refreshAccessToken, verifyOAuthState,
   type GoogleConfig,
 } from "./oauth";
 import {
@@ -269,4 +269,15 @@ test("setGoogleEventLink and deleteGoogleEventLink abort without overwriting lin
     if (previousUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previousUrl;
     if (previousKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = previousKey;
   }
+});
+
+test("a troca recusada guarda o código de erro do Google e vira uma mensagem específica", async () => {
+  assert.equal(await googleErrorCode(new Response(JSON.stringify({ error: "invalid_client", error_description: "x" }), { status: 401 })), "invalid_client");
+  assert.equal(await googleErrorCode(new Response("<html>", { status: 400 })), undefined);
+  assert.equal(await googleErrorCode(new Response(JSON.stringify({ error: "<script>" }), { status: 400 })), undefined);
+  assert.equal(tokenErrorStatus("invalid_client"), "cliente");
+  assert.equal(tokenErrorStatus("redirect_uri_mismatch"), "uri");
+  assert.equal(tokenErrorStatus("invalid_grant"), "codigo");
+  assert.equal(tokenErrorStatus("sem_refresh_token"), "refresh");
+  assert.equal(tokenErrorStatus(undefined), "token");
 });

@@ -143,7 +143,8 @@ export function decryptRefreshToken(encrypted: string, owner: string, key: Buffe
 type TokenPayload = { access_token?: unknown; refresh_token?: unknown; scope?: unknown };
 
 export class GoogleTokenError extends Error {
-  constructor(readonly kind: "invalid" | "unavailable") {
+  /** `reason` is Google's own error code (invalid_client, invalid_grant, redirect_uri_mismatch...) when it sent one. */
+  constructor(readonly kind: "invalid" | "unavailable", readonly reason?: string) {
     super(kind === "invalid" ? "Conexão Google expirada. Conecte novamente." : "Google temporariamente indisponível.");
   }
 }
@@ -154,6 +155,21 @@ export class GoogleScopeError extends Error {
   }
 }
 
+/** Google's `error` field from a failed token response, never the description or anything secret. */
+export async function googleErrorCode(response: Response): Promise<string | undefined> {
+  const body = await response.json().catch(() => null) as { error?: unknown } | null;
+  return typeof body?.error === "string" && /^[a-z_]{1,64}$/.test(body.error) ? body.error : undefined;
+}
+
+/** Status shown on /admin/integracoes/google for a refused code exchange. */
+export function tokenErrorStatus(reason: string | undefined): string {
+  if (reason === "invalid_client" || reason === "unauthorized_client") return "cliente";
+  if (reason === "redirect_uri_mismatch") return "uri";
+  if (reason === "invalid_grant") return "codigo";
+  if (reason === "sem_refresh_token") return "refresh";
+  return "token";
+}
+
 async function tokenRequest(config: GoogleConfig, fields: Record<string, string>): Promise<TokenPayload> {
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -162,7 +178,11 @@ async function tokenRequest(config: GoogleConfig, fields: Record<string, string>
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
   }).catch(() => { throw new GoogleTokenError("unavailable"); });
-  if (!response.ok) throw new GoogleTokenError(response.status >= 500 || response.status === 429 ? "unavailable" : "invalid");
+  if (!response.ok) {
+    const reason = await googleErrorCode(response);
+    console.warn(`[google] token endpoint ${response.status} (${fields.grant_type}): ${reason ?? "sem código"}`);
+    throw new GoogleTokenError(response.status >= 500 || response.status === 429 ? "unavailable" : "invalid", reason);
+  }
   return await response.json() as TokenPayload;
 }
 
@@ -170,7 +190,8 @@ export async function exchangeCode(config: GoogleConfig, code: string) {
   const result = await tokenRequest(config, { code, redirect_uri: config.redirectUri, grant_type: "authorization_code" });
   if (typeof result.access_token !== "string" || !result.access_token
     || typeof result.refresh_token !== "string" || !result.refresh_token) {
-    throw new GoogleTokenError("invalid");
+    console.warn("[google] troca de código sem access_token ou refresh_token");
+    throw new GoogleTokenError("invalid", "sem_refresh_token");
   }
   const grantedScopes = typeof result.scope === "string" ? result.scope.split(/\s+/).filter(Boolean) : [];
   const hasListScope = grantedScopes.some(scope =>

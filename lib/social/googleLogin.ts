@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { getRuntimeEnvSafe, type RuntimeEnv } from "@/lib/admin/apiKeys";
 import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
+import { googleErrorCode } from "@/lib/social/googleCalendar/oauth";
 
 /**
  * "Entrar com Google": the same OAuth client as the Calendar integration, asking only for the e-mail
@@ -121,7 +122,11 @@ export async function exchangeLoginCode(config: GoogleLoginConfig, code: string,
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
-  if (!response?.ok) throw new GoogleLoginError("Não foi possível confirmar o login com o Google.");
+  if (!response?.ok) {
+    const reason = response ? await googleErrorCode(response) : "sem resposta";
+    console.warn(`[google login] token endpoint ${response?.status ?? "-"}: ${reason ?? "sem código"}`);
+    throw new GoogleLoginError("Não foi possível confirmar o login com o Google.");
+  }
   const body = (await response.json().catch(() => ({}))) as { id_token?: unknown };
   if (typeof body.id_token !== "string") throw new GoogleLoginError("Resposta do Google inválida.");
   return emailFromIdToken(body.id_token, config.clientId);
