@@ -247,7 +247,7 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
       const downloadUrl = URL.createObjectURL(zipBlob);
       const link = document.createElement("a");
       link.href = downloadUrl;
-      link.download = `comas-${current.id.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 55)}-concat.zip`;
+      link.download = `izibizi-${current.id.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 55)}-concat.zip`;
       document.body.append(link);
       link.click();
       link.remove();

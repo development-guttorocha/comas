@@ -185,13 +185,13 @@ export async function buildConcatBundle(
     warnings,
   }, null, 2));
   zip.file("COMO-IMPORTAR.txt", [
-    "COMAS + CONCAT — Editor avancado (experimental)",
+    "IZIBIZI + CONCAT — Editor avancado (experimental)",
     "",
     "1. Guarde este arquivo ZIP no seu computador, sem alterar as midias dentro dele.",
     "2. Instale e autorize separadamente a versao oficial do Concat.",
     "3. Tenha o repositorio do izibizi com Node.js 22+ e dependencias instaladas.",
     "4. No terminal, na pasta do izibizi, execute:",
-    '   CONCAT_BIN="/CAMINHO/Concat.app/Contents/MacOS/concat" npm run video:concat:import -- --bundle "/CAMINHO/comas-reel-concat.zip" --out "$HOME/Documents/izibizi - Concat"',
+    '   CONCAT_BIN="/CAMINHO/Concat.app/Contents/MacOS/concat" npm run video:concat:import -- --bundle "/CAMINHO/izibizi-reel-concat.zip" --out "$HOME/Documents/izibizi - Concat"',
     "",
     "O importador descompacta automaticamente num lugar permanente e cria",
     "um NOVO projeto Concat, sem modificar o Reel rapido original.",

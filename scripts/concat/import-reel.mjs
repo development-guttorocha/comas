@@ -3,8 +3,8 @@
  * Experimental izibizi Reel -> Concat editable project via external MCP process.
  * Requires an installed, trusted, unmodified Concat binary. No Concat source is bundled.
  *
- * Run: npm run video:concat:import -- --bundle ~/Downloads/comas-reel-concat.zip
- *      --out "$HOME/Documents/Comas - Concat" --concat-bin /path/to/Concat.app/Contents/MacOS/concat
+ * Run: npm run video:concat:import -- --bundle ~/Downloads/izibizi-reel-concat.zip
+ *      --out "$HOME/Documents/izibizi - Concat" --concat-bin /path/to/Concat.app/Contents/MacOS/concat
  * Or import local project data with --reel path/to/reel.json --root path/to/package.
  */
 import { spawn } from "node:child_process";
