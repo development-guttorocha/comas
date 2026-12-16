@@ -1,0 +1,149 @@
+{
+  "version": 4,
+  "themes": [
+    {
+      "id": "brand",
+      "label": "Identidade da marca",
+      "description": "Segue automaticamente as cores salvas em Identidade da Marca (/admin/marca).",
+      "niche": "custom",
+      "recommendedFontPairId": "editorial_serif",
+      "radiusScale": "soft",
+      "palette": {
+        "background": "#F7F5F3",
+        "surface": "#FFFFFF",
+        "primary": "#190701",
+        "accent": "#94391F",
+        "accentSoft": "#F3E5DE",
+        "muted": "#6E635C"
+      }
+    },
+    {
+      "id": "editorial_linho",
+      "label": "Editorial Linho",
+      "description": "Papel claro com tinta índigo e destaque suave para cursos e mentorias.",
+      "niche": "education",
+      "recommendedFontPairId": "editorial_serif",
+      "radiusScale": "soft",
+      "palette": {
+        "background": "#F4F2FA",
+        "surface": "#FFFFFF",
+        "primary": "#241954",
+        "accent": "#3E2A8D",
+        "accentSoft": "#E5DFF8",
+        "muted": "#5B537B"
+      }
+    },
+    {
+      "id": "lavanda_caderno",
+      "label": "Lavanda & Caderno",
+      "description": "Papel creme acolhedor com roxo profundo e faixa lavanda inspirada em cadernos.",
+      "niche": "education",
+      "recommendedFontPairId": "editorial_serif",
+      "radiusScale": "soft",
+      "palette": {
+        "background": "#FAF3E5",
+        "surface": "#FFFFFF",
+        "primary": "#271938",
+        "accent": "#38204F",
+        "accentSoft": "#EDE3FA",
+        "muted": "#5B4B6B"
+      }
+    },
+    {
+      "id": "saude_calma",
+      "label": "Saúde Calma",
+      "description": "Fundo mineral sereno e verde botânico para consultórios, psicologia e terapias.",
+      "niche": "health",
+      "recommendedFontPairId": "classic_editorial",
+      "radiusScale": "soft",
+      "palette": {
+        "background": "#F5F7F5",
+        "surface": "#FFFFFF",
+        "primary": "#162A24",
+        "accent": "#2D6A56",
+        "accentSoft": "#E3EFEA",
+        "muted": "#536961"
+      }
+    },
+    {
+      "id": "estetica_areia",
+      "label": "Estética Areia & Vinho",
+      "description": "Areia quente e vinho editorial com cantos retos para beleza e portfólios visuais.",
+      "niche": "aesthetics",
+      "recommendedFontPairId": "atelier_serif",
+      "radiusScale": "sharp",
+      "palette": {
+        "background": "#EFEAD8",
+        "surface": "#FAF7EE",
+        "primary": "#2F1518",
+        "accent": "#7F1C21",
+        "accentSoft": "#F6D2D2",
+        "muted": "#6B4A4E"
+      }
+    },
+    {
+      "id": "salvia_marfim",
+      "label": "Sálvia & Marfim",
+      "description": "Marfim sereno, sálvia e verde pinho para consultórios e terapias.",
+      "niche": "health",
+      "recommendedFontPairId": "classic_editorial",
+      "radiusScale": "gentle",
+      "palette": {
+        "background": "#F5F3E8",
+        "surface": "#FFFDF6",
+        "primary": "#17342B",
+        "accent": "#21483A",
+        "accentSoft": "#E3ECE1",
+        "muted": "#4C6359"
+      }
+    },
+    {
+      "id": "vinho_rosa",
+      "label": "Vinho & Rosa queimado",
+      "description": "Creme rosado e vinho para beleza, estética e portfólios visuais.",
+      "niche": "aesthetics",
+      "recommendedFontPairId": "editorial_serif",
+      "radiusScale": "sharp",
+      "palette": {
+        "background": "#FCF0E8",
+        "surface": "#FFF9F4",
+        "primary": "#40242A",
+        "accent": "#572E3B",
+        "accentSoft": "#F0DDD6",
+        "muted": "#745058"
+      }
+    },
+    {
+      "id": "espresso_papel",
+      "label": "Espresso & Terracota",
+      "description": "Papel neutro de alta leitura com espresso profundo e destaque terracota.",
+      "niche": "custom",
+      "recommendedFontPairId": "clean_sans",
+      "radiusScale": "soft",
+      "palette": {
+        "background": "#F7F5F3",
+        "surface": "#FFFFFF",
+        "primary": "#190701",
+        "accent": "#9E3B1D",
+        "accentSoft": "#EFE4DE",
+        "muted": "#635249"
+      }
+    },
+    {
+      "id": "azul_tinta",
+      "label": "Azul Tinta",
+      "description": "Papel azulado claro com marinho editorial para consultorias, educação e links.",
+      "niche": "custom",
+      "recommendedFontPairId": "editorial_serif",
+      "radiusScale": "gentle",
+      "palette": {
+        "background": "#F5F6FC",
+        "surface": "#FFFFFF",
+        "primary": "#232D52",
+        "accent": "#374B83",
+        "accentSoft": "#E9EDF9",
+        "muted": "#4B5877"
+      }
+    }
+  ]
+}

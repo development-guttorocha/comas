@@ -8,8 +8,38 @@ import { publicPathForPage, type SitePage } from "@/lib/site/model";
 import { projectV2ToV1Page } from "@/lib/site/migrate";
 import { reconcileServerMutationState, type SiteMutationAction } from "@/lib/site/editorState";
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, undoHistory } from "@/lib/site/history";
-import { BLOCK_REGISTRY, ctaFieldPatch, cycleBlockVariant, duplicateBlock, fieldsForDocument, insertBlock, moveBlock, readCtaField, removeBlock, reorderBlockById, setBlockSurface, setBlockVariant, toggleBlockHidden, type BlockFieldDef, type BlockFieldValues } from "@/lib/site/registry";
-import { normalizeSiteDocumentV2, stableDocumentFingerprint, type SiteBlock, type SiteBlockType, type SiteDocumentV2, type SiteMediaRef, type SitePageRecord, type SiteSurface } from "@/lib/site/schema";
+import {
+  BLOCK_REGISTRY,
+  ctaFieldPatch,
+  cycleBlockVariant,
+  duplicateBlock,
+  insertBlock,
+  moveBlock,
+  readCtaField,
+  removeBlock,
+  reorderBlockById,
+  setBlockAnchorId,
+  setBlockSurface,
+  setBlockVariant,
+  splitBlockFields,
+  toggleBlockHidden,
+  variantsForDocument,
+  type BlockFieldDef,
+  type BlockFieldValues,
+} from "@/lib/site/registry";
+import {
+  normalizeSiteDocumentV2,
+  stableDocumentFingerprint,
+  type SiteBlock,
+  type SiteBlockType,
+  type SiteDocumentV2,
+  type SiteFloatingCard,
+  type SiteMediaRef,
+  type SiteNiche,
+  type SitePageRecord,
+  type SiteSurface,
+  type SiteTrustBadge,
+} from "@/lib/site/schema";
 import { blocksWithSampleContent } from "@/lib/site/templates";
 import { SITE_SURFACE_OPTIONS } from "@/lib/site/theme";
 import SiteBlocksPanel, { type LeftPanelTab } from "./SiteBlocksPanel";
@@ -178,8 +208,358 @@ function WhatsAppCtaControls({
   return null;
 }
 
+function FocalPointPicker({
+  media,
+  onChange,
+}: {
+  media: SiteMediaRef;
+  onChange: (next: SiteMediaRef) => void;
+}) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const draggingRef = useRef(false);
+  const fx = media.focalPoint?.x ?? 50;
+  const fy = media.focalPoint?.y ?? 50;
+  const pos = `${fx}% ${fy}%`;
+
+  const applyClientPoint = (clientX: number, clientY: number) => {
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect?.width || !rect.height) return;
+    const x = Math.round(Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100)));
+    const y = Math.round(Math.min(100, Math.max(0, ((clientY - rect.top) / rect.height) * 100)));
+    onChange({ ...media, focalPoint: { x, y } });
+  };
+
+  return (
+    <div className={se.focusBox}>
+      <div className={se.themeHeadRow}>
+        <span className={se.label}>Ponto de foco (evita cortar rostos)</span>
+        {media.focalPoint ? (
+          <button
+            type="button"
+            className={`${styles.button} ${styles.small} ${styles.ghost}`}
+            onClick={() => onChange({ ...media, focalPoint: undefined })}
+          >
+            Centralizar
+          </button>
+        ) : null}
+      </div>
+      <div className={se.focusRow}>
+        <div
+          ref={stageRef}
+          role="button"
+          tabIndex={0}
+          data-focus-picker="true"
+          aria-label="Clique ou arraste para marcar o ponto de foco da imagem"
+          className={se.focusPicker}
+          onPointerDown={e => {
+            draggingRef.current = true;
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              /* synthetic pointer events */
+            }
+            applyClientPoint(e.clientX, e.clientY);
+          }}
+          onPointerMove={e => {
+            if (draggingRef.current) applyClientPoint(e.clientX, e.clientY);
+          }}
+          onPointerUp={() => { draggingRef.current = false; }}
+          onPointerCancel={() => { draggingRef.current = false; }}
+          onKeyDown={e => {
+            const step = 5;
+            if (e.key === "ArrowLeft") { e.preventDefault(); onChange({ ...media, focalPoint: { x: Math.max(0, fx - step), y: fy } }); }
+            if (e.key === "ArrowRight") { e.preventDefault(); onChange({ ...media, focalPoint: { x: Math.min(100, fx + step), y: fy } }); }
+            if (e.key === "ArrowUp") { e.preventDefault(); onChange({ ...media, focalPoint: { x: fx, y: Math.max(0, fy - step) } }); }
+            if (e.key === "ArrowDown") { e.preventDefault(); onChange({ ...media, focalPoint: { x: fx, y: Math.min(100, fy + step) } }); }
+          }}
+        >
+          <img src={media.url} alt="" />
+          <span className={se.focusDot} style={{ left: `${fx}%`, top: `${fy}%` }} />
+        </div>
+        <div className={se.focusPreviews} aria-hidden="true">
+          <span className={se.focusWide}>
+            <img src={media.url} alt="" style={{ objectPosition: pos }} />
+          </span>
+          <span className={se.focusTall}>
+            <img src={media.url} alt="" style={{ objectPosition: pos }} />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BlockTogglesField({
+  path,
+  label,
+  values,
+  blockVariant,
+  docNiche,
+  onChange,
+  fieldKey,
+}: {
+  path: string;
+  label: string;
+  values: BlockFieldValues;
+  blockVariant?: string;
+  docNiche?: SiteNiche;
+  onChange: (patch: BlockFieldValues, field?: string) => void;
+  fieldKey: string;
+}) {
+  const trustBadge = values.trustBadge as SiteTrustBadge | undefined;
+  const floatingCard = values.floatingCard as SiteFloatingCard | undefined;
+
+  if (path === "__heroToggles") {
+    const showCredentialToggle =
+      blockVariant === "split_warm" || docNiche === "health" || Boolean(values.credential);
+    const hasCredential = Boolean(typeof values.credential === "string" && values.credential.trim());
+    const showFloatingToggle =
+      blockVariant === "cinema" || blockVariant === "split_card" || Boolean(floatingCard);
+    const floatEnabled = Boolean(floatingCard && floatingCard.enabled !== false);
+    const showStepsToggle = blockVariant === "cinema" || Array.isArray(values.steps);
+    const stepsEnabled = Array.isArray(values.steps) && values.showStepBar !== false;
+    const trustEnabled = Boolean(trustBadge && trustBadge.enabled !== false);
+
+    return (
+      <fieldset className={se.item}>
+        <legend className={se.label}>{label}</legend>
+        {showCredentialToggle ? (
+          <>
+            <label className={se.check}>
+              <input
+                type="checkbox"
+                checked={hasCredential}
+                onChange={e =>
+                  onChange(
+                    {
+                      credential: e.target.checked
+                        ? (typeof values.credential === "string" && values.credential.trim()) ||
+                          "Nome · Profissão · Registro (exemplo)"
+                        : "",
+                    },
+                    `${fieldKey}.credential`,
+                  )
+                }
+              />
+              Mostrar credencial / registro
+            </label>
+            {hasCredential ? (
+              <Field label="Credencial">
+                <Text
+                  value={typeof values.credential === "string" ? values.credential : ""}
+                  onChange={v => onChange({ credential: v }, `${fieldKey}.credentialText`)}
+                  placeholder="Ex.: Clara Martins · CRP 06/000000"
+                />
+              </Field>
+            ) : null}
+          </>
+        ) : null}
+
+        {showFloatingToggle ? (
+          <>
+            <label className={se.check}>
+              <input
+                type="checkbox"
+                checked={floatEnabled}
+                onChange={e =>
+                  onChange(
+                    {
+                      floatingCard: {
+                        eyebrow: floatingCard?.eyebrow ?? "Destaque",
+                        title: floatingCard?.title ?? "Próxima turma ou protocolo",
+                        ...(floatingCard?.image ? { image: floatingCard.image } : {}),
+                        enabled: e.target.checked,
+                      },
+                    },
+                    `${fieldKey}.floatingCard`,
+                  )
+                }
+              />
+              Cartão flutuante na capa
+            </label>
+            {floatEnabled && floatingCard ? (
+              <div className={se.pair}>
+                <Field label="Selo do cartão">
+                  <Text
+                    value={floatingCard.eyebrow}
+                    onChange={eyebrow =>
+                      onChange({ floatingCard: { ...floatingCard, eyebrow } }, `${fieldKey}.floatEyebrow`)
+                    }
+                  />
+                </Field>
+                <Field label="Título do cartão">
+                  <Text
+                    value={floatingCard.title}
+                    onChange={title =>
+                      onChange({ floatingCard: { ...floatingCard, title } }, `${fieldKey}.floatTitle`)
+                    }
+                  />
+                </Field>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+
+        {showStepsToggle ? (
+          <>
+            <label className={se.check}>
+              <input
+                type="checkbox"
+                checked={stepsEnabled}
+                onChange={e =>
+                  onChange(
+                    {
+                      showStepBar: e.target.checked,
+                      ...(e.target.checked && (!Array.isArray(values.steps) || values.steps.length === 0)
+                        ? { steps: ["Etapa 1", "Etapa 2", "Etapa 3", "Etapa 4"] }
+                        : {}),
+                    },
+                    `${fieldKey}.stepBar`,
+                  )
+                }
+              />
+              Barra de passos na base
+            </label>
+            {stepsEnabled ? (
+              <Field label="Passos (um por linha)">
+                <Area
+                  value={Array.isArray(values.steps) ? values.steps.join("\n") : ""}
+                  onChange={next =>
+                    onChange(
+                      { steps: next.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 6) },
+                      `${fieldKey}.steps`,
+                    )
+                  }
+                />
+              </Field>
+            ) : null}
+          </>
+        ) : null}
+
+        <label className={se.check}>
+          <input
+            type="checkbox"
+            checked={trustEnabled}
+            onChange={e =>
+              onChange(
+                {
+                  trustBadge: {
+                    metric: trustBadge?.metric || "+120 atendimentos (exemplo)",
+                    label: trustBadge?.label || "acompanhamento personalizado",
+                    ...(trustBadge?.avatars ? { avatars: trustBadge.avatars } : {}),
+                    enabled: e.target.checked,
+                  },
+                },
+                `${fieldKey}.trustBadge`,
+              )
+            }
+          />
+          Selo de confiança (avatares + número)
+        </label>
+        {trustEnabled && trustBadge ? (
+          <div className={se.pair}>
+            <Field label="Destaque numérico">
+              <Text
+                value={trustBadge.metric}
+                onChange={metric =>
+                  onChange({ trustBadge: { ...trustBadge, metric } }, `${fieldKey}.trustMetric`)
+                }
+              />
+            </Field>
+            <Field label="Texto de apoio">
+              <Text
+                value={trustBadge.label}
+                onChange={lbl =>
+                  onChange({ trustBadge: { ...trustBadge, label: lbl } }, `${fieldKey}.trustLabel`)
+                }
+              />
+            </Field>
+          </div>
+        ) : null}
+      </fieldset>
+    );
+  }
+
+  if (path === "__contentToggles") {
+    const wmEnabled = values.showWatermark !== false && Boolean(values.watermark);
+    const trustEnabled = Boolean(trustBadge && trustBadge.enabled !== false);
+    return (
+      <fieldset className={se.item}>
+        <legend className={se.label}>{label}</legend>
+        <label className={se.check}>
+          <input
+            type="checkbox"
+            checked={wmEnabled}
+            onChange={e =>
+              onChange(
+                {
+                  showWatermark: e.target.checked,
+                  ...(e.target.checked && !values.watermark ? { watermark: "MARCA" } : {}),
+                },
+                `${fieldKey}.watermarkToggle`,
+              )
+            }
+          />
+          Marca d&apos;água sutil no fundo
+        </label>
+        {wmEnabled ? (
+          <Field label="Palavra da marca d'água">
+            <Text
+              value={typeof values.watermark === "string" ? values.watermark : ""}
+              onChange={watermark => onChange({ watermark }, `${fieldKey}.watermark`)}
+            />
+          </Field>
+        ) : null}
+
+        <label className={se.check}>
+          <input
+            type="checkbox"
+            checked={trustEnabled}
+            onChange={e =>
+              onChange(
+                {
+                  trustBadge: {
+                    metric: trustBadge?.metric || "4,9 ★ (exemplo)",
+                    label: trustBadge?.label || "clientes acompanhados",
+                    ...(trustBadge?.avatars ? { avatars: trustBadge.avatars } : {}),
+                    enabled: e.target.checked,
+                  },
+                },
+                `${fieldKey}.trustBadge`,
+              )
+            }
+          />
+          Selo de confiança
+        </label>
+        {trustEnabled && trustBadge ? (
+          <div className={se.pair}>
+            <Field label="Destaque numérico">
+              <Text
+                value={trustBadge.metric}
+                onChange={metric =>
+                  onChange({ trustBadge: { ...trustBadge, metric } }, `${fieldKey}.trustMetric`)
+                }
+              />
+            </Field>
+            <Field label="Texto de apoio">
+              <Text
+                value={trustBadge.label}
+                onChange={lbl =>
+                  onChange({ trustBadge: { ...trustBadge, label: lbl } }, `${fieldKey}.trustLabel`)
+                }
+              />
+            </Field>
+          </div>
+        ) : null}
+      </fieldset>
+    );
+  }
+
+  return null;
+}
+
 function BlockFields({
-  fields, values, posts, effectiveWhatsApp, onChange, prefix = "",
+  fields, values, posts, effectiveWhatsApp, onChange, prefix = "", blockVariant, docNiche,
 }: {
   fields: readonly BlockFieldDef[];
   values: BlockFieldValues;
@@ -187,6 +567,8 @@ function BlockFields({
   effectiveWhatsApp: string;
   onChange: (patch: BlockFieldValues, field?: string) => void;
   prefix?: string;
+  blockVariant?: string;
+  docNiche?: SiteNiche;
 }) {
   const pickMedia = useMediaPicker();
 
@@ -217,9 +599,28 @@ function BlockFields({
           </select>
         );
         break;
-      case "checkbox":
-        input = <input type="checkbox" checked={Boolean(value)} onChange={e => onChange({ [path]: e.target.checked })} />;
-        break;
+      case "checkbox": {
+        const checked = path === "frameless" && blockVariant === "showcase" ? value !== false : Boolean(value);
+        return (
+          <label key={path} className={se.check}>
+            <input type="checkbox" checked={checked} onChange={e => onChange({ [path]: e.target.checked })} />
+            <span>{label}</span>
+          </label>
+        );
+      }
+      case "block_toggles":
+        return (
+          <BlockTogglesField
+            key={path}
+            path={path}
+            label={label}
+            values={values}
+            blockVariant={blockVariant}
+            docNiche={docNiche}
+            onChange={onChange}
+            fieldKey={fieldKey}
+          />
+        );
       case "cta": {
         const cta = readCtaField(field, values);
         return (
@@ -256,11 +657,31 @@ function BlockFields({
             </div>
             {media?.url ? (
               <>
+                <FocalPointPicker
+                  media={media}
+                  onChange={nextMedia => onChange({ [path]: nextMedia }, fieldKey + ".focalPoint")}
+                />
                 <label className={se.check}>
                   <input type="checkbox" checked={Boolean(media.decorative)} onChange={e => onChange({ [path]: { ...media, decorative: e.target.checked } })} />
                   Imagem decorativa
                 </label>
                 {!media.decorative ? <Field label="Descrição da imagem"><Text value={media.alt ?? ""} onChange={alt => onChange({ [path]: { ...media, alt } }, fieldKey + ".alt")} /></Field> : null}
+                <details className={se.inlineAdv}>
+                  <summary>Imagem diferente no celular (opcional)</summary>
+                  <div className={se.photoActions}>
+                    <button type="button" className={`${styles.button} ${styles.small}`} onClick={async () => {
+                      const mobileUrl = await pickMedia(media.mobileUrl);
+                      if (mobileUrl) onChange({ [path]: { ...media, mobileUrl } });
+                    }}>{media.mobileUrl ? "Trocar foto do celular" : "Escolher foto do celular"}</button>
+                    {media.mobileUrl ? (
+                      <button type="button" className={`${styles.button} ${styles.small} ${styles.ghost}`} onClick={() => {
+                        const rest = { ...media };
+                        delete rest.mobileUrl;
+                        onChange({ [path]: rest });
+                      }}>Usar a mesma foto</button>
+                    ) : null}
+                  </div>
+                </details>
               </>
             ) : null}
           </fieldset>
@@ -304,6 +725,7 @@ function BlockFields({
                   </div>
                   <BlockFields
                     fields={field.itemFields ?? []} values={item} posts={posts} effectiveWhatsApp={effectiveWhatsApp}
+                    blockVariant={blockVariant} docNiche={docNiche}
                     prefix={`${fieldKey}.${item.id}.`}
                     onChange={(patch, nestedKey) => onChange({
                       [path]: items.map(entry => entry.id === item.id ? { ...entry, ...patch } : entry),
@@ -1079,36 +1501,69 @@ function SiteEditorInner({
             <button type="button" className={se.addBtn} onClick={() => setCatalog({ after: activeId ?? null })}><PlusIcon /> Adicionar bloco</button>
           </div>
           <div className={se.railBody}>
-            {activeBlock ? (
-              <>
-                <Field label="Variante">
-                  <select className={styles.input} value={activeBlock.variant} onChange={e => updateDoc(prev => setBlockVariant(prev, activeBlock.id, e.target.value))}>
-                    {BLOCK_REGISTRY[activeBlock.type].variants.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-                  </select>
-                </Field>
-                <Field label="Visual do fundo">
-                  <select className={styles.input} value={activeBlock.surface} onChange={e => updateDoc(prev => setBlockSurface(prev, activeBlock.id, e.target.value as SiteSurface))}>
-                    {SITE_SURFACE_OPTIONS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-                  </select>
-                </Field>
-                <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setAiTarget({ blockId: activeBlock.id })}>
-                  <SparkIcon /> Reescrever este bloco com IA
-                </button>
-                <BlockFields
-                  key={activeBlock.id}
-                  fields={fieldsForDocument(activeBlock.type, doc)}
-                  values={activeBlock.props}
-                  posts={recentPosts}
-                  effectiveWhatsApp={effectiveWhatsApp}
-                  onChange={(patch, field) => updateDoc(prev => ({
-                    ...prev,
-                    blocks: prev.blocks.map(block => block.id === activeBlock.id
-                      ? { ...block, props: { ...block.props, ...patch } } as SiteBlock
-                      : block),
-                  }), field ? `${activeBlock.id}:${field}` : undefined)}
-                />
-              </>
-            ) : renderSettings()}
+            {activeBlock ? (() => {
+              const { main: mainFields, advanced: advancedFields } = splitBlockFields(activeBlock, doc);
+              const blockVariants = variantsForDocument(activeBlock.type, doc);
+              const patchBlockProps = (patch: BlockFieldValues, field?: string) =>
+                updateDoc(prev => ({
+                  ...prev,
+                  blocks: prev.blocks.map(block => block.id === activeBlock.id
+                    ? { ...block, props: { ...block.props, ...patch } } as SiteBlock
+                    : block),
+                }), field ? `${activeBlock.id}:${field}` : undefined);
+
+              return (
+                <>
+                  <BlockFields
+                    key={`${activeBlock.id}-main`}
+                    fields={mainFields}
+                    values={activeBlock.props}
+                    posts={recentPosts}
+                    effectiveWhatsApp={effectiveWhatsApp}
+                    blockVariant={activeBlock.variant}
+                    docNiche={doc.niche}
+                    onChange={patchBlockProps}
+                  />
+                  <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setAiTarget({ blockId: activeBlock.id })}>
+                    <SparkIcon /> Reescrever este bloco com IA
+                  </button>
+                  <details className={se.advancedDetails} data-advanced-options="true">
+                    <summary>Mais opções</summary>
+                    <div className={se.advancedBody}>
+                      <Field label="Variante">
+                        <select className={styles.input} value={activeBlock.variant} onChange={e => updateDoc(prev => setBlockVariant(prev, activeBlock.id, e.target.value))}>
+                          {blockVariants.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+                        </select>
+                      </Field>
+                      <Field label="Visual do fundo">
+                        <select className={styles.input} value={activeBlock.surface} onChange={e => updateDoc(prev => setBlockSurface(prev, activeBlock.id, e.target.value as SiteSurface))}>
+                          {SITE_SURFACE_OPTIONS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+                        </select>
+                      </Field>
+                      <Field label="ID de âncora (#secao)" hint="Só altere se algum link apontar diretamente para #nome.">
+                        <Text
+                          value={activeBlock.anchorId ?? ""}
+                          placeholder="Automático"
+                          onChange={v => updateDoc(prev => setBlockAnchorId(prev, activeBlock.id, v), `${activeBlock.id}:anchor`)}
+                        />
+                      </Field>
+                      {advancedFields.length > 0 ? (
+                        <BlockFields
+                          key={`${activeBlock.id}-adv`}
+                          fields={advancedFields}
+                          values={activeBlock.props}
+                          posts={recentPosts}
+                          effectiveWhatsApp={effectiveWhatsApp}
+                          blockVariant={activeBlock.variant}
+                          docNiche={doc.niche}
+                          onChange={patchBlockProps}
+                        />
+                      ) : null}
+                    </div>
+                  </details>
+                </>
+              );
+            })() : renderSettings()}
           </div>
         </aside>
       </div>

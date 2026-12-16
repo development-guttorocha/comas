@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000"><title>Atelier editorial em luz natural</title>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#35201D"/>
+    <stop offset="52%" stop-color="#5E3530"/>
+    <stop offset="100%" stop-color="#241513"/>
+  </linearGradient>
+  <radialGradient id="sun" cx="68%" cy="28%" r="48%">
+    <stop offset="0%" stop-color="#FADAC3" stop-opacity=".85"/>
+    <stop offset="48%" stop-color="#C88A76" stop-opacity=".35"/>
+    <stop offset="100%" stop-color="#35201D" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<rect width="1600" height="1000" fill="url(#bg)"/>
+<rect width="1600" height="1000" fill="url(#sun)"/>
+<path fill="#7A4842" opacity=".48" d="M840 1000V340c0-154 126-280 280-280h40c154 0 280 126 280 280v660H840z"/>
+<path fill="#C9A27E" opacity=".32" d="M900 1000V360c0-122 98-220 220-220h40c122 0 220 98 220 220v640H900z"/>
+<ellipse cx="1140" cy="840" rx="220" ry="38" fill="#1C0F0D" opacity=".45"/>
+<path fill="#E8D2C0" d="M1060 540h160l-16 260c-2 22-18 36-40 36h-48c-22 0-38-14-40-36l-16-260z"/>
+<path fill="#C49A84" d="M1076 540h128l-3 36h-122z" opacity=".55"/>
+<path fill="#F4E4D8" d="M1110 426h60v114h-60z" opacity=".88"/>
+<rect x="1098" y="396" width="84" height="36" rx="8" fill="#C9A46B"/>
+<path stroke="#E2BFB0" stroke-width="6" fill="none" stroke-linecap="round" d="M920 820c0-140 32-270 96-380M920 690c-56-38-96-84-116-140M938 610c48-44 96-70 148-82"/>
+<path fill="#D9B4A3" opacity=".78" d="M1016 440c-58-42-66-126-10-182 54 58 60 134 10 182zM804 550c-62 4-106-38-110-100 64-4 108 38 110 100z"/>
+<circle cx="1310" cy="690" r="98" fill="#F2DEC9" opacity=".88"/>
+<circle cx="1310" cy="690" r="78" fill="#E3C3AE" opacity=".75"/>
+<path fill="#45232A" opacity=".32" d="M0 780h1600v220H0z"/>
+</svg>

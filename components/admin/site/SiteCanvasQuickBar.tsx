@@ -5,6 +5,7 @@ import {
   canDuplicateBlock,
   canMoveBlock,
   canRemoveBlock,
+  variantsForDocument,
 } from "@/lib/site/registry";
 import type { SiteBlock, SiteDocumentV2 } from "@/lib/site/schema";
 import {
@@ -40,7 +41,8 @@ export function SiteCanvasQuickBar({
   onRemove: () => void;
 }) {
   const def = BLOCK_REGISTRY[block.type];
-  const currentVariant = def.variants.find(v => v.id === block.variant) ?? def.variants[0];
+  const variants = variantsForDocument(block.type, doc);
+  const currentVariant = variants.find(v => v.id === block.variant) ?? variants[0];
   const canDup = canDuplicateBlock(doc, block.id);
   const canRem = canRemoveBlock(doc, block.id);
 
@@ -78,7 +80,7 @@ export function SiteCanvasQuickBar({
         <DownIcon />
       </button>
 
-      {def.variants.length > 1 ? (
+      {variants.length > 1 ? (
         <button
           type="button"
           className={se.quickTextBtn}

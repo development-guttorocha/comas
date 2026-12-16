@@ -25,11 +25,13 @@ export function resolveBlockEffects(
   let moving = false;
   for (const block of blocks) {
     if (block.hidden || (block.type !== "hero" && block.type !== "contact")) continue;
+    if (block.type === "hero" && block.props.staticOnly) continue;
     if (!isEffectEligible(doc, block.type)) continue;
     const asked = block.props.decorativeEffect;
     if (!asked || asked === "none") continue;
-    const effect = asked === "motion" && !moving ? "motion" : "static";
-    if (effect === "motion") moving = true;
+    const animated = asked === "motion" || asked === "shader";
+    const effect: ResolvedBlockEffect = animated && !moving ? asked : "static";
+    if (animated && effect !== "static") moving = true;
     effects.set(block.id, effect);
   }
   return effects;

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800"><title>Estúdio iluminado — resultado final</title>
+<defs>
+  <radialGradient id="warm" cx="42%" cy="38%" r="55%">
+    <stop offset="0%" stop-color="#FFF5EA"/>
+    <stop offset="100%" stop-color="#F2DEC9"/>
+  </radialGradient>
+</defs>
+<rect width="1280" height="800" fill="url(#warm)"/>
+<rect x="0" y="560" width="1280" height="240" fill="#E4C8B4"/>
+<rect x="210" y="130" width="420" height="480" rx="14" fill="#FFFDF9"/>
+<circle cx="420" cy="340" r="145" fill="#FADAC3"/>
+<circle cx="420" cy="340" r="110" fill="#E89E84" opacity=".68"/>
+<path fill="#7F1C21" d="M740 310h240l-20 250H760z"/>
+<rect x="780" y="250" width="160" height="60" rx="8" fill="#C9A46B"/>
+<path stroke="#5E3530" stroke-width="8" fill="none" stroke-linecap="round" d="M860 250c0-65 18-110 48-145M860 190c-36-22-60-48-72-82"/>
+<path fill="#B66B6B" d="M908 105c-36-26-38-78-4-112 34 36 36 86 4 112zM788 108c-38 2-68-24-70-62 40-2 68 24 70 62z"/>
+</svg>

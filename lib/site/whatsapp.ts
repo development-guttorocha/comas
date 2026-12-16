@@ -344,12 +344,25 @@ export function auditSiteDocumentWhatsApp(
         ) {
           unconfiguredLocations.push("Botão secundário da capa");
         }
+      } else if (block.type === "content") {
+        if (
+          block.props.cta?.label.trim() &&
+          isDynamicWhatsAppCta(block.props.cta.href, block.props.cta.whatsappMessage)
+        ) {
+          unconfiguredLocations.push("Botão de conteúdo");
+        }
       } else if (block.type === "offers") {
         for (const item of block.props.items) {
           if (isDynamicWhatsAppCta(item.ctaHref, item.whatsappMessage)) {
             const label = stripItalicMarks(item.title) || "sem título";
             unconfiguredLocations.push(`Oferta "${label}"`);
           }
+        }
+        if (
+          block.props.footerCta?.label.trim() &&
+          isDynamicWhatsAppCta(block.props.footerCta.href, block.props.footerCta.whatsappMessage)
+        ) {
+          unconfiguredLocations.push("Botão da seção de ofertas");
         }
       } else if (block.type === "contact") {
         if (
@@ -530,11 +543,30 @@ export function applyWhatsAppToDocument(
       };
     }
 
+    if (block.type === "content" && block.props.cta) {
+      return {
+        ...block,
+        props: {
+          ...block.props,
+          cta: applyFieldToCta(block.props.cta, "Olá! Vim pelo site e gostaria de saber mais.", overwrite),
+        },
+      };
+    }
+
     if (block.type === "offers") {
       return {
         ...block,
         props: {
           ...block.props,
+          ...(block.props.footerCta
+            ? {
+                footerCta: applyFieldToCta(
+                  block.props.footerCta,
+                  "Olá! Vim pelo site e gostaria de mais informações.",
+                  overwrite,
+                ),
+              }
+            : {}),
           items: block.props.items.map(item => {
             const resolved = resolveWhatsAppFieldValue(
               item.ctaHref,

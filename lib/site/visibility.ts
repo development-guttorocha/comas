@@ -11,8 +11,15 @@ type VisibilityContext = {
 
 /** Whether a content block has text of its own, beyond the badge strip. */
 export function contentBlockHasBody(block: SiteContentBlock): boolean {
-  const { title, body, image, steps } = block.props;
-  return Boolean(title.trim() || body.trim() || image?.url || steps?.length);
+  const { title, body, image, steps, collageImages, cta } = block.props;
+  return Boolean(
+    title.trim() ||
+      body.trim() ||
+      image?.url ||
+      steps?.length ||
+      collageImages?.length ||
+      cta?.label.trim(),
+  );
 }
 
 /** Whether visitors see anything from this block. Menu, numbering and rendering all follow this one rule. */

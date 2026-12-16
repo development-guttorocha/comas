@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 990" width="1200" height="990"><title>Caderno aberto e mesa de estudos</title>
+<rect width="1200" height="990" fill="#EDE3F6"/>
+<path fill="#E1D2EE" d="M0 710h1200v280H0z"/>
+<rect x="180" y="170" width="840" height="580" rx="28" fill="#3B234D" opacity=".14" transform="translate(12 18)"/>
+<rect x="180" y="170" width="840" height="580" rx="28" fill="#38204F"/>
+<rect x="206" y="196" width="386" height="528" rx="14" fill="#FCF9F2"/>
+<rect x="608" y="196" width="386" height="528" rx="14" fill="#F6F0E4"/>
+<rect x="588" y="196" width="24" height="528" fill="#E5D9CA"/>
+<g stroke="#B8A7C2" stroke-width="6" stroke-linecap="round">
+  <line x1="256" y1="286" x2="528" y2="286"/><line x1="256" y1="336" x2="540" y2="336"/><line x1="256" y1="386" x2="486" y2="386"/>
+  <line x1="256" y1="458" x2="540" y2="458"/><line x1="256" y1="508" x2="510" y2="508"/><line x1="256" y1="558" x2="430" y2="558"/>
+  <line x1="658" y1="286" x2="930" y2="286"/><line x1="658" y1="336" x2="900" y2="336"/><line x1="658" y1="386" x2="940" y2="386"/>
+</g>
+<rect x="256" y="232" width="144" height="22" rx="11" fill="#673A63" opacity=".82"/>
+<rect x="658" y="446" width="278" height="196" rx="14" fill="#EDE3FA"/>
+<path stroke="#673A63" stroke-width="8" fill="none" stroke-linecap="round" d="M698 564c42-48 84-48 124 0s78 44 102-18"/>
+<g transform="translate(884 480) rotate(-26)">
+  <rect x="-14" y="-170" width="28" height="310" rx="10" fill="#673A63"/>
+  <polygon points="-14,140 14,140 0,188" fill="#E6C29F"/>
+  <polygon points="-5,172 5,172 0,188" fill="#271938"/>
+</g>
+</svg>

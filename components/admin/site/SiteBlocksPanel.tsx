@@ -311,7 +311,14 @@ export default function SiteBlocksPanel({
                     aria-pressed={isActive}
                     className={se.presetCard}
                     onClick={() =>
-                      onChangeTheme(applyThemePresetToConfig(doc.theme, preset.id, brandTheme))
+                      onChangeTheme(
+                        applyThemePresetToConfig(
+                          doc.theme,
+                          preset.id,
+                          brandTheme,
+                          preset.id !== "brand" ? { applyRecommendedFont: true } : undefined,
+                        ),
+                      )
                     }
                   >
                     <span className={se.swatchRow} aria-hidden>
