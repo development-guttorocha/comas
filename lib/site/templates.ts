@@ -1,4 +1,5 @@
 import type { SitePageTemplate } from "./model";
+import { SITE_ARCHETYPE_TEMPLATES } from "./recipes";
 import {
   SITE_THEME_PRESETS,
   normalizeSiteDocumentV2,
@@ -19,6 +20,9 @@ export type SiteTemplate = {
   niche: SiteNiche;
   nicheLabel: string;
   description: string;
+  tagline?: string;
+  goodFor?: ReadonlyArray<string>;
+  isArchetype?: boolean;
   layoutMode: SiteLayoutMode;
   legacyTemplate: SitePageTemplate;
   theme: SiteThemeConfig;
@@ -467,8 +471,19 @@ export const SITE_TEMPLATES: ReadonlyArray<SiteTemplate> = [
   },
 ];
 
+export { SITE_ARCHETYPE_TEMPLATES };
+
+export const SITE_GALLERY_TEMPLATES: ReadonlyArray<SiteTemplate> = [
+  ...SITE_ARCHETYPE_TEMPLATES,
+  SITE_TEMPLATES[3]!,
+  ...SITE_TEMPLATES.slice(0, 3),
+];
+
 export function findSiteTemplate(id: string | null | undefined): SiteTemplate | undefined {
-  return SITE_TEMPLATES.find(template => template.id === id);
+  return (
+    SITE_ARCHETYPE_TEMPLATES.find(template => template.id === id) ??
+    SITE_TEMPLATES.find(template => template.id === id)
+  );
 }
 
 /** A new page from a template, with nothing shared with the catalogue. */

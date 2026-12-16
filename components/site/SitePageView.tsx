@@ -101,17 +101,21 @@ function isNumberedBlock(block: SiteBlock): boolean {
 }
 
 function defaultNavLabelFor(block: SiteBlock, doc: SiteDocumentV2): { href: string; label: string } | null {
+  const customHref = block.anchorId ? `#${block.anchorId}` : undefined;
   switch (block.type) {
     case "content":
-      return { href: "#metodo", label: isRefinedPage(doc) && doc.niche === "health" ? "Como funciona" : "Método" };
+      return {
+        href: customHref ?? "#metodo",
+        label: isRefinedPage(doc) && doc.niche === "health" ? "Como funciona" : "Método",
+      };
     case "offers":
-      return { href: "#ofertas", label: offersNavLabel(doc) };
+      return { href: customHref ?? "#ofertas", label: offersNavLabel(doc) };
     case "gallery":
-      return { href: "#galeria", label: "Galeria" };
+      return { href: customHref ?? "#galeria", label: "Galeria" };
     case "proof":
-      return { href: "#depoimentos", label: "Depoimentos" };
+      return { href: customHref ?? "#depoimentos", label: "Depoimentos" };
     case "faq":
-      return { href: "#duvidas", label: "Dúvidas" };
+      return { href: customHref ?? "#duvidas", label: "Dúvidas" };
     default:
       return null;
   }
@@ -213,7 +217,10 @@ export default function SitePageView({
     && shownBlocks.find(block => block.type === "offers")?.id === "servicos"
     ? "#ofertas"
     : undefined;
+  const hasFullBleedHero =
+    refined && !isLinks && shownBlocks[0]?.type === "hero" && shownBlocks[0].variant === "cinema";
   const seenAnchors = new Set<SiteBlockType>();
+  const usedAnchorIds = new Set<string>();
   let counter = 0;
   const visibleBlocks = isEditorPreview ? activeDoc.blocks : shownBlocks;
   // On a links page the cover buttons sit below the list, which comes first for the visitor.
@@ -240,7 +247,18 @@ export default function SitePageView({
     const isAnchorTarget = isShown && (block.type === "contact" || block.type === "hero" || isNumberedBlock(block));
     const isFirstOfType = isAnchorTarget && !seenAnchors.has(block.type);
     if (isFirstOfType) seenAnchors.add(block.type);
-    const anchorId = isFirstOfType ? defaultAnchorFor(block.type) : undefined;
+    const customAnchor = isShown ? block.anchorId?.trim() : undefined;
+    let anchorId: string | undefined;
+    if (customAnchor && !usedAnchorIds.has(customAnchor)) {
+      usedAnchorIds.add(customAnchor);
+      anchorId = customAnchor;
+    } else if (isFirstOfType) {
+      const defaultAnchor = defaultAnchorFor(block.type);
+      if (defaultAnchor && !usedAnchorIds.has(defaultAnchor)) {
+        usedAnchorIds.add(defaultAnchor);
+        anchorId = defaultAnchor;
+      }
+    }
     const sectionNumber =
       isShown && isNumberedBlock(block)
         ? String(++counter).padStart(2, "0")
@@ -279,6 +297,8 @@ export default function SitePageView({
             <RefinedBlock
               block={block}
               servicesLink={servicesLink}
+              navItems={navItems}
+              homeHref={homeHref}
               groupCredential={revisedTemplate && activeDoc.templateId === "saude_terapia"}
               effect={effects.get(block.id)}
               brand={brand}
@@ -339,7 +359,7 @@ export default function SitePageView({
     >
       {banner}
 
-      {!isLinks ? (
+      {!isLinks && !hasFullBleedHero ? (
         // Na prévia, quem fica preso no topo é o aviso; o cabeçalho rola para não ficar escondido atrás dele.
         <header
           className={`${banner ? "relative" : "sticky top-0"} z-30 border-b border-(--sp-line) bg-(--sp-bg)/90 backdrop-blur-md`}

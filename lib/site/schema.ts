@@ -1,11 +1,12 @@
+import temasData from "./data/temas.json";
 import { publicPathForPage, sanitizeSiteSlug, type SitePage, type SitePageTemplate } from "./model";
 
 export type SiteNiche = "education" | "health" | "aesthetics" | "custom";
 export type SiteLayoutMode = "page" | "links";
 export type SiteSurface = "default" | "soft" | "contrast";
 export type SiteRadiusScale = "sharp" | "gentle" | "soft" | "pill";
-/** `static` draws the block's ornament; `motion` adds one short entrance on wide screens. */
-export type SiteDecorativeEffect = "none" | "static" | "motion";
+/** `static` draws the block's ornament; `motion` adds one short entrance on wide screens; `shader` adds an ambient canvas shader on desktop. */
+export type SiteDecorativeEffect = "none" | "static" | "motion" | "shader";
 
 export type SiteThemePalette = {
   background: string;
@@ -29,9 +30,30 @@ export type SiteThemeConfig = {
 
 export type SiteMediaRef = {
   url: string;
+  mobileUrl?: string;
   alt: string;
   decorative?: boolean;
   focalPoint?: { x: number; y: number };
+};
+
+export type SiteTrustBadge = {
+  enabled?: boolean;
+  metric: string;
+  label: string;
+  avatars?: SiteMediaRef[];
+};
+
+export type SiteFloatingCard = {
+  enabled?: boolean;
+  eyebrow: string;
+  title: string;
+  image?: SiteMediaRef;
+};
+
+export type SiteCollageImage = {
+  id: string;
+  image: SiteMediaRef;
+  caption?: string;
 };
 
 export type SiteCtaLink = {
@@ -40,41 +62,63 @@ export type SiteCtaLink = {
   whatsappMessage?: string;
 };
 
+export type SiteHeroVariant = "split" | "editorial" | "cinema" | "split_warm" | "split_card";
+
 export type SiteHeroBlock = {
   id: string;
   type: "hero";
-  variant: "split" | "editorial";
+  variant: SiteHeroVariant;
   surface: SiteSurface;
+  anchorId?: string;
   hidden?: boolean;
   props: {
     eyebrow: string;
+    brandLabel?: string;
+    megaWord?: string;
     credential?: string;
     title: string;
     subtitle: string;
     image?: SiteMediaRef;
     primaryCta: SiteCtaLink;
     secondaryCta?: SiteCtaLink;
+    floatingCard?: SiteFloatingCard;
+    steps?: string[];
+    showStepBar?: boolean;
+    trustBadge?: SiteTrustBadge;
+    staticOnly?: boolean;
     decorativeEffect?: SiteDecorativeEffect;
   };
 };
 
 export type SiteContentStep = {
   id: string;
+  tag?: string;
   title: string;
   description: string;
+  span?: "wide" | "normal";
 };
+
+export type SiteContentVariant = "reading" | "split" | "collage" | "bento";
 
 export type SiteContentBlock = {
   id: string;
   type: "content";
-  variant: "reading" | "split";
+  variant: SiteContentVariant;
   surface: SiteSurface;
+  anchorId?: string;
   hidden?: boolean;
   props: {
     eyebrow: string;
     title: string;
+    subtitle?: string;
     body: string;
     image?: SiteMediaRef;
+    watermark?: string;
+    showWatermark?: boolean;
+    collageImages?: SiteCollageImage[];
+    cta?: SiteCtaLink;
+    trustBadge?: SiteTrustBadge;
+    frameless?: boolean;
     badges: string[];
     steps?: SiteContentStep[];
   };
@@ -94,15 +138,21 @@ export type SiteOfferBlockItem = {
   featured?: boolean;
 };
 
+export type SiteOffersVariant = "list" | "cards" | "showcase";
+
 export type SiteOffersBlock = {
   id: string;
   type: "offers";
-  variant: "list" | "cards";
+  variant: SiteOffersVariant;
   surface: SiteSurface;
+  anchorId?: string;
   hidden?: boolean;
   props: {
     eyebrow: string;
     title: string;
+    subtitle?: string;
+    frameless?: boolean;
+    footerCta?: SiteCtaLink;
     items: SiteOfferBlockItem[];
   };
 };
@@ -120,10 +170,12 @@ export type SiteProofBlock = {
   type: "proof";
   variant: "featured" | "grid";
   surface: SiteSurface;
+  anchorId?: string;
   hidden?: boolean;
   props: {
     eyebrow: string;
     title: string;
+    frameless?: boolean;
     items: SiteProofItem[];
   };
 };
@@ -132,19 +184,26 @@ export type SiteGalleryItem = {
   id: string;
   image: SiteMediaRef;
   caption?: string;
+  beforeLabel?: string;
   pairAfterImage?: SiteMediaRef;
+  afterLabel?: string;
   pairLabel?: string;
 };
+
+export type SiteGalleryVariant = "grid" | "featured" | "compare";
 
 export type SiteGalleryBlock = {
   id: string;
   type: "gallery";
-  variant: "grid" | "featured";
+  variant: SiteGalleryVariant;
   surface: SiteSurface;
+  anchorId?: string;
   hidden?: boolean;
   props: {
     eyebrow: string;
     title: string;
+    subtitle?: string;
+    frameless?: boolean;
     /** `full` shows each picture whole, for results that a crop would hide. Refined finish only. */
     imageFit?: "crop" | "full";
     items: SiteGalleryItem[];
@@ -162,6 +221,7 @@ export type SiteFaqBlock = {
   type: "faq";
   variant: "single" | "split";
   surface: SiteSurface;
+  anchorId?: string;
   hidden?: boolean;
   props: {
     eyebrow: string;
@@ -176,6 +236,7 @@ export type SiteStudioFeedBlock = {
   type: "studio_feed";
   variant: "cards" | "list";
   surface: SiteSurface;
+  anchorId?: string;
   hidden?: boolean;
   props: {
     eyebrow: string;
@@ -193,6 +254,7 @@ export type SiteContactBlock = {
   type: "contact";
   variant: "banner" | "card";
   surface: SiteSurface;
+  anchorId?: string;
   hidden?: boolean;
   props: {
     eyebrow?: string;
@@ -260,7 +322,7 @@ export type SitePageRecord = {
   updatedAt: string;
 };
 
-export const SITE_THEME_PRESETS: ReadonlyArray<{
+export type SiteThemePreset = {
   id: string;
   label: string;
   description: string;
@@ -268,136 +330,9 @@ export const SITE_THEME_PRESETS: ReadonlyArray<{
   recommendedFontPairId: string;
   palette: SiteThemePalette;
   radiusScale: SiteRadiusScale;
-}> = [
-  {
-    id: "brand",
-    label: "Identidade da marca",
-    description: "Segue automaticamente as cores salvas em Identidade da Marca (/admin/marca).",
-    niche: "custom",
-    recommendedFontPairId: "editorial_serif",
-    palette: {
-      background: "#F7F5F3",
-      surface: "#FFFFFF",
-      primary: "#190701",
-      accent: "#C84B28",
-      accentSoft: "#F3E5DE",
-      muted: "#6E635C",
-    },
-    radiusScale: "soft",
-  },
-  {
-    id: "editorial_linho",
-    label: "Editorial Linho",
-    description: "Papel claro com tinta índigo e destaque suave para cursos e mentorias.",
-    niche: "education",
-    recommendedFontPairId: "editorial_serif",
-    palette: {
-      background: "#F4F2FA",
-      surface: "#FFFFFF",
-      primary: "#241954",
-      accent: "#3E2A8D",
-      accentSoft: "#E5DFF8",
-      muted: "#5B537B",
-    },
-    radiusScale: "soft",
-  },
-  {
-    id: "lavanda_caderno",
-    label: "Lavanda & Caderno",
-    description: "Papel creme acolhedor com roxo profundo e faixa lavanda inspirada em cadernos.",
-    niche: "education",
-    recommendedFontPairId: "editorial_serif",
-    palette: {
-      background: "#FAF3E5",
-      surface: "#FFFFFF",
-      primary: "#271938",
-      accent: "#38204F",
-      accentSoft: "#EDE3FA",
-      muted: "#5B4B6B",
-    },
-    radiusScale: "soft",
-  },
-  {
-    id: "saude_calma",
-    label: "Saúde Calma",
-    description: "Fundo mineral sereno e verde botânico para consultórios, psicologia e terapias.",
-    niche: "health",
-    recommendedFontPairId: "classic_editorial",
-    palette: {
-      background: "#F5F7F5",
-      surface: "#FFFFFF",
-      primary: "#162A24",
-      accent: "#2D6A56",
-      accentSoft: "#E3EFEA",
-      muted: "#536961",
-    },
-    radiusScale: "soft",
-  },
-  {
-    id: "estetica_areia",
-    label: "Estética Areia & Vinho",
-    description: "Areia quente e vinho editorial com cantos retos para beleza e portfólios visuais.",
-    niche: "aesthetics",
-    recommendedFontPairId: "atelier_serif",
-    palette: {
-      background: "#EFEAD8",
-      surface: "#FAF7EE",
-      primary: "#2F1518",
-      accent: "#7F1C21",
-      accentSoft: "#F6D2D2",
-      muted: "#6B4A4E",
-    },
-    radiusScale: "sharp",
-  },
-  {
-    id: "salvia_marfim",
-    label: "Sálvia & Marfim",
-    description: "Marfim sereno, sálvia e verde pinho para consultórios e terapias.",
-    niche: "health",
-    recommendedFontPairId: "classic_editorial",
-    palette: {
-      background: "#F5F3E8",
-      surface: "#FFFDF6",
-      primary: "#17342B",
-      accent: "#21483A",
-      accentSoft: "#E3ECE1",
-      muted: "#4C6359",
-    },
-    radiusScale: "gentle",
-  },
-  {
-    id: "vinho_rosa",
-    label: "Vinho & Rosa queimado",
-    description: "Creme rosado e vinho para beleza, estética e portfólios visuais.",
-    niche: "aesthetics",
-    recommendedFontPairId: "editorial_serif",
-    palette: {
-      background: "#FCF0E8",
-      surface: "#FFF9F4",
-      primary: "#40242A",
-      accent: "#572E3B",
-      accentSoft: "#F0DDD6",
-      muted: "#745058",
-    },
-    radiusScale: "sharp",
-  },
-  {
-    id: "espresso_papel",
-    label: "Espresso & Terracota",
-    description: "Papel neutro de alta leitura com espresso profundo e destaque terracota.",
-    niche: "custom",
-    recommendedFontPairId: "clean_sans",
-    palette: {
-      background: "#F7F5F3",
-      surface: "#FFFFFF",
-      primary: "#190701",
-      accent: "#9E3B1D",
-      accentSoft: "#EFE4DE",
-      muted: "#635249",
-    },
-    radiusScale: "soft",
-  },
-];
+};
+
+export const SITE_THEME_PRESETS: ReadonlyArray<SiteThemePreset> = temasData.themes as ReadonlyArray<SiteThemePreset>;
 
 export const SITE_FONT_PAIRS: ReadonlyArray<{
   id: string;
@@ -574,25 +509,95 @@ export function isSiteDocumentV2(value: unknown): value is SiteDocumentV2 {
   return rec.schemaVersion === 2 && typeof rec.slug === "string" && Array.isArray(rec.blocks);
 }
 
-function normalizeMediaRef(raw?: Partial<SiteMediaRef> | null): SiteMediaRef | undefined {
+const clampPct = (value: number) => Math.min(100, Math.max(0, value));
+
+export function parseFocalPoint(
+  raw?: string | { x?: unknown; y?: unknown } | null,
+): { x: number; y: number } | undefined {
+  if (!raw) return undefined;
+  if (typeof raw === "string") {
+    const match = /^\s*([+-]?\d+(?:\.\d+)?)%?\s+([+-]?\d+(?:\.\d+)?)%?\s*$/.exec(raw);
+    if (!match) return undefined;
+    const x = Number(match[1]);
+    const y = Number(match[2]);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+    return { x: clampPct(x), y: clampPct(y) };
+  }
+  if (typeof raw === "object" && typeof raw.x === "number" && typeof raw.y === "number") {
+    if (Number.isFinite(raw.x) && Number.isFinite(raw.y)) {
+      return { x: clampPct(raw.x), y: clampPct(raw.y) };
+    }
+  }
+  return undefined;
+}
+
+export function formatFocalPoint(fp?: { x: number; y: number } | null): string | undefined {
+  if (!fp || !Number.isFinite(fp.x) || !Number.isFinite(fp.y)) return undefined;
+  return `${clampPct(fp.x)}% ${clampPct(fp.y)}%`;
+}
+
+function normalizeAnchorId(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const cleaned = raw
+    .trim()
+    .replace(/^#+/, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48)
+    .replace(/^-+|-+$/g, "");
+  return cleaned || undefined;
+}
+
+function normalizeMediaRef(
+  raw?: (Partial<SiteMediaRef> & { focus?: string }) | null,
+): SiteMediaRef | undefined {
   const url = sanitizeSiteImageUrl(raw?.url);
   if (!url) return undefined;
+  const mobileUrl = sanitizeSiteImageUrl(raw?.mobileUrl);
+  const focalPoint = parseFocalPoint(raw?.focalPoint ?? raw?.focus);
   const ref: SiteMediaRef = {
     url,
+    ...(mobileUrl ? { mobileUrl } : {}),
     alt: typeof raw?.alt === "string" ? raw.alt.trim() : "",
   };
   if (raw?.decorative) ref.decorative = true;
-  if (
-    raw?.focalPoint &&
-    Number.isFinite(raw.focalPoint.x) &&
-    Number.isFinite(raw.focalPoint.y)
-  ) {
-    ref.focalPoint = {
-      x: Math.min(100, Math.max(0, raw.focalPoint.x)),
-      y: Math.min(100, Math.max(0, raw.focalPoint.y)),
-    };
-  }
+  if (focalPoint) ref.focalPoint = focalPoint;
   return ref;
+}
+
+function normalizeTrustBadge(raw?: Partial<SiteTrustBadge> | null): SiteTrustBadge | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const metric = typeof raw.metric === "string" ? raw.metric.trim() : "";
+  const label = typeof raw.label === "string" ? raw.label.trim() : "";
+  const avatars = Array.isArray(raw.avatars)
+    ? raw.avatars.map(a => normalizeMediaRef(a)).filter((a): a is SiteMediaRef => Boolean(a)).slice(0, 3)
+    : [];
+  const enabled = typeof raw.enabled === "boolean" ? raw.enabled : undefined;
+  if (!metric && !label && avatars.length === 0 && enabled === undefined) return undefined;
+  return {
+    ...(enabled !== undefined ? { enabled } : {}),
+    metric,
+    label,
+    ...(avatars.length > 0 ? { avatars } : {}),
+  };
+}
+
+function normalizeFloatingCard(raw?: Partial<SiteFloatingCard> | null): SiteFloatingCard | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const eyebrow = typeof raw.eyebrow === "string" ? raw.eyebrow.trim() : "";
+  const title = typeof raw.title === "string" ? raw.title.trim() : "";
+  const image = normalizeMediaRef(raw.image);
+  const enabled = typeof raw.enabled === "boolean" ? raw.enabled : undefined;
+  if (!eyebrow && !title && !image && enabled === undefined) return undefined;
+  return {
+    ...(enabled !== undefined ? { enabled } : {}),
+    eyebrow,
+    title,
+    ...(image ? { image } : {}),
+  };
 }
 
 function normalizeCtaLink(raw?: Partial<SiteCtaLink> | null): SiteCtaLink {
@@ -607,7 +612,9 @@ function normalizeCtaLink(raw?: Partial<SiteCtaLink> | null): SiteCtaLink {
 }
 
 function normalizeDecorativeEffect(value: unknown): { decorativeEffect?: SiteDecorativeEffect } {
-  return value === "none" || value === "static" || value === "motion" ? { decorativeEffect: value } : {};
+  return value === "none" || value === "static" || value === "motion" || value === "shader"
+    ? { decorativeEffect: value }
+    : {};
 }
 
 function normalizeSurface(value: unknown, fallback: SiteSurface = "default"): SiteSurface {
@@ -617,7 +624,12 @@ function normalizeSurface(value: unknown, fallback: SiteSurface = "default"): Si
 function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: number): SiteBlock | null {
   if (!raw || typeof raw !== "object" || typeof raw.type !== "string") return null;
   const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : `${raw.type}-${index + 1}`;
+  const anchorId = normalizeAnchorId(raw.anchorId);
   const hidden = Boolean(raw.hidden);
+  const sharedMeta = {
+    ...(anchorId ? { anchorId } : {}),
+    ...(hidden ? { hidden: true } : {}),
+  };
 
   switch (raw.type) {
     case "hero": {
@@ -627,20 +639,39 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         p.secondaryCta && (p.secondaryCta.label || p.secondaryCta.href || p.secondaryCta.whatsappMessage !== undefined)
           ? normalizeCtaLink(p.secondaryCta)
           : undefined;
+      const floatingCard = normalizeFloatingCard(p.floatingCard);
+      const trustBadge = normalizeTrustBadge(p.trustBadge);
+      const steps = Array.isArray(p.steps)
+        ? p.steps.filter((s): s is string => typeof s === "string").slice(0, 6)
+        : undefined;
+      const variant: SiteHeroVariant =
+        raw.variant === "editorial" ||
+        raw.variant === "cinema" ||
+        raw.variant === "split_warm" ||
+        raw.variant === "split_card"
+          ? raw.variant
+          : "split";
       return {
         id,
         type: "hero",
-        variant: raw.variant === "editorial" ? "editorial" : "split",
+        variant,
         surface: normalizeSurface(raw.surface, "default"),
-        ...(hidden ? { hidden: true } : {}),
+        ...sharedMeta,
         props: {
           eyebrow: typeof p.eyebrow === "string" ? p.eyebrow : "",
+          ...(typeof p.brandLabel === "string" && p.brandLabel ? { brandLabel: p.brandLabel } : {}),
+          ...(typeof p.megaWord === "string" && p.megaWord ? { megaWord: p.megaWord } : {}),
           ...(typeof p.credential === "string" && p.credential.trim() ? { credential: p.credential.trim() } : {}),
           title: typeof p.title === "string" ? p.title : "",
           subtitle: typeof p.subtitle === "string" ? p.subtitle : "",
           ...(image ? { image } : {}),
           primaryCta: normalizeCtaLink(p.primaryCta),
           ...(secondary ? { secondaryCta: secondary } : {}),
+          ...(floatingCard ? { floatingCard } : {}),
+          ...(steps ? { steps } : {}),
+          ...(typeof p.showStepBar === "boolean" ? { showStepBar: p.showStepBar } : {}),
+          ...(trustBadge ? { trustBadge } : {}),
+          ...(typeof p.staticOnly === "boolean" ? { staticOnly: p.staticOnly } : {}),
           ...normalizeDecorativeEffect(p.decorativeEffect),
         },
       };
@@ -650,23 +681,51 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
       const p = (raw.props ?? {}) as Partial<SiteContentBlock["props"]>;
       const image = normalizeMediaRef(p.image);
       const steps = Array.isArray(p.steps)
-        ? p.steps.map((s, j) => ({
+        ? p.steps.slice(0, 6).map((s, j) => ({
             id: typeof s?.id === "string" && s.id.trim() ? s.id.trim() : `step-${j + 1}`,
+            ...(typeof s?.tag === "string" && s.tag ? { tag: s.tag } : {}),
             title: typeof s?.title === "string" ? s.title : "",
             description: typeof s?.description === "string" ? s.description : "",
+            ...(s?.span === "wide" || s?.span === "normal" ? { span: s.span } : {}),
           }))
         : undefined;
+      const collageImages: SiteCollageImage[] = [];
+      for (const [j, item] of (Array.isArray(p.collageImages) ? p.collageImages : []).slice(0, 4).entries()) {
+        const collageMedia = normalizeMediaRef(item?.image);
+        if (!collageMedia) continue;
+        collageImages.push({
+          id: typeof item?.id === "string" && item.id.trim() ? item.id.trim() : `collage-${j + 1}`,
+          image: collageMedia,
+          ...(typeof item?.caption === "string" && item.caption ? { caption: item.caption } : {}),
+        });
+      }
+      const cta =
+        p.cta && (p.cta.label || p.cta.href || p.cta.whatsappMessage !== undefined)
+          ? normalizeCtaLink(p.cta)
+          : undefined;
+      const trustBadge = normalizeTrustBadge(p.trustBadge);
+      const variant: SiteContentVariant =
+        raw.variant === "split" || raw.variant === "collage" || raw.variant === "bento"
+          ? raw.variant
+          : "reading";
       return {
         id,
         type: "content",
-        variant: raw.variant === "split" ? "split" : "reading",
+        variant,
         surface: normalizeSurface(raw.surface, "default"),
-        ...(hidden ? { hidden: true } : {}),
+        ...sharedMeta,
         props: {
           eyebrow: typeof p.eyebrow === "string" ? p.eyebrow : "",
           title: typeof p.title === "string" ? p.title : "",
+          ...(typeof p.subtitle === "string" && p.subtitle ? { subtitle: p.subtitle } : {}),
           body: typeof p.body === "string" ? p.body : "",
           ...(image ? { image } : {}),
+          ...(typeof p.watermark === "string" && p.watermark ? { watermark: p.watermark } : {}),
+          ...(typeof p.showWatermark === "boolean" ? { showWatermark: p.showWatermark } : {}),
+          ...(collageImages.length > 0 ? { collageImages } : {}),
+          ...(cta ? { cta } : {}),
+          ...(trustBadge ? { trustBadge } : {}),
+          ...(typeof p.frameless === "boolean" ? { frameless: p.frameless } : {}),
           badges: Array.isArray(p.badges) ? p.badges.filter((b): b is string => typeof b === "string" && b.trim().length > 0) : [],
           ...(steps ? { steps } : {}),
         },
@@ -696,15 +755,24 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
             return normalized;
           })
         : [];
+      const footerCta =
+        p.footerCta && (p.footerCta.label || p.footerCta.href || p.footerCta.whatsappMessage !== undefined)
+          ? normalizeCtaLink(p.footerCta)
+          : undefined;
+      const variant: SiteOffersVariant =
+        raw.variant === "list" || raw.variant === "showcase" ? raw.variant : "cards";
       return {
         id,
         type: "offers",
-        variant: raw.variant === "list" ? "list" : "cards",
+        variant,
         surface: normalizeSurface(raw.surface, "default"),
-        ...(hidden ? { hidden: true } : {}),
+        ...sharedMeta,
         props: {
           eyebrow: typeof p.eyebrow === "string" ? p.eyebrow : "",
           title: typeof p.title === "string" ? p.title : "",
+          ...(typeof p.subtitle === "string" && p.subtitle ? { subtitle: p.subtitle } : {}),
+          ...(typeof p.frameless === "boolean" ? { frameless: p.frameless } : {}),
+          ...(footerCta ? { footerCta } : {}),
           items,
         },
       };
@@ -726,10 +794,11 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         type: "proof",
         variant: raw.variant === "featured" ? "featured" : "grid",
         surface: normalizeSurface(raw.surface, "soft"),
-        ...(hidden ? { hidden: true } : {}),
+        ...sharedMeta,
         props: {
           eyebrow: typeof p.eyebrow === "string" ? p.eyebrow : "",
           title: typeof p.title === "string" ? p.title : "",
+          ...(typeof p.frameless === "boolean" ? { frameless: p.frameless } : {}),
           items,
         },
       };
@@ -746,19 +815,25 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           id: typeof item?.id === "string" && item.id.trim() ? item.id.trim() : `gallery-${j + 1}`,
           image,
           ...(typeof item?.caption === "string" && item.caption ? { caption: item.caption } : {}),
+          ...(typeof item?.beforeLabel === "string" && item.beforeLabel ? { beforeLabel: item.beforeLabel } : {}),
           ...(pairAfterImage ? { pairAfterImage } : {}),
+          ...(typeof item?.afterLabel === "string" && item.afterLabel ? { afterLabel: item.afterLabel } : {}),
           ...(typeof item?.pairLabel === "string" && item.pairLabel ? { pairLabel: item.pairLabel } : {}),
         });
       }
+      const variant: SiteGalleryVariant =
+        raw.variant === "featured" || raw.variant === "compare" ? raw.variant : "grid";
       return {
         id,
         type: "gallery",
-        variant: raw.variant === "featured" ? "featured" : "grid",
+        variant,
         surface: normalizeSurface(raw.surface, "default"),
-        ...(hidden ? { hidden: true } : {}),
+        ...sharedMeta,
         props: {
           eyebrow: typeof p.eyebrow === "string" ? p.eyebrow : "",
           title: typeof p.title === "string" ? p.title : "",
+          ...(typeof p.subtitle === "string" && p.subtitle ? { subtitle: p.subtitle } : {}),
+          ...(typeof p.frameless === "boolean" ? { frameless: p.frameless } : {}),
           ...(p.imageFit === "full" || p.imageFit === "crop" ? { imageFit: p.imageFit } : {}),
           items,
         },
@@ -779,7 +854,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         type: "faq",
         variant: raw.variant === "split" ? "split" : "single",
         surface: normalizeSurface(raw.surface, "default"),
-        ...(hidden ? { hidden: true } : {}),
+        ...sharedMeta,
         props: {
           eyebrow: typeof p.eyebrow === "string" ? p.eyebrow : "",
           title: typeof p.title === "string" ? p.title : "",
@@ -797,7 +872,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         type: "studio_feed",
         variant: raw.variant === "list" ? "list" : "cards",
         surface: normalizeSurface(raw.surface, "default"),
-        ...(hidden ? { hidden: true } : {}),
+        ...sharedMeta,
         props: {
           eyebrow: typeof p.eyebrow === "string" ? p.eyebrow : "",
           title: typeof p.title === "string" ? p.title : "",
@@ -829,7 +904,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         type: "contact",
         variant: raw.variant === "card" ? "card" : "banner",
         surface: normalizeSurface(raw.surface, "contrast"),
-        ...(hidden ? { hidden: true } : {}),
+        ...sharedMeta,
         props: {
           ...(typeof p.eyebrow === "string" && p.eyebrow ? { eyebrow: p.eyebrow } : {}),
           title: typeof p.title === "string" ? p.title : "",
@@ -997,21 +1072,32 @@ export function extractSiteDocumentImageUrls(doc: SiteDocumentV2): string[] {
     const clean = (candidate ?? "").trim();
     if (clean) urls.add(clean);
   };
+  const addMedia = (media?: SiteMediaRef | null) => {
+    if (!media) return;
+    add(media.url);
+    add(media.mobileUrl);
+  };
 
   add(doc.seo.ogImageUrl);
   for (const block of doc.blocks) {
     switch (block.type) {
       case "hero":
+        addMedia(block.props.image);
+        addMedia(block.props.floatingCard?.image);
+        for (const avatar of block.props.trustBadge?.avatars ?? []) addMedia(avatar);
+        break;
       case "content":
-        add(block.props.image?.url);
+        addMedia(block.props.image);
+        for (const item of block.props.collageImages ?? []) addMedia(item.image);
+        for (const avatar of block.props.trustBadge?.avatars ?? []) addMedia(avatar);
         break;
       case "offers":
-        for (const item of block.props.items) add(item.image?.url);
+        for (const item of block.props.items) addMedia(item.image);
         break;
       case "gallery":
         for (const item of block.props.items) {
-          add(item.image.url);
-          add(item.pairAfterImage?.url);
+          addMedia(item.image);
+          addMedia(item.pairAfterImage);
         }
         break;
       default:

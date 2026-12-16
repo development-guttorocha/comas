@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { plainSiteText, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
 import { publicSiteUrl } from "@/lib/workspaces/sitePath";
 import { auditSitePageWhatsApp } from "@/lib/site/whatsapp";
-import { findSiteTemplate, SITE_TEMPLATES, type SiteTemplate } from "@/lib/site/templates";
+import { findSiteTemplate, SITE_ARCHETYPE_TEMPLATES, SITE_TEMPLATES, type SiteTemplate } from "@/lib/site/templates";
 import type { SocialTheme } from "@/lib/social/types";
 import AdminShell from "../AdminShell";
 import { api, Toast, useToast } from "../client";
@@ -27,8 +27,12 @@ const LEGACY_TEMPLATE_LABELS: Record<SitePageTemplate, string> = {
 function TemplateThumb({ template }: { template: SiteTemplate }) {
   const { background, surface, primary, accent, accentSoft, muted } = template.theme.palette;
   const line = { backgroundColor: muted, opacity: 0.35 };
+  const hero = template.blocks.find(block => block.type === "hero");
   const photos = template.blocks.some(block => block.type === "gallery");
   const isLinks = template.layoutMode === "links";
+  const isCinema = hero?.type === "hero" && hero.variant === "cinema";
+  const isArch = hero?.type === "hero" && hero.variant === "split_warm";
+  const isSplitCard = hero?.type === "hero" && hero.variant === "split_card";
   return (
     <span
       aria-hidden="true"
@@ -43,6 +47,19 @@ function TemplateThumb({ template }: { template: SiteTemplate }) {
             <span key={index} className="h-3 rounded" style={{ backgroundColor: color }} />
           ))}
         </>
+      ) : isCinema ? (
+        <>
+          <span className="grid h-10 content-end gap-1 rounded-sm p-1.5" style={{ backgroundColor: primary }}>
+            <span className="h-1.5 w-8 rounded-full" style={{ backgroundColor: surface }} />
+            <span className="h-1 w-10 rounded-full" style={{ backgroundColor: accentSoft }} />
+          </span>
+          <span className="grid grid-cols-3 gap-1">
+            <span className="h-4 rounded-sm" style={{ backgroundColor: accentSoft }} />
+            <span className="h-4 rounded-sm" style={{ backgroundColor: accentSoft }} />
+            <span className="h-4 rounded-sm" style={{ backgroundColor: accentSoft }} />
+          </span>
+          <span className="h-3 rounded-sm" style={{ backgroundColor: accent }} />
+        </>
       ) : (
         <>
           <span className="grid grid-cols-[1fr_22px] gap-1.5">
@@ -51,7 +68,14 @@ function TemplateThumb({ template }: { template: SiteTemplate }) {
               <span className="h-1 w-4/5 rounded-full" style={line} />
               <span className="h-1.5 w-3 rounded-sm" style={{ backgroundColor: accent }} />
             </span>
-            <span className="h-7 rounded" style={{ backgroundColor: accentSoft }} />
+            <span
+              className={isArch ? "relative h-7 rounded-t-full rounded-b-sm" : "relative h-7 rounded"}
+              style={{ backgroundColor: accentSoft }}
+            >
+              {isSplitCard ? (
+                <span className="absolute right-0.5 bottom-0.5 left-0.5 h-2 rounded-xs" style={{ backgroundColor: surface }} />
+              ) : null}
+            </span>
           </span>
           {photos ? (
             <span className="grid grid-cols-[2fr_1fr] gap-1">
@@ -88,7 +112,9 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newSlug, setNewSlug] = useState("");
-  const [newTemplate, setNewTemplate] = useState(SITE_TEMPLATES[0]!.id);
+  const [newTemplate, setNewTemplate] = useState(
+    SITE_ARCHETYPE_TEMPLATES[0]?.id ?? SITE_TEMPLATES[0]!.id,
+  );
   const [creating, setCreating] = useState(false);
   const { toast, show, clear } = useToast();
 
@@ -347,8 +373,8 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
               </label>
 
               <fieldset className="m-0 grid gap-2 border-0 p-0">
-                <legend className="mb-1 text-xs font-semibold text-comas-ink-soft">Modelo inicial</legend>
-                {SITE_TEMPLATES.map(template => (
+                <legend className="mb-1 text-xs font-semibold text-comas-ink-soft">Arquétipo inicial</legend>
+                {[...SITE_ARCHETYPE_TEMPLATES, SITE_TEMPLATES[3]!].map(template => (
                   <label
                     key={template.id}
                     className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-comas-ink ${
@@ -362,6 +388,11 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
                       <span className="text-xs text-comas-ink-muted">{template.nicheLabel}</span>
                       <strong className="text-sm text-comas-ink">{template.label}</strong>
                       <span className="text-xs leading-relaxed text-comas-ink-muted">{template.description}</span>
+                      {template.goodFor?.length ? (
+                        <span className="text-[11px] text-comas-ink-muted">
+                          Ideal para: {template.goodFor.slice(0, 3).join(", ")}
+                        </span>
+                      ) : null}
                     </span>
                     <input
                       type="radio"
@@ -372,6 +403,37 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
                     />
                   </label>
                 ))}
+                <details className="rounded-xl border border-comas-border bg-comas-bg p-2.5">
+                  <summary className="cursor-pointer text-xs font-semibold text-comas-ink-soft">
+                    Modelos clássicos (Onda 1)
+                  </summary>
+                  <div className="mt-2 grid gap-2">
+                    {SITE_TEMPLATES.slice(0, 3).map(template => (
+                      <label
+                        key={template.id}
+                        className={`flex cursor-pointer items-center gap-3 rounded-xl border p-2.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-comas-ink ${
+                          newTemplate === template.id
+                            ? "border-comas-ink bg-comas-surface-muted"
+                            : "border-comas-border bg-comas-surface hover:bg-comas-bg"
+                        }`}
+                      >
+                        <TemplateThumb template={template} />
+                        <span className="grid min-w-0 flex-1 gap-0.5">
+                          <span className="text-xs text-comas-ink-muted">{template.nicheLabel}</span>
+                          <strong className="text-sm text-comas-ink">{template.label}</strong>
+                          <span className="text-xs leading-relaxed text-comas-ink-muted">{template.description}</span>
+                        </span>
+                        <input
+                          type="radio"
+                          name="template"
+                          checked={newTemplate === template.id}
+                          onChange={() => setNewTemplate(template.id)}
+                          className="accent-comas-ink"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </details>
                 <p className="m-0 text-xs text-comas-ink-muted">
                   Nomes, textos e imagens são exemplos. Você troca tudo antes de publicar.
                 </p>

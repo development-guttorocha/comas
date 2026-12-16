@@ -18,10 +18,13 @@ import {
   type SiteProofItem,
   type SiteStudioFeedBlock,
   type SiteSurface,
+  type SiteTrustBadge,
 } from "@/lib/site/schema";
 import { resolveStudioFeedPosts, type SitePostPreview } from "@/lib/site/studioFeed";
 import { buildOfferWhatsAppMessage, resolveSiteCtaHref } from "@/lib/site/whatsapp";
-import { MarkedSiteText, displayFont, externalLinkProps, instagramProfileUrl, mediaImgProps } from "./shared";
+import SiteAmbientShader from "./SiteAmbientShader";
+import SiteImageCompare from "./SiteImageCompare";
+import { MarkedSiteText, SitePicture, displayFont, externalLinkProps, instagramProfileUrl, mediaImgProps } from "./shared";
 
 export const refinedContainer = "mx-auto w-full max-w-[1120px] px-4 @xl:px-6 @4xl:px-8";
 
@@ -45,6 +48,7 @@ export function refinedSurfaceStyle(surface: SiteSurface): CSSProperties | undef
 
 /** Space above and below a block. Neighbours on the same background share one gap instead of adding two. */
 export function refinedPadding(block: SiteBlock, previous: SiteBlock | undefined): string {
+  if (block.type === "hero" && block.variant === "cinema") return "";
   if (block.type === "hero" && !previous) return "pt-9 pb-12 @3xl:pt-16 @3xl:pb-20";
   const flows = previous?.surface === block.surface;
   return `${flows ? "pt-0" : "pt-12 @3xl:pt-20"} pb-12 @3xl:pb-20`;
@@ -65,13 +69,71 @@ const secondaryButton = `${buttonBase} border border-current text-(--sp-ink)`;
 const textLink =
   "inline-flex min-h-11 items-center text-[16px] font-semibold text-(--sp-ink) underline decoration-1 underline-offset-[5px] hover:decoration-2";
 
-function Media({ media, fallbackAlt, className }: { media: SiteMediaRef; fallbackAlt: string; className: string }) {
+function Media({
+  media,
+  fallbackAlt,
+  className,
+  defaultPosition,
+}: {
+  media: SiteMediaRef;
+  fallbackAlt: string;
+  className: string;
+  defaultPosition?: string;
+}) {
   return (
-    <img
-      {...mediaImgProps(media)}
-      alt={media.decorative ? "" : media.alt || fallbackAlt}
-      className={`block w-full rounded-[var(--sp-radius-media)] ${className}`}
+    <SitePicture
+      media={media}
+      fallbackAlt={fallbackAlt}
+      className={className}
+      defaultPosition={defaultPosition}
     />
+  );
+}
+
+function TrustBadge({ badge, onDark = false }: { badge?: SiteTrustBadge; onDark?: boolean }) {
+  if (!badge || badge.enabled === false) return null;
+  if (!badge.metric.trim() && !badge.label.trim()) return null;
+  const avatars = badge.avatars?.slice(0, 3) ?? [];
+
+  return (
+    <div className="inline-flex flex-wrap items-center gap-3">
+      <div className="flex items-center" aria-hidden="true">
+        {avatars.length > 0
+          ? avatars.map((avatar, idx) => (
+              <img
+                key={`${avatar.url}-${idx}`}
+                src={avatar.url}
+                alt=""
+                className={`-ml-2.5 h-8 w-8 rounded-full border-2 object-cover first:ml-0 ${
+                  onDark ? "border-[#1D1712]" : "border-(--sp-bg)"
+                }`}
+              />
+            ))
+          : [0, 1, 2].map(idx => (
+              <span
+                key={idx}
+                className={`-ml-2.5 grid h-8 w-8 place-items-center rounded-full border-2 first:ml-0 ${
+                  onDark
+                    ? "border-[#1D1712] bg-white/20 text-white"
+                    : "border-(--sp-bg) bg-(--sp-soft) text-(--sp-ink)"
+                }`}
+              >
+                <svg viewBox="0 0 16 16" fill="currentColor" className="h-4 w-4 opacity-80">
+                  <circle cx="8" cy="5.5" r="2.75" />
+                  <path d="M3 13.5c.6-2.4 2.5-3.8 5-3.8s4.4 1.4 5 3.8Z" />
+                </svg>
+              </span>
+            ))}
+      </div>
+      <div className={`text-[13.5px] leading-[1.35] ${onDark ? "text-white/90" : "text-(--sp-muted)"}`}>
+        {badge.metric.trim() ? (
+          <strong className={`block font-semibold ${onDark ? "text-white" : "text-(--sp-ink)"}`}>
+            {badge.metric}
+          </strong>
+        ) : null}
+        {badge.label.trim() ? <span>{badge.label}</span> : null}
+      </div>
+    </div>
   );
 }
 
@@ -107,7 +169,17 @@ function PendingButton({ label }: { label: string }) {
   );
 }
 
-function Heading({ title, eyebrow, children }: { title: string; eyebrow?: string; children?: ReactNode }) {
+function Heading({
+  title,
+  eyebrow,
+  dualVoice = false,
+  children,
+}: {
+  title: string;
+  eyebrow?: string;
+  dualVoice?: boolean;
+  children?: ReactNode;
+}) {
   if (!title.trim() && !eyebrow?.trim() && !children) return null;
   return (
     <div className="grid content-start justify-items-start gap-3">
@@ -116,7 +188,7 @@ function Heading({ title, eyebrow, children }: { title: string; eyebrow?: string
         <h2
           className={`${displayFont} m-0 max-w-[24ch] text-[28px] leading-[1.14] font-normal tracking-[-0.015em] text-balance @3xl:text-[40px]`}
         >
-          <MarkedSiteText text={title} />
+          <MarkedSiteText text={title} dualVoice={dualVoice} />
         </h2>
       ) : null}
       {children}
@@ -152,14 +224,293 @@ function NotebookLines({ effect, className }: { effect: ResolvedBlockEffect; cla
   );
 }
 
-function Hero({ block, shared, effect, groupCredential }: { block: SiteHeroBlock; shared: Shared; effect?: ResolvedBlockEffect; groupCredential?: boolean }) {
-  const { eyebrow, credential, title, subtitle, image, primaryCta, secondaryCta } = block.props;
-  const credentialParts = groupCredential && credential
+function Hero({
+  block,
+  shared,
+  effect,
+  groupCredential,
+  navItems,
+  homeHref,
+}: {
+  block: SiteHeroBlock;
+  shared: Shared;
+  effect?: ResolvedBlockEffect;
+  groupCredential?: boolean;
+  navItems?: ReadonlyArray<{ label: string; href: string }>;
+  homeHref?: string;
+}) {
+  const {
+    eyebrow,
+    brandLabel,
+    megaWord,
+    credential,
+    title,
+    subtitle,
+    image,
+    primaryCta,
+    secondaryCta,
+    floatingCard,
+    steps,
+    showStepBar,
+    trustBadge,
+    staticOnly,
+  } = block.props;
+  const effectiveOrnament = staticOnly ? undefined : effect;
+  const shouldGroupCredential = Boolean(groupCredential || block.variant === "split_warm");
+  const credentialParts = shouldGroupCredential && credential
     ? /^(.*?)(CRP +[0-9]+(?:[-/][0-9]+)+)(.*)$/u.exec(credential)
     : null;
+  const fallbackAlt = plainSiteText(title) || shared.brand;
+
+  if (block.variant === "cinema") {
+    const navCtaHref = primaryCta.label.trim()
+      ? resolveSiteCtaHref({
+          href: primaryCta.href,
+          whatsappMessage: primaryCta.whatsappMessage,
+          defaultMessage: "Olá! Vim pelo site e gostaria de mais informações.",
+          effectiveWhatsApp: shared.effectiveWhatsApp,
+        })
+      : null;
+    const secondaryHref = secondaryCta?.label.trim()
+      ? resolveSiteCtaHref({
+          href: secondaryCta.href,
+          whatsappMessage: secondaryCta.whatsappMessage,
+          defaultMessage: "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
+          effectiveWhatsApp: shared.effectiveWhatsApp,
+        })
+      : null;
+    const showFloat = floatingCard?.enabled !== false && Boolean(floatingCard?.title.trim() || floatingCard?.eyebrow.trim());
+    const showSteps = showStepBar !== false && Boolean(steps?.length);
+    const displayWord = megaWord?.trim() || brandLabel?.trim();
+    const displayBrand = brandLabel?.trim() || shared.brand;
+
+    return (
+      <section className="relative flex min-h-[540px] flex-col justify-between overflow-hidden bg-[#1D1712] text-white @3xl:min-h-[680px]">
+        {image ? (
+          <SitePicture
+            media={image}
+            fallbackAlt={fallbackAlt}
+            defaultPosition="65% 24%"
+            className="absolute inset-0 h-full w-full !rounded-none object-cover"
+          />
+        ) : null}
+        {effectiveOrnament === "shader" ? <SiteAmbientShader opacity={0.28} /> : null}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(90deg, rgba(16,12,10,0.82) 0%, rgba(16,12,10,0.42) 52%, rgba(16,12,10,0.18) 100%), linear-gradient(180deg, rgba(16,12,10,0.56) 0%, rgba(16,12,10,0.14) 34%, rgba(16,12,10,0.8) 100%)",
+          }}
+        />
+
+        <header className="relative z-[3]">
+          <div className={`${refinedContainer} flex items-center justify-between gap-4 py-5 @3xl:py-6`}>
+            <a
+              href={homeHref || "#"}
+              className={`${displayFont} min-w-0 truncate text-[17px] tracking-[0.18em] uppercase text-white`}
+            >
+              {displayBrand}
+            </a>
+            {navItems?.length ? (
+              <nav aria-label="Navegação principal" className="hidden items-center gap-6 text-[14px] font-medium text-white/90 @4xl:flex">
+                {navItems.slice(0, 4).map(item => (
+                  <a
+                    key={`${item.href}-${item.label}`}
+                    href={item.href}
+                    {...externalLinkProps(item.href)}
+                    className="transition-opacity hover:text-white hover:opacity-85"
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+            ) : null}
+            {navCtaHref ? (
+              <a
+                href={navCtaHref}
+                {...externalLinkProps(navCtaHref)}
+                className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--sp-radius-btn)] bg-white px-4 py-2 text-[13px] font-semibold text-[#181412] transition-opacity hover:opacity-90"
+              >
+                {primaryCta.label}
+              </a>
+            ) : shared.isEditorPreview && primaryCta.label.trim() ? (
+              <PendingButton label={primaryCta.label} />
+            ) : null}
+          </div>
+        </header>
+
+        <div className={`relative z-[3] ${refinedContainer} grid gap-6 py-8 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center @3xl:py-12`}>
+          <div className="grid max-w-[30rem] justify-items-start gap-4">
+            {eyebrow.trim() ? <p className="m-0 text-[13px] font-semibold tracking-[0.06em] uppercase text-white/85">{eyebrow}</p> : null}
+            {subtitle.trim() ? <p className="m-0 text-[16px] leading-[1.6] text-white/92">{subtitle}</p> : null}
+            <div className="flex flex-wrap gap-3">
+              {secondaryHref && secondaryCta ? (
+                <a
+                  href={secondaryHref}
+                  {...externalLinkProps(secondaryHref)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-[var(--sp-radius-btn)] border border-white/40 bg-black/35 px-5 py-2.5 text-[14px] font-semibold text-white backdrop-blur-sm transition-opacity hover:opacity-90"
+                >
+                  {secondaryCta.label}
+                </a>
+              ) : null}
+            </div>
+            <TrustBadge badge={trustBadge} onDark />
+          </div>
+
+          {showFloat && floatingCard ? (
+            <div className="inline-flex max-w-[290px] items-center gap-3 self-start rounded-[var(--sp-radius-card)] border border-white/25 bg-black/50 p-2.5 pr-4 text-white backdrop-blur-md">
+              {floatingCard.image ? (
+                <img
+                  {...mediaImgProps(floatingCard.image)}
+                  alt={floatingCard.image.alt || floatingCard.title}
+                  className="h-11 w-11 shrink-0 rounded-[var(--sp-radius-media)] object-cover"
+                />
+              ) : null}
+              <div className="min-w-0">
+                {floatingCard.eyebrow ? <small className="block truncate text-[12px] text-white/80">{floatingCard.eyebrow}</small> : null}
+                {floatingCard.title ? <strong className="block truncate text-[14px] font-semibold text-white">{floatingCard.title}</strong> : null}
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <div className={`relative z-[3] ${refinedContainer} grid gap-4 pb-7 @3xl:pb-9`}>
+          <div className="flex flex-col items-start justify-between gap-3 @3xl:flex-row @3xl:items-end @3xl:gap-8">
+            {displayWord ? (
+              <p
+                aria-hidden={Boolean(title.trim())}
+                className={`${displayFont} m-0 text-[clamp(44px,12cqi,128px)] leading-[0.9] font-normal tracking-[0.02em] text-white/95`}
+              >
+                {displayWord}
+              </p>
+            ) : null}
+            {title.trim() ? (
+              <h1
+                className={`${displayFont} m-0 font-normal text-balance text-white ${
+                  displayWord
+                    ? "max-w-[22ch] text-[22px] leading-[1.22] @3xl:text-[28px]"
+                    : "max-w-[16ch] text-[clamp(2rem,8cqi,3.25rem)] leading-[1.06]"
+                }`}
+              >
+                <MarkedSiteText text={title} dualVoice />
+              </h1>
+            ) : null}
+          </div>
+
+          {showSteps && steps ? (
+            <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-2 border-t border-white/25 p-0 pt-3.5 text-[13px] text-white/90 @3xl:grid-cols-4">
+              {steps.map((step, i) => (
+                <li key={`${step}-${i}`} className="truncate">
+                  {step}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
+  if (block.variant === "split_warm" || block.variant === "split_card") {
+    const isArch = block.variant === "split_warm";
+    const showFloat =
+      !isArch &&
+      floatingCard?.enabled !== false &&
+      Boolean(floatingCard?.eyebrow.trim() || floatingCard?.title.trim());
+
+    const copy = (
+      <div className="grid justify-items-start gap-5">
+        {eyebrow.trim() ? (
+          <p className="m-0 inline-flex w-fit rounded-full bg-(--sp-soft) px-3.5 py-1.5 text-[13px] font-semibold text-(--sp-ink)">
+            {eyebrow}
+          </p>
+        ) : null}
+        {credential ? (
+          <p className="m-0 min-w-0 text-[15px] font-semibold wrap-anywhere text-(--sp-ink)">
+            {credentialParts ? <>{credentialParts[1]}<span className="whitespace-nowrap">{credentialParts[2]}</span>{credentialParts[3]}</> : credential}
+          </p>
+        ) : null}
+        <h1
+          className={`${displayFont} m-0 max-w-[16ch] text-[clamp(2rem,8cqi,2.5rem)] leading-[1.06] font-normal tracking-[-0.02em] text-balance @3xl:text-[50px] @5xl:text-[58px]`}
+        >
+          <MarkedSiteText text={title} dualVoice />
+        </h1>
+        {subtitle ? <p className="m-0 max-w-[46ch] text-[17px] leading-[1.6] text-(--sp-muted) @3xl:text-[18px]">{subtitle}</p> : null}
+        <div className="mt-1 flex flex-wrap gap-3">
+          <Button cta={primaryCta} defaultMessage="Olá! Vim pelo site e gostaria de mais informações." shared={shared} />
+          <Button cta={secondaryCta} defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp." shared={shared} secondary />
+        </div>
+        <TrustBadge badge={trustBadge} />
+      </div>
+    );
+
+    const mediaBlock = image ? (
+      <div className="relative">
+        {effectiveOrnament === "motion" ? (
+          <div className="relative overflow-hidden rounded-[var(--sp-radius-card)]">
+            <NotebookLines effect={effectiveOrnament} className="absolute inset-0 h-full" />
+            <div className="relative p-[7%]">
+              <Media
+                media={image}
+                fallbackAlt={fallbackAlt}
+                defaultPosition={isArch ? "50% 20%" : undefined}
+                className={
+                  isArch
+                    ? "aspect-[4/4.5] object-cover !rounded-t-[240px] !rounded-b-[var(--sp-radius-media)]"
+                    : "aspect-[4/3.3] object-cover"
+                }
+              />
+            </div>
+          </div>
+        ) : (
+          <Media
+            media={image}
+            fallbackAlt={fallbackAlt}
+            defaultPosition={isArch ? "50% 20%" : undefined}
+            className={
+              isArch
+                ? "aspect-[4/4.5] object-cover !rounded-t-[240px] !rounded-b-[var(--sp-radius-media)]"
+                : "aspect-[4/3.3] object-cover"
+            }
+          />
+        )}
+        {showFloat && floatingCard ? (
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-[var(--sp-radius-card)] border border-(--sp-line) bg-(--sp-surface) px-4 py-3 text-(--sp-ink) shadow-[0_14px_32px_rgba(0,0,0,0.12)] @xl:absolute @xl:right-4 @xl:bottom-4 @xl:left-4 @xl:mt-0 @3xl:right-auto @3xl:min-w-[240px]">
+            <div className="min-w-0">
+              {floatingCard.eyebrow ? (
+                <small className="block truncate text-[12px] font-semibold tracking-[0.04em] uppercase text-(--sp-accent)">
+                  {floatingCard.eyebrow}
+                </small>
+              ) : null}
+              {floatingCard.title ? (
+                <strong className="block truncate text-[14.5px] font-bold text-(--sp-ink)">
+                  {floatingCard.title}
+                </strong>
+              ) : null}
+            </div>
+            <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#22A06B]" />
+          </div>
+        ) : null}
+      </div>
+    ) : effectiveOrnament ? (
+      <NotebookLines effect={effectiveOrnament} className="aspect-[16/9] rounded-[var(--sp-radius-card)] @4xl:aspect-[1/1]" />
+    ) : null;
+
+    return (
+      <section
+        className={`${refinedContainer} grid gap-8 @3xl:gap-12 ${shared.pad} ${
+          mediaBlock ? "@4xl:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] @4xl:items-center @4xl:gap-14" : ""
+        }`}
+      >
+        {copy}
+        {mediaBlock}
+      </section>
+    );
+  }
+
   const centered = block.variant === "editorial";
   const hasArt = Boolean(image || effect);
-  const fallbackAlt = plainSiteText(title) || shared.brand;
 
   const copy = (
     <div className={`grid gap-5 ${centered ? "mx-auto max-w-[46rem] justify-items-center text-center" : "justify-items-start"}`}>
@@ -179,6 +530,7 @@ function Hero({ block, shared, effect, groupCredential }: { block: SiteHeroBlock
         <Button cta={primaryCta} defaultMessage="Olá! Vim pelo site e gostaria de mais informações." shared={shared} />
         <Button cta={secondaryCta} defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp." shared={shared} secondary />
       </div>
+      <TrustBadge badge={trustBadge} />
     </div>
   );
 
@@ -216,10 +568,160 @@ function Hero({ block, shared, effect, groupCredential }: { block: SiteHeroBlock
 }
 
 function Content({ block, shared }: { block: SiteContentBlock; shared: Shared }) {
-  const { eyebrow, title, body, image, badges, steps = [] } = block.props;
-  if (!title.trim() && !body.trim() && !image && steps.length === 0 && badges.length === 0) {
+  const {
+    eyebrow,
+    title,
+    subtitle,
+    body,
+    image,
+    watermark,
+    showWatermark,
+    collageImages = [],
+    cta,
+    trustBadge,
+    frameless,
+    badges,
+    steps = [],
+  } = block.props;
+  if (
+    !title.trim() &&
+    !body.trim() &&
+    !image &&
+    steps.length === 0 &&
+    badges.length === 0 &&
+    collageImages.length === 0 &&
+    !cta?.label.trim()
+  ) {
     return <EmptyBlock pad={shared.pad} title="Conteúdo">Escreva um título ou texto no painel ao lado. Vazio, este bloco não aparece no site.</EmptyBlock>;
   }
+
+  if (block.variant === "collage") {
+    const showWm = showWatermark !== false && Boolean(watermark?.trim());
+    const slotClass = [
+      "@4xl:col-start-1 @4xl:row-start-1 @4xl:max-w-[150px] @4xl:justify-self-start @4xl:-translate-y-4",
+      "@4xl:col-start-3 @4xl:row-start-1 @4xl:max-w-[145px] @4xl:justify-self-end @4xl:-translate-y-2",
+      "@4xl:col-start-1 @4xl:row-start-2 @4xl:max-w-[160px] @4xl:justify-self-end",
+      "@4xl:col-start-3 @4xl:row-start-2 @4xl:max-w-[145px] @4xl:justify-self-start",
+    ];
+    return (
+      <section className={`relative overflow-hidden ${shared.pad}`}>
+        {showWm ? (
+          <div
+            aria-hidden="true"
+            className={`${displayFont} pointer-events-none absolute inset-0 grid place-items-center select-none text-[clamp(72px,18cqi,210px)] leading-none tracking-[0.06em] text-(--sp-ink) opacity-[0.045]`}
+          >
+            {watermark}
+          </div>
+        ) : null}
+        <div className={`relative z-[2] ${refinedContainer}`}>
+          <div className="grid grid-cols-1 items-center gap-7 @4xl:grid-cols-[200px_minmax(0,1fr)_200px] @4xl:gap-8">
+            {collageImages.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3 @sm:grid-cols-3 @4xl:contents">
+                {collageImages.slice(0, 4).map((item, idx) => (
+                  <figure key={item.id} className={`m-0 ${slotClass[idx] ?? ""}`}>
+                    <Media
+                      media={item.image}
+                      fallbackAlt={item.caption || plainSiteText(title) || "Detalhe"}
+                      className="aspect-square object-cover"
+                    />
+                    {item.caption ? (
+                      <figcaption className="mt-1.5 text-[12.5px] leading-[1.35] text-(--sp-muted)">{item.caption}</figcaption>
+                    ) : null}
+                  </figure>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="mx-auto grid max-w-[34rem] justify-items-center gap-5 text-center @4xl:col-start-2 @4xl:row-span-2">
+              {eyebrow.trim() ? <p className="m-0 text-[15px] font-semibold text-(--sp-muted)">{eyebrow}</p> : null}
+              {title.trim() ? (
+                <h2 className={`${displayFont} m-0 text-[28px] leading-[1.15] font-normal text-balance @3xl:text-[38px]`}>
+                  <MarkedSiteText text={title} dualVoice />
+                </h2>
+              ) : null}
+              {body ? <p className="m-0 text-[17px] leading-[1.7] whitespace-pre-line text-(--sp-ink)">{body}</p> : null}
+              <Button cta={cta} defaultMessage="Olá! Vim pelo site e gostaria de saber mais." shared={shared} />
+              <div className="@4xl:hidden">
+                <TrustBadge badge={trustBadge} />
+              </div>
+            </div>
+
+            {trustBadge && trustBadge.enabled !== false && (trustBadge.metric || trustBadge.label) ? (
+              <div className="hidden @4xl:col-start-3 @4xl:row-start-2 @4xl:flex @4xl:justify-end">
+                <TrustBadge badge={trustBadge} />
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (block.variant === "bento") {
+    const hasWide = steps.some(s => s.span === "wide");
+    const isContrastSurface = block.surface === "contrast";
+    const wideSurfaceStyle = isContrastSurface
+      ? ({
+          backgroundColor: "var(--sp-on-band)",
+          color: "var(--sp-band)",
+          "--sp-muted": "color-mix(in srgb, var(--sp-band) 82%, var(--sp-on-band))",
+        } as CSSProperties)
+      : ({
+          backgroundColor: "var(--sp-band)",
+          color: "var(--sp-on-band)",
+          "--sp-muted": "color-mix(in srgb, var(--sp-on-band) 86%, var(--sp-band))",
+        } as CSSProperties);
+
+    return (
+      <section className={`${refinedContainer} grid gap-8 @4xl:gap-10 ${shared.pad}`}>
+        <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] @3xl:items-end @3xl:gap-8">
+          <Heading title={title} eyebrow={eyebrow} dualVoice />
+          {subtitle?.trim() ? (
+            <p className="m-0 max-w-[38ch] text-[16px] leading-[1.6] text-(--sp-muted) @3xl:justify-self-end">{subtitle}</p>
+          ) : body.trim() ? (
+            <p className="m-0 max-w-[38ch] text-[16px] leading-[1.6] text-(--sp-muted) @3xl:justify-self-end">{body}</p>
+          ) : null}
+        </div>
+        {steps.length > 0 ? (
+          <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
+            {steps.map((step, idx) => {
+              const isWide = step.span === "wide" || (!hasWide && steps.length === 3 && idx === 0);
+              return (
+                <article
+                  key={step.id}
+                  style={isWide ? wideSurfaceStyle : undefined}
+                  className={`flex flex-col justify-between gap-3 ${
+                    isWide
+                      ? "rounded-[var(--sp-radius-card)] p-6 @3xl:col-span-2 @3xl:grid @3xl:grid-cols-[1.1fr_1fr] @3xl:items-end @3xl:gap-8 @3xl:p-8"
+                      : frameless
+                        ? "border-t border-(--sp-line) pt-5 pb-2"
+                        : "rounded-[var(--sp-radius-card)] border border-(--sp-line) bg-(--sp-surface) p-6"
+                  }`}
+                >
+                  <div>
+                    {step.tag ? (
+                      <span
+                        className={`block text-[12px] font-semibold tracking-[0.06em] uppercase ${
+                          isWide ? "opacity-90" : "text-(--sp-accent)"
+                        }`}
+                      >
+                        {step.tag}
+                      </span>
+                    ) : null}
+                    <h3 className={`${displayFont} m-0 mt-1.5 text-[23px] leading-[1.2] font-normal`}>{step.title}</h3>
+                  </div>
+                  {step.description ? <p className="m-0 text-[15px] leading-[1.6] text-(--sp-muted)">{step.description}</p> : null}
+                </article>
+              );
+            })}
+          </div>
+        ) : body.trim() ? (
+          <p className="m-0 max-w-[65ch] text-[17px] leading-[1.65] whitespace-pre-line text-(--sp-muted)">{body}</p>
+        ) : null}
+      </section>
+    );
+  }
+
   const split = block.variant === "split" && image;
 
   const details = (
@@ -277,7 +779,7 @@ function OfferFacts({ item }: { item: SiteOfferBlockItem }) {
 }
 
 function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shared; email?: string }) {
-  const { eyebrow, title, items } = block.props;
+  const { eyebrow, title, subtitle, frameless, footerCta, items } = block.props;
   if (items.length === 0) {
     return <EmptyBlock pad={shared.pad} title={title}>Adicione ofertas ou serviços no painel ao lado. Sem itens, este bloco não aparece no site.</EmptyBlock>;
   }
@@ -298,6 +800,57 @@ function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shar
       </a>
     );
   };
+
+  if (block.variant === "showcase") {
+    const isFrameless = frameless !== false;
+    const cols =
+      items.length === 4 || (items.length >= 4 && items.length % 4 === 0)
+        ? "@xl:grid-cols-2 @4xl:grid-cols-4"
+        : items.length === 1
+          ? "max-w-[26rem]"
+          : "@xl:grid-cols-2 @4xl:grid-cols-3";
+
+    return (
+      <section className={`${refinedContainer} grid gap-7 @4xl:gap-10 ${shared.pad}`}>
+        <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] @3xl:items-end @3xl:gap-8">
+          <Heading title={title} eyebrow={eyebrow} dualVoice />
+          {subtitle?.trim() ? (
+            <p className="m-0 max-w-[38ch] text-[16px] leading-[1.6] text-(--sp-muted) @3xl:justify-self-end">{subtitle}</p>
+          ) : null}
+        </div>
+        <ul className={`m-0 grid list-none gap-6 p-0 ${cols}`}>
+          {items.map(item => (
+            <li
+              key={item.id}
+              className={`flex flex-col gap-3 ${
+                isFrameless
+                  ? ""
+                  : "rounded-[var(--sp-radius-card)] border border-(--sp-line) bg-(--sp-surface) p-4"
+              }`}
+            >
+              {item.image ? (
+                <Media media={item.image} fallbackAlt={plainSiteText(item.title)} className="aspect-[3/3.7] object-cover" />
+              ) : (
+                <div aria-hidden="true" className="aspect-[3/3.7] rounded-[var(--sp-radius-media)] bg-(--sp-soft)" />
+              )}
+              <div className="grid gap-1">
+                {item.badge ? <span className="text-[12.5px] font-semibold text-(--sp-accent)">{item.badge}</span> : null}
+                <h3 className={`${displayFont} m-0 text-[21px] leading-[1.2] font-normal`}>
+                  <MarkedSiteText text={item.title} dualVoice />
+                </h3>
+                {item.description ? <p className="m-0 text-[14.5px] leading-[1.5] text-(--sp-muted)">{item.description}</p> : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+        {footerCta?.label.trim() ? (
+          <div className="flex justify-center pt-2">
+            <Button cta={footerCta} defaultMessage="Olá! Vim pelo site e gostaria de mais informações." shared={shared} />
+          </div>
+        ) : null}
+      </section>
+    );
+  }
 
   if (block.variant === "list") {
     return (
@@ -330,6 +883,7 @@ function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shar
 
   const columns =
     items.length === 1 ? "max-w-[34rem]" : items.length % 3 === 0 ? "@2xl:grid-cols-2 @4xl:grid-cols-3" : "@2xl:grid-cols-2";
+  const cardsFrameless = frameless === true;
   return (
     <section className={`${refinedContainer} grid gap-7 @4xl:gap-10 ${shared.pad}`}>
       <Heading title={title} eyebrow={eyebrow} />
@@ -337,7 +891,11 @@ function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shar
         {items.map(item => (
           <li
             key={item.id}
-            className="flex flex-col gap-5 overflow-hidden rounded-[var(--sp-radius-card)] border border-(--sp-line) bg-(--sp-surface) p-5 @3xl:p-6"
+            className={`flex flex-col gap-5 overflow-hidden ${
+              cardsFrameless
+                ? "py-2"
+                : "rounded-[var(--sp-radius-card)] border border-(--sp-line) bg-(--sp-surface) p-5 @3xl:p-6"
+            }`}
           >
             {item.image ? <Media media={item.image} fallbackAlt={plainSiteText(item.title)} className="aspect-[3/2] object-cover" /> : null}
             <div className="grid flex-1 content-start gap-2.5">
@@ -359,9 +917,9 @@ function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shar
   );
 }
 
-function Quote({ item, large = false }: { item: SiteProofItem; large?: boolean }) {
+function Quote({ item, large = false, frameless = false }: { item: SiteProofItem; large?: boolean; frameless?: boolean }) {
   return (
-    <figure className={`m-0 grid content-start gap-4 ${large ? "" : "border-t border-(--sp-line) pt-5"}`}>
+    <figure className={`m-0 grid content-start gap-4 ${large || frameless ? "" : "border-t border-(--sp-line) pt-5"}`}>
       <blockquote
         className={`${displayFont} m-0 ${
           large ? "max-w-[30ch] text-[25px] leading-[1.3] tracking-[-0.01em] @3xl:text-[36px]" : "text-[20px] leading-[1.45]"
@@ -378,7 +936,7 @@ function Quote({ item, large = false }: { item: SiteProofItem; large?: boolean }
 }
 
 function Proof({ block, shared }: { block: SiteProofBlock; shared: Shared }) {
-  const { eyebrow, title, items } = block.props;
+  const { eyebrow, title, frameless, items } = block.props;
   if (items.length === 0) {
     return <EmptyBlock pad={shared.pad} title={title}>Adicione um depoimento autorizado no painel ao lado. Sem itens, este bloco não aparece no site.</EmptyBlock>;
   }
@@ -391,7 +949,7 @@ function Proof({ block, shared }: { block: SiteProofBlock; shared: Shared }) {
       {featured && first ? <Quote item={first} large /> : null}
       {list.length > 0 ? (
         <div className={`grid gap-x-10 gap-y-8 ${list.length > 1 ? "@3xl:grid-cols-2" : "max-w-[38rem]"} ${list.length % 3 === 0 ? "@5xl:grid-cols-3" : ""}`}>
-          {list.map(item => <Quote key={item.id} item={item} />)}
+          {list.map(item => <Quote key={item.id} item={item} frameless={Boolean(frameless)} />)}
         </div>
       ) : null}
     </section>
@@ -399,10 +957,61 @@ function Proof({ block, shared }: { block: SiteProofBlock; shared: Shared }) {
 }
 
 function Gallery({ block, shared, servicesLink }: { block: SiteGalleryBlock; shared: Shared; servicesLink?: string }) {
-  const { eyebrow, title, items, imageFit } = block.props;
+  const { eyebrow, title, subtitle, frameless, items, imageFit } = block.props;
   if (items.length === 0) {
     return <EmptyBlock pad={shared.pad} title={title}>Adicione fotos da Biblioteca no painel ao lado. Sem fotos, este bloco não aparece no site.</EmptyBlock>;
   }
+
+  if (block.variant === "compare") {
+    return (
+      <section className={`${refinedContainer} grid gap-7 @4xl:gap-10 ${shared.pad}`}>
+        <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] @3xl:items-end @3xl:gap-8">
+          <div className="grid gap-2">
+            <Heading title={title} eyebrow={eyebrow} dualVoice />
+            {servicesLink ? (
+              <a href={servicesLink} className={`${textLink} inline-flex min-h-11 w-fit items-center @4xl:hidden`}>Ver serviços</a>
+            ) : null}
+          </div>
+          {subtitle?.trim() ? (
+            <p className="m-0 max-w-[38ch] text-[16px] leading-[1.6] text-(--sp-muted) @3xl:justify-self-end">{subtitle}</p>
+          ) : null}
+        </div>
+        <div className="grid justify-items-center gap-8">
+          {items.map(item =>
+            item.pairAfterImage ? (
+              <div key={item.id} className="w-full max-w-[880px]">
+                <SiteImageCompare
+                  before={item.image}
+                  after={item.pairAfterImage}
+                  beforeLabel={item.beforeLabel}
+                  afterLabel={item.afterLabel}
+                  caption={item.caption || item.pairLabel}
+                  frameless={Boolean(frameless)}
+                  isEditorPreview={shared.isEditorPreview}
+                />
+              </div>
+            ) : (
+              <figure key={item.id} className="m-0 grid w-full max-w-[880px] gap-2.5">
+                <Media
+                  media={item.image}
+                  fallbackAlt={item.caption || item.pairLabel || "Foto da galeria"}
+                  className="aspect-[16/10] object-cover"
+                />
+                {shared.isEditorPreview ? (
+                  <figcaption className="text-[14px] text-(--sp-muted)">
+                    Adicione a imagem “Depois” no painel ao lado para ativar o comparador arrastável.
+                  </figcaption>
+                ) : item.caption ? (
+                  <figcaption className="text-[15px] text-(--sp-muted)">{item.caption}</figcaption>
+                ) : null}
+              </figure>
+            ),
+          )}
+        </div>
+      </section>
+    );
+  }
+
   const fit = imageFit === "full" ? "object-contain bg-(--sp-panel,var(--sp-soft))" : "object-cover";
   const opening = block.variant === "featured" && items.length > 2;
 
@@ -572,7 +1181,8 @@ function Contact({ block, shared, effect }: { block: SiteContactBlock; shared: S
 
   return (
     <section className={`relative overflow-hidden ${shared.pad}`}>
-      {effect ? <span aria-hidden data-effect={effect} className="sp-light" /> : null}
+      {effect === "shader" ? <SiteAmbientShader opacity={0.22} /> : null}
+      {effect ? <span aria-hidden data-effect={effect === "shader" ? "static" : effect} className="sp-light" /> : null}
       <div className={`relative ${refinedContainer}`}>
         <div
           className={`grid gap-8 ${hasDetails ? "@4xl:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] @4xl:gap-16" : ""} ${
@@ -622,6 +1232,8 @@ export function RefinedBlock({
   effect,
   groupCredential,
   servicesLink,
+  navItems,
+  homeHref,
   handle,
   email,
   recentPosts,
@@ -631,13 +1243,24 @@ export function RefinedBlock({
   effect?: ResolvedBlockEffect;
   groupCredential?: boolean;
   servicesLink?: string;
+  navItems?: ReadonlyArray<{ label: string; href: string }>;
+  homeHref?: string;
   handle: string;
   email?: string;
   recentPosts: SitePostPreview[];
 }) {
   switch (block.type) {
     case "hero":
-      return <Hero block={block} shared={shared} effect={effect} groupCredential={groupCredential} />;
+      return (
+        <Hero
+          block={block}
+          shared={shared}
+          effect={effect}
+          groupCredential={groupCredential}
+          navItems={navItems}
+          homeHref={homeHref}
+        />
+      );
     case "content":
       return <Content block={block} shared={shared} />;
     case "offers":

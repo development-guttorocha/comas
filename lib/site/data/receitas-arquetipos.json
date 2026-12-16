@@ -1,0 +1,375 @@
+{
+  "version": 1,
+  "description": "Receitas declarativas de arquétipos do Izibizi. Cada arquétipo combina variantes da mesma Caixa de Peças + tema recomendado, sem código exclusivo.",
+  "archetypes": [
+    {
+      "id": "atelier-full-bleed",
+      "name": "Atelier Full-Bleed",
+      "niche": "aesthetics",
+      "nicheLabel": "Estética, beleza e portfólio",
+      "tagline": "Fotografia cheia, tipografia monumental e vitrine sem caixote",
+      "recommendedTheme": "estetica_areia",
+      "goodFor": ["Estética", "Dermatologia", "Arquitetura", "Moda", "Portfólio"],
+      "blocks": [
+        {
+          "id": "capa",
+          "type": "hero",
+          "variant": "cinema",
+          "surface": "photo",
+          "toggles": { "floatingCard": true, "stepBar": true, "trustBadge": false },
+          "data": {
+            "brand": "SOLARA",
+            "megaWord": "SOLARA",
+            "title": "Cuidado real para uma pele _descansada_",
+            "subtitle": "Protocolos personalizados, sem exageros e com resultados naturais.",
+            "image": {
+              "url": "/site-modelos/atelier-capa.svg",
+              "alt": "Ilustração editorial de atelier em luz natural",
+              "focalPoint": { "x": 68, "y": 24 }
+            },
+            "primaryCta": "Agendar avaliação",
+            "primaryWhatsappMessage": "Olá! Vim pelo site e gostaria de agendar uma avaliação.",
+            "secondaryCta": "Ver tratamentos",
+            "secondaryHref": "#ofertas",
+            "floatingCard": {
+              "eyebrow": "Etapa 2 · Cuidado diário",
+              "title": "Sérum Luminoso (exemplo)",
+              "image": {
+                "url": "/site-modelos/estetica-frascos.svg",
+                "alt": "Frascos de vidro sobre bancada"
+              }
+            },
+            "steps": ["Limpeza suave", "Sérum ativo", "Hidratação", "Proteção diária"],
+            "decorativeEffect": "shader"
+          }
+        },
+        {
+          "id": "metodo",
+          "type": "content",
+          "variant": "collage",
+          "surface": "paper",
+          "toggles": { "watermark": true, "trustBadge": true },
+          "data": {
+            "watermark": "SOLARA",
+            "body": "Nossa filosofia é simples: entender sua pele antes de indicar qualquer procedimento, recomendar só o necessário e buscar resultados naturais que você continue amando ao longo do tempo.",
+            "cta": "Conhecer os cuidados",
+            "ctaHref": "#ofertas",
+            "trustBadge": { "metric": "20 mil+ (exemplo)", "label": "atendimentos realizados" },
+            "collageImages": [
+              {
+                "id": "col-1",
+                "image": { "url": "/site-modelos/estetica-flores.svg", "alt": "Arranjo de flores do espaço" },
+                "caption": "Sala de atendimento"
+              },
+              {
+                "id": "col-2",
+                "image": { "url": "/site-modelos/estetica-pinceis.svg", "alt": "Instrumentos e pincéis organizados" },
+                "caption": "Equipe dedicada"
+              },
+              {
+                "id": "col-3",
+                "image": { "url": "/site-modelos/estetica-po.svg", "alt": "Detalhes de preparação" },
+                "caption": "Cuidado contínuo"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ofertas",
+          "type": "offers",
+          "variant": "showcase",
+          "surface": "paper",
+          "toggles": { "frameless": true },
+          "data": {
+            "title": "O que você gostaria _de cuidar hoje_",
+            "subtitle": "Comece pelo que você busca. Guiamos você até o protocolo ideal.",
+            "cta": "Explorar todos os protocolos",
+            "ctaWhatsappMessage": "Olá! Gostaria de saber mais sobre os protocolos disponíveis.",
+            "items": [
+              {
+                "id": "item-1",
+                "title": "Limpeza e textura",
+                "line": "Pele calma, uniforme e equilibrada.",
+                "image": { "url": "/site-modelos/estetica-flores.svg", "alt": "Ilustração de limpeza suave" }
+              },
+              {
+                "id": "item-2",
+                "title": "Linhas finas",
+                "line": "Suavidade sem perder sua expressão.",
+                "image": { "url": "/site-modelos/estetica-pinceis.svg", "alt": "Ilustração de cuidado facial" }
+              },
+              {
+                "id": "item-3",
+                "title": "Uniformidade",
+                "line": "Tom equilibrado e viço natural.",
+                "image": { "url": "/site-modelos/estetica-grampos.svg", "alt": "Ilustração de cuidado e brilho" }
+              },
+              {
+                "id": "item-4",
+                "title": "Firmeza e viço",
+                "line": "Acompanhamento gradual e respeitoso.",
+                "image": { "url": "/site-modelos/estetica-batom.svg", "alt": "Ilustração de tratamento" }
+              }
+            ]
+          }
+        },
+        {
+          "id": "galeria",
+          "type": "gallery",
+          "variant": "compare",
+          "surface": "soft",
+          "toggles": { "frameless": false },
+          "data": {
+            "title": "Compare o _antes e o depois_",
+            "subtitle": "Arraste o divisor ou use as setas do teclado para ver a mudança no ambiente (exemplo).",
+            "beforeLabel": "Antes · Dia 1",
+            "afterLabel": "Depois · 8 semanas",
+            "beforeImage": {
+              "url": "/site-modelos/comparar-antes.svg",
+              "alt": "Ambiente em estado inicial antes da preparação"
+            },
+            "afterImage": {
+              "url": "/site-modelos/comparar-depois.svg",
+              "alt": "Ambiente iluminado após o trabalho"
+            }
+          }
+        },
+        {
+          "id": "contato",
+          "type": "contact",
+          "variant": "band",
+          "surface": "strong",
+          "data": {
+            "title": "Sua primeira avaliação _começa no WhatsApp_",
+            "subtitle": "Atendimento com hora marcada · Endereço de exemplo.",
+            "cta": "Agendar pelo WhatsApp",
+            "ctaWhatsappMessage": "Olá! Vim pelo site e gostaria de agendar uma avaliação.",
+            "decorativeEffect": "static"
+          }
+        }
+      ]
+    },
+    {
+      "id": "clinica-serena",
+      "name": "Clínica Serena",
+      "niche": "health",
+      "nicheLabel": "Saúde, psicologia e terapias",
+      "tagline": "Acolhimento calmo, credencial clara e passos leves de atendimento",
+      "recommendedTheme": "salvia_marfim",
+      "goodFor": ["Psicologia", "Terapia", "Nutrição", "Medicina", "Bem-estar"],
+      "blocks": [
+        {
+          "id": "capa",
+          "type": "hero",
+          "variant": "split_warm",
+          "surface": "paper",
+          "toggles": { "trustBadge": true, "credential": true, "staticOnly": true },
+          "data": {
+            "brand": "Casa Ipê",
+            "eyebrow": "Psicoterapia individual · Online e presencial",
+            "title": "Um espaço seguro para falar _no seu tempo_",
+            "credential": "Clara Martins · Psicóloga (exemplo) · CRP 06/000000",
+            "subtitle": "Escuta clínica ética e sem pressa para rotina, transições de vida e equilíbrio.",
+            "image": {
+              "url": "/site-modelos/saude-sala.svg",
+              "alt": "Poltrona ao lado de uma planta e de uma janela",
+              "focalPoint": { "x": 50, "y": 20 }
+            },
+            "primaryCta": "Agendar primeira conversa",
+            "primaryWhatsappMessage": "Olá! Vim pelo site e gostaria de saber sobre horários de atendimento.",
+            "secondaryCta": "Como funciona",
+            "secondaryHref": "#metodo",
+            "trustBadge": { "metric": "4,9 ★ (exemplo)", "label": "acolhimento ético e sigiloso" }
+          }
+        },
+        {
+          "id": "metodo",
+          "type": "content",
+          "variant": "bento",
+          "surface": "soft",
+          "data": {
+            "title": "Como acontece _o acompanhamento_",
+            "subtitle": "Sem burocracia nem termos difíceis, do primeiro contato à rotina semanal.",
+            "cards": [
+              {
+                "id": "card-1",
+                "tag": "01 · Primeira conversa",
+                "title": "Acolhimento sem compromisso",
+                "body": "Um momento inicial para entender o que você busca, tirar dúvidas e alinhar horários.",
+                "span": "wide"
+              },
+              {
+                "id": "card-2",
+                "tag": "02 · Ritmo",
+                "title": "Sessões de 50 min",
+                "body": "Encontros semanais por vídeo seguro ou no consultório (exemplo)."
+              },
+              {
+                "id": "card-3",
+                "tag": "03 · Sigilo",
+                "title": "Ética e privacidade",
+                "body": "Ambiente protegido e emissão de recibo quando necessário."
+              }
+            ]
+          }
+        },
+        {
+          "id": "ofertas",
+          "type": "offers",
+          "variant": "showcase",
+          "surface": "paper",
+          "toggles": { "frameless": true },
+          "data": {
+            "title": "Frentes de _atendimento_",
+            "subtitle": "Cada processo respeita sua história e seu momento de vida.",
+            "cta": "Consultar disponibilidade",
+            "ctaWhatsappMessage": "Olá! Gostaria de consultar a disponibilidade de horários.",
+            "items": [
+              {
+                "id": "frente-1",
+                "title": "Rotina e descanso",
+                "line": "Caminhos práticos para desacelerar sem culpa.",
+                "image": { "url": "/site-modelos/saude-sala.svg", "alt": "Ambiente calmo de atendimento" }
+              },
+              {
+                "id": "frente-2",
+                "title": "Carreira e escolhas",
+                "line": "Limites saudáveis e clareza em fases de mudança.",
+                "image": { "url": "/site-modelos/estetica-flores.svg", "alt": "Flores sobre mesa clara" }
+              },
+              {
+                "id": "frente-3",
+                "title": "Relações e família",
+                "line": "Escuta atenta para vínculos mais leves e verdadeiros.",
+                "image": { "url": "/site-modelos/estetica-frascos.svg", "alt": "Objetos de vidro em luz suave" }
+              }
+            ]
+          }
+        },
+        {
+          "id": "contato",
+          "type": "contact",
+          "variant": "band",
+          "surface": "strong",
+          "data": {
+            "title": "Quando sentir que é hora, _estou por aqui_",
+            "subtitle": "Resposta direta pelo WhatsApp em até 1 dia útil (exemplo).",
+            "cta": "Conversar no WhatsApp",
+            "ctaWhatsappMessage": "Olá! Vim pelo site e gostaria de consultar horários."
+          }
+        }
+      ]
+    },
+    {
+      "id": "academia-moderna",
+      "name": "Academia Moderna",
+      "niche": "education",
+      "nicheLabel": "Cursos, aulas e mentorias",
+      "tagline": "Energia editorial, cartão de turma na capa e método em mosaico",
+      "recommendedTheme": "lavanda_caderno",
+      "goodFor": ["Mentorias", "Cursos", "Oficinas", "Consultoria", "Escolas"],
+      "blocks": [
+        {
+          "id": "capa",
+          "type": "hero",
+          "variant": "split_card",
+          "surface": "paper",
+          "toggles": { "floatingCard": true, "trustBadge": true },
+          "data": {
+            "brand": "Oficina Trama",
+            "eyebrow": "Turma 14 · Inscrições abertas",
+            "title": "Tire seu projeto do rascunho _em 6 semanas_",
+            "subtitle": "Mentoria ao vivo em grupos pequenos com leitura comentada, prazo real e trocas práticas.",
+            "image": {
+              "url": "/site-modelos/academia-turma.svg",
+              "alt": "Caderno aberto sobre mesa de estudos"
+            },
+            "primaryCta": "Garantir minha vaga",
+            "primaryWhatsappMessage": "Olá! Vim pelo site e gostaria de saber mais sobre a próxima turma.",
+            "secondaryCta": "Ver programa",
+            "secondaryHref": "#metodo",
+            "floatingCard": { "eyebrow": "Próxima turma", "title": "12 vagas · Início em breve (exemplo)" },
+            "trustBadge": { "metric": "+420 alunos (exemplo)", "label": "turmas com projeto concluído" },
+            "decorativeEffect": "motion"
+          }
+        },
+        {
+          "id": "metodo",
+          "type": "content",
+          "variant": "bento",
+          "surface": "soft",
+          "data": {
+            "title": "Por que o método _funciona na prática_",
+            "subtitle": "Menos aula gravada acumulada, mais entrega semanal com retorno individual.",
+            "cards": [
+              {
+                "id": "m-1",
+                "tag": "Ao vivo",
+                "title": "Encontros semanais em grupo de até 12 pessoas",
+                "body": "Todo mundo apresenta, recebe retorno direto e sai com o próximo passo claro.",
+                "span": "wide"
+              },
+              {
+                "id": "m-2",
+                "tag": "Feedback",
+                "title": "Leitura linha a linha",
+                "body": "Comentários objetivos no seu material antes de cada encontro."
+              },
+              {
+                "id": "m-3",
+                "tag": "Comunidade",
+                "title": "Ritmo compartilhado",
+                "body": "Prazos gentis que transformam intenção em trabalho publicado."
+              }
+            ]
+          }
+        },
+        {
+          "id": "ofertas",
+          "type": "offers",
+          "variant": "showcase",
+          "surface": "paper",
+          "toggles": { "frameless": true },
+          "data": {
+            "title": "Escolha o formato _para o seu momento_",
+            "subtitle": "Todos os formatos incluem acesso ao material de apoio e revisão.",
+            "cta": "Tirar dúvidas no WhatsApp",
+            "ctaWhatsappMessage": "Olá! Gostaria de tirar dúvidas sobre os formatos de mentoria.",
+            "items": [
+              {
+                "id": "fmt-1",
+                "title": "Oficina em Grupo · 6 sem",
+                "line": "Encontros semanais ao vivo e projeto publicado.",
+                "image": { "url": "/site-modelos/academia-turma.svg", "alt": "Caderno de oficina em grupo" }
+              },
+              {
+                "id": "fmt-2",
+                "title": "Mentoria Individual · 4 sessões",
+                "line": "Acompanhamento sob medida para quem tem prazo curto.",
+                "image": { "url": "/site-modelos/comparar-depois.svg", "alt": "Mesa de trabalho organizada" }
+              },
+              {
+                "id": "fmt-3",
+                "title": "Revisão Pontual · 1 encontro",
+                "line": "Diagnóstico completo e plano de ação em 90 minutos.",
+                "image": { "url": "/site-modelos/estetica-frascos.svg", "alt": "Detalhes do material de apoio" }
+              }
+            ]
+          }
+        },
+        {
+          "id": "contato",
+          "type": "contact",
+          "variant": "band",
+          "surface": "strong",
+          "data": {
+            "title": "Dúvida sobre qual turma _combina com você?_",
+            "subtitle": "Mande uma mensagem contando seu objetivo e eu indico o melhor caminho.",
+            "cta": "Falar com a mentora",
+            "ctaWhatsappMessage": "Olá! Gostaria de ajuda para escolher o melhor formato."
+          }
+        }
+      ]
+    }
+  ]
+}

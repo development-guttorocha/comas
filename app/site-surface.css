@@ -107,6 +107,24 @@
   }
 }
 
+.sp-shader-canvas {
+  display: none;
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  @container (min-width: 896px) {
+    .sp-shader-canvas {
+      display: block;
+    }
+  }
+}
+
+@media (prefers-reduced-data: reduce) {
+  .sp-shader-canvas {
+    display: none;
+  }
+}
+
 @keyframes sp-rule {
   from {
     stroke-dashoffset: 1;

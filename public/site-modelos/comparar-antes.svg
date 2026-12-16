@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800"><title>Estúdio em preparação — estado inicial</title>
+<rect width="1280" height="800" fill="#E3DCD5"/>
+<rect x="0" y="560" width="1280" height="240" fill="#CFC6BD"/>
+<rect x="210" y="130" width="420" height="480" rx="14" fill="#EFEAE4"/>
+<circle cx="420" cy="340" r="145" fill="#D9D0C7"/>
+<path fill="#BFB3A7" d="M740 310h240l-20 250H760z"/>
+<rect x="780" y="250" width="160" height="60" rx="8" fill="#A99B8E"/>
+<path stroke="#8F8175" stroke-width="8" fill="none" stroke-linecap="round" d="M860 250c0-65 18-110 48-145"/>
+</svg>

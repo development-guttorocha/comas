@@ -61,18 +61,27 @@ export function blockTextForAi(block: SiteBlock): Fields {
     case "content":
       return {
         ...base,
+        ...(block.props.subtitle !== undefined ? { subtitle: block.props.subtitle } : {}),
+        ...(block.props.cta ? { ctaLabel: block.props.cta.label } : {}),
         badges: block.props.badges,
         steps: (block.props.steps ?? []).map(step => ({ id: step.id, title: step.title, description: step.description })),
       };
     case "offers":
       return {
         ...base,
+        ...(block.props.subtitle !== undefined ? { subtitle: block.props.subtitle } : {}),
+        ...(block.props.footerCta ? { footerCtaLabel: block.props.footerCta.label } : {}),
         items: block.props.items.map(item => ({
           id: item.id,
           title: item.title,
           description: item.description,
           ctaLabel: item.ctaLabel,
         })),
+      };
+    case "gallery":
+      return {
+        ...base,
+        ...(block.props.subtitle !== undefined ? { subtitle: block.props.subtitle } : {}),
       };
     case "faq":
       return { ...base, items: block.props.items.map(item => ({ id: item.id, question: item.question, answer: item.answer })) };
@@ -161,20 +170,28 @@ export function applyAiTextToBlock(block: SiteBlock, reply: Fields): SiteBlock {
       const badges = Array.isArray(reply.badges)
         ? reply.badges.map(badge => text(badge, "label")).filter((badge): badge is string => Boolean(badge)).slice(0, MAX_ITEMS)
         : [];
+      const contentFields = block.props.subtitle !== undefined ? [...fields, "subtitle"] : fields;
+      const ctaLabel = text(reply.ctaLabel, "label");
       return {
         ...block,
         props: {
-          ...merge(block.props, reply, fields),
+          ...merge(block.props, reply, contentFields),
+          ...(block.props.cta ? { cta: { ...block.props.cta, label: ctaLabel ?? block.props.cta.label } } : {}),
           badges: block.props.badges.length > 0 && badges.length > 0 ? badges : block.props.badges,
           ...(block.props.steps?.length ? { steps: mergeList(block.props.steps, reply.steps, mergeStep) } : {}),
         },
       };
     }
-    case "offers":
+    case "offers": {
+      const offerFields = block.props.subtitle !== undefined ? [...fields, "subtitle"] : fields;
+      const footerCtaLabel = text(reply.footerCtaLabel, "label");
       return {
         ...block,
         props: {
-          ...merge(block.props, reply, fields),
+          ...merge(block.props, reply, offerFields),
+          ...(block.props.footerCta
+            ? { footerCta: { ...block.props.footerCta, label: footerCtaLabel ?? block.props.footerCta.label } }
+            : {}),
           items: mergeList(
             block.props.items,
             reply.items,
@@ -183,6 +200,14 @@ export function applyAiTextToBlock(block: SiteBlock, reply: Fields): SiteBlock {
           ),
         },
       };
+    }
+    case "gallery": {
+      const galleryFields = block.props.subtitle !== undefined ? [...fields, "subtitle"] : fields;
+      return {
+        ...block,
+        props: merge(block.props, reply, galleryFields),
+      };
+    }
     case "faq":
       return {
         ...block,
