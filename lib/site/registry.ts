@@ -1,3 +1,4 @@
+import { isEffectEligible, isRefinedPage } from "./effects";
 import {
   type SiteBlock,
   type SiteBlockType,
@@ -60,9 +61,39 @@ export type BlockFieldDef = {
   required?: boolean;
   /** The link is stored as ctaLabel/ctaHref/whatsappMessage next to the other values, not as one object at `path`. */
   flatCta?: boolean;
+  /** Shown only for the refined finish, the one that draws it. */
+  refinedOnly?: boolean;
   /** Starting values of a new list item; the editor adds the id. */
   newItem?: Readonly<Record<string, unknown>>;
 };
+
+const EFFECT_FIELD: BlockFieldDef = {
+  path: "decorativeEffect",
+  label: "Detalhe decorativo",
+  kind: "select",
+  refinedOnly: true,
+  hint: "A entrada acontece uma vez, só em telas grandes. No celular o desenho fica parado.",
+  options: [
+    { value: "none", label: "Sem detalhe" },
+    { value: "static", label: "Parado" },
+    { value: "motion", label: "Com entrada suave" },
+  ],
+};
+
+/** Fields that make a difference on this page: the panel hides what the current look would ignore. */
+export function fieldsForDocument(
+  type: SiteBlockType,
+  doc: Pick<SiteDocumentV2, "theme" | "layoutMode" | "niche">,
+): ReadonlyArray<BlockFieldDef> {
+  const refined = isRefinedPage(doc);
+  const isLinksList = doc.layoutMode === "links" && (type === "offers" || type === "proof" || type === "gallery");
+  const applies = (field: BlockFieldDef) => refined || !field.refinedOnly;
+  return BLOCK_REGISTRY[type].fields
+    .filter(field => applies(field))
+    .filter(field => field.path !== "decorativeEffect" || (doc.theme.decorativeEffectsEnabled && isEffectEligible(doc, type)))
+    .filter(field => !isLinksList || (field.path !== "eyebrow" && field.path !== "title"))
+    .map(field => (field.itemFields ? { ...field, itemFields: field.itemFields.filter(applies) } : field));
+}
 
 export type BlockFieldValues = Record<string, unknown>;
 
@@ -148,7 +179,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo acima do título", kind: "text", placeholder: "Ex.: MENTORIA & CURSOS" },
+      { path: "eyebrow", label: "Selo acima do título", kind: "text", placeholder: "Ex.: Mentoria & cursos" },
       {
         path: "credential",
         label: "Registro ou credencial (opcional)",
@@ -169,6 +200,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         placeholder: "Explique em uma ou duas frases o que você resolve.",
       },
       { path: "image", label: "Imagem da capa", kind: "media" },
+      EFFECT_FIELD,
       {
         path: "primaryCta",
         label: "Botão principal",
@@ -188,7 +220,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       variant: ctx?.layoutMode === "links" ? "editorial" : "split",
       surface: "default",
       props: {
-        eyebrow: "APRESENTAÇÃO",
+        eyebrow: "Apresentação",
         title: ctx?.pageName ? `${ctx.pageName}` : "Uma apresentação clara _do seu trabalho_",
         subtitle: "Conte em poucas linhas quem você atende e o primeiro passo para conversar.",
         primaryCta: {
@@ -226,7 +258,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: COMO FUNCIONA" },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Como funciona" },
       {
         path: "title",
         label: "Título",
@@ -262,7 +294,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       variant: "reading",
       surface: "default",
       props: {
-        eyebrow: "COMO FUNCIONA",
+        eyebrow: "Como funciona",
         title: "Um caminho claro _do primeiro contato à prática_",
         body: "Explique sua forma de trabalhar em linguagem simples, sem termos complicados.",
         badges: ["Atendimento personalizado", "Acompanhamento próximo"],
@@ -296,7 +328,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: SERVIÇOS E TURMAS" },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Serviços e turmas" },
       { path: "title", label: "Título da seção", kind: "text", placeholder: "Como podemos trabalhar juntos" },
       {
         path: "items",
@@ -309,6 +341,13 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         itemFields: [
           { path: "title", label: "Nome", kind: "text", placeholder: "Nome do serviço, curso ou link" },
           { path: "description", label: "Descrição curta", kind: "textarea", placeholder: "Para quem é e o que inclui" },
+          {
+            path: "tags",
+            label: "Formato, data e duração (opcional)",
+            kind: "tags",
+            hint: "Um por linha. Ex.: Online.",
+            refinedOnly: true,
+          },
           { path: "badge", label: "Selo (opcional)", kind: "text", placeholder: "Ex.: Mais procurado" },
           { path: "price", label: "Valor (opcional)", kind: "text", placeholder: "Ex.: R$ 280 / mês" },
           { path: "image", label: "Imagem (opcional)", kind: "media", hint: "Aparece na variante Cartões em grade." },
@@ -329,7 +368,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       variant: ctx?.layoutMode === "links" ? "list" : "cards",
       surface: "default",
       props: {
-        eyebrow: "OFERTAS",
+        eyebrow: "Ofertas",
         title: "Opções para começar agora",
         items: [
           {
@@ -369,7 +408,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: HISTÓRIAS REAIS" },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Histórias reais" },
       { path: "title", label: "Título da seção", kind: "text", placeholder: "Quem já passou por aqui" },
       {
         path: "items",
@@ -392,14 +431,14 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       variant: "grid",
       surface: "soft",
       props: {
-        eyebrow: "DEPOIMENTOS",
+        eyebrow: "Depoimentos",
         title: "Experiências reais",
         items: [
           {
             id: makeId("proof-item"),
-            quote: "Depoimento autorizado mostrando a mudança concreta após o acompanhamento.",
-            author: "Mariana S.",
-            credential: "Acompanhamento individual",
+            quote: "Escreva aqui um relato real, com a autorização de quem o deu.",
+            author: "Nome de quem deu o relato",
+            credential: "Serviço ou período",
           },
         ],
       },
@@ -428,8 +467,18 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: PORTFÓLIO" },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Portfólio" },
       { path: "title", label: "Título da galeria", kind: "text", placeholder: "Resultados e ambiente" },
+      {
+        path: "imageFit",
+        label: "Enquadramento das fotos",
+        kind: "select",
+        refinedOnly: true,
+        options: [
+          { value: "crop", label: "Preencher o quadro (pode cortar as bordas)" },
+          { value: "full", label: "Mostrar a foto inteira" },
+        ],
+      },
       {
         path: "items",
         label: "Imagens da galeria",
@@ -451,7 +500,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       variant: "grid",
       surface: "default",
       props: {
-        eyebrow: "GALERIA",
+        eyebrow: "Galeria",
         title: "Trabalhos e espaço",
         items: [],
       },
@@ -483,7 +532,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: DÚVIDAS" },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Dúvidas" },
       { path: "title", label: "Título", kind: "text", placeholder: "Perguntas frequentes" },
       {
         path: "intro",
@@ -511,7 +560,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       variant: "single",
       surface: "default",
       props: {
-        eyebrow: "DÚVIDAS",
+        eyebrow: "Dúvidas",
         title: "Perguntas frequentes",
         items: [
           {
@@ -546,7 +595,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: DO ESTÚDIO" },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Do estúdio" },
       { path: "title", label: "Título", kind: "text", placeholder: "Conteúdos recentes" },
       {
         path: "mode",
@@ -581,7 +630,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       variant: ctx?.layoutMode === "links" ? "list" : "cards",
       surface: "default",
       props: {
-        eyebrow: "DO ESTÚDIO",
+        eyebrow: "Do Estúdio",
         title: "Publicações recentes",
         mode: "auto",
         pinnedPostIds: [],
@@ -615,7 +664,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo (opcional)", kind: "text", placeholder: "Ex.: AGENDAMENTO" },
+      { path: "eyebrow", label: "Selo (opcional)", kind: "text", placeholder: "Ex.: Agendamento" },
       { path: "title", label: "Título da chamada", kind: "textarea", placeholder: "Vamos conversar sobre o próximo passo?" },
       { path: "description", label: "Texto de apoio (opcional)", kind: "textarea", placeholder: "Explique como funciona o atendimento presencial ou online." },
       {
@@ -639,6 +688,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         placeholder: "https://maps.app.goo.gl/...",
         hint: "Aceita apenas links oficiais do Google Maps (https://).",
       },
+      EFFECT_FIELD,
     ],
     createDefault: (): SiteContactBlock => ({
       id: makeId("contact"),
@@ -646,7 +696,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       variant: "banner",
       surface: "contrast",
       props: {
-        eyebrow: "CONTATO",
+        eyebrow: "Contato",
         title: "Pronto para conversar?",
         description: "Envie uma mensagem para tirar dúvidas ou combinar o melhor horário.",
         cta: {

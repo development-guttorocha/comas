@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { plainSiteText, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
 import { publicSiteUrl } from "@/lib/workspaces/sitePath";
 import { auditSitePageWhatsApp } from "@/lib/site/whatsapp";
+import { findSiteTemplate, SITE_TEMPLATES, type SiteTemplate } from "@/lib/site/templates";
 import type { SocialTheme } from "@/lib/social/types";
 import AdminShell from "../AdminShell";
 import { api, Toast, useToast } from "../client";
@@ -15,23 +16,65 @@ import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 
-const TEMPLATE_LABELS: Record<SitePageTemplate, { label: string; desc: string }> = {
-  landing: {
-    label: "Página institucional",
-    desc: "Capa, método, cursos, depoimentos, FAQ e posts recentes.",
-  },
-  course: {
-    label: "Turma / Curso",
-    desc: "Página focada em inscrições, grade, resultados e dúvidas.",
-  },
-  links: {
-    label: "Links da Bio",
-    desc: "Cartão rápido estilo link-in-bio para o perfil @textoemciclo.",
-  },
+/** Pages made before the catalogue by niche keep the name of their old template. */
+const LEGACY_TEMPLATE_LABELS: Record<SitePageTemplate, string> = {
+  landing: "Página institucional",
+  course: "Turma / Curso",
+  links: "Links da bio",
 };
+
+/** A small drawing of each template in its own colours: the order of the blocks, not a screenshot. */
+function TemplateThumb({ template }: { template: SiteTemplate }) {
+  const { background, surface, primary, accent, accentSoft, muted } = template.theme.palette;
+  const line = { backgroundColor: muted, opacity: 0.35 };
+  const photos = template.blocks.some(block => block.type === "gallery");
+  const isLinks = template.layoutMode === "links";
+  return (
+    <span
+      aria-hidden="true"
+      className="grid h-24 w-[72px] shrink-0 content-start gap-1.5 overflow-hidden rounded-lg border border-comas-border p-2"
+      style={{ backgroundColor: background }}
+    >
+      {isLinks ? (
+        <>
+          <span className="mx-auto size-4 rounded-full" style={{ backgroundColor: accent }} />
+          <span className="mx-auto h-1 w-9 rounded-full" style={{ backgroundColor: primary }} />
+          {[accentSoft, surface, surface].map((color, index) => (
+            <span key={index} className="h-3 rounded" style={{ backgroundColor: color }} />
+          ))}
+        </>
+      ) : (
+        <>
+          <span className="grid grid-cols-[1fr_22px] gap-1.5">
+            <span className="grid content-center gap-1">
+              <span className="h-1.5 rounded-full" style={{ backgroundColor: primary }} />
+              <span className="h-1 w-4/5 rounded-full" style={line} />
+              <span className="h-1.5 w-3 rounded-sm" style={{ backgroundColor: accent }} />
+            </span>
+            <span className="h-7 rounded" style={{ backgroundColor: accentSoft }} />
+          </span>
+          {photos ? (
+            <span className="grid grid-cols-[2fr_1fr] gap-1">
+              <span className="h-5 rounded-sm" style={{ backgroundColor: accentSoft }} />
+              <span className="h-5 rounded-sm" style={{ backgroundColor: accentSoft }} />
+            </span>
+          ) : (
+            <span className="grid gap-1">
+              <span className="h-1 rounded-full" style={line} />
+              <span className="h-1 rounded-full" style={line} />
+              <span className="h-1 w-3/4 rounded-full" style={line} />
+            </span>
+          )}
+          <span className="h-4 rounded-sm" style={{ backgroundColor: template.niche === "health" ? accentSoft : accent }} />
+        </>
+      )}
+    </span>
+  );
+}
 
 type SiteRecordListItem = {
   slug: string;
+  templateId?: string;
   publishedDoc?: unknown | null;
   hasUnpublishedChanges?: boolean;
 };
@@ -45,7 +88,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newSlug, setNewSlug] = useState("");
-  const [newTemplate, setNewTemplate] = useState<SitePageTemplate>("course");
+  const [newTemplate, setNewTemplate] = useState(SITE_TEMPLATES[0]!.id);
   const [creating, setCreating] = useState(false);
   const { toast, show, clear } = useToast();
 
@@ -80,6 +123,8 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
       show("Informe um nome para a página.");
       return;
     }
+    const template = findSiteTemplate(newTemplate);
+    if (!template) return;
     setCreating(true);
     try {
       const data = await api<{ page: SitePage }>("/api/social/site", {
@@ -88,7 +133,8 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
           action: "create",
           name: newName.trim(),
           slug: newSlug.trim() || undefined,
-          template: newTemplate,
+          template: template.legacyTemplate,
+          templateId: template.id,
         },
       });
       setCreateOpen(false);
@@ -135,7 +181,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
           <div className="grid gap-1">
             <h1 className="m-0 text-2xl font-bold tracking-tight text-comas-ink">Site & Páginas</h1>
             <p className="m-0 text-sm text-comas-ink-muted">
-              Edite a página principal do Texto em Ciclo (<code className="rounded bg-comas-surface-muted px-1.5 py-0.5 text-xs">/</code>) e crie páginas extras como cursos ou links da bio (<code className="rounded bg-comas-surface-muted px-1.5 py-0.5 text-xs">/p/slug</code>).
+              Edite a página principal (<code className="rounded bg-comas-surface-muted px-1.5 py-0.5 text-xs">/</code>) e crie páginas extras para um serviço, um curso ou os links da bio (<code className="rounded bg-comas-surface-muted px-1.5 py-0.5 text-xs">/p/slug</code>).
             </p>
           </div>
         </div>
@@ -188,7 +234,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
                           {isPublished ? "Publicada" : "Rascunho"}
                         </Badge>
                         {hasPendingChanges ? <Badge tone="warn">Alterações pendentes</Badge> : null}
-                        <Badge tone="neutral">{TEMPLATE_LABELS[page.template].label}</Badge>
+                        <Badge tone="neutral">{findSiteTemplate(rec?.templateId)?.label ?? LEGACY_TEMPLATE_LABELS[page.template]}</Badge>
                         {waAudit.hasIssues ? <Badge tone="warn">WhatsApp pendente</Badge> : null}
                       </div>
                       <code className="rounded-md bg-comas-surface-muted px-2 py-0.5 text-xs font-medium text-comas-ink-soft">
@@ -268,7 +314,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
         >
           <div
             onClick={e => e.stopPropagation()}
-            className="w-full max-w-[480px] overflow-hidden rounded-2xl border border-comas-border bg-comas-surface shadow-comas-float"
+            className="max-h-full w-full max-w-[480px] overflow-y-auto rounded-2xl border border-comas-border bg-comas-surface shadow-comas-float"
           >
             <div className="flex items-center justify-between border-b border-comas-border bg-comas-surface-muted px-4 py-3">
               <h2 id="create-site-page-title" className="m-0 text-base font-bold text-comas-ink">
@@ -285,7 +331,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
                   required
                   value={newName}
                   onChange={e => setNewName(e.target.value)}
-                  placeholder="Ex.: Turma ENEM 2026"
+                  placeholder="Ex.: Meu ateliê"
                   className="h-10 rounded-xl border border-comas-border bg-comas-bg px-3 text-sm text-comas-ink outline-none focus:border-comas-ink focus:bg-comas-surface"
                 />
               </label>
@@ -295,35 +341,40 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
                 <input
                   value={newSlug}
                   onChange={e => setNewSlug(e.target.value)}
-                  placeholder="Ex.: turma-enem (gerado automaticamente se vazio)"
+                  placeholder="Ex.: meu-atelie (gerado automaticamente se vazio)"
                   className="h-10 rounded-xl border border-comas-border bg-comas-bg px-3 text-sm text-comas-ink outline-none focus:border-comas-ink focus:bg-comas-surface"
                 />
               </label>
 
               <fieldset className="m-0 grid gap-2 border-0 p-0">
                 <legend className="mb-1 text-xs font-semibold text-comas-ink-soft">Modelo inicial</legend>
-                {(Object.keys(TEMPLATE_LABELS) as SitePageTemplate[]).map(key => (
+                {SITE_TEMPLATES.map(template => (
                   <label
-                    key={key}
-                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
-                      newTemplate === key
+                    key={template.id}
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-comas-ink ${
+                      newTemplate === template.id
                         ? "border-comas-ink bg-comas-surface-muted"
                         : "border-comas-border bg-comas-surface hover:bg-comas-bg"
                     }`}
                   >
+                    <TemplateThumb template={template} />
+                    <span className="grid min-w-0 flex-1 gap-0.5">
+                      <span className="text-xs text-comas-ink-muted">{template.nicheLabel}</span>
+                      <strong className="text-sm text-comas-ink">{template.label}</strong>
+                      <span className="text-xs leading-relaxed text-comas-ink-muted">{template.description}</span>
+                    </span>
                     <input
                       type="radio"
                       name="template"
-                      checked={newTemplate === key}
-                      onChange={() => setNewTemplate(key)}
-                      className="mt-1 accent-comas-ink"
+                      checked={newTemplate === template.id}
+                      onChange={() => setNewTemplate(template.id)}
+                      className="accent-comas-ink"
                     />
-                    <span className="grid gap-0.5">
-                      <strong className="text-sm text-comas-ink">{TEMPLATE_LABELS[key].label}</strong>
-                      <span className="text-xs text-comas-ink-muted">{TEMPLATE_LABELS[key].desc}</span>
-                    </span>
                   </label>
                 ))}
+                <p className="m-0 text-xs text-comas-ink-muted">
+                  Nomes, textos e imagens são exemplos. Você troca tudo antes de publicar.
+                </p>
               </fieldset>
 
               <div className="flex justify-end gap-2 border-t border-comas-border pt-3">

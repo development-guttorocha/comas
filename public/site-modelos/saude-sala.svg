@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1250" width="1000" height="1250"><title>Poltrona, planta e janela</title>
+<path fill="#E4ECE4" d="M0 0h1000v1250H0z"/><path fill="#C9D7CA" d="M0 985h1000v265H0z"/>
+<rect x="120" y="130" width="390" height="500" rx="8" fill="#F8F5EC"/><rect x="146" y="156" width="156" height="448" fill="#D5E4E2"/><rect x="328" y="156" width="156" height="448" fill="#D5E4E2"/>
+<path fill="#B4CCBE" d="M146 500c60-50 110-30 156-60v164H146zM328 470c50-30 100 10 156-40v174H328z"/>
+<path fill="#F8F5EC" opacity=".55" d="M560 985 330 1250H70l230-265z"/>
+<ellipse cx="480" cy="1095" rx="340" ry="42" fill="#A9BFAD"/>
+<path fill="#7D9C88" d="M290 640c0-62 42-104 104-104h180c62 0 104 42 104 104v230H290z"/>
+<path fill="#5E8070" d="M222 762c0-42 28-68 64-68s62 26 62 68v88h272v-88c0-42 28-68 64-68s62 26 62 68v236c0 22-14 36-36 36H258c-22 0-36-14-36-36z"/>
+<path fill="#93AF9C" d="M348 800c0-18 12-30 30-30h212c18 0 30 12 30 30v70H348z"/>
+<path stroke="#5B4636" stroke-width="20" stroke-linecap="round" d="m290 1034-18 62M682 1034l18 62"/>
+<path fill="#EFE3C8" d="M440 640h120c16 0 26 10 26 26v104H414V666c0-16 10-26 26-26z"/>
+<path fill="#C58F6A" d="M776 900h146l-20 168c-2 14-12 22-26 22h-54c-14 0-24-8-26-22z"/>
+<path stroke="#3F6353" stroke-width="10" fill="none" stroke-linecap="round" d="M850 900c0-120-8-210-6-330M848 760c-30-50-70-70-100-80M848 700c30-60 60-80 92-92"/>
+<path fill="#4D7563" d="M844 590c-62-50-62-150 4-210 58 70 56 160-4 210zM760 694c-72 4-124-42-134-112 78-4 132 42 134 112zM880 640c-22-62-2-112 46-136 30 50 12 112-46 136zM770 820c-50 10-96-14-116-62 56-12 100 12 116 62zM850 800c4-58 44-96 102-98-2 58-44 98-102 98z"/></svg>

@@ -3,7 +3,9 @@ import { publicPathForPage, sanitizeSiteSlug, type SitePage, type SitePageTempla
 export type SiteNiche = "education" | "health" | "aesthetics" | "custom";
 export type SiteLayoutMode = "page" | "links";
 export type SiteSurface = "default" | "soft" | "contrast";
-export type SiteRadiusScale = "sharp" | "soft" | "pill";
+export type SiteRadiusScale = "sharp" | "gentle" | "soft" | "pill";
+/** `static` draws the block's ornament; `motion` adds one short entrance on wide screens. */
+export type SiteDecorativeEffect = "none" | "static" | "motion";
 
 export type SiteThemePalette = {
   background: string;
@@ -21,6 +23,8 @@ export type SiteThemeConfig = {
   fontPairId: string;
   radiusScale: SiteRadiusScale;
   decorativeEffectsEnabled: boolean;
+  /** Absent on pages created before the refined finish, which keep the look they were published with. */
+  finish?: "refined";
 };
 
 export type SiteMediaRef = {
@@ -50,7 +54,7 @@ export type SiteHeroBlock = {
     image?: SiteMediaRef;
     primaryCta: SiteCtaLink;
     secondaryCta?: SiteCtaLink;
-    decorativeEffect?: "none" | "static";
+    decorativeEffect?: SiteDecorativeEffect;
   };
 };
 
@@ -141,6 +145,8 @@ export type SiteGalleryBlock = {
   props: {
     eyebrow: string;
     title: string;
+    /** `full` shows each picture whole, for results that a crop would hide. Refined finish only. */
+    imageFit?: "crop" | "full";
     items: SiteGalleryItem[];
   };
 };
@@ -197,7 +203,7 @@ export type SiteContactBlock = {
     address?: string;
     mapUrl?: string;
     hours?: string;
-    decorativeEffect?: "none" | "static";
+    decorativeEffect?: SiteDecorativeEffect;
   };
 };
 
@@ -338,6 +344,38 @@ export const SITE_THEME_PRESETS: ReadonlyArray<{
       accent: "#7F1C21",
       accentSoft: "#F6D2D2",
       muted: "#6B4A4E",
+    },
+    radiusScale: "sharp",
+  },
+  {
+    id: "salvia_marfim",
+    label: "Sálvia & Marfim",
+    description: "Marfim sereno, sálvia e verde pinho para consultórios e terapias.",
+    niche: "health",
+    recommendedFontPairId: "classic_editorial",
+    palette: {
+      background: "#F5F3E8",
+      surface: "#FFFDF6",
+      primary: "#17342B",
+      accent: "#21483A",
+      accentSoft: "#E3ECE1",
+      muted: "#4C6359",
+    },
+    radiusScale: "gentle",
+  },
+  {
+    id: "vinho_rosa",
+    label: "Vinho & Rosa queimado",
+    description: "Creme rosado e vinho para beleza, estética e portfólios visuais.",
+    niche: "aesthetics",
+    recommendedFontPairId: "editorial_serif",
+    palette: {
+      background: "#FCF0E8",
+      surface: "#FFF9F4",
+      primary: "#40242A",
+      accent: "#572E3B",
+      accentSoft: "#F0DDD6",
+      muted: "#745058",
     },
     radiusScale: "sharp",
   },
@@ -565,6 +603,10 @@ function normalizeCtaLink(raw?: Partial<SiteCtaLink> | null): SiteCtaLink {
   return link;
 }
 
+function normalizeDecorativeEffect(value: unknown): { decorativeEffect?: SiteDecorativeEffect } {
+  return value === "none" || value === "static" || value === "motion" ? { decorativeEffect: value } : {};
+}
+
 function normalizeSurface(value: unknown, fallback: SiteSurface = "default"): SiteSurface {
   return value === "soft" || value === "contrast" || value === "default" ? value : fallback;
 }
@@ -596,9 +638,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           ...(image ? { image } : {}),
           primaryCta: normalizeCtaLink(p.primaryCta),
           ...(secondary ? { secondaryCta: secondary } : {}),
-          ...(p.decorativeEffect === "static" || p.decorativeEffect === "none"
-            ? { decorativeEffect: p.decorativeEffect }
-            : {}),
+          ...normalizeDecorativeEffect(p.decorativeEffect),
         },
       };
     }
@@ -716,6 +756,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         props: {
           eyebrow: typeof p.eyebrow === "string" ? p.eyebrow : "",
           title: typeof p.title === "string" ? p.title : "",
+          ...(p.imageFit === "full" || p.imageFit === "crop" ? { imageFit: p.imageFit } : {}),
           items,
         },
       };
@@ -795,9 +836,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           ...(typeof p.address === "string" && p.address ? { address: p.address } : {}),
           ...(mapUrl ? { mapUrl } : {}),
           ...(typeof p.hours === "string" && p.hours ? { hours: p.hours } : {}),
-          ...(p.decorativeEffect === "static" || p.decorativeEffect === "none"
-            ? { decorativeEffect: p.decorativeEffect }
-            : {}),
+          ...normalizeDecorativeEffect(p.decorativeEffect),
         },
       };
     }
@@ -836,11 +875,12 @@ export function normalizeSiteThemeConfig(raw?: Partial<SiteThemeConfig> | null):
     },
     fontPairId: fontPair ? fontPair.id : base.fontPairId,
     radiusScale:
-      raw.radiusScale === "sharp" || raw.radiusScale === "soft" || raw.radiusScale === "pill"
+      raw.radiusScale === "sharp" || raw.radiusScale === "gentle" || raw.radiusScale === "soft" || raw.radiusScale === "pill"
         ? raw.radiusScale
         : preset?.radiusScale ?? base.radiusScale,
     decorativeEffectsEnabled:
       typeof raw.decorativeEffectsEnabled === "boolean" ? raw.decorativeEffectsEnabled : base.decorativeEffectsEnabled,
+    ...(raw.finish === "refined" ? { finish: "refined" as const } : {}),
   };
 }
 

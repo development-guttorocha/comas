@@ -42,3 +42,85 @@
   outline: 2px solid var(--sp-ink, #190701);
   outline-offset: 3px;
 }
+
+/* ==========================================================================
+   Ornaments of the refined finish (see docs/architecture/sites-efeitos-decorativos.md).
+   The drawn state is the default, so phones, reduced motion and data saving get a still picture.
+   ========================================================================== */
+
+.comas-site-root {
+  --sp-fill: var(--sp-band);
+  --sp-on-fill: var(--sp-on-band);
+}
+
+.sp-lines {
+  background: var(--sp-soft);
+  color: var(--sp-band);
+}
+
+.sp-lines path {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.42;
+  stroke-width: 1.1;
+  vector-effect: non-scaling-stroke;
+}
+
+.sp-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--sp-soft) 34%, transparent), transparent 64px);
+}
+
+@container (min-width: 896px) {
+  .sp-light {
+    background:
+      radial-gradient(34% 80% at 100% 0%, color-mix(in srgb, var(--sp-soft) 30%, transparent), transparent 72%),
+      radial-gradient(30% 70% at 88% 108%, color-mix(in srgb, var(--sp-soft) 18%, transparent), transparent 74%);
+  }
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  @container (min-width: 896px) {
+    .sp-lines[data-effect="motion"] path {
+      stroke-dasharray: 1;
+      animation: sp-rule 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+      animation-delay: calc(var(--row) * 35ms);
+    }
+
+    /* The band sits far below the fold: its light follows the scroll instead of a clock that nobody sees. */
+    @supports (animation-timeline: view()) {
+      .sp-light[data-effect="motion"] {
+        animation: sp-glow linear both;
+        animation-timeline: view();
+        animation-range: entry 10% entry 100%;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-data: reduce) {
+  .sp-lines[data-effect="motion"] path,
+  .sp-light[data-effect="motion"] {
+    animation: none;
+  }
+}
+
+@keyframes sp-rule {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes sp-glow {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}

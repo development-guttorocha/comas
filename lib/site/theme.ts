@@ -21,6 +21,7 @@ export type SiteRadiusTokens = {
 
 export const SITE_RADIUS_OPTIONS: ReadonlyArray<SiteRadiusTokens> = [
   { id: "sharp", label: "Retos", card: "4px", media: "2px", btn: "6px", chip: "4px" },
+  { id: "gentle", label: "Discretos", card: "14px", media: "8px", btn: "8px", chip: "6px" },
   { id: "soft", label: "Suaves", card: "18px", media: "4px", btn: "9999px", chip: "0px" },
   { id: "pill", label: "Arredondados", card: "28px", media: "20px", btn: "9999px", chip: "9999px" },
 ];
@@ -123,6 +124,10 @@ export function resolveSiteThemeTokens(
   // The page background is the natural ink-on text; the surface only steps in when that would not read.
   const onInk = contrastPrimaryOnBg >= 4.5 ? background : readableOn(primary, background, surface);
 
+  // The refined finish fills bands and buttons with the accent, as long as it is deep enough to carry text.
+  const band = contrastRatio(accent, background) >= 7 ? accent : primary;
+  const onBand = band === primary ? onInk : background;
+
   const cssVars: Record<string, string> = {
     "--sp-bg": background,
     "--sp-surface": surface,
@@ -130,6 +135,8 @@ export function resolveSiteThemeTokens(
     "--sp-accent": accent,
     "--sp-on-accent": onAccent,
     "--sp-on-ink": onInk,
+    "--sp-band": band,
+    "--sp-on-band": onBand,
     "--sp-soft": accentSoft,
     "--sp-muted": muted,
     "--sp-line": `color-mix(in srgb, ${primary} 16%, transparent)`,

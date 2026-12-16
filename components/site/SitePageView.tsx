@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { isRefinedPage, resolveBlockEffects } from "@/lib/site/effects";
 import { migrateV1PageToV2 } from "@/lib/site/migrate";
 import type { SitePage } from "@/lib/site/model";
 import type { SiteBlock, SiteBlockType, SiteDocumentV2 } from "@/lib/site/schema";
@@ -13,15 +14,9 @@ import {
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import type { SocialTheme } from "@/lib/social/types";
 import { contentBlockHasBody, isSiteBlockShown } from "@/lib/site/visibility";
-import {
-  CtaButton,
-  SiteBlockRenderer,
-  displayFont,
-  externalLinkProps,
-  instagramProfileUrl,
-  monoFont,
-  surfaceStyleFor,
-} from "./SiteBlockRenderer";
+import { RefinedBlock, refinedContainer, refinedPadding, refinedSurfaceStyle } from "./RefinedBlocks";
+import { CtaButton, SiteBlockRenderer, surfaceStyleFor } from "./SiteBlockRenderer";
+import { displayFont, externalLinkProps, instagramProfileUrl, monoFont } from "./shared";
 
 export type { SitePostPreview };
 
@@ -108,7 +103,7 @@ function isNumberedBlock(block: SiteBlock): boolean {
 function defaultNavLabelFor(block: SiteBlock, doc: SiteDocumentV2): { href: string; label: string } | null {
   switch (block.type) {
     case "content":
-      return { href: "#metodo", label: "Método" };
+      return { href: "#metodo", label: isRefinedPage(doc) && doc.niche === "health" ? "Como funciona" : "Método" };
     case "offers":
       return { href: "#ofertas", label: offersNavLabel(doc) };
     case "gallery":
@@ -143,6 +138,8 @@ export default function SitePageView({
   const handle = activeDoc.contact.instagramHandle || activeTheme.handle || (theme ? "" : "@textoemciclo");
   const brand = activeTheme.brandName || "Texto em Ciclo";
   const isLinks = activeDoc.layoutMode === "links";
+  const refined = isRefinedPage(activeDoc);
+  const container = refined ? refinedContainer : "mx-auto max-w-[1180px] px-5 @3xl:px-10";
   const effectiveWhatsApp = resolveEffectiveWhatsAppNumber(activeDoc, activeTheme.whatsappNumber);
 
   const heroBlock = activeDoc.blocks.filter(b => b.type === "hero").find(b => !b.hidden);
@@ -209,6 +206,7 @@ export default function SitePageView({
       ? activeDoc.header.navAnchors
       : autoNavItems;
 
+  const effects = resolveBlockEffects(activeDoc, shownBlocks);
   const seenAnchors = new Set<SiteBlockType>();
   let counter = 0;
   const visibleBlocks = isEditorPreview ? activeDoc.blocks : shownBlocks;
@@ -252,14 +250,14 @@ export default function SitePageView({
           data-site-section={legacySectionName(block.type)}
           data-selected={isSelected ? "true" : undefined}
           data-hidden-block={block.hidden ? "true" : undefined}
-          style={surfaceStyleFor(block.surface)}
+          style={refined ? refinedSurfaceStyle(block.surface) : surfaceStyleFor(block.surface)}
           className={`relative scroll-mt-24 transition-opacity ${
             block.hidden && isEditorPreview ? "opacity-45" : ""
           }`}
         >
           {renderBlockOverlay?.(block, index, visibleBlocks.length)}
           {block.hidden && isEditorPreview ? (
-            <div className="mx-auto max-w-[1180px] px-5 pt-4 @3xl:px-10">
+            <div className={`${container} pt-4`}>
               <span
                 className={`${monoFont} inline-block rounded-full border border-current/25 px-2.5 py-0.5 text-[10px] tracking-[0.1em] uppercase opacity-80`}
               >
@@ -267,19 +265,33 @@ export default function SitePageView({
               </span>
             </div>
           ) : null}
-          <SiteBlockRenderer
-            block={block}
-            number={sectionNumber}
-            brand={brand}
-            handle={handle}
-            email={activeDoc.contact.email}
-            layoutMode={activeDoc.layoutMode}
-            recentPosts={recentPosts}
-            effectiveWhatsApp={effectiveWhatsApp}
-            isEditorPreview={isEditorPreview}
-            decorative={activeDoc.theme.decorativeEffectsEnabled}
-            pad={blockPadding(block, previous, next ?? (block.id === buttonsAfterId ? block : undefined), isLinks)}
-          />
+          {refined ? (
+            <RefinedBlock
+              block={block}
+              effect={effects.get(block.id)}
+              brand={brand}
+              handle={handle}
+              email={activeDoc.contact.email}
+              recentPosts={recentPosts}
+              effectiveWhatsApp={effectiveWhatsApp}
+              isEditorPreview={isEditorPreview}
+              pad={refinedPadding(block, previous)}
+            />
+          ) : (
+            <SiteBlockRenderer
+              block={block}
+              number={sectionNumber}
+              brand={brand}
+              handle={handle}
+              email={activeDoc.contact.email}
+              layoutMode={activeDoc.layoutMode}
+              recentPosts={recentPosts}
+              effectiveWhatsApp={effectiveWhatsApp}
+              isEditorPreview={isEditorPreview}
+              decorative={activeDoc.theme.decorativeEffectsEnabled}
+              pad={blockPadding(block, previous, next ?? (block.id === buttonsAfterId ? block : undefined), isLinks)}
+            />
+          )}
         </div>
         {heroBlock && block.id === buttonsAfterId ? (
           <div
@@ -315,13 +327,16 @@ export default function SitePageView({
       {banner}
 
       {!isLinks ? (
-        <header className="sticky top-0 z-30 border-b border-(--sp-line) bg-(--sp-bg)/90 backdrop-blur-md">
-          <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-5 py-3.5 @3xl:px-10">
-            <Link href={homeHref} className="flex min-w-0 items-baseline gap-2.5 text-(--sp-ink)">
+        // Na prévia, quem fica preso no topo é o aviso; o cabeçalho rola para não ficar escondido atrás dele.
+        <header
+          className={`${banner ? "relative" : "sticky top-0"} z-30 border-b border-(--sp-line) bg-(--sp-bg)/90 backdrop-blur-md`}
+        >
+          <div className={`${container} flex items-center justify-between gap-4 ${refined ? "py-2" : "py-3.5"}`}>
+            <Link href={homeHref} className={`flex min-w-0 gap-2.5 text-(--sp-ink) ${refined ? "min-h-11 items-center" : "items-baseline"}`}>
               <span className={`${displayFont} truncate text-[21px] leading-none tracking-[-0.01em]`}>
                 {brand}
               </span>
-              {handle ? (
+              {handle && !refined ? (
                 <span className={`${monoFont} hidden text-[10px] tracking-[0.12em] uppercase text-(--sp-muted) @xl:inline`}>
                   {handle}
                 </span>
@@ -333,7 +348,9 @@ export default function SitePageView({
                   key={`${item.href}-${item.label}`}
                   href={item.href}
                   {...externalLinkProps(item.href)}
-                  className="hidden rounded-[var(--sp-radius-btn)] px-3 py-1.5 text-(--sp-muted) transition-colors hover:text-(--sp-ink) @4xl:inline"
+                  className={`hidden rounded-[var(--sp-radius-btn)] px-3 text-(--sp-muted) transition-colors hover:text-(--sp-ink) ${
+                    refined ? "min-h-11 items-center @4xl:inline-flex" : "py-1.5 @4xl:inline"
+                  }`}
                 >
                   {item.label}
                 </a>
@@ -342,7 +359,9 @@ export default function SitePageView({
                 <a
                   href={headerCtaHref}
                   {...externalLinkProps(headerCtaHref)}
-                  className="ml-2 hidden min-h-9 items-center rounded-[var(--sp-radius-btn)] bg-(--sp-ink) px-4 font-semibold whitespace-nowrap text-(--sp-on-ink) @2xl:inline-flex"
+                  className={`ml-2 hidden items-center rounded-[var(--sp-radius-btn)] px-4 font-semibold whitespace-nowrap @2xl:inline-flex ${
+                    refined ? "min-h-11 bg-(--sp-fill) text-(--sp-on-fill)" : "min-h-9 bg-(--sp-ink) text-(--sp-on-ink)"
+                  }`}
                 >
                   {headerCtaLabel}
                 </a>
@@ -383,14 +402,21 @@ export default function SitePageView({
         </footer>
       ) : (
         <footer data-site-section="contact" className="border-t border-(--sp-line)">
-          <div className="mx-auto grid max-w-[1180px] gap-6 px-5 py-10 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center @3xl:px-10">
+          <div className={`${container} grid gap-6 py-10 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center`}>
             <div className="grid gap-1">
               <span className={`${displayFont} text-[22px] leading-none`}>{brand}</span>
               {activeDoc.contact.footerNote ? (
                 <span className="text-[13px] text-(--sp-muted)">{activeDoc.contact.footerNote}</span>
               ) : null}
             </div>
-            <nav aria-label="Contato" className={`${monoFont} flex flex-wrap gap-x-6 gap-y-2 text-[11px] tracking-[0.1em] uppercase`}>
+            <nav
+              aria-label="Contato"
+              className={`flex flex-wrap gap-x-6 ${
+                refined
+                  ? "text-[16px] [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center [&>a]:underline [&>a]:underline-offset-4"
+                  : `${monoFont} gap-y-2 text-[11px] tracking-[0.1em] uppercase`
+              }`}
+            >
               {handle ? (
                 <a href={instagramProfileUrl(handle)} target="_blank" rel="noreferrer" className="hover:text-(--sp-accent)">
                   Instagram {handle}

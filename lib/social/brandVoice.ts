@@ -80,14 +80,6 @@ const REPLACEMENTS: Array<[RegExp, (v: BrandVoice) => string]> = [
   [/#textoemciclo/g, v => (v.handle ? `#${v.handle.slice(1).toLowerCase()}` : "")],
   [/@textoemciclo/g, v => v.handle || v.brandName],
   [/Texto em Ciclo/g, v => v.brandName],
-  // Examples in the site prompt that only fit an essay-writing teacher.
-  [/"badges": \["ENEM", "Fuvest", "Unicamp", "Vunesp", "UERJ"\]/g, () => '"badges": ["Selo 1", "Selo 2", "Selo 3"]'],
-  [/página de turma\/curso específico de redação/g, () => "página de produto, serviço ou curso específico"],
-  [/explicando o processo de escrita/g, () => "explicando a proposta da marca"],
-  [/COMO ESTUDAR COMIGO/g, () => "O QUE OFERECEMOS"],
-  [/Quem escreveu em ciclo/g, () => "Quem já viveu a experiência"],
-  [/Ex\.: 960 no ENEM/g, () => "Ex.: resultado concreto"],
-  [/, ex\.: Escrita é _processo_,/g, () => ", ex.: Feito com _cuidado_,"],
 ];
 
 /** Swaps the Texto em Ciclo identity in a prompt for the workspace's brand. Legacy prompts come back unchanged. */

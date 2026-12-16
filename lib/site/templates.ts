@@ -1,0 +1,509 @@
+import type { SitePageTemplate } from "./model";
+import {
+  SITE_THEME_PRESETS,
+  normalizeSiteDocumentV2,
+  type SiteBlock,
+  type SiteDocumentV2,
+  type SiteLayoutMode,
+  type SiteNiche,
+  type SiteThemeConfig,
+} from "./schema";
+
+/**
+ * Page templates by niche. The content is an example to write over: names and credentials say so, there is no
+ * invented testimonial, price or result, and every WhatsApp message is neutral.
+ */
+export type SiteTemplate = {
+  id: string;
+  label: string;
+  niche: SiteNiche;
+  nicheLabel: string;
+  description: string;
+  layoutMode: SiteLayoutMode;
+  legacyTemplate: SitePageTemplate;
+  theme: SiteThemeConfig;
+  blocks: ReadonlyArray<SiteBlock>;
+};
+
+const SAMPLE_IMAGES = "/site-modelos/";
+
+function themeFrom(presetId: string, overrides: Partial<SiteThemeConfig> = {}): SiteThemeConfig {
+  const preset = SITE_THEME_PRESETS.find(item => item.id === presetId)!;
+  return {
+    presetId,
+    useBrandPalette: false,
+    palette: { ...preset.palette },
+    fontPairId: preset.recommendedFontPairId,
+    radiusScale: "gentle",
+    decorativeEffectsEnabled: true,
+    finish: "refined",
+    ...overrides,
+  };
+}
+
+const sampleImage = (file: string, alt: string) => ({ url: `${SAMPLE_IMAGES}${file}.svg`, alt });
+
+const EDUCATION: ReadonlyArray<SiteBlock> = [
+  {
+    id: "capa",
+    type: "hero",
+    variant: "split",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "A escrita começa _no papel._",
+      subtitle: "Uma mentoria para tirar sua história da gaveta, com leitura atenta e prazo combinado.",
+      primaryCta: { label: "Ver turmas", href: "#ofertas" },
+      secondaryCta: { label: "Tirar uma dúvida", href: "", whatsappMessage: "Olá! Vim pelo site e gostaria de tirar uma dúvida sobre as turmas." },
+      decorativeEffect: "motion",
+    },
+  },
+  {
+    id: "metodo",
+    type: "content",
+    variant: "reading",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Você escreve, eu leio, a gente conversa.",
+      body: "Cada encontro parte de um texto seu. Conte aqui, em poucas linhas, como você ensina e o que muda para quem participa.",
+      badges: [],
+      steps: [
+        { id: "etapa-1", title: "Conversa inicial", description: "Para entender o que você quer escrever e em que ponto está." },
+        { id: "etapa-2", title: "Textos com devolutiva", description: "Você envia, recebe comentários e reescreve no seu ritmo." },
+        { id: "etapa-3", title: "Próximos passos", description: "Ao final, você sai com um plano para continuar por conta própria." },
+      ],
+    },
+  },
+  {
+    id: "turmas",
+    type: "offers",
+    variant: "list",
+    surface: "soft",
+    props: {
+      eyebrow: "",
+      title: "Turmas e mentorias",
+      items: [
+        {
+          id: "turma-1",
+          title: "Mentoria individual",
+          description: "Para quem já tem um projeto em andamento e quer acompanhamento próximo.",
+          tags: ["Online", "Data a combinar"],
+          ctaLabel: "Quero participar",
+          ctaHref: "",
+          whatsappMessage: "Olá! Gostaria de saber mais sobre a mentoria individual.",
+          featured: true,
+        },
+        {
+          id: "turma-2",
+          title: "Oficina em grupo",
+          description: "Encontros com exercícios curtos e leitura compartilhada, para começar do zero.",
+          tags: ["Grupo pequeno", "Próxima turma a definir"],
+          ctaLabel: "Ver detalhes",
+          ctaHref: "",
+          whatsappMessage: "Olá! Gostaria de saber mais sobre a oficina em grupo.",
+        },
+      ],
+    },
+  },
+  {
+    id: "depoimentos",
+    type: "proof",
+    variant: "featured",
+    surface: "default",
+    hidden: true,
+    props: {
+      eyebrow: "",
+      title: "Quem já participou",
+      items: [
+        {
+          id: "depoimento-1",
+          quote: "Escreva aqui um relato real, com a autorização de quem o deu.",
+          author: "Nome de quem participou",
+          credential: "Turma ou período",
+        },
+      ],
+    },
+  },
+  {
+    id: "duvidas",
+    type: "faq",
+    variant: "split",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Antes de se inscrever",
+      items: [
+        { id: "duvida-1", question: "Preciso ter experiência?", answer: "Não. Conte aqui para quem a turma foi pensada e o que é preciso trazer." },
+        { id: "duvida-2", question: "Como são os encontros?", answer: "Explique o formato, a duração e onde os encontros acontecem." },
+        { id: "duvida-3", question: "E se eu perder um encontro?", answer: "Descreva o que você combina com quem falta: material, gravação ou reposição." },
+      ],
+    },
+  },
+  {
+    id: "posts",
+    type: "studio_feed",
+    variant: "cards",
+    surface: "default",
+    props: { eyebrow: "", title: "Do caderno para o Instagram", mode: "auto", pinnedPostIds: [], limit: 4 },
+  },
+  {
+    id: "contato",
+    type: "contact",
+    variant: "banner",
+    surface: "contrast",
+    props: {
+      title: "Conte o que você quer escrever.",
+      description: "Respondo com as próximas datas e o formato que combina com o seu momento.",
+      cta: { label: "Conversar no WhatsApp", href: "", whatsappMessage: "Olá! Vim pelo site e gostaria de saber sobre as próximas turmas." },
+    },
+  },
+];
+
+const HEALTH_MESSAGE = "Olá! Vim pelo site e gostaria de informações sobre horários de atendimento.";
+
+const HEALTH: ReadonlyArray<SiteBlock> = [
+  {
+    id: "capa",
+    type: "hero",
+    variant: "split",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      credential: "Clara Martins · Psicóloga (exemplo) · CRP 00/00000",
+      title: "Um espaço para falar no seu tempo.",
+      subtitle: "Atendimento individual para adultos, por vídeo.",
+      image: sampleImage("saude-sala", "Ilustração de uma poltrona ao lado de uma planta e de uma janela"),
+      primaryCta: { label: "Agendar atendimento", href: "", whatsappMessage: HEALTH_MESSAGE },
+      secondaryCta: { label: "Como funciona", href: "#metodo" },
+      decorativeEffect: "none",
+    },
+  },
+  {
+    id: "servicos",
+    type: "offers",
+    variant: "list",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Formas de atendimento",
+      items: [
+        {
+          id: "servico-1",
+          title: "Atendimento individual",
+          description: "Conversas regulares, em dia e horário combinados.",
+          tags: ["Por vídeo", "Adultos"],
+          ctaLabel: "Consultar horários",
+          ctaHref: "",
+          whatsappMessage: HEALTH_MESSAGE,
+          featured: true,
+        },
+        {
+          id: "servico-2",
+          title: "Primeira conversa",
+          description: "Para você conhecer o trabalho, tirar dúvidas e decidir com calma.",
+          tags: ["Por vídeo"],
+          ctaLabel: "Consultar horários",
+          ctaHref: "",
+          whatsappMessage: HEALTH_MESSAGE,
+        },
+      ],
+    },
+  },
+  {
+    id: "como-funciona",
+    type: "content",
+    variant: "reading",
+    surface: "soft",
+    props: {
+      eyebrow: "",
+      title: "Do primeiro contato ao acompanhamento",
+      body: "Apresente sua abordagem em linguagem simples e diga para quem o atendimento é indicado.",
+      badges: [],
+      steps: [
+        { id: "etapa-1", title: "Você escreve", description: "Basta dizer que quer agendar. Não é preciso contar o motivo na mensagem." },
+        { id: "etapa-2", title: "Combinamos um horário", description: "Você recebe as opções disponíveis e as orientações para a conversa." },
+        { id: "etapa-3", title: "Seguimos no seu ritmo", description: "A frequência é decidida em conjunto, depois do primeiro encontro." },
+      ],
+    },
+  },
+  {
+    id: "duvidas",
+    type: "faq",
+    variant: "split",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Dúvidas comuns",
+      items: [
+        { id: "duvida-1", question: "O atendimento é sigiloso?", answer: "Explique como o sigilo profissional funciona no seu atendimento." },
+        { id: "duvida-2", question: "Quanto tempo dura cada encontro?", answer: "Informe a duração e a frequência mais comum." },
+        { id: "duvida-3", question: "Este canal atende urgências?", answer: "Não. Em uma emergência, ligue 192 (SAMU) ou procure o pronto atendimento mais próximo. Para apoio emocional, o CVV atende no 188." },
+      ],
+    },
+  },
+  {
+    id: "contato",
+    type: "contact",
+    variant: "card",
+    surface: "soft",
+    props: {
+      title: "Vamos encontrar um horário.",
+      description: "Escreva apenas que deseja agendar. Os detalhes ficam para a nossa conversa.",
+      cta: { label: "Agendar atendimento", href: "", whatsappMessage: HEALTH_MESSAGE },
+      hours: "Segunda a sexta, das 9h às 18h (exemplo)",
+      address: "Atendimento por vídeo (exemplo)",
+      decorativeEffect: "none",
+    },
+  },
+];
+
+const BEAUTY_MESSAGE = "Olá! Vim pelo site e gostaria de consultar horários.";
+
+const AESTHETICS: ReadonlyArray<SiteBlock> = [
+  {
+    id: "capa",
+    type: "hero",
+    variant: "split",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Beleza para os seus dias de festa.",
+      subtitle: "Penteados e maquiagem com atendimento agendado.",
+      image: sampleImage("estetica-capa", "Ilustração de um espelho redondo com pincéis e flores"),
+      primaryCta: { label: "Consultar horários", href: "", whatsappMessage: BEAUTY_MESSAGE },
+      secondaryCta: { label: "Ver trabalhos", href: "#galeria" },
+      decorativeEffect: "none",
+    },
+  },
+  {
+    id: "galeria",
+    type: "gallery",
+    variant: "featured",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Trabalhos recentes",
+      imageFit: "crop",
+      items: [
+        { id: "foto-1", image: sampleImage("estetica-flores", "Ilustração de um arranjo de flores"), caption: "Troque por uma foto sua" },
+        { id: "foto-2", image: sampleImage("estetica-pinceis", "Ilustração de pincéis de maquiagem em um copo"), caption: "Maquiagem" },
+        { id: "foto-3", image: sampleImage("estetica-grampos", "Ilustração de um pente e grampos de cabelo"), caption: "Penteado" },
+        { id: "foto-4", image: sampleImage("estetica-po", "Ilustração de um estojo de pó compacto aberto"), caption: "Detalhe" },
+        { id: "foto-5", image: sampleImage("estetica-frascos", "Ilustração de frascos de vidro"), caption: "Preparação" },
+        { id: "foto-6", image: sampleImage("estetica-batom", "Ilustração de dois batons abertos"), caption: "Produtos" },
+      ],
+    },
+  },
+  {
+    id: "servicos",
+    type: "offers",
+    variant: "list",
+    surface: "soft",
+    props: {
+      eyebrow: "",
+      title: "Serviços",
+      items: [
+        {
+          id: "servico-1",
+          title: "Maquiagem para eventos",
+          description: "Diga o que está incluído e quanto tempo leva.",
+          tags: ["Com hora marcada"],
+          ctaLabel: "Consultar horários",
+          ctaHref: "",
+          whatsappMessage: "Olá! Gostaria de consultar horários para maquiagem.",
+          featured: true,
+        },
+        {
+          id: "servico-2",
+          title: "Penteado",
+          description: "Conte para quais ocasiões e tipos de cabelo você atende.",
+          tags: ["Com hora marcada"],
+          ctaLabel: "Consultar horários",
+          ctaHref: "",
+          whatsappMessage: "Olá! Gostaria de consultar horários para penteado.",
+        },
+        {
+          id: "servico-3",
+          title: "Maquiagem e penteado",
+          description: "Para quem quer resolver tudo no mesmo atendimento.",
+          tags: ["Com hora marcada"],
+          ctaLabel: "Consultar horários",
+          ctaHref: "",
+          whatsappMessage: "Olá! Gostaria de consultar horários para maquiagem e penteado.",
+        },
+      ],
+    },
+  },
+  {
+    id: "depoimentos",
+    type: "proof",
+    variant: "grid",
+    surface: "default",
+    hidden: true,
+    props: {
+      eyebrow: "",
+      title: "Quem já passou por aqui",
+      items: [
+        {
+          id: "depoimento-1",
+          quote: "Escreva aqui um relato real, com a autorização de quem o deu.",
+          author: "Nome da cliente",
+          credential: "Serviço realizado",
+        },
+      ],
+    },
+  },
+  {
+    id: "contato",
+    type: "contact",
+    variant: "banner",
+    surface: "contrast",
+    props: {
+      title: "Qual é a data da sua festa?",
+      description: "Envie o dia e o serviço que procura para saber os horários livres.",
+      cta: { label: "Consultar horários", href: "", whatsappMessage: BEAUTY_MESSAGE },
+      hours: "Terça a sábado, das 9h às 19h (exemplo)",
+      address: "Rua, número e bairro (exemplo)",
+      decorativeEffect: "motion",
+    },
+  },
+];
+
+const BIO_LINKS: ReadonlyArray<SiteBlock> = [
+  {
+    id: "capa",
+    type: "hero",
+    variant: "editorial",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Conte em uma frase o que você faz",
+      subtitle: "Escolha abaixo por onde começar.",
+      primaryCta: { label: "Falar no WhatsApp", href: "", whatsappMessage: "Olá! Vim pelo link da bio e gostaria de mais informações." },
+    },
+  },
+  {
+    id: "links",
+    type: "offers",
+    variant: "list",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Links",
+      items: [
+        {
+          id: "link-1",
+          title: "Serviço ou curso principal",
+          description: "O que a pessoa encontra ao tocar aqui.",
+          ctaLabel: "Saber mais",
+          ctaHref: "",
+          whatsappMessage: "Olá! Vim pelo link da bio e gostaria de saber mais.",
+          featured: true,
+        },
+        {
+          id: "link-2",
+          title: "Conheça o meu trabalho",
+          description: "Leva para a página principal.",
+          ctaLabel: "Abrir o site",
+          ctaHref: "/",
+        },
+      ],
+    },
+  },
+  {
+    id: "posts",
+    type: "studio_feed",
+    variant: "list",
+    surface: "default",
+    props: { eyebrow: "", title: "Posts recentes", mode: "auto", pinnedPostIds: [], limit: 3 },
+  },
+];
+
+export const SITE_TEMPLATES: ReadonlyArray<SiteTemplate> = [
+  {
+    id: "educacao_mentorias",
+    label: "Educação e mentorias",
+    niche: "education",
+    nicheLabel: "Cursos, aulas e mentorias",
+    description: "Apresenta o método, as turmas e as dúvidas antes da inscrição.",
+    layoutMode: "page",
+    legacyTemplate: "landing",
+    theme: themeFrom("lavanda_caderno"),
+    blocks: EDUCATION,
+  },
+  {
+    id: "saude_terapia",
+    label: "Saúde e terapia",
+    niche: "health",
+    nicheLabel: "Consultórios e terapias",
+    description: "Registro profissional à vista, formas de atendimento, horários e local.",
+    layoutMode: "page",
+    legacyTemplate: "landing",
+    theme: themeFrom("salvia_marfim", { decorativeEffectsEnabled: false }),
+    blocks: HEALTH,
+  },
+  {
+    id: "estetica_portfolio",
+    label: "Estética, beleza e portfólio",
+    niche: "aesthetics",
+    nicheLabel: "Beleza e trabalhos visuais",
+    description: "Abre com as fotos dos trabalhos e leva direto aos horários.",
+    layoutMode: "page",
+    legacyTemplate: "landing",
+    theme: themeFrom("vinho_rosa", { radiusScale: "sharp" }),
+    blocks: AESTHETICS,
+  },
+  {
+    id: "links_bio",
+    label: "Links da bio",
+    niche: "custom",
+    nicheLabel: "Para o perfil do Instagram",
+    description: "Uma página curta com seus links, botão de WhatsApp e posts recentes.",
+    layoutMode: "links",
+    legacyTemplate: "links",
+    theme: themeFrom("brand", { useBrandPalette: true, radiusScale: "soft", finish: undefined }),
+    blocks: BIO_LINKS,
+  },
+];
+
+export function findSiteTemplate(id: string | null | undefined): SiteTemplate | undefined {
+  return SITE_TEMPLATES.find(template => template.id === id);
+}
+
+/** A new page from a template, with nothing shared with the catalogue. */
+export function buildSiteTemplateDocument(
+  template: SiteTemplate,
+  page: { slug: string; name: string; updatedAt?: string },
+): SiteDocumentV2 {
+  return normalizeSiteDocumentV2(
+    structuredClone({
+      slug: page.slug,
+      name: page.name,
+      niche: template.niche,
+      templateId: template.id,
+      legacyTemplate: template.legacyTemplate,
+      layoutMode: template.layoutMode,
+      theme: template.theme,
+      seo: { title: page.name, description: "" },
+      blocks: [...template.blocks],
+      updatedAt: page.updatedAt ?? new Date().toISOString(),
+    }),
+    page.slug,
+  );
+}
+
+/** Visible blocks that still show the template's example text or picture, to warn before publishing. */
+export function blocksWithSampleContent(doc: SiteDocumentV2): SiteBlock[] {
+  const template = findSiteTemplate(doc.templateId);
+  if (!template) return [];
+  const fingerprint = (block: SiteBlock) => JSON.stringify(block.props);
+  const samples = new Map(
+    buildSiteTemplateDocument(template, { slug: doc.slug, name: doc.name }).blocks.map(block => [block.id, fingerprint(block)]),
+  );
+  return doc.blocks.filter(block => {
+    if (block.hidden || block.type === "studio_feed") return false;
+    const content = fingerprint(block);
+    return content.includes(SAMPLE_IMAGES) || content.includes("(exemplo)") || samples.get(block.id) === content;
+  });
+}
