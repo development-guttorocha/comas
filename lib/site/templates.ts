@@ -523,3 +523,14 @@ export function blocksWithSampleContent(doc: SiteDocumentV2): SiteBlock[] {
     return content.includes(SAMPLE_IMAGES) || content.includes("(exemplo)") || samples.get(block.id) === content;
   });
 }
+
+export {
+  applySiteTemplateToDocument,
+  applyTemplateToDocument,
+  groupSitePagesByTemplate,
+  withPreviewBrand,
+  type ApplySiteTemplateOptions,
+  type ApplySiteTemplateResult,
+  type SitePageListItem,
+  type SitePageTemplateGroup,
+} from "./switchTemplate";

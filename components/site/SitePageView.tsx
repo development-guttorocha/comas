@@ -30,6 +30,8 @@ type Props = {
   /** Where the brand in the header leads: "/" on a domain, "/texto-em-ciclo" under the platform domain. */
   homeHref?: string;
   isEditorPreview?: boolean;
+  thumbnail?: boolean;
+  maxBlocks?: number;
   selectedBlockId?: string | null;
   renderBlockOverlay?: (block: SiteBlock, index: number, total: number) => ReactNode;
   renderInsertTrigger?: (afterBlockId: string) => ReactNode;
@@ -130,6 +132,8 @@ export default function SitePageView({
   previewBanner = false,
   previewHasPublished = false,
   isEditorPreview = false,
+  thumbnail = false,
+  maxBlocks,
   homeHref = "/",
   selectedBlockId = null,
   renderBlockOverlay,
@@ -172,7 +176,7 @@ export default function SitePageView({
         )
       : null;
 
-  const banner = previewBanner ? (
+  const banner = previewBanner && !thumbnail ? (
     <div className="sticky top-0 z-40 flex items-center justify-between gap-3 bg-[#190701] px-4 py-2 text-xs text-[#f7f5f3]">
       <span>
         {previewHasPublished
@@ -212,7 +216,14 @@ export default function SitePageView({
       ? activeDoc.header.navAnchors
       : autoNavItems;
 
-  const effects = resolveBlockEffects(activeDoc, shownBlocks);
+  const rawEffects = resolveBlockEffects(activeDoc, shownBlocks);
+  const effects = thumbnail
+    ? new Map(
+        [...rawEffects.entries()]
+          .filter(([, value]) => value !== "shader")
+          .map(([key, value]) => [key, value === "motion" ? ("static" as const) : value]),
+      )
+    : rawEffects;
   const servicesLink = revisedTemplate && activeDoc.templateId === "estetica_portfolio"
     && shownBlocks.find(block => block.type === "offers")?.id === "servicos"
     ? "#ofertas"
@@ -222,7 +233,11 @@ export default function SitePageView({
   const seenAnchors = new Set<SiteBlockType>();
   const usedAnchorIds = new Set<string>();
   let counter = 0;
-  const visibleBlocks = isEditorPreview ? activeDoc.blocks : shownBlocks;
+  const visibleBlocks = thumbnail
+    ? shownBlocks.slice(0, maxBlocks ?? 2)
+    : isEditorPreview
+      ? activeDoc.blocks
+      : shownBlocks;
   // On a links page the cover buttons sit below the list, which comes first for the visitor.
   const hasCoverButton = [heroBlock?.props.primaryCta, heroBlock?.props.secondaryCta].some(
     cta =>
@@ -354,7 +369,11 @@ export default function SitePageView({
 
   return (
     <div
-      className="comas-site-root @container relative min-h-dvh w-full [color-scheme:light]"
+      className={
+        thumbnail
+          ? "comas-site-root @container relative w-full [color-scheme:light]"
+          : "comas-site-root @container relative min-h-dvh w-full [color-scheme:light]"
+      }
       style={resolvedTheme.cssVars as CSSProperties}
     >
       {banner}
@@ -362,7 +381,11 @@ export default function SitePageView({
       {!isLinks && !hasFullBleedHero ? (
         // Na prévia, quem fica preso no topo é o aviso; o cabeçalho rola para não ficar escondido atrás dele.
         <header
-          className={`${banner ? "relative" : "sticky top-0"} z-30 border-b border-(--sp-line) bg-(--sp-bg)/90 backdrop-blur-md`}
+          className={
+            thumbnail
+              ? "relative z-30 border-b border-(--sp-line) bg-(--sp-bg)"
+              : `${banner ? "relative" : "sticky top-0"} z-30 border-b border-(--sp-line) bg-(--sp-bg)/90 backdrop-blur-md`
+          }
         >
           <div className={`${container} flex items-center justify-between gap-4 ${refined ? "py-2" : "py-3.5"}`}>
             <Link href={homeHref} className={`flex min-w-0 gap-2.5 text-(--sp-ink) ${refined ? "min-h-11 items-center" : "items-baseline"}`}>
@@ -407,7 +430,7 @@ export default function SitePageView({
       <main>{blocksMarkup}</main>
 
       {/* Rodapé fixo institucional */}
-      {isLinks ? (
+      {thumbnail ? null : isLinks ? (
         <footer
           data-site-section="contact"
           className={`${monoFont} flex flex-wrap justify-center gap-x-5 gap-y-2 px-5 pb-10 text-[11px] tracking-[0.08em] uppercase text-(--sp-muted)`}
@@ -471,7 +494,7 @@ export default function SitePageView({
       )}
 
       {/* Botão flutuante de WhatsApp */}
-      {activeDoc.floatingWhatsApp.enabled ? (
+      {!thumbnail && activeDoc.floatingWhatsApp.enabled ? (
         floatingWhatsAppHref ? (
           <a
             href={floatingWhatsAppHref}

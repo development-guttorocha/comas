@@ -29,6 +29,7 @@ import {
 } from "@/lib/site/registry";
 import {
   normalizeSiteDocumentV2,
+  SITE_THEME_PRESETS,
   stableDocumentFingerprint,
   type SiteBlock,
   type SiteBlockType,
@@ -40,11 +41,14 @@ import {
   type SiteSurface,
   type SiteTrustBadge,
 } from "@/lib/site/schema";
-import { blocksWithSampleContent } from "@/lib/site/templates";
-import { SITE_SURFACE_OPTIONS } from "@/lib/site/theme";
+import { applySiteTemplateToDocument } from "@/lib/site/switchTemplate";
+import { blocksWithSampleContent, findSiteTemplate, type SiteTemplate } from "@/lib/site/templates";
+import { applyThemePresetToConfig, resolveSiteThemeTokens, SITE_SURFACE_OPTIONS } from "@/lib/site/theme";
+import { SITE_SWAP_UNDO_STORAGE_PREFIX } from "./AdminSiteList";
 import SiteBlocksPanel, { type LeftPanelTab } from "./SiteBlocksPanel";
 import SiteBlockCatalogModal from "./SiteBlockCatalogModal";
 import { SiteCanvasInsertTrigger, SiteCanvasQuickBar } from "./SiteCanvasQuickBar";
+import SiteTemplateGalleryModal, { type SiteTemplateGallerySwitchOptions } from "./SiteTemplateGalleryModal";
 import { publicSiteUrl } from "@/lib/workspaces/sitePath";
 import {
   applyWhatsAppToDocument,
@@ -68,6 +72,7 @@ import {
   CloseIcon,
   DownIcon,
   ExternalIcon,
+  GearIcon,
   ImageIcon,
   MoreIcon,
   PlusIcon,
@@ -289,12 +294,112 @@ function FocalPointPicker({
   );
 }
 
+function VariantThumbIcon({ blockType, variantId }: { blockType: SiteBlockType; variantId: string }) {
+  const stroke = "currentColor";
+  if (blockType === "hero") {
+    if (variantId === "cinema") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="1" y="1" width="28" height="16" rx="2" fill={stroke} fillOpacity="0.16" stroke={stroke} strokeOpacity="0.5" />
+          <rect x="4" y="11" width="14" height="3" rx="1" fill={stroke} fillOpacity="0.85" />
+        </svg>
+      );
+    }
+    if (variantId === "editorial") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="7" y="3" width="16" height="3" rx="1" fill={stroke} fillOpacity="0.8" />
+          <rect x="10" y="8" width="10" height="2" rx="1" fill={stroke} fillOpacity="0.4" />
+          <rect x="6" y="12" width="18" height="4" rx="1" fill={stroke} fillOpacity="0.22" />
+        </svg>
+      );
+    }
+    if (variantId === "split_warm") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="2" y="4" width="12" height="3" rx="1" fill={stroke} fillOpacity="0.8" />
+          <rect x="2" y="9" width="10" height="2" rx="1" fill={stroke} fillOpacity="0.4" />
+          <path d="M18 15V8a5 5 0 0 1 10 0v7z" fill={stroke} fillOpacity="0.25" stroke={stroke} strokeOpacity="0.45" />
+        </svg>
+      );
+    }
+    if (variantId === "split_card") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="2" y="4" width="12" height="3" rx="1" fill={stroke} fillOpacity="0.8" />
+          <rect x="17" y="2" width="11" height="14" rx="2" fill={stroke} fillOpacity="0.2" />
+          <rect x="15" y="10" width="9" height="4" rx="1" fill={stroke} fillOpacity="0.7" />
+        </svg>
+      );
+    }
+    return (
+      <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+        <rect x="2" y="4" width="12" height="3" rx="1" fill={stroke} fillOpacity="0.8" />
+        <rect x="2" y="9" width="9" height="2" rx="1" fill={stroke} fillOpacity="0.4" />
+        <rect x="17" y="2" width="11" height="14" rx="2" fill={stroke} fillOpacity="0.25" />
+      </svg>
+    );
+  }
+  if (blockType === "content") {
+    if (variantId === "bento") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="2" y="2" width="26" height="6" rx="1.5" fill={stroke} fillOpacity="0.7" />
+          <rect x="2" y="10" width="12" height="6" rx="1.5" fill={stroke} fillOpacity="0.22" />
+          <rect x="16" y="10" width="12" height="6" rx="1.5" fill={stroke} fillOpacity="0.22" />
+        </svg>
+      );
+    }
+    if (variantId === "collage") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="2" y="2" width="5" height="5" rx="1" fill={stroke} fillOpacity="0.25" />
+          <rect x="23" y="11" width="5" height="5" rx="1" fill={stroke} fillOpacity="0.25" />
+          <rect x="9" y="6" width="12" height="6" rx="1" fill={stroke} fillOpacity="0.75" />
+        </svg>
+      );
+    }
+  }
+  if (blockType === "gallery" && variantId === "compare") {
+    return (
+      <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+        <rect x="2" y="2" width="26" height="14" rx="2" fill={stroke} fillOpacity="0.2" />
+        <line x1="15" y1="2" x2="15" y2="16" stroke={stroke} strokeWidth="1.5" />
+      </svg>
+    );
+  }
+  if (blockType === "offers" && variantId === "showcase") {
+    return (
+      <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+        <rect x="2" y="2" width="7.5" height="10" rx="1" fill={stroke} fillOpacity="0.3" />
+        <rect x="11.25" y="2" width="7.5" height="10" rx="1" fill={stroke} fillOpacity="0.3" />
+        <rect x="20.5" y="2" width="7.5" height="10" rx="1" fill={stroke} fillOpacity="0.3" />
+        <rect x="9" y="14" width="12" height="2" rx="1" fill={stroke} fillOpacity="0.8" />
+      </svg>
+    );
+  }
+  if (variantId === "list" || variantId === "single") {
+    return (
+      <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+        <rect x="3" y="3" width="24" height="3" rx="1" fill={stroke} fillOpacity="0.7" />
+        <rect x="3" y="8" width="24" height="3" rx="1" fill={stroke} fillOpacity="0.3" />
+        <rect x="3" y="13" width="24" height="3" rx="1" fill={stroke} fillOpacity="0.3" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+      <rect x="2" y="3" width="12" height="12" rx="1.5" fill={stroke} fillOpacity="0.25" />
+      <rect x="16" y="3" width="12" height="12" rx="1.5" fill={stroke} fillOpacity="0.25" />
+    </svg>
+  );
+}
+
 function BlockTogglesField({
   path,
   label,
   values,
   blockVariant,
-  docNiche,
   onChange,
   fieldKey,
 }: {
@@ -302,7 +407,6 @@ function BlockTogglesField({
   label: string;
   values: BlockFieldValues;
   blockVariant?: string;
-  docNiche?: SiteNiche;
   onChange: (patch: BlockFieldValues, field?: string) => void;
   fieldKey: string;
 }) {
@@ -310,9 +414,6 @@ function BlockTogglesField({
   const floatingCard = values.floatingCard as SiteFloatingCard | undefined;
 
   if (path === "__heroToggles") {
-    const showCredentialToggle =
-      blockVariant === "split_warm" || docNiche === "health" || Boolean(values.credential);
-    const hasCredential = Boolean(typeof values.credential === "string" && values.credential.trim());
     const showFloatingToggle =
       blockVariant === "cinema" || blockVariant === "split_card" || Boolean(floatingCard);
     const floatEnabled = Boolean(floatingCard && floatingCard.enabled !== false);
@@ -323,37 +424,6 @@ function BlockTogglesField({
     return (
       <fieldset className={se.item}>
         <legend className={se.label}>{label}</legend>
-        {showCredentialToggle ? (
-          <>
-            <label className={se.check}>
-              <input
-                type="checkbox"
-                checked={hasCredential}
-                onChange={e =>
-                  onChange(
-                    {
-                      credential: e.target.checked
-                        ? (typeof values.credential === "string" && values.credential.trim()) ||
-                          "Nome · Profissão · Registro (exemplo)"
-                        : "",
-                    },
-                    `${fieldKey}.credential`,
-                  )
-                }
-              />
-              Mostrar credencial / registro
-            </label>
-            {hasCredential ? (
-              <Field label="Credencial">
-                <Text
-                  value={typeof values.credential === "string" ? values.credential : ""}
-                  onChange={v => onChange({ credential: v }, `${fieldKey}.credentialText`)}
-                  placeholder="Ex.: Clara Martins · CRP 06/000000"
-                />
-              </Field>
-            ) : null}
-          </>
-        ) : null}
 
         {showFloatingToggle ? (
           <>
@@ -616,7 +686,6 @@ function BlockFields({
             label={label}
             values={values}
             blockVariant={blockVariant}
-            docNiche={docNiche}
             onChange={onChange}
             fieldKey={fieldKey}
           />
@@ -652,6 +721,19 @@ function BlockFields({
                   const url = await pickMedia(media?.url);
                   if (url) onChange({ [path]: url === media?.url ? media : { ...media, url, alt: media?.alt ?? "", focalPoint: undefined } });
                 }}>{media?.url ? "Trocar imagem" : "Escolher imagem"}</button>
+                {media?.url ? (
+                  <button type="button" className={`${styles.button} ${styles.small}`} onClick={async () => {
+                    const mobileUrl = await pickMedia(media.mobileUrl);
+                    if (mobileUrl) onChange({ [path]: { ...media, mobileUrl } });
+                  }}>{media.mobileUrl ? "Trocar foto do celular" : "Foto do celular"}</button>
+                ) : null}
+                {media?.url && media.mobileUrl ? (
+                  <button type="button" className={`${styles.button} ${styles.small} ${styles.ghost}`} onClick={() => {
+                    const rest = { ...media };
+                    delete rest.mobileUrl;
+                    onChange({ [path]: rest });
+                  }}>Usar a mesma foto</button>
+                ) : null}
                 {media?.url && !field.required ? <button type="button" className={styles.button} onClick={() => onChange({ [path]: undefined })}>Remover imagem</button> : null}
               </div>
             </div>
@@ -666,22 +748,6 @@ function BlockFields({
                   Imagem decorativa
                 </label>
                 {!media.decorative ? <Field label="Descrição da imagem"><Text value={media.alt ?? ""} onChange={alt => onChange({ [path]: { ...media, alt } }, fieldKey + ".alt")} /></Field> : null}
-                <details className={se.inlineAdv}>
-                  <summary>Imagem diferente no celular (opcional)</summary>
-                  <div className={se.photoActions}>
-                    <button type="button" className={`${styles.button} ${styles.small}`} onClick={async () => {
-                      const mobileUrl = await pickMedia(media.mobileUrl);
-                      if (mobileUrl) onChange({ [path]: { ...media, mobileUrl } });
-                    }}>{media.mobileUrl ? "Trocar foto do celular" : "Escolher foto do celular"}</button>
-                    {media.mobileUrl ? (
-                      <button type="button" className={`${styles.button} ${styles.small} ${styles.ghost}`} onClick={() => {
-                        const rest = { ...media };
-                        delete rest.mobileUrl;
-                        onChange({ [path]: rest });
-                      }}>Usar a mesma foto</button>
-                    ) : null}
-                  </div>
-                </details>
               </>
             ) : null}
           </fieldset>
@@ -837,6 +903,9 @@ function SiteEditorInner({
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [themePopoverOpen, setThemePopoverOpen] = useState(false);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [showAllVariants, setShowAllVariants] = useState(false);
   // Which text the AI dialog rewrites: the whole page or one block.
   const [aiTarget, setAiTarget] = useState<{ blockId?: string } | null>(null);
   const [aiBrief, setAiBrief] = useState("");
@@ -1045,13 +1114,20 @@ function SiteEditorInner({
     return () => window.removeEventListener("keydown", onKey);
   }, [editHistory]);
 
-  // The "…" menu closes on Esc or a click outside, like the Estúdio's.
+  // The "…" menu and theme popover close on Esc or a click outside, like the Estúdio's.
   const menuRef = useRef<HTMLDivElement>(null);
+  const themePopoverRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    if (!menuOpen && !themePopoverOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        setThemePopoverOpen(false);
+      }
+    };
     const onDown = (e: PointerEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+      if (menuOpen && !menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+      if (themePopoverOpen && !themePopoverRef.current?.contains(e.target as Node)) setThemePopoverOpen(false);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
@@ -1059,7 +1135,57 @@ function SiteEditorInner({
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [menuOpen]);
+  }, [menuOpen, themePopoverOpen]);
+
+  useEffect(() => {
+    setShowAllVariants(false);
+  }, [activeId]);
+
+  const swapToastShownRef = useRef(false);
+  useEffect(() => {
+    if (swapToastShownRef.current || typeof window === "undefined") return;
+    const key = `${SITE_SWAP_UNDO_STORAGE_PREFIX}${initialDoc.slug}`;
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return;
+    swapToastShownRef.current = true;
+    window.sessionStorage.removeItem(key);
+    try {
+      const parsed = JSON.parse(raw) as {
+        prevDoc?: SiteDocumentV2;
+        templateLabel?: string;
+        hiddenExtraCount?: number;
+        createdAt?: number;
+      };
+      if (
+        parsed.prevDoc &&
+        typeof parsed.createdAt === "number" &&
+        Date.now() - parsed.createdAt <= 30_000 &&
+        stableDocumentFingerprint(parsed.prevDoc) !== stableDocumentFingerprint(historyRef.current.present)
+      ) {
+        setEditorHistory({
+          past: [parsed.prevDoc],
+          present: historyRef.current.present,
+          future: [],
+        });
+        const label = parsed.templateLabel || "novo modelo";
+        const extra =
+          parsed.hiddenExtraCount && parsed.hiddenExtraCount > 0
+            ? ` ${parsed.hiddenExtraCount} ${parsed.hiddenExtraCount === 1 ? "bloco extra guardado como oculto" : "blocos extras guardados como ocultos"}.`
+            : "";
+        show(`Modelo alterado para ${label} no rascunho.${extra}`, "good", {
+          action: {
+            label: "Desfazer",
+            onClick: () => {
+              editHistory(undoHistory(historyRef.current));
+              clear();
+            },
+          },
+        });
+      }
+    } catch {
+      /* ignore invalid swap history */
+    }
+  }, [clear, editHistory, initialDoc.slug, setEditorHistory, show]);
 
   async function publishNow() {
     setMenuOpen(false);
@@ -1177,6 +1303,34 @@ function SiteEditorInner({
   const effectiveWhatsApp = whatsappAudit.effectiveNumber;
   const pageWaCheck = validateWhatsAppNumber(doc.contact.whatsappNumber);
   const brandWaCheck = validateWhatsAppNumber(theme.whatsappNumber);
+  const resolvedEditorTheme = resolveSiteThemeTokens(doc.theme, theme);
+  const currentTemplateLabel = findSiteTemplate(doc.templateId)?.label ?? "Clássico";
+  const currentThemeLabel = doc.theme.useBrandPalette
+    ? "Identidade da marca"
+    : SITE_THEME_PRESETS.find(preset => preset.id === doc.theme.presetId)?.label ?? "Personalizado";
+
+  function handleConfirmTemplateSwitch(
+    template: SiteTemplate,
+    options: SiteTemplateGallerySwitchOptions,
+  ) {
+    const result = applySiteTemplateToDocument(historyRef.current.present, template, options);
+    updateDoc(() => result.doc);
+    setSelectedId(result.doc.blocks[0]?.id ?? null);
+    setTemplateModalOpen(false);
+    const extraNote =
+      result.hiddenExtraCount > 0
+        ? ` ${result.hiddenExtraCount} ${result.hiddenExtraCount === 1 ? "bloco extra guardado como oculto" : "blocos extras guardados como ocultos"}.`
+        : "";
+    show(`Modelo alterado para ${template.label} no rascunho.${extraNote}`, "good", {
+      action: {
+        label: "Desfazer",
+        onClick: () => {
+          editHistory(undoHistory(historyRef.current));
+          clear();
+        },
+      },
+    });
+  }
 
   function applyDefaultWhatsApp() {
     updateDoc(current => applyWhatsAppToDocument(current, theme.whatsappNumber, { overwriteExistingWhatsApp: true }));
@@ -1303,6 +1457,97 @@ function SiteEditorInner({
             placeholder="Nome da página"
             aria-label="Nome da página"
           />
+          <button
+            type="button"
+            className={se.topChip}
+            onClick={() => setTemplateModalOpen(true)}
+            title="Trocar modelo desta página"
+          >
+            <span>Modelo: {currentTemplateLabel} ▾</span>
+          </button>
+          <div className={se.topChipWrap} ref={themePopoverRef}>
+            <button
+              type="button"
+              className={se.topChip}
+              aria-expanded={themePopoverOpen}
+              data-active={themePopoverOpen ? "true" : undefined}
+              onClick={() => setThemePopoverOpen(o => !o)}
+              title="Trocar paleta rápida da página"
+            >
+              <i
+                className={se.topChipDot}
+                aria-hidden="true"
+                style={{ backgroundColor: resolvedEditorTheme.palette.accent }}
+              />
+              <span>Tema: {currentThemeLabel} ▾</span>
+            </button>
+            {themePopoverOpen ? (
+              <div className={se.topPopover} role="dialog" aria-label="Paletas rápidas de tema">
+                {SITE_THEME_PRESETS.map(preset => {
+                  const isActive =
+                    preset.id === "brand"
+                      ? doc.theme.useBrandPalette
+                      : !doc.theme.useBrandPalette && doc.theme.presetId === preset.id;
+                  const colors = preset.id === "brand" ? theme.palette : preset.palette;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      className={se.topPopoverBtn}
+                      onClick={() => {
+                        updateDoc(prev => ({
+                          ...prev,
+                          theme: applyThemePresetToConfig(
+                            prev.theme,
+                            preset.id,
+                            theme,
+                            preset.id !== "brand" ? { applyRecommendedFont: true } : undefined,
+                          ),
+                        }));
+                        setThemePopoverOpen(false);
+                      }}
+                    >
+                      <span className={se.swatchRow} aria-hidden>
+                        <i style={{ background: colors.background }} />
+                        <i style={{ background: colors.surface }} />
+                        <i style={{ background: colors.primary }} />
+                        <i style={{ background: colors.accent }} />
+                      </span>
+                      <span>{preset.label}</span>
+                    </button>
+                  );
+                })}
+                <div className={se.topPopoverFoot}>
+                  <button
+                    type="button"
+                    className={se.topPopoverBtn}
+                    onClick={() => {
+                      setLeftTab("theme");
+                      setMobileView("edit");
+                      setThemePopoverOpen(false);
+                    }}
+                  >
+                    <span>Personalizar cores e fonte…</span>
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className={se.topChip}
+            data-active={selection.kind === "settings" ? "true" : undefined}
+            onClick={() => {
+              setSelectedId(null);
+              setMobileView("edit");
+            }}
+            title="Abrir configurações de WhatsApp, cabeçalho e Google"
+          >
+            <GearIcon />
+            <span>WhatsApp, cabeçalho e Google</span>
+            {whatsappAudit.hasIssues ? <i className={se.warnDot} aria-label="atenção" /> : null}
+          </button>
           {conflictError ? (
             <button type="button" className={`${se.saveError} ${se.hideSm}`} title={conflictError} onClick={onReload}>
               Conflito entre abas · Recarregar
@@ -1322,7 +1567,7 @@ function SiteEditorInner({
           {hasDraftDiff ? (
             <button type="button" className={`${styles.button} ${se.hideMd}`} disabled={saving || Boolean(conflictError)} onClick={() => void discardDraft()}>Descartar rascunho</button>
           ) : null}
-          <button type="button" className={`${styles.button} ${se.hideMd} ${se.hideLg}`} onClick={() => setAiTarget({})}>
+          <button type="button" className={styles.button} onClick={() => setAiTarget({})}>
             <SparkIcon /> Escrever com IA
           </button>
           <a href={liveHref} target="_blank" rel="noreferrer" className={`${styles.button} ${se.hideMd}`}>
@@ -1443,6 +1688,7 @@ function SiteEditorInner({
           onMoveBlock={(from, to) => updateDoc(prev => moveBlock(prev, from, to))}
           onReorderBlock={(from, to, position) => updateDoc(prev => reorderBlockById(prev, from, to, position))}
           onOpenCatalog={after => setCatalog({ after })}
+          onOpenTemplateGallery={() => setTemplateModalOpen(true)}
           onChangeTheme={(theme, key) => updateDoc(prev => ({ ...prev, theme }), key)}
           onChangeLayoutMode={layoutMode => updateDoc(prev => ({ ...prev, layoutMode }))}
         />
@@ -1504,6 +1750,49 @@ function SiteEditorInner({
             {activeBlock ? (() => {
               const { main: mainFields, advanced: advancedFields } = splitBlockFields(activeBlock, doc);
               const blockVariants = variantsForDocument(activeBlock.type, doc);
+              const visibleVariants = (() => {
+                if (showAllVariants || blockVariants.length <= 4) return blockVariants;
+                const prioritized =
+                  activeBlock.type === "hero"
+                    ? ["cinema", "split_warm", "split_card", "split"]
+                        .map(id => blockVariants.find(item => item.id === id))
+                        .filter((item): item is (typeof blockVariants)[number] => Boolean(item))
+                    : blockVariants.slice(0, 4);
+                const firstFour = prioritized.length === 4 ? prioritized : blockVariants.slice(0, 4);
+                if (firstFour.some(item => item.id === activeBlock.variant)) return firstFour;
+                const activeVariantDef = blockVariants.find(item => item.id === activeBlock.variant);
+                return activeVariantDef ? [...firstFour.slice(0, 3), activeVariantDef] : firstFour;
+              })();
+              const surfaceSwatches: Array<{
+                id: SiteSurface;
+                label: string;
+                hint: string;
+                color: string;
+              }> = [
+                {
+                  id: "default",
+                  label: "Papel",
+                  hint: SITE_SURFACE_OPTIONS[0]!.hint,
+                  color: resolvedEditorTheme.palette.background,
+                },
+                {
+                  id: "soft",
+                  label: "Suave",
+                  hint: SITE_SURFACE_OPTIONS[1]!.hint,
+                  color: resolvedEditorTheme.palette.accentSoft,
+                },
+                {
+                  id: "contrast",
+                  label: "Contraste",
+                  hint: SITE_SURFACE_OPTIONS[2]!.hint,
+                  color:
+                    doc.theme.finish === "refined" && doc.layoutMode === "page"
+                      ? resolvedEditorTheme.cssVars["--sp-band"] ?? resolvedEditorTheme.palette.primary
+                      : resolvedEditorTheme.palette.primary,
+                },
+              ];
+              const currentSurfaceMeta =
+                surfaceSwatches.find(item => item.id === activeBlock.surface) ?? surfaceSwatches[0]!;
               const patchBlockProps = (patch: BlockFieldValues, field?: string) =>
                 updateDoc(prev => ({
                   ...prev,
@@ -1514,32 +1803,85 @@ function SiteEditorInner({
 
               return (
                 <>
-                  <BlockFields
-                    key={`${activeBlock.id}-main`}
-                    fields={mainFields}
-                    values={activeBlock.props}
-                    posts={recentPosts}
-                    effectiveWhatsApp={effectiveWhatsApp}
-                    blockVariant={activeBlock.variant}
-                    docNiche={doc.niche}
-                    onChange={patchBlockProps}
-                  />
-                  <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setAiTarget({ blockId: activeBlock.id })}>
-                    <SparkIcon /> Reescrever este bloco com IA
-                  </button>
+                  <section className={se.inspectorSection} aria-label="Estilo do bloco">
+                    <span className={se.inspectorKicker}>Estilo do bloco</span>
+                    {blockVariants.length > 1 ? (
+                      <div className={se.group}>
+                        <span className={se.label}>Variante</span>
+                        <div className={se.variantGrid}>
+                          {visibleVariants.map(item => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              aria-pressed={activeBlock.variant === item.id}
+                              title={item.description}
+                              className={se.variantCard}
+                              onClick={() => updateDoc(prev => setBlockVariant(prev, activeBlock.id, item.id))}
+                            >
+                              <VariantThumbIcon blockType={activeBlock.type} variantId={item.id} />
+                              <span className={se.variantName}>{item.shortLabel ?? item.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                        {blockVariants.length > 4 ? (
+                          <button
+                            type="button"
+                            className={`${styles.button} ${styles.small} ${styles.ghost}`}
+                            onClick={() => setShowAllVariants(v => !v)}
+                          >
+                            {showAllVariants
+                              ? "Mostrar menos variantes"
+                              : `Ver +${blockVariants.length - 4} variante`}
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    <div className={se.surfaceBar}>
+                      <div className={se.surfaceMeta}>
+                        <strong>Fundo da seção</strong>
+                        <small>{currentSurfaceMeta.label}</small>
+                      </div>
+                      <div className={se.surfaceDots} role="group" aria-label="Fundo da seção">
+                        {surfaceSwatches.map(swatch => (
+                          <button
+                            key={swatch.id}
+                            type="button"
+                            aria-pressed={activeBlock.surface === swatch.id}
+                            aria-label={`Fundo ${swatch.label}`}
+                            title={`${swatch.label}: ${swatch.hint}`}
+                            className={se.surfaceDot}
+                            style={{ backgroundColor: swatch.color }}
+                            onClick={() => updateDoc(prev => setBlockSurface(prev, activeBlock.id, swatch.id))}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    {activeBlock.type === "hero" && activeBlock.variant === "cinema" ? (
+                      <p className={se.hint}>Na capa Cinema a foto cobre o fundo; o tom aparece se não houver foto.</p>
+                    ) : null}
+                  </section>
+
+                  <section className={se.inspectorSection} aria-label="Conteúdo do bloco">
+                    <span className={se.inspectorKicker}>Conteúdo do bloco</span>
+                    <BlockFields
+                      key={`${activeBlock.id}-main`}
+                      fields={mainFields}
+                      values={activeBlock.props}
+                      posts={recentPosts}
+                      effectiveWhatsApp={effectiveWhatsApp}
+                      blockVariant={activeBlock.variant}
+                      docNiche={doc.niche}
+                      onChange={patchBlockProps}
+                    />
+                    <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setAiTarget({ blockId: activeBlock.id })}>
+                      <SparkIcon /> Reescrever este bloco com IA
+                    </button>
+                  </section>
+
                   <details className={se.advancedDetails} data-advanced-options="true">
                     <summary>Mais opções</summary>
                     <div className={se.advancedBody}>
-                      <Field label="Variante">
-                        <select className={styles.input} value={activeBlock.variant} onChange={e => updateDoc(prev => setBlockVariant(prev, activeBlock.id, e.target.value))}>
-                          {blockVariants.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-                        </select>
-                      </Field>
-                      <Field label="Visual do fundo">
-                        <select className={styles.input} value={activeBlock.surface} onChange={e => updateDoc(prev => setBlockSurface(prev, activeBlock.id, e.target.value as SiteSurface))}>
-                          {SITE_SURFACE_OPTIONS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-                        </select>
-                      </Field>
                       <Field label="ID de âncora (#secao)" hint="Só altere se algum link apontar diretamente para #nome.">
                         <Text
                           value={activeBlock.anchorId ?? ""}
@@ -1574,6 +1916,17 @@ function SiteEditorInner({
         afterBlockId={catalog?.after ?? null}
         onSelectType={addBlock}
         onClose={() => setCatalog(null)}
+      />
+
+      <SiteTemplateGalleryModal
+        open={templateModalOpen}
+        mode="switch"
+        theme={theme}
+        currentDoc={doc}
+        initialTemplateId={doc.templateId}
+        initialBrandName={doc.name}
+        onClose={() => setTemplateModalOpen(false)}
+        onConfirmSwitch={handleConfirmTemplateSwitch}
       />
 
       {aiTarget ? (

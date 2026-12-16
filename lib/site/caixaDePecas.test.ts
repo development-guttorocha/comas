@@ -302,7 +302,7 @@ test("all 7 new variants render across default, soft and contrast surfaces with 
   }
 });
 
-test("Rule 3-0: simple mode never exceeds 5 fields before 'Mais opções' across all 8 block types and variants", () => {
+test("Editor clarity: content fields stay visible in main while only the anchor id stays in 'Mais opções'", () => {
   const baseRefined = buildSiteTemplateDocument(SITE_ARCHETYPE_TEMPLATES[0]!, { slug: "p", name: "P" });
   const classicDoc: SiteDocumentV2 = {
     ...baseRefined,
@@ -321,13 +321,32 @@ test("Rule 3-0: simple mode never exceeds 5 fields before 'Mais opções' across
           ...BLOCK_REGISTRY[type].createDefault({ pageName: doc.name, layoutMode: doc.layoutMode, niche: doc.niche }),
           variant: variant.id,
         } as SiteBlock;
-        const { main } = splitBlockFields(block, doc);
-        assert.ok(
-          main.length <= 5,
-          `${type}.${variant.id} (refined=${Boolean(doc.theme.finish)}, layout=${doc.layoutMode}) exceeded 5 main fields: ${main.map(f => f.path).join(", ")}`,
+        const { main, advanced } = splitBlockFields(block, doc);
+        const mainPaths = new Set(main.map(f => f.path));
+
+        if (!(doc.layoutMode === "links" && (type === "offers" || type === "proof" || type === "gallery"))) {
+          assert.ok(mainPaths.has("eyebrow"), `${type}.${variant.id} should expose eyebrow in main`);
+        }
+        if (type === "hero") {
+          assert.ok(mainPaths.has("credential"), `${type}.${variant.id} should expose credential in main`);
+          assert.ok(mainPaths.has("secondaryCta"), `${type}.${variant.id} should expose secondaryCta in main`);
+          if (variant.id === "cinema" && doc.theme.finish === "refined" && doc.layoutMode === "page") {
+            assert.ok(mainPaths.has("brandLabel"), "hero.cinema should expose brandLabel in main");
+            assert.ok(mainPaths.has("megaWord"), "hero.cinema should expose megaWord in main");
+          }
+        }
+        if (type === "studio_feed") {
+          assert.ok(mainPaths.has("linkLabel") && mainPaths.has("linkHref"), "studio_feed should expose feed links in main");
+        }
+        if (type === "contact") {
+          assert.ok(mainPaths.has("secondaryCta") && mainPaths.has("mapUrl"), "contact should expose secondaryCta and mapUrl in main");
+        }
+
+        assert.deepEqual(
+          advanced.map(f => f.path),
+          [],
+          `${type}.${variant.id} must not hide block fields; only anchorId lives in "Mais opções"`,
         );
-        assert.ok(!main.some(f => f.path === "decorativeEffect"), `${type}.${variant.id} leaked decorativeEffect into main`);
-        assert.ok(!main.some(f => f.path === "imageFit"), `${type}.${variant.id} leaked imageFit into main`);
       }
     }
   }
