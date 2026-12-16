@@ -24,6 +24,7 @@ type Props = {
   theme?: SocialTheme | null;
   recentPosts?: SitePostPreview[];
   previewBanner?: boolean;
+  previewHasPublished?: boolean;
   /** Where the brand in the header leads: "/" on a domain, "/teste-gutto" under the platform domain. */
   homeHref?: string;
   isEditorPreview?: boolean;
@@ -116,6 +117,7 @@ export default function SitePageView({
   theme,
   recentPosts = [],
   previewBanner = false,
+  previewHasPublished = false,
   isEditorPreview = false,
   homeHref = "/",
 }: Props) {
@@ -188,7 +190,11 @@ export default function SitePageView({
 
   const banner = previewBanner ? (
     <div className="sticky top-0 z-40 flex items-center justify-between gap-3 bg-[#190701] px-4 py-2 text-xs text-[#f7f5f3]">
-      <span>Pré-visualização do rascunho. Só você vê esta versão.</span>
+      <span>
+        {previewHasPublished
+          ? "Pré-visualização do rascunho (existem alterações ainda não publicadas)."
+          : "Pré-visualização do rascunho. Só você vê esta versão."}
+      </span>
       <Link
         href={`/admin/site/${encodeURIComponent(page.slug)}`}
         className="rounded-full bg-[#f7f5f3] px-3 py-1 font-semibold text-[#190701]"
@@ -242,7 +248,7 @@ export default function SitePageView({
       : [];
 
     return (
-      <div className="@container min-h-dvh w-full [color-scheme:light]" style={vars}>
+      <div className="comas-site-root @container min-h-dvh w-full [color-scheme:light]" style={vars}>
         {banner}
         <main className="mx-auto grid max-w-[520px] gap-8 px-5 pt-12 pb-16">
           <section data-site-section="hero" className="grid justify-items-center gap-4 text-center">
@@ -375,7 +381,7 @@ export default function SitePageView({
   const hasImage = Boolean(page.hero.imageUrl);
 
   return (
-    <div className="@container min-h-dvh w-full [color-scheme:light]" style={vars}>
+    <div className="comas-site-root @container min-h-dvh w-full [color-scheme:light]" style={vars}>
       {banner}
 
       {/* Barra do topo */}

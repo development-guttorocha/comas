@@ -259,27 +259,49 @@ function WhatsAppCtaControls({
   return null;
 }
 
+type SiteRecordMeta = {
+  draftRevision: string;
+  hasPublished: boolean;
+  hasUnpublishedChanges: boolean;
+  publishedAt: string | null;
+};
+
+function generateClientRevision(): string | undefined {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return undefined;
+}
+
 function SiteEditorInner({
   initialPage,
+  initialRecord,
   theme,
   recentPosts,
   publicBase,
+  onReload,
 }: {
   initialPage: SitePage;
+  initialRecord: SiteRecordMeta;
   theme: SocialTheme;
   recentPosts: SitePostPreview[];
   publicBase?: string;
+  onReload: () => void;
 }) {
   const pickMedia = useMediaPicker();
   const editVersionRef = useRef(0);
+  const draftRevisionRef = useRef(initialRecord.draftRevision);
   const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const previewRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState<SitePage>(initialPage);
   const [savedSnapshot, setSavedSnapshot] = useState<SitePage>(initialPage);
-  const [savedRevision, setSavedRevision] = useState(initialPage.updatedAt);
+  const [savedRevision, setSavedRevision] = useState(initialRecord.draftRevision || initialPage.updatedAt);
+  const [hasPublished, setHasPublished] = useState(initialRecord.hasPublished);
+  const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(initialRecord.hasUnpublishedChanges);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [conflictError, setConflictError] = useState("");
   const [section, setSection] = useState<SectionId>("hero");
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
@@ -305,30 +327,83 @@ function SiteEditorInner({
     [updatePage],
   );
 
-  const save = useCallback(
-    (override?: SitePage, silent = false): Promise<boolean> => {
+  type SiteMutationResponse = {
+    page: SitePage;
+    record?: {
+      draftRevision?: string;
+      publishedDoc?: unknown | null;
+      hasUnpublishedChanges?: boolean;
+      publishedAt?: string | null;
+    };
+  };
+
+  const applyServerState = useCallback(
+    (data: SiteMutationResponse, versionAtStart?: number, forceSyncPage = false) => {
+      const nextRev = data.record?.draftRevision || data.page.updatedAt;
+      if (data.record?.draftRevision) {
+        draftRevisionRef.current = data.record.draftRevision;
+      }
+      const nextHasPublished = data.record ? Boolean(data.record.publishedDoc) : Boolean(data.page.published);
+      const nextHasPending = data.record?.hasUnpublishedChanges ?? !nextHasPublished;
+      setHasPublished(nextHasPublished);
+      setHasUnpublishedChanges(nextHasPending);
+      setSavedSnapshot(data.page);
+      setSavedRevision(nextRev);
+      setConflictError("");
+      if (forceSyncPage) {
+        editVersionRef.current += 1;
+        setPage(data.page);
+        setDirty(false);
+        return;
+      }
+      if (versionAtStart === undefined || editVersionRef.current === versionAtStart) {
+        setPage(data.page);
+        setDirty(false);
+        return;
+      }
+      // Preserve in-flight local edits while keeping the publication badge accurate.
+      setPage(prev => (prev.published === nextHasPublished ? prev : { ...prev, published: nextHasPublished }));
+    },
+    [],
+  );
+
+  const runMutation = useCallback(
+    (
+      action: "save_draft" | "publish" | "unpublish" | "discard_draft",
+      override?: SitePage,
+      options?: { silent?: boolean; forceSyncPage?: boolean; successMessage?: string },
+    ): Promise<boolean> => {
       const target = override ?? page;
       const versionAtStart = editVersionRef.current;
       const run = saveChainRef.current.then(async () => {
         setSaving(true);
         setSaveError("");
         try {
-          const data = await api<{ page: SitePage }>("/api/social/site", {
+          const data = await api<SiteMutationResponse>("/api/social/site", {
             method: "POST",
-            body: { action: "save", page: target },
+            body: {
+              action,
+              slug: target.slug,
+              ...(action === "save_draft" || action === "publish" ? { page: target } : {}),
+              baseRevision: draftRevisionRef.current,
+              nextRevision: generateClientRevision(),
+            },
           });
-          setSavedSnapshot(data.page);
-          setSavedRevision(data.page.updatedAt);
-          if (editVersionRef.current === versionAtStart) {
-            setPage(data.page);
-            setDirty(false);
+          applyServerState(data, versionAtStart, options?.forceSyncPage);
+          if (!options?.silent) {
+            show(options?.successMessage ?? "Rascunho salvo.", "good");
           }
-          if (!silent) show("Página salva.", "good");
           return true;
         } catch (err) {
+          const status = (err as { status?: number })?.status;
           const message = err instanceof Error ? err.message : "Erro ao salvar página.";
-          setSaveError(message);
-          if (!silent) show(err);
+          if (status === 409) {
+            setConflictError(message);
+            show(message, "bad");
+          } else {
+            setSaveError(message);
+            if (!options?.silent) show(err);
+          }
           return false;
         } finally {
           setSaving(false);
@@ -337,15 +412,21 @@ function SiteEditorInner({
       saveChainRef.current = run.catch(() => false);
       return run;
     },
-    [page, show],
+    [applyServerState, page, show],
   );
 
-  // Quiet autosave after 1.6s without typing, like the Estúdio.
+  const save = useCallback(
+    (override?: SitePage, silent = false): Promise<boolean> =>
+      runMutation("save_draft", override, { silent, successMessage: "Rascunho salvo." }),
+    [runMutation],
+  );
+
+  // Quiet autosave after 1.6s without typing, strictly into `draft_doc`.
   useEffect(() => {
-    if (!dirty || saving || saveError || aiBusy) return;
+    if (!dirty || saving || saveError || conflictError || aiBusy) return;
     const timer = window.setTimeout(() => void save(undefined, true), 1600);
     return () => window.clearTimeout(timer);
-  }, [aiBusy, dirty, save, saveError, saving]);
+  }, [aiBusy, conflictError, dirty, save, saveError, saving]);
 
   const leaveGuard = useLeaveGuard<SitePage>({
     id: `site:${page.slug}`,
@@ -421,9 +502,9 @@ function SiteEditorInner({
     };
   }, [menuOpen]);
 
-  async function togglePublish() {
+  async function publishNow() {
     setMenuOpen(false);
-    if (!page.published && whatsappAudit.hasIssues) {
+    if (whatsappAudit.hasIssues) {
       setSection("contact");
       setMobileView("edit");
       show(
@@ -433,12 +514,29 @@ function SiteEditorInner({
       );
       return;
     }
-    const next = { ...page, published: !page.published };
-    updatePage(() => next);
-    const ok = await save(next, true);
-    if (ok) {
-      show(next.published ? `Página publicada em ${publicSiteUrl(publicPathForPage(next.slug, publicBase))}.` : "A página voltou para rascunho.", "good");
-    }
+    const next = { ...page, published: true };
+    await runMutation("publish", next, {
+      successMessage: `Página publicada em ${publicSiteUrl(publicPathForPage(next.slug, publicBase))}.`,
+    });
+  }
+
+  async function unpublishNow() {
+    setMenuOpen(false);
+    await runMutation("unpublish", page, {
+      successMessage: "A página foi tirada do ar e voltou para rascunho.",
+    });
+  }
+
+  async function discardDraft() {
+    setMenuOpen(false);
+    const question = hasPublished
+      ? "Descartar todas as alterações não publicadas e voltar exatamente à versão que está no ar?"
+      : "Descartar as alterações e restaurar o conteúdo inicial deste modelo?";
+    if (!window.confirm(question)) return;
+    await runMutation("discard_draft", page, {
+      forceSyncPage: true,
+      successMessage: "Rascunho descartado.",
+    });
   }
 
   async function handleGenerateAi(e: React.FormEvent) {
@@ -475,11 +573,31 @@ function SiteEditorInner({
   }
 
   const publicPath = publicPathForPage(page.slug, publicBase);
-  // Always through preview: it shows the signed-in workspace, whatever domain the admin runs on.
-  const liveHref = `${publicPath}?preview=1`;
+  // Always through preview when publicBase is absent so the signed-in workspace renders on any domain.
+  const previewPath = `${publicPath}?preview=1`;
+  const livePublicPath = publicBase ? publicPath : previewPath;
+  const hasDraftDiff = hasUnpublishedChanges || dirty;
+  const needsPreview = !hasPublished || hasDraftDiff;
+  const liveHref = needsPreview ? previewPath : livePublicPath;
+  const liveLabel = needsPreview ? "Ver prévia" : "Ver no site";
   const current = SECTIONS.find(s => s.id === section)!;
   const isLinks = page.template === "links";
-  const statusText = saveError ? "" : saving ? "Salvando…" : dirty ? "Alterações por salvar" : "✓ Salvo";
+  const statusText = conflictError || saveError
+    ? ""
+    : saving
+      ? "Salvando rascunho…"
+      : dirty
+        ? "Alterações por salvar"
+        : hasPublished && hasUnpublishedChanges
+          ? "Rascunho salvo · alterações pendentes"
+          : hasPublished
+            ? "✓ Publicada e atualizada"
+            : "✓ Rascunho salvo";
+  const publishLabel = hasPublished
+    ? hasDraftDiff
+      ? "Publicar alterações"
+      : "Publicada ✓"
+    : "Publicar";
   const whatsappAudit = auditSitePageWhatsApp(page, theme.whatsappNumber);
   const effectiveWhatsApp = whatsappAudit.effectiveNumber;
   const pageWaCheck = validateWhatsAppNumber(page.contact.whatsappNumber);
@@ -914,7 +1032,11 @@ function SiteEditorInner({
             placeholder="Nome da página"
             aria-label="Nome da página"
           />
-          {saveError ? (
+          {conflictError ? (
+            <button type="button" className={se.saveError} title={conflictError} onClick={onReload}>
+              Conflito entre abas · Recarregar
+            </button>
+          ) : saveError ? (
             <button type="button" className={se.saveError} title={saveError} onClick={() => void save()}>
               Falha ao salvar · Tentar de novo
             </button>
@@ -928,15 +1050,15 @@ function SiteEditorInner({
             <SparkIcon /> Escrever com IA
           </button>
           <a href={liveHref} target="_blank" rel="noreferrer" className={`${styles.button} ${se.hideMd}`}>
-            <ExternalIcon /> {page.published ? "Ver no site" : "Ver prévia"}
+            <ExternalIcon /> {liveLabel}
           </a>
           <button
             type="button"
-            className={page.published ? styles.button : `${styles.button} ${styles.primary}`}
-            disabled={saving}
-            onClick={() => void togglePublish()}
+            className={hasPublished && !hasDraftDiff ? styles.button : `${styles.button} ${styles.primary}`}
+            disabled={saving || Boolean(conflictError)}
+            onClick={() => void publishNow()}
           >
-            {page.published ? "Publicada ✓" : "Publicar"}
+            {publishLabel}
           </button>
           <div className={se.menuWrap} ref={menuRef}>
             <button
@@ -954,14 +1076,24 @@ function SiteEditorInner({
                   <SparkIcon /> Escrever com IA
                 </button>
                 <a role="menuitem" href={liveHref} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
-                  <ExternalIcon /> {page.published ? "Ver no site" : "Ver prévia"}
+                  <ExternalIcon /> {liveLabel}
                 </a>
-                <button type="button" role="menuitem" disabled={saving || !dirty} onClick={() => { setMenuOpen(false); void save(); }}>
-                  Salvar agora
+                {hasPublished && hasDraftDiff ? (
+                  <a role="menuitem" href={livePublicPath} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
+                    <ExternalIcon /> Ver versão no ar
+                  </a>
+                ) : null}
+                <button type="button" role="menuitem" disabled={saving || !dirty || Boolean(conflictError)} onClick={() => { setMenuOpen(false); void save(); }}>
+                  Salvar rascunho agora
                 </button>
-                {page.published ? (
-                  <button type="button" role="menuitem" onClick={() => void togglePublish()}>
-                    Voltar para rascunho
+                {hasPublished && hasDraftDiff ? (
+                  <button type="button" role="menuitem" disabled={saving || Boolean(conflictError)} onClick={() => void discardDraft()}>
+                    Descartar alterações do rascunho
+                  </button>
+                ) : null}
+                {hasPublished ? (
+                  <button type="button" role="menuitem" disabled={saving || Boolean(conflictError)} onClick={() => void unpublishNow()}>
+                    Tirar do ar (voltar para rascunho)
                   </button>
                 ) : null}
                 <span className={se.menuNote}>Endereço: {publicSiteUrl(publicPath)}</span>
@@ -971,9 +1103,19 @@ function SiteEditorInner({
         </div>
       </header>
 
-      {(leaveGuard.note || whatsappAudit.hasIssues) ? (
+      {(leaveGuard.note || conflictError || whatsappAudit.hasIssues) ? (
         <div className={se.notice}>
           {leaveGuard.note}
+          {conflictError ? (
+            <div className={se.warnBanner} role="alert">
+              <span>{conflictError}</span>
+              <span className={se.warnActions}>
+                <button type="button" className={`${styles.button} ${styles.small} ${styles.primary}`} onClick={onReload}>
+                  Recarregar versão salva
+                </button>
+              </span>
+            </div>
+          ) : null}
           {whatsappAudit.hasIssues ? (
             <div className={se.warnBanner} role="alert">
               <span>
@@ -1101,10 +1243,12 @@ function SiteEditorInner({
 
 export default function AdminSiteEditor({ slug, publicBase }: { slug: string; publicBase?: string }) {
   const [page, setPage] = useState<SitePage | null | undefined>(undefined);
+  const [recordMeta, setRecordMeta] = useState<SiteRecordMeta | null>(null);
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const [recentPosts, setRecentPosts] = useState<SitePostPreview[]>([]);
   const [loadError, setLoadError] = useState("");
   const [reloadTick, setReloadTick] = useState(0);
+  const [fetchVersion, setFetchVersion] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -1121,6 +1265,16 @@ export default function AdminSiteEditor({ slug, publicBase }: { slug: string; pu
         }
         const data = (await r.json().catch(() => null)) as {
           page?: SitePage;
+          draftRevision?: string;
+          hasPublished?: boolean;
+          hasUnpublishedChanges?: boolean;
+          publishedAt?: string | null;
+          record?: {
+            draftRevision?: string;
+            publishedDoc?: unknown | null;
+            hasUnpublishedChanges?: boolean;
+            publishedAt?: string | null;
+          };
           theme?: SocialTheme | null;
           recentPosts?: SitePostPreview[];
           error?: string;
@@ -1130,9 +1284,21 @@ export default function AdminSiteEditor({ slug, publicBase }: { slug: string; pu
       })
       .then(data => {
         if (cancelled || !data?.page) return;
+        const hasPublished = data.hasPublished ?? Boolean(data.record?.publishedDoc ?? data.page.published);
+        const draftRevision = data.draftRevision || data.record?.draftRevision || data.page.updatedAt;
+        const hasUnpublishedChanges =
+          data.hasUnpublishedChanges ?? data.record?.hasUnpublishedChanges ?? !hasPublished;
+        const publishedAt = data.publishedAt ?? data.record?.publishedAt ?? null;
         setPage(data.page);
+        setRecordMeta({
+          draftRevision,
+          hasPublished,
+          hasUnpublishedChanges,
+          publishedAt,
+        });
         if (data.theme) setTheme(data.theme);
         if (Array.isArray(data.recentPosts)) setRecentPosts(data.recentPosts);
+        setFetchVersion(v => v + 1);
       })
       .catch(err => {
         if (cancelled) return;
@@ -1171,7 +1337,22 @@ export default function AdminSiteEditor({ slug, publicBase }: { slug: string; pu
         </div>
       ) : (
         <MediaProvider folder="site" slug={page.slug} source="social">
-          <SiteEditorInner initialPage={page} theme={theme} recentPosts={recentPosts} publicBase={publicBase} />
+          <SiteEditorInner
+            key={`${page.slug}-${fetchVersion}`}
+            initialPage={page}
+            initialRecord={
+              recordMeta ?? {
+                draftRevision: page.updatedAt,
+                hasPublished: Boolean(page.published),
+                hasUnpublishedChanges: !page.published,
+                publishedAt: null,
+              }
+            }
+            theme={theme}
+            recentPosts={recentPosts}
+            publicBase={publicBase}
+            onReload={() => setReloadTick(t => t + 1)}
+          />
         </MediaProvider>
       )}
     </AdminShell>

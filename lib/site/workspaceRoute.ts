@@ -10,7 +10,7 @@ export async function loadWorkspacePathPage(espaco: string, slug: string, previe
   const session = preview ? await getSocialSession() : null;
   // `?preview=1` shows drafts only to someone signed in to this same workspace.
   const isPreview = Boolean(session?.authenticated && session.workspace?.id === ws);
-  const data = await loadPublicSitePageData(slug, ws);
+  const data = await loadPublicSitePageData(slug, ws, { preview: isPreview });
   if (!data.page || (!data.page.published && !isPreview)) notFound();
   return { ...data, page: data.page, isPreview, base: workspaceSiteBase(ws) };
 }

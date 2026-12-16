@@ -46,14 +46,17 @@ export default async function HomePage({
   const isPreview = params.preview === "1" && authenticated && Boolean(session.workspace);
   if (!isPreview && !linkedHost) return <ComasLanding />;
   const ws = isPreview ? session.workspace!.id : hostWorkspace;
-  const { page, theme, recentPosts } = await loadPublicSitePageData("home", ws);
+  const { page, record, theme, recentPosts, isPreviewDraft } = await loadPublicSitePageData("home", ws, {
+    preview: isPreview,
+  });
   if (page && (page.published || isPreview)) {
     return (
       <SitePageView
         page={page}
         theme={theme}
         recentPosts={recentPosts}
-        previewBanner={!page.published && isPreview}
+        previewBanner={isPreviewDraft}
+        previewHasPublished={Boolean(record?.publishedDoc)}
       />
     );
   }

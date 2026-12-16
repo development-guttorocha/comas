@@ -1,0 +1,31 @@
+/* ==========================================================================
+   Izibizi (comas) Public Site Surface Isolation
+   Protects public site routes and the live editor stage from legacy globals.
+   ========================================================================== */
+
+.comas-site-root {
+  color-scheme: light;
+  background-color: var(--sp-bg, #f7f5f3);
+  color: var(--sp-ink, #190701);
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  overflow-wrap: break-word;
+}
+
+.comas-site-root small,
+.comas-site-root sub,
+.comas-site-root sup {
+  font-size: 0.85em;
+}
+
+.comas-site-root ::selection {
+  background: var(--sp-ink, #190701);
+  color: var(--sp-bg, #f7f5f3);
+}
+
+.comas-site-root a:focus-visible,
+.comas-site-root button:focus-visible,
+.comas-site-root summary:focus-visible {
+  outline: 2px solid var(--sp-ink, #190701);
+  outline-offset: 3px;
+}

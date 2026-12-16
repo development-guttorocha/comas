@@ -40,7 +40,9 @@ export default async function CustomPublicSitePage({
   // On the platform domain `/` is the izibizi landing; old /p/ links go to the Texto em Ciclo site path.
   if (!isPreview && !linkedHost) redirect(`/${DEFAULT_WORKSPACE_PATH}/${encodeURIComponent(slug)}`);
   const ws = isPreview ? session.workspace!.id : hostWorkspace;
-  const { page, theme, recentPosts } = await loadPublicSitePageData(slug, ws);
+  const { page, record, theme, recentPosts, isPreviewDraft } = await loadPublicSitePageData(slug, ws, {
+    preview: isPreview,
+  });
 
   if (!page || (!page.published && !isPreview)) {
     notFound();
@@ -51,7 +53,8 @@ export default async function CustomPublicSitePage({
       page={page}
       theme={theme}
       recentPosts={recentPosts}
-      previewBanner={!page.published && isPreview}
+      previewBanner={isPreviewDraft}
+      previewHasPublished={Boolean(record?.publishedDoc)}
     />
   );
 }
