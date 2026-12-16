@@ -29,6 +29,7 @@ export const BLOCK_CATEGORY_LABELS: Record<BlockCategory, string> = {
 export type BlockVariantDef = {
   id: string;
   label: string;
+  shortLabel?: string;
   description: string;
   refinedOnly?: boolean;
 };
@@ -78,7 +79,6 @@ const EFFECT_FIELD: BlockFieldDef = {
   label: "Detalhe decorativo / shader",
   kind: "select",
   refinedOnly: true,
-  advanced: true,
   hint: "A entrada ou shader acontece uma vez, só em telas grandes. No celular o fundo fica parado.",
   options: [
     { value: "none", label: "Sem detalhe" },
@@ -119,7 +119,6 @@ export function splitBlockFields(
   block: SiteBlock,
   doc: Pick<SiteDocumentV2, "theme" | "layoutMode" | "niche">,
 ): { main: ReadonlyArray<BlockFieldDef>; advanced: ReadonlyArray<BlockFieldDef> } {
-  const refined = isRefinedPage(doc);
   const all = fieldsForDocument(block.type, doc);
   const main: BlockFieldDef[] = [];
   const advanced: BlockFieldDef[] = [];
@@ -128,9 +127,7 @@ export function splitBlockFields(
     if (field.variants && !field.variants.includes(block.variant)) {
       continue;
     }
-    const isAdv =
-      Boolean(field.advanced) ||
-      (block.type === "hero" && field.path === "credential" && refined);
+    const isAdv = Boolean(field.advanced);
     const filteredField = field.itemFields
       ? {
           ...field,
@@ -221,36 +218,41 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       {
         id: "split",
         label: "Texto + foto ao lado",
+        shortLabel: "Split clássico",
         description: "Apresentação em duas colunas no computador e texto primeiro no celular.",
       },
       {
         id: "editorial",
         label: "Editorial centralizada",
+        shortLabel: "Centralizada",
         description: "Chamada centralizada com imagem em destaque abaixo dos botões.",
       },
       {
         id: "cinema",
         label: "Capa Cinema (tela cheia)",
+        shortLabel: "Cinema",
         description: "Foto cheia com barra superior integrada, título monumental e barra de passos.",
         refinedOnly: true,
       },
       {
         id: "split_warm",
         label: "Split acolhedor (arco)",
+        shortLabel: "Split arco",
         description: "Texto acolhedor à esquerda com credencial e retrato em arco à direita.",
         refinedOnly: true,
       },
       {
         id: "split_card",
         label: "Split com cartão na foto",
+        shortLabel: "Split cartão",
         description: "Chamada editorial à esquerda e foto com cartão de destaque ancorado na base.",
         refinedOnly: true,
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo acima do título", kind: "text", placeholder: "Ex.: Mentoria & cursos", advanced: true },
-      { path: "brandLabel", label: "Nome no topo", kind: "text", placeholder: "Ex.: SOLARA", variants: ["cinema"], refinedOnly: true, advanced: true },
-      { path: "megaWord", label: "Palavra monumental na base", kind: "text", placeholder: "Ex.: SOLARA", variants: ["cinema"], refinedOnly: true, advanced: true },
+      { path: "eyebrow", label: "Selo acima do título", kind: "text", placeholder: "Ex.: Mentoria & cursos" },
+      { path: "brandLabel", label: "Nome no topo", kind: "text", placeholder: "Ex.: SOLARA", variants: ["cinema"], refinedOnly: true },
+      { path: "megaWord", label: "Palavra monumental na base", kind: "text", placeholder: "Ex.: SOLARA", variants: ["cinema"], refinedOnly: true },
       {
         path: "credential",
         label: "Registro ou credencial (opcional)",
@@ -287,7 +289,6 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         path: "secondaryCta",
         label: "Botão secundário (opcional)",
         kind: "cta",
-        advanced: true,
         defaultMessage: "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
       },
       EFFECT_FIELD,
@@ -327,28 +328,32 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       {
         id: "reading",
         label: "Coluna de leitura",
+        shortLabel: "Leitura",
         description: "Foco total no texto, passos e selos em coluna confortável.",
       },
       {
         id: "split",
         label: "Texto e imagem lado a lado",
+        shortLabel: "Lado a lado",
         description: "Combina explicação e retrato ou foto de ambiente em duas colunas.",
       },
       {
         id: "collage",
         label: "Colagem editorial",
+        shortLabel: "Colagem",
         description: "Texto centralizado com marca d'água sutil e minifotos ao redor.",
         refinedOnly: true,
       },
       {
         id: "bento",
         label: "Mosaico Bento",
+        shortLabel: "Mosaico Bento",
         description: "Grade assimétrica de 3 a 4 cartões para método ou passos.",
         refinedOnly: true,
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Como funciona", advanced: true },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Como funciona" },
       {
         path: "title",
         label: "Título",
@@ -480,22 +485,25 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       {
         id: "cards",
         label: "Cartões em grade",
+        shortLabel: "Cartões",
         description: "Destaca nome, imagem opcional, preço e botão em cartões visuais.",
       },
       {
         id: "list",
         label: "Lista comparativa",
+        shortLabel: "Lista",
         description: "Linhas organizadas para comparar serviços, horários ou links.",
       },
       {
         id: "showcase",
         label: "Vitrine limpa",
+        shortLabel: "Vitrine limpa",
         description: "Grade fotográfica sem caixote nem botões repetidos, com 1 chamada única.",
         refinedOnly: true,
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Serviços e turmas", advanced: true },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Serviços e turmas" },
       { path: "title", label: "Título da seção", kind: "text", placeholder: "Como podemos trabalhar juntos" },
       { path: "subtitle", label: "Subtítulo da seção", kind: "textarea", placeholder: "Texto curto de apoio", variants: ["showcase"], refinedOnly: true },
       {
@@ -584,16 +592,18 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       {
         id: "grid",
         label: "Grade de depoimentos",
+        shortLabel: "Grade",
         description: "Exibe os relatos em colunas equilibradas.",
       },
       {
         id: "featured",
         label: "Destaque + lista",
+        shortLabel: "Destaque",
         description: "Primeiro relato em tamanho editorial maior seguido dos demais.",
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Histórias reais", advanced: true },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Histórias reais" },
       { path: "title", label: "Título da seção", kind: "text", placeholder: "Quem já passou por aqui" },
       {
         path: "items",
@@ -644,22 +654,25 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       {
         id: "grid",
         label: "Grade uniforme",
+        shortLabel: "Grade",
         description: "Fotos alinhadas com legendas curtas e leitura limpa.",
       },
       {
         id: "featured",
         label: "Foto principal + grade",
+        shortLabel: "Destaque",
         description: "Abre com uma imagem grande de destaque seguida das demais.",
       },
       {
         id: "compare",
         label: "Antes e Depois (arrastável)",
+        shortLabel: "Antes/Depois",
         description: "Comparador interativo com divisor arrastável por toque, mouse e teclado.",
         refinedOnly: true,
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Portfólio", advanced: true },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Portfólio" },
       { path: "title", label: "Título da galeria", kind: "text", placeholder: "Resultados e ambiente" },
       { path: "subtitle", label: "Subtítulo da galeria", kind: "textarea", placeholder: "Explique como comparar as imagens", variants: ["compare"], refinedOnly: true },
       {
@@ -667,7 +680,6 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         label: "Enquadramento das fotos",
         kind: "select",
         refinedOnly: true,
-        advanced: true,
         variants: ["grid", "featured"],
         options: [
           { value: "crop", label: "Preencher o quadro (pode cortar as bordas)" },
@@ -721,16 +733,18 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       {
         id: "single",
         label: "Uma coluna",
+        shortLabel: "1 coluna",
         description: "Título e perguntas empilhadas em fluxo contínuo.",
       },
       {
         id: "split",
         label: "Introdução ao lado",
+        shortLabel: "2 colunas",
         description: "Título e resumo à esquerda com perguntas à direita no computador.",
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Dúvidas", advanced: true },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Dúvidas" },
       { path: "title", label: "Título", kind: "text", placeholder: "Perguntas frequentes" },
       {
         path: "intro",
@@ -784,16 +798,18 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       {
         id: "cards",
         label: "Grade com capas",
+        shortLabel: "Grade",
         description: "Cartões verticais com capa e título de cada post.",
       },
       {
         id: "list",
         label: "Lista compacta",
+        shortLabel: "Lista",
         description: "Miniatura ao lado do título e legenda resumida.",
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Do estúdio", advanced: true },
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Do estúdio" },
       { path: "title", label: "Título", kind: "text", placeholder: "Conteúdos recentes" },
       {
         path: "mode",
@@ -819,8 +835,8 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
           label: count === 1 ? "1 post" : `${count} posts`,
         })),
       },
-      { path: "linkLabel", label: "Texto do link externo (opcional)", kind: "text", placeholder: "Ver no Instagram", advanced: true },
-      { path: "linkHref", label: "Endereço do link (opcional)", kind: "text", placeholder: "https://instagram.com/...", advanced: true },
+      { path: "linkLabel", label: "Texto do link externo (opcional)", kind: "text", placeholder: "Ver no Instagram" },
+      { path: "linkHref", label: "Endereço do link (opcional)", kind: "text", placeholder: "https://instagram.com/..." },
     ],
     createDefault: (ctx): SiteStudioFeedBlock => ({
       id: makeId("studio-feed"),
@@ -853,16 +869,18 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       {
         id: "banner",
         label: "Faixa de chamada",
+        shortLabel: "Faixa",
         description: "Chamada ampla com título forte e botão em destaque.",
       },
       {
         id: "card",
         label: "Cartão com atendimento",
+        shortLabel: "Cartão",
         description: "Reúne botão, endereço, horários e link de mapa em duas colunas.",
       },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo (opcional)", kind: "text", placeholder: "Ex.: Agendamento", advanced: true },
+      { path: "eyebrow", label: "Selo (opcional)", kind: "text", placeholder: "Ex.: Agendamento" },
       { path: "title", label: "Título da chamada", kind: "textarea", placeholder: "Vamos conversar sobre o próximo passo?" },
       { path: "description", label: "Texto de apoio (opcional)", kind: "textarea", placeholder: "Explique como funciona o atendimento presencial ou online." },
       {
@@ -875,7 +893,6 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         path: "secondaryCta",
         label: "Segundo botão (opcional)",
         kind: "cta",
-        advanced: true,
         defaultMessage: "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
       },
       { path: "address", label: "Endereço (opcional)", kind: "text", placeholder: "Rua, bairro e cidade ou atendimento online" },
@@ -884,7 +901,6 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         path: "mapUrl",
         label: "Link do Google Maps (opcional)",
         kind: "map_url",
-        advanced: true,
         placeholder: "https://maps.app.goo.gl/...",
         hint: "Aceita apenas links oficiais do Google Maps (https://).",
       },

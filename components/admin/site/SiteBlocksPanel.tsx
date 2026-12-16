@@ -18,6 +18,7 @@ import {
   applyThemePresetToConfig,
   resolveSiteThemeTokens,
 } from "@/lib/site/theme";
+import { findSiteTemplate } from "@/lib/site/templates";
 import type { SocialTheme } from "@/lib/social/types";
 import {
   DownIcon,
@@ -73,6 +74,7 @@ export default function SiteBlocksPanel({
   onMoveBlock,
   onReorderBlock,
   onOpenCatalog,
+  onOpenTemplateGallery,
   onChangeTheme,
   onChangeLayoutMode,
 }: {
@@ -87,6 +89,7 @@ export default function SiteBlocksPanel({
   onMoveBlock: (fromIndex: number, toIndex: number) => void;
   onReorderBlock: (draggedId: string, targetId: string, position: "before" | "after") => void;
   onOpenCatalog: (afterBlockId: string | null) => void;
+  onOpenTemplateGallery?: () => void;
   onChangeTheme: (nextTheme: SiteThemeConfig, coalesceKey?: string) => void;
   onChangeLayoutMode: (mode: SiteLayoutMode) => void;
 }) {
@@ -450,20 +453,14 @@ export default function SiteBlocksPanel({
             </div>
           </div>
 
-          {doc.layoutMode !== "links" ? (
-            <label className={se.toggleRow}>
-              <span className={se.toggleText}>
-                <strong>Acabamento novo</strong>
-                <small>Títulos mais legíveis, botões maiores e mais opções nos blocos. Só vai ao ar quando você publicar.</small>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                className={se.switch}
-                checked={refined}
-                onChange={e => onChangeTheme({ ...doc.theme, finish: e.target.checked ? "refined" : undefined })}
-              />
-            </label>
+          {onOpenTemplateGallery ? (
+            <div className={se.group}>
+              <span className={se.label}>Modelo da página</span>
+              <button type="button" className={se.templateShortcutBtn} onClick={onOpenTemplateGallery}>
+                <strong>{findSiteTemplate(doc.templateId)?.label ?? "Modelo personalizado"}</strong>
+                <small>Trocar modelo</small>
+              </button>
+            </div>
           ) : null}
 
           {/* The link-in-bio layout has no decorative details to switch. */}
