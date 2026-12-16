@@ -177,6 +177,13 @@ function WhatsAppCtaControls({
   return null;
 }
 
+/** On a links page the sections show only their items, so the unused heading fields stay out of the panel. */
+function fieldsForLayout(type: SiteBlockType, layoutMode: SiteDocumentV2["layoutMode"]) {
+  const { fields } = BLOCK_REGISTRY[type];
+  if (layoutMode !== "links" || (type !== "offers" && type !== "proof" && type !== "gallery")) return fields;
+  return fields.filter(field => field.path !== "eyebrow" && field.path !== "title");
+}
+
 function BlockFields({
   fields, values, posts, effectiveWhatsApp, onChange, prefix = "",
 }: {
@@ -248,7 +255,7 @@ function BlockFields({
               <div className={se.photoActions}>
                 <button type="button" className={styles.button} onClick={async () => {
                   const url = await pickMedia(media?.url);
-                  if (url) onChange({ [path]: url === media?.url ? media : { url, alt: "", decorative: media?.decorative } });
+                  if (url) onChange({ [path]: url === media?.url ? media : { ...media, url, alt: media?.alt ?? "", focalPoint: undefined } });
                 }}>{media?.url ? "Trocar imagem" : "Escolher imagem"}</button>
                 {media?.url && !field.required ? <button type="button" className={styles.button} onClick={() => onChange({ [path]: undefined })}>Remover imagem</button> : null}
               </div>
@@ -280,12 +287,7 @@ function BlockFields({
                   onRemove={() => onChange({ [path]: selected.filter(id => id !== post.id) })} />
               </div>
             ))}
-            <select className={styles.input} aria-label="Adicionar post" value="" onChange={e => {
-              if (e.target.value) onChange({ [path]: [...selected, e.target.value] });
-            }}>
-              <option value="">Adicionar post</option>
-              {posts.filter(post => !selected.includes(post.id)).map(post => <option key={post.id} value={post.id}>{post.title}</option>)}
-            </select>
+            <StudioPostPicker posts={posts.filter(post => !selected.includes(post.id))} onAdd={id => onChange({ [path]: [...selected, id] })} />
           </fieldset>
         );
       }
@@ -330,6 +332,23 @@ function BlockFields({
 
     return <Field key={path} label={label} hint={hint}>{input}</Field>;
   });
+}
+
+function StudioPostPicker({ posts, onAdd }: { posts: SitePostPreview[]; onAdd: (id: string) => void }) {
+  const [query, setQuery] = useState("");
+  const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const found = posts.filter(post => normalize(post.title).includes(normalize(query.trim())));
+  return (
+    <>
+      <input type="search" className={styles.input} aria-label="Buscar post pelo título" placeholder="Buscar pelo título" value={query} onChange={e => setQuery(e.target.value)} />
+      <select className={styles.input} aria-label="Adicionar post" value="" onChange={e => {
+        if (e.target.value) onAdd(e.target.value);
+      }}>
+        <option value="">{found.length > 0 ? `Adicionar post (${found.length})` : "Nenhum post encontrado"}</option>
+        {found.map(post => <option key={post.id} value={post.id}>{post.title}</option>)}
+      </select>
+    </>
+  );
 }
 
 function ListActions({ label, index, total, onMove, onRemove }: {
@@ -380,6 +399,7 @@ function SiteEditorInner({
   const editVersionRef = useRef(0);
   const draftRevisionRef = useRef(initialRecord.draftRevision);
   const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const lostRevisionRef = useRef<string | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const historyRef = useRef(createHistory(initialDoc));
   const [history, setHistory] = useState(() => createHistory(initialDoc));
@@ -469,16 +489,37 @@ function SiteEditorInner({
         setSaving(true);
         setSaveError("");
         try {
-          const data = await api<{ record: SitePageRecord }>("/api/social/site", {
-            method: "POST",
-            body: {
-              action,
-              slug: target.slug,
-              ...(action === "save_draft" || action === "publish" ? { doc: target } : {}),
-              baseRevision: draftRevisionRef.current,
-              nextRevision: generateClientRevision(),
-            },
+          const send = async () => {
+            const nextRevision = generateClientRevision();
+            try {
+              return await api<{ record: SitePageRecord }>("/api/social/site", {
+                method: "POST",
+                body: {
+                  action,
+                  slug: target.slug,
+                  ...(action === "save_draft" || action === "publish" ? { doc: target } : {}),
+                  baseRevision: draftRevisionRef.current,
+                  nextRevision,
+                },
+              });
+            } catch (err) {
+              // Without an answer from the server this save may have gone through: remember its revision.
+              if (!(err as { status?: number })?.status) lostRevisionRef.current = nextRevision ?? null;
+              throw err;
+            }
+          };
+          const data = await send().catch(async (err: unknown) => {
+            const lost = lostRevisionRef.current;
+            if ((err as { status?: number })?.status !== 409 || !lost) throw err;
+            const server = await api<{ draftRevision?: string }>(
+              `/api/social/site?slug=${encodeURIComponent(target.slug)}`,
+            ).catch(() => null);
+            // The "other tab" was this one: the server holds the save whose answer never arrived.
+            if (server?.draftRevision !== lost) throw err;
+            draftRevisionRef.current = lost;
+            return send();
           });
+          lostRevisionRef.current = null;
           applyServerState(data.record, action, versionAtStart, dirty);
           if (!options?.silent) {
             show(options?.successMessage ?? "Rascunho salvo.", "good");
@@ -652,8 +693,12 @@ function SiteEditorInner({
       }
       updateDoc(prev => {
         const merged = mergeV1IntoV2Document(prev, data.page);
-        const ids = new Set(prev.blocks.map(block => block.id));
-        return { ...prev, seo: merged.seo, blocks: merged.blocks.filter(block => ids.has(block.id)) };
+        // The AI only writes text: whatever was hidden or shown stays that way.
+        const hiddenById = new Map(prev.blocks.map(block => [block.id, block.hidden]));
+        const blocks = merged.blocks
+          .filter(block => hiddenById.has(block.id))
+          .map(block => ({ ...block, hidden: hiddenById.get(block.id) }));
+        return { ...prev, seo: merged.seo, blocks };
       });
       setAiOpen(false);
       show("Textos novos na página. Revise e ajuste o que quiser.", "good");
@@ -1033,7 +1078,7 @@ function SiteEditorInner({
                 </Field>
                 <BlockFields
                   key={activeBlock.id}
-                  fields={BLOCK_REGISTRY[activeBlock.type].fields}
+                  fields={fieldsForLayout(activeBlock.type, doc.layoutMode)}
                   values={activeBlock.props}
                   posts={recentPosts}
                   effectiveWhatsApp={effectiveWhatsApp}

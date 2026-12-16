@@ -13,9 +13,9 @@
   --sp-font-body: var(--font-dm-sans), system-ui, sans-serif;
   --sp-font-mono: var(--font-studio-mono), ui-monospace, monospace;
   --sp-radius-card: 18px;
-  --sp-radius-media: 12px;
+  --sp-radius-media: 4px;
   --sp-radius-btn: 9999px;
-  --sp-radius-chip: 9999px;
+  --sp-radius-chip: 0px;
   overflow-wrap: break-word;
 }
 

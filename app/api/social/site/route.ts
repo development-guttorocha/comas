@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
       const pinnedIds = record.draftDoc.blocks
         .filter((b): b is SiteStudioFeedBlock => b.type === "studio_feed")
         .flatMap(b => b.props.pinnedPostIds);
-      const recentPosts = collectEligibleSitePosts(social?.posts, 24, pinnedIds);
+      const recentPosts = collectEligibleSitePosts(social?.posts, 500, pinnedIds);
       const page = projectV2ToV1Page(record.draftDoc, Boolean(record.publishedDoc));
       return NextResponse.json(
         {

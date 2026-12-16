@@ -179,7 +179,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         path: "secondaryCta",
         label: "Botão secundário (opcional)",
         kind: "cta",
-        defaultMessage: "Olá! Gostaria de falar no WhatsApp.",
+        defaultMessage: "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
       },
     ],
     createDefault: (ctx): SiteHeroBlock => ({
@@ -621,6 +621,12 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
       {
         path: "cta",
         label: "Botão de contato",
+        kind: "cta",
+        defaultMessage: "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
+      },
+      {
+        path: "secondaryCta",
+        label: "Segundo botão (opcional)",
         kind: "cta",
         defaultMessage: "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
       },

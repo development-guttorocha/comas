@@ -193,6 +193,7 @@ export type SiteContactBlock = {
     title: string;
     description?: string;
     cta?: SiteCtaLink;
+    secondaryCta?: SiteCtaLink;
     address?: string;
     mapUrl?: string;
     hours?: string;
@@ -774,6 +775,11 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         p.cta && (p.cta.label || p.cta.href || p.cta.whatsappMessage !== undefined)
           ? normalizeCtaLink(p.cta)
           : undefined;
+      const secondaryCta =
+        p.secondaryCta &&
+        (p.secondaryCta.label || p.secondaryCta.href || p.secondaryCta.whatsappMessage !== undefined)
+          ? normalizeCtaLink(p.secondaryCta)
+          : undefined;
       return {
         id,
         type: "contact",
@@ -785,6 +791,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           title: typeof p.title === "string" ? p.title : "",
           ...(typeof p.description === "string" && p.description ? { description: p.description } : {}),
           ...(cta ? { cta } : {}),
+          ...(secondaryCta ? { secondaryCta } : {}),
           ...(typeof p.address === "string" && p.address ? { address: p.address } : {}),
           ...(mapUrl ? { mapUrl } : {}),
           ...(typeof p.hours === "string" && p.hours ? { hours: p.hours } : {}),

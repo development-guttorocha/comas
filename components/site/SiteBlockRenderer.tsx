@@ -18,6 +18,7 @@ import {
   type SiteSurface,
 } from "@/lib/site/schema";
 import { resolveStudioFeedPosts, type SitePostPreview } from "@/lib/site/studioFeed";
+import { contentBlockHasBody } from "@/lib/site/visibility";
 import { buildOfferWhatsAppMessage, resolveSiteCtaHref } from "@/lib/site/whatsapp";
 
 export const displayFont = "font-[family-name:var(--sp-font-display)]";
@@ -92,7 +93,7 @@ function SectionHead({
   aside?: ReactNode;
 }) {
   return (
-    <div className="grid gap-5 border-t border-current/25 pt-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @3xl:gap-10">
+    <div className="grid gap-5 border-t border-current pt-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @3xl:gap-10">
       <p
         className={`${monoFont} m-0 flex items-baseline gap-3 text-[11px] tracking-[0.14em] uppercase text-(--sp-muted)`}
       >
@@ -102,7 +103,7 @@ function SectionHead({
       <div className="flex flex-wrap items-end justify-between gap-4">
         {title ? (
           <h2
-            className={`${displayFont} m-0 min-w-0 max-w-[22ch] text-[30px] leading-[1.06] font-normal tracking-[-0.02em] @3xl:text-[42px]`}
+            className={`${displayFont} m-0 min-w-0 max-w-[22ch] text-[32px] leading-[1.05] font-normal tracking-[-0.02em] @3xl:text-[44px]`}
           >
             <MarkedSiteText text={title} />
           </h2>
@@ -113,7 +114,7 @@ function SectionHead({
   );
 }
 
-function CtaButton({
+export function CtaButton({
   cta,
   defaultMessage,
   effectiveWhatsApp,
@@ -173,6 +174,8 @@ function HeroBlockView({
   layoutMode,
   effectiveWhatsApp,
   isEditorPreview,
+  pad,
+  decorative,
 }: {
   block: SiteHeroBlock;
   brand: string;
@@ -180,13 +183,15 @@ function HeroBlockView({
   layoutMode: SiteLayoutMode;
   effectiveWhatsApp: string;
   isEditorPreview: boolean;
+  pad: string;
+  decorative: boolean;
 }) {
   const inverted = block.surface === "contrast";
   const media = block.props.image;
 
   if (layoutMode === "links") {
     return (
-      <section className="mx-auto grid max-w-[520px] justify-items-center gap-4 px-5 pt-10 pb-6 text-center">
+      <section className={`mx-auto grid max-w-[520px] justify-items-center gap-4 px-5 text-center ${pad}`}>
         {media ? (
           <img
             {...mediaImgProps(media)}
@@ -208,7 +213,7 @@ function HeroBlockView({
         {block.props.credential ? (
           <p className="m-0 text-[13px] font-semibold text-current/85">{block.props.credential}</p>
         ) : null}
-        <h1 className={`${displayFont} m-0 text-[34px] leading-[1.06] font-normal tracking-[-0.02em]`}>
+        <h1 className={`${displayFont} m-0 text-[34px] leading-[1.05] font-normal tracking-[-0.02em]`}>
           <MarkedSiteText text={block.props.title} />
         </h1>
         {block.props.subtitle ? (
@@ -216,23 +221,6 @@ function HeroBlockView({
             {block.props.subtitle}
           </p>
         ) : null}
-        <div className="flex flex-wrap justify-center gap-3 pt-1">
-          <CtaButton
-            cta={block.props.primaryCta}
-            defaultMessage="Olá! Vim pelo site e gostaria de mais informações."
-            effectiveWhatsApp={effectiveWhatsApp}
-            isEditorPreview={isEditorPreview}
-            inverted={inverted}
-          />
-          <CtaButton
-            cta={block.props.secondaryCta}
-            defaultMessage="Olá! Gostaria de falar no WhatsApp."
-            effectiveWhatsApp={effectiveWhatsApp}
-            isEditorPreview={isEditorPreview}
-            variant="secondary"
-            inverted={inverted}
-          />
-        </div>
       </section>
     );
   }
@@ -247,7 +235,7 @@ function HeroBlockView({
             : "grid items-center gap-10 @4xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @4xl:gap-16"
         }
       >
-        <div className={isEditorial ? "grid justify-items-center gap-5" : "grid gap-5"}>
+        <div className={isEditorial ? "grid justify-items-center gap-6" : "grid gap-6"}>
           {block.props.eyebrow ? (
             <p
               className={`${monoFont} m-0 inline-flex w-fit items-center gap-2 rounded-[var(--sp-radius-chip)] px-2.5 py-1 text-[11px] tracking-[0.12em] uppercase ${
@@ -265,12 +253,12 @@ function HeroBlockView({
             </p>
           ) : null}
           <h1
-            className={`${displayFont} m-0 text-[40px] leading-[1.02] font-normal tracking-[-0.03em] text-balance @xl:text-[54px] @4xl:text-[72px]`}
+            className={`${displayFont} m-0 text-[44px] leading-[0.98] font-normal tracking-[-0.03em] text-balance @xl:text-[56px] @4xl:text-[76px]`}
           >
             <MarkedSiteText text={block.props.title} />
           </h1>
           {block.props.subtitle ? (
-            <p className="m-0 max-w-[54ch] text-[17px] leading-relaxed text-(--sp-muted) @3xl:text-[19px]">
+            <p className="m-0 max-w-[52ch] text-[17px] leading-relaxed text-(--sp-muted) @3xl:text-[19px]">
               {block.props.subtitle}
             </p>
           ) : null}
@@ -284,7 +272,7 @@ function HeroBlockView({
             />
             <CtaButton
               cta={block.props.secondaryCta}
-              defaultMessage="Olá! Gostaria de falar no WhatsApp."
+              defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp."
               effectiveWhatsApp={effectiveWhatsApp}
               isEditorPreview={isEditorPreview}
               variant="secondary"
@@ -299,10 +287,12 @@ function HeroBlockView({
               isEditorial ? "w-full max-w-[540px]" : "@4xl:justify-self-end"
             }`}
           >
-            <span
-              aria-hidden
-              className="absolute inset-0 translate-x-4 translate-y-4 rounded-[var(--sp-radius-media)] bg-(--sp-accent)"
-            />
+            {decorative ? (
+              <span
+                aria-hidden
+                className="absolute inset-0 translate-x-4 translate-y-4 rounded-[var(--sp-radius-media)] bg-(--sp-accent)"
+              />
+            ) : null}
             <img
               {...mediaImgProps(media)}
               alt={media.decorative ? "" : media.alt || (plainSiteText(block.props.title) || brand)}
@@ -310,6 +300,14 @@ function HeroBlockView({
                 isEditorial ? "aspect-[16/10]" : "aspect-[4/5] max-w-[440px]"
               }`}
             />
+            {decorative ? (
+              <span
+                aria-hidden
+                className={`${displayFont} absolute -top-5 -left-5 grid h-14 w-14 place-items-center rounded-full bg-(--sp-bg) text-[34px] leading-none text-(--sp-accent)`}
+              >
+                ✱
+              </span>
+            ) : null}
             {handle ? (
               <figcaption
                 className={`${monoFont} absolute right-4 bottom-4 rounded-[var(--sp-radius-chip)] bg-(--sp-bg) px-2 py-1 text-[10px] tracking-[0.12em] uppercase text-(--sp-ink)`}
@@ -328,10 +326,16 @@ function ContentBlockView({
   block,
   number,
   layoutMode,
+  pad,
+  decorative,
+  isEditorPreview,
 }: {
   block: SiteContentBlock;
   number: string;
   layoutMode: SiteLayoutMode;
+  pad: string;
+  decorative: boolean;
+  isEditorPreview: boolean;
 }) {
   const isLinks = layoutMode === "links";
   const hasImage = Boolean(block.props.image?.url);
@@ -342,10 +346,10 @@ function ContentBlockView({
   return (
     <div>
       {badges.length > 0 && !isLinks ? (
-        <div className="overflow-hidden bg-(--sp-accent) text-(--sp-on-accent)">
+        <div data-site-section="manifesto" className="overflow-hidden bg-(--sp-accent) text-(--sp-on-accent)">
           <ul
             aria-label="Provas e selos"
-            className={`${monoFont} m-0 mx-auto flex max-w-[1180px] list-none flex-wrap items-center justify-center gap-x-6 gap-y-2 px-5 py-3.5 text-[12px] tracking-[0.16em] uppercase @3xl:gap-x-10 @3xl:px-10`}
+            className={`${monoFont} m-0 mx-auto flex max-w-[1180px] list-none flex-wrap items-center justify-center gap-x-6 gap-y-2 px-5 py-4 text-[12px] tracking-[0.16em] uppercase @3xl:gap-x-10 @3xl:px-10`}
           >
             {badges.map((badge, i) => (
               <li key={`${badge}-${i}`} className="flex items-center gap-6 @3xl:gap-10">
@@ -357,11 +361,12 @@ function ContentBlockView({
         </div>
       ) : null}
 
+      {contentBlockHasBody(block) || (isEditorPreview && badges.length === 0) ? (
       <div
         className={
           isLinks
-            ? "mx-auto grid max-w-[520px] gap-4 px-5 py-6"
-            : "mx-auto grid max-w-[1180px] gap-8 px-5 py-12 @3xl:px-10 @3xl:py-16"
+            ? `mx-auto grid max-w-[520px] gap-4 px-5 ${pad}`
+            : `mx-auto grid max-w-[1180px] gap-8 px-5 @3xl:px-10 ${pad}`
         }
       >
         {!isLinks ? <SectionHead number={number} eyebrow={block.props.eyebrow} /> : null}
@@ -376,12 +381,12 @@ function ContentBlockView({
           }
         >
           {!splitLayout && !isLinks ? (
-            <span aria-hidden className={`${displayFont} hidden text-[110px] leading-[0.8] text-(--sp-accent) @3xl:block`}>
+            <span aria-hidden className={`${displayFont} ${decorative ? "" : "invisible "}hidden text-[120px] leading-[0.8] text-(--sp-accent) @3xl:block`}>
               “
             </span>
           ) : null}
 
-          <div className="grid gap-5">
+          <div className="grid gap-6">
             {isLinks && block.props.eyebrow ? (
               <p className={`${monoFont} m-0 text-[11px] tracking-[0.14em] uppercase text-(--sp-muted)`}>
                 {block.props.eyebrow}
@@ -389,13 +394,13 @@ function ContentBlockView({
             ) : null}
             {block.props.title ? (
               <h2
-                className={`${displayFont} m-0 text-[28px] leading-[1.1] font-normal tracking-[-0.02em] text-balance ${isLinks ? "" : "@3xl:text-[40px]"}`}
+                className={`${displayFont} m-0 leading-[1.1] font-normal tracking-[-0.02em] text-balance ${isLinks ? "text-[28px]" : "text-[30px] @3xl:text-[42px]"}`}
               >
                 <MarkedSiteText text={block.props.title} />
               </h2>
             ) : null}
             {block.props.body ? (
-              <p className="m-0 max-w-[64ch] text-[16px] leading-[1.7] whitespace-pre-line text-(--sp-muted)">
+              <p className="m-0 max-w-[62ch] text-[17px] leading-[1.7] whitespace-pre-line text-(--sp-muted)">
                 {block.props.body}
               </p>
             ) : null}
@@ -430,6 +435,7 @@ function ContentBlockView({
           ) : null}
         </div>
       </div>
+      ) : null}
     </div>
   );
 }
@@ -442,6 +448,7 @@ function OffersBlockView({
   layoutMode,
   effectiveWhatsApp,
   isEditorPreview,
+  pad,
 }: {
   block: SiteOffersBlock;
   number: string;
@@ -450,6 +457,7 @@ function OffersBlockView({
   layoutMode: SiteLayoutMode;
   effectiveWhatsApp: string;
   isEditorPreview: boolean;
+  pad: string;
 }) {
   const isLinks = layoutMode === "links";
   const inverted = block.surface === "contrast";
@@ -471,18 +479,13 @@ function OffersBlockView({
       .map(item => ({ item, href: resolveItemHref(item.title, item.ctaHref, item.whatsappMessage) }))
       .filter(({ href }) => Boolean(href) || isEditorPreview);
     return (
-      <section className="mx-auto grid max-w-[520px] gap-3 px-5 py-4">
-        {block.props.title ? (
-          <p className={`${monoFont} m-0 text-[11px] tracking-[0.14em] uppercase text-(--sp-muted)`}>
-            {block.props.title}
-          </p>
-        ) : null}
+      <section className={`mx-auto grid max-w-[520px] gap-3 px-5 ${pad}`}>
         {items.map(({ item, href }) => {
           if (!href) {
             return (
               <div
                 key={item.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[var(--sp-radius-card)] border border-dashed border-(--sp-line) bg-(--sp-surface)/60 px-5 py-4 opacity-75"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[calc(var(--sp-radius-card)-2px)] border border-dashed border-(--sp-line) bg-(--sp-surface)/60 px-5 py-4 opacity-75"
               >
                 <span className="grid gap-1 text-left">
                   <strong className="text-[15px] font-semibold">{plainSiteText(item.title)}</strong>
@@ -501,15 +504,15 @@ function OffersBlockView({
               {...externalLinkProps(href)}
               className={
                 item.featured
-                  ? "group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[var(--sp-radius-card)] bg-(--sp-ink) px-5 py-4 text-(--sp-on-ink) transition-transform hover:-translate-y-0.5"
-                  : "group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[var(--sp-radius-card)] border border-(--sp-line) bg-(--sp-surface) px-5 py-4 transition-transform hover:-translate-y-0.5"
+                  ? "group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[calc(var(--sp-radius-card)-2px)] bg-(--sp-ink) px-5 py-4 text-(--sp-on-ink) transition-transform hover:-translate-y-0.5"
+                  : "group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[calc(var(--sp-radius-card)-2px)] border border-(--sp-line) bg-(--sp-surface) px-5 py-4 transition-transform hover:-translate-y-0.5"
               }
             >
               <span className="grid gap-1 text-left">
                 <span className="flex flex-wrap items-center gap-2">
                   <strong className="text-[15px] font-semibold">{plainSiteText(item.title)}</strong>
                   {item.badge ? (
-                    <span className={`${monoFont} rounded-[var(--sp-radius-chip)] bg-(--sp-accent) px-2 py-0.5 text-[10px] tracking-[0.08em] uppercase text-(--sp-on-accent)`}>
+                    <span className={`${monoFont} rounded-[var(--sp-radius-chip)] bg-(--sp-accent) px-1.5 py-0.5 text-[10px] tracking-[0.08em] uppercase text-(--sp-on-accent)`}>
                       {item.badge}
                     </span>
                   ) : null}
@@ -527,7 +530,7 @@ function OffersBlockView({
   const isList = block.variant === "list";
 
   return (
-    <section className="mx-auto grid max-w-[1180px] gap-10 px-5 py-12 @3xl:px-10 @3xl:py-16">
+    <section className={`mx-auto grid max-w-[1180px] gap-10 px-5 @3xl:px-10 ${pad}`}>
       <SectionHead number={number} eyebrow={block.props.eyebrow} title={block.props.title} />
       {block.props.items.length === 0 && isEditorPreview ? (
         <p className="m-0 rounded-[var(--sp-radius-card)] border border-dashed border-(--sp-line) p-6 text-sm text-(--sp-muted)">
@@ -593,8 +596,8 @@ function OffersBlockView({
                 key={item.id}
                 className={
                   item.featured && !inverted
-                    ? "flex flex-col gap-5 rounded-[var(--sp-radius-card)] bg-(--sp-ink) p-6 text-(--sp-on-ink) @3xl:p-7"
-                    : "flex flex-col gap-5 rounded-[var(--sp-radius-card)] border border-(--sp-line) bg-(--sp-surface) p-6 @3xl:p-7"
+                    ? "flex flex-col gap-6 rounded-[var(--sp-radius-card)] bg-(--sp-ink) p-6 text-(--sp-on-ink) @3xl:p-7"
+                    : "flex flex-col gap-6 rounded-[var(--sp-radius-card)] border border-(--sp-line) bg-(--sp-surface) p-6 @3xl:p-7"
                 }
               >
                 {item.image ? (
@@ -614,8 +617,8 @@ function OffersBlockView({
                     </span>
                   ) : null}
                 </div>
-                <div className="grid flex-1 content-start gap-2.5">
-                  <h3 className={`${displayFont} m-0 text-[25px] leading-[1.1] font-normal tracking-[-0.015em]`}>
+                <div className="grid flex-1 content-start gap-3">
+                  <h3 className={`${displayFont} m-0 text-[26px] leading-[1.1] font-normal tracking-[-0.015em]`}>
                     <MarkedSiteText text={item.title} />
                   </h3>
                   {item.description ? <p className="m-0 text-[15px] leading-relaxed opacity-75">{item.description}</p> : null}
@@ -653,18 +656,20 @@ function ProofBlockView({
   number,
   layoutMode,
   isEditorPreview,
+  pad,
 }: {
   block: SiteProofBlock;
   number: string;
   layoutMode: SiteLayoutMode;
   isEditorPreview: boolean;
+  pad: string;
 }) {
   const isLinks = layoutMode === "links";
   const items = block.props.items;
   if (items.length === 0) {
     if (!isEditorPreview) return null;
     return (
-      <section className={isLinks ? "mx-auto grid max-w-[520px] gap-3 px-5 py-6" : "mx-auto grid max-w-[1180px] gap-6 px-5 py-12 @3xl:px-10"}>
+      <section className={isLinks ? `mx-auto grid max-w-[520px] gap-3 px-5 ${pad}` : `mx-auto grid max-w-[1180px] gap-6 px-5 @3xl:px-10 ${pad}`}>
         {!isLinks ? <SectionHead number={number} eyebrow={block.props.eyebrow} title={block.props.title} /> : null}
         <p className="m-0 rounded-[var(--sp-radius-card)] border border-dashed border-(--sp-line) p-6 text-sm text-(--sp-muted)">
           Adicione um depoimento no painel ao lado. Sem itens, este bloco não aparece no site.
@@ -680,8 +685,8 @@ function ProofBlockView({
     <section
       className={
         isLinks
-          ? "mx-auto grid max-w-[520px] gap-4 px-5 py-6"
-          : "mx-auto grid max-w-[1180px] gap-10 px-5 py-12 @3xl:px-10 @3xl:py-16"
+          ? `mx-auto grid max-w-[520px] gap-4 px-5 ${pad}`
+          : `mx-auto grid max-w-[1180px] gap-10 px-5 @3xl:px-10 ${pad}`
       }
     >
       {!isLinks ? <SectionHead number={number} eyebrow={block.props.eyebrow} title={block.props.title} /> : null}
@@ -721,10 +726,10 @@ function ProofBlockView({
           ) : null}
         </div>
       ) : (
-        <div className={isLinks ? "grid gap-5" : "grid gap-x-10 gap-y-10 @3xl:grid-cols-2"}>
+        <div className={isLinks ? "grid gap-5" : "grid gap-x-10 gap-y-12 @3xl:grid-cols-2"}>
           {items.map(item => (
-            <figure key={item.id} className="m-0 grid content-start gap-4 border-l-2 border-(--sp-accent) pl-6">
-              <blockquote className={`${displayFont} m-0 text-[21px] leading-[1.35] tracking-[-0.01em] italic @3xl:text-[25px]`}>
+            <figure key={item.id} className="m-0 grid content-start gap-5 border-l-2 border-(--sp-accent) pl-6">
+              <blockquote className={`${displayFont} m-0 text-[22px] leading-[1.35] tracking-[-0.01em] italic @3xl:text-[26px]`}>
                 “{item.quote}”
               </blockquote>
               <figcaption className="grid gap-0.5 text-sm">
@@ -748,11 +753,13 @@ function GalleryBlockView({
   number,
   layoutMode,
   isEditorPreview,
+  pad,
 }: {
   block: SiteGalleryBlock;
   number: string;
   layoutMode: SiteLayoutMode;
   isEditorPreview: boolean;
+  pad: string;
 }) {
   const isLinks = layoutMode === "links";
   const items = block.props.items;
@@ -760,7 +767,7 @@ function GalleryBlockView({
   if (items.length === 0) {
     if (!isEditorPreview) return null;
     return (
-      <section className="mx-auto grid max-w-[1180px] gap-6 px-5 py-12 @3xl:px-10">
+      <section className={`mx-auto grid max-w-[1180px] gap-6 px-5 @3xl:px-10 ${pad}`}>
         {!isLinks ? <SectionHead number={number} eyebrow={block.props.eyebrow} title={block.props.title} /> : null}
         <p className="m-0 rounded-[var(--sp-radius-card)] border border-dashed border-(--sp-line) p-6 text-sm text-(--sp-muted)">
           Nenhuma imagem selecionada nesta galeria. Adicione fotos da Biblioteca no inspetor ao lado.
@@ -825,8 +832,8 @@ function GalleryBlockView({
     <section
       className={
         isLinks
-          ? "mx-auto grid max-w-[520px] gap-4 px-5 py-6"
-          : "mx-auto grid max-w-[1180px] gap-8 px-5 py-12 @3xl:px-10 @3xl:py-16"
+          ? `mx-auto grid max-w-[520px] gap-4 px-5 ${pad}`
+          : `mx-auto grid max-w-[1180px] gap-8 px-5 @3xl:px-10 ${pad}`
       }
     >
       {!isLinks ? <SectionHead number={number} eyebrow={block.props.eyebrow} title={block.props.title} /> : null}
@@ -853,18 +860,20 @@ function FaqBlockView({
   number,
   layoutMode,
   isEditorPreview,
+  pad,
 }: {
   block: SiteFaqBlock;
   number: string;
   layoutMode: SiteLayoutMode;
   isEditorPreview: boolean;
+  pad: string;
 }) {
   const isLinks = layoutMode === "links";
   const items = block.props.items;
   if (items.length === 0) {
     if (!isEditorPreview) return null;
     return (
-      <section className={isLinks ? "mx-auto grid max-w-[520px] gap-3 px-5 py-6" : "mx-auto grid max-w-[1180px] gap-6 px-5 py-12 @3xl:px-10"}>
+      <section className={isLinks ? `mx-auto grid max-w-[520px] gap-3 px-5 ${pad}` : `mx-auto grid max-w-[1180px] gap-6 px-5 @3xl:px-10 ${pad}`}>
         {!isLinks ? <SectionHead number={number} eyebrow={block.props.eyebrow} title={block.props.title} /> : null}
         <p className="m-0 rounded-[var(--sp-radius-card)] border border-dashed border-(--sp-line) p-6 text-sm text-(--sp-muted)">
           Adicione uma pergunta no painel ao lado. Sem itens, este bloco não aparece no site.
@@ -878,18 +887,18 @@ function FaqBlockView({
     <section
       className={
         isLinks
-          ? "mx-auto grid max-w-[520px] gap-4 px-5 py-6"
-          : "mx-auto grid max-w-[1180px] gap-8 px-5 py-12 @3xl:px-10 @3xl:py-16"
+          ? `mx-auto grid max-w-[520px] gap-4 px-5 ${pad}`
+          : `mx-auto grid max-w-[1180px] gap-8 px-5 @3xl:px-10 ${pad}`
       }
     >
       <div
         className={
           isSplit
-            ? "grid gap-8 border-t border-current/25 pt-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @3xl:gap-10"
-            : "grid gap-6 border-t border-current/25 pt-4"
+            ? "grid gap-8 border-t border-current pt-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @3xl:gap-10"
+            : "grid gap-6 border-t border-current pt-4"
         }
       >
-        <div className="grid content-start gap-4">
+        <div className="grid content-start gap-5">
           {!isLinks ? (
             <p className={`${monoFont} m-0 flex items-baseline gap-3 text-[11px] tracking-[0.14em] uppercase text-(--sp-muted)`}>
               <span className="text-current">{number}</span>
@@ -897,7 +906,7 @@ function FaqBlockView({
             </p>
           ) : null}
           {block.props.title ? (
-            <h2 className={`${displayFont} m-0 text-[30px] leading-[1.06] font-normal tracking-[-0.02em] @3xl:text-[40px]`}>
+            <h2 className={`${displayFont} m-0 text-[32px] leading-[1.05] font-normal tracking-[-0.02em] @3xl:text-[40px]`}>
               <MarkedSiteText text={block.props.title} />
             </h2>
           ) : null}
@@ -913,7 +922,7 @@ function FaqBlockView({
               key={item.id}
               className="group border-b border-(--sp-line) first:border-t first:border-t-(--sp-line) @3xl:first:border-t-0"
             >
-              <summary className="flex min-h-12 cursor-pointer list-none items-start justify-between gap-6 py-4 text-[17px] leading-snug font-semibold [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-12 cursor-pointer list-none items-start justify-between gap-6 py-5 text-[17px] leading-snug font-semibold [&::-webkit-details-marker]:hidden">
                 <span>{item.question}</span>
                 <span
                   aria-hidden
@@ -940,6 +949,7 @@ function StudioFeedBlockView({
   recentPosts,
   layoutMode,
   isEditorPreview,
+  pad,
 }: {
   block: SiteStudioFeedBlock;
   number: string;
@@ -947,6 +957,7 @@ function StudioFeedBlockView({
   recentPosts: SitePostPreview[];
   layoutMode: SiteLayoutMode;
   isEditorPreview: boolean;
+  pad: string;
 }) {
   const isLinks = layoutMode === "links";
   const posts = resolveStudioFeedPosts(recentPosts, {
@@ -958,7 +969,7 @@ function StudioFeedBlockView({
   if (posts.length === 0) {
     if (!isEditorPreview) return null;
     return (
-      <section className={isLinks ? "mx-auto grid max-w-[520px] gap-3 px-5 py-6" : "mx-auto grid max-w-[1180px] gap-6 px-5 py-12 @3xl:px-10"}>
+      <section className={isLinks ? `mx-auto grid max-w-[520px] gap-3 px-5 ${pad}` : `mx-auto grid max-w-[1180px] gap-6 px-5 @3xl:px-10 ${pad}`}>
         {!isLinks ? <SectionHead number={number} eyebrow={block.props.eyebrow} title={block.props.title} /> : null}
         <p className="m-0 rounded-[var(--sp-radius-card)] border border-dashed border-(--sp-line) p-6 text-sm text-(--sp-muted)">
           {block.props.mode === "manual"
@@ -976,8 +987,8 @@ function StudioFeedBlockView({
     <section
       className={
         isLinks
-          ? "mx-auto grid max-w-[520px] gap-4 px-5 py-6"
-          : "mx-auto grid max-w-[1180px] gap-10 px-5 py-12 @3xl:px-10 @3xl:py-16"
+          ? `mx-auto grid max-w-[520px] gap-3 px-5 ${pad}`
+          : `mx-auto grid max-w-[1180px] gap-10 px-5 @3xl:px-10 ${pad}`
       }
     >
       {isLinks ? (
@@ -1049,7 +1060,13 @@ function StudioFeedBlockView({
           {posts.map(post => {
             const cardBody = (
               <>
-                <span className="block overflow-hidden rounded-[var(--sp-radius-media)] bg-(--sp-soft)">
+                <span
+                  className={`block overflow-hidden bg-(--sp-soft) ${
+                    isLinks
+                      ? "rounded-[min(calc(var(--sp-radius-media)*2),calc(var(--sp-radius-media)+4px))]"
+                      : "rounded-[min(calc(var(--sp-radius-media)*1.5),calc(var(--sp-radius-media)+2px))]"
+                  }`}
+                >
                   {post.coverImage ? (
                     <img
                       src={post.coverImage}
@@ -1057,12 +1074,12 @@ function StudioFeedBlockView({
                       className="aspect-[4/5] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                   ) : (
-                    <span className={`${displayFont} flex aspect-[4/5] items-end p-4 text-lg leading-tight`}>
+                    <span className={`${displayFont} flex aspect-[4/5] items-end leading-tight ${isLinks ? "p-2 text-xs" : "p-4 text-lg"}`}>
                       {post.title}
                     </span>
                   )}
                 </span>
-                <span className="line-clamp-2 text-[13px] leading-snug font-medium">{post.title}</span>
+                {isLinks ? null : <span className="line-clamp-2 text-[13px] leading-snug font-medium">{post.title}</span>}
               </>
             );
             return feedHref ? (
@@ -1108,7 +1125,7 @@ function ContactBlockView({
       className={
         isLinks
           ? "mx-auto grid max-w-[520px] gap-4 px-5 py-8"
-          : "mx-auto grid max-w-[1180px] gap-6 px-5 py-14 @3xl:px-10 @3xl:py-20"
+          : "mx-auto grid max-w-[1180px] gap-6 px-5 py-16 @3xl:px-10 @3xl:py-24"
       }
     >
       <div
@@ -1120,15 +1137,15 @@ function ContactBlockView({
               : "grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-end"
         }
       >
-        <div className="grid gap-3">
+        <div className="grid gap-4">
           {block.props.eyebrow ? (
-            <p className={`${monoFont} m-0 text-[11px] tracking-[0.14em] uppercase opacity-75`}>
+            <p className={`${monoFont} m-0 text-[11px] tracking-[0.14em] uppercase opacity-70`}>
               {block.props.eyebrow}
             </p>
           ) : null}
           {block.props.title ? (
             <h2
-              className={`${displayFont} m-0 max-w-[20ch] text-[34px] leading-[1.04] font-normal tracking-[-0.025em] text-balance @3xl:text-[52px]`}
+              className={`${displayFont} m-0 font-normal tracking-[-0.025em] text-balance ${isLinks ? "text-[34px] leading-[1.04]" : "max-w-[18ch] text-[40px] leading-[1] @3xl:text-[64px]"}`}
             >
               <MarkedSiteText text={block.props.title} />
             </h2>
@@ -1147,6 +1164,14 @@ function ContactBlockView({
               defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp."
               effectiveWhatsApp={effectiveWhatsApp}
               isEditorPreview={isEditorPreview}
+              inverted={inverted}
+            />
+            <CtaButton
+              cta={block.props.secondaryCta}
+              defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp."
+              effectiveWhatsApp={effectiveWhatsApp}
+              isEditorPreview={isEditorPreview}
+              variant="secondary"
               inverted={inverted}
             />
           </div>
@@ -1182,6 +1207,8 @@ export function SiteBlockRenderer({
   recentPosts,
   effectiveWhatsApp,
   isEditorPreview,
+  pad,
+  decorative,
 }: {
   block: SiteBlock;
   number: string;
@@ -1192,11 +1219,15 @@ export function SiteBlockRenderer({
   recentPosts: SitePostPreview[];
   effectiveWhatsApp: string;
   isEditorPreview: boolean;
+  pad: string;
+  decorative: boolean;
 }) {
   switch (block.type) {
     case "hero":
       return (
         <HeroBlockView
+          pad={pad}
+          decorative={decorative}
           block={block}
           brand={brand}
           handle={handle}
@@ -1206,10 +1237,11 @@ export function SiteBlockRenderer({
         />
       );
     case "content":
-      return <ContentBlockView block={block} number={number} layoutMode={layoutMode} />;
+      return <ContentBlockView block={block} number={number} layoutMode={layoutMode} pad={pad} decorative={decorative} isEditorPreview={isEditorPreview} />;
     case "offers":
       return (
         <OffersBlockView
+          pad={pad}
           block={block}
           number={number}
           brand={brand}
@@ -1220,10 +1252,11 @@ export function SiteBlockRenderer({
         />
       );
     case "proof":
-      return <ProofBlockView block={block} number={number} layoutMode={layoutMode} isEditorPreview={isEditorPreview} />;
+      return <ProofBlockView pad={pad} block={block} number={number} layoutMode={layoutMode} isEditorPreview={isEditorPreview} />;
     case "gallery":
       return (
         <GalleryBlockView
+          pad={pad}
           block={block}
           number={number}
           layoutMode={layoutMode}
@@ -1231,10 +1264,11 @@ export function SiteBlockRenderer({
         />
       );
     case "faq":
-      return <FaqBlockView block={block} number={number} layoutMode={layoutMode} isEditorPreview={isEditorPreview} />;
+      return <FaqBlockView pad={pad} block={block} number={number} layoutMode={layoutMode} isEditorPreview={isEditorPreview} />;
     case "studio_feed":
       return (
         <StudioFeedBlockView
+          pad={pad}
           block={block}
           number={number}
           handle={handle}

@@ -21,6 +21,7 @@ import {
   mergeV1IntoV2Document,
   migrateV1PageToV2,
   projectV2ToV1Page,
+  upgradeFirstV2Document,
 } from "./migrate";
 import {
   computeHasUnpublishedChanges,
@@ -133,10 +134,10 @@ function ensureUuid(candidate?: string | null, fallbackSeed?: string): string {
 
 function normalizeRecord(raw: Partial<SitePageRecord> & { slug?: string }): SitePageRecord {
   const slug = cleanSlug(raw.slug || "home");
-  const draftDoc = normalizeSiteDocumentV2(raw.draftDoc, slug);
-  const publishedDoc = raw.publishedDoc ? normalizeSiteDocumentV2(raw.publishedDoc, slug) : null;
+  const draftDoc = upgradeFirstV2Document(normalizeSiteDocumentV2(raw.draftDoc, slug));
+  const publishedDoc = raw.publishedDoc ? upgradeFirstV2Document(normalizeSiteDocumentV2(raw.publishedDoc, slug)) : null;
   const previousPublishedDoc = raw.previousPublishedDoc
-    ? normalizeSiteDocumentV2(raw.previousPublishedDoc, slug)
+    ? upgradeFirstV2Document(normalizeSiteDocumentV2(raw.previousPublishedDoc, slug))
     : null;
   const updatedAt = typeof raw.updatedAt === "string" ? raw.updatedAt : draftDoc.updatedAt;
   const createdAt = typeof raw.createdAt === "string" ? raw.createdAt : updatedAt;

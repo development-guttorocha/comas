@@ -5,6 +5,7 @@ import {
   sanitizeSiteHref,
   sanitizeSiteImageUrl,
   type SiteBlock,
+  type SiteContactBlock,
   type SiteContentBlock,
   type SiteDocumentV2,
   type SiteFaqBlock,
@@ -103,7 +104,7 @@ function buildProofBlockFromV1(page: SitePage): SiteProofBlock {
     id: "proof-1",
     type: "proof",
     variant: "grid",
-    surface: "soft",
+    surface: "default",
     ...(page.testimonials.enabled ? {} : { hidden: true }),
     props: {
       eyebrow: page.testimonials.eyebrow,
@@ -122,7 +123,7 @@ function buildFaqBlockFromV1(page: SitePage): SiteFaqBlock {
   return {
     id: "faq-1",
     type: "faq",
-    variant: "single",
+    variant: "split",
     surface: "default",
     ...(page.faq.enabled ? {} : { hidden: true }),
     props: {
@@ -141,7 +142,7 @@ function buildStudioFeedBlockFromV1(page: SitePage): SiteStudioFeedBlock {
   return {
     id: "studio-feed-1",
     type: "studio_feed",
-    variant: page.template === "links" ? "list" : "cards",
+    variant: "cards",
     surface: "default",
     ...(page.recentPosts.enabled ? {} : { hidden: true }),
     props: {
@@ -154,28 +155,143 @@ function buildStudioFeedBlockFromV1(page: SitePage): SiteStudioFeedBlock {
   };
 }
 
+/** The closing call of the legacy page repeats the cover: same eyebrow, title and buttons. */
+function buildContactBlockFromHero(hero: SiteHeroBlock, isLinks: boolean): SiteContactBlock {
+  const { eyebrow, title, primaryCta, secondaryCta } = hero.props;
+  return {
+    id: "contact-1",
+    type: "contact",
+    variant: "banner",
+    surface: "contrast",
+    ...(isLinks || !primaryCta.label.trim() ? { hidden: true } : {}),
+    props: {
+      ...(eyebrow ? { eyebrow } : {}),
+      title,
+      cta: { ...primaryCta },
+      ...(secondaryCta ? { secondaryCta: { ...secondaryCta } } : {}),
+    },
+  };
+}
+
+const MANIFESTO_ID = "content-manifesto";
+const BADGES_ID = "content-badges";
+
+function findBadgesBlock(blocks: SiteBlock[]): SiteContentBlock | undefined {
+  return blocks.find((b): b is SiteContentBlock => b.type === "content" && b.id === BADGES_ID);
+}
+
+/**
+ * Puts the legacy sections in the order and shape the legacy page showed them.
+ * The badge strip used to appear even with the text section off, so there it becomes a block of its own;
+ * a links page only ever showed cover, offers, main button and posts, so the other sections start hidden.
+ */
+function arrangeLegacyBlocks(parts: {
+  hero: SiteHeroBlock;
+  content: SiteContentBlock;
+  offers: SiteOffersBlock;
+  feed: SiteStudioFeedBlock;
+  proof: SiteProofBlock;
+  faq: SiteFaqBlock;
+  isLinks: boolean;
+}): SiteBlock[] {
+  const { hero, content, offers, feed, proof, faq, isLinks } = parts;
+  if (isLinks) {
+    const heroProps = { ...hero.props };
+    delete heroProps.secondaryCta;
+    const linksHero = { ...hero, props: heroProps };
+    return [
+      linksHero,
+      { ...content, hidden: true },
+      offers,
+      feed,
+      { ...proof, hidden: true },
+      { ...faq, hidden: true },
+      buildContactBlockFromHero(linksHero, true),
+    ];
+  }
+  const splitBadges = content.hidden && content.props.badges.length > 0;
+  return [
+    hero,
+    ...(splitBadges
+      ? [
+          {
+            id: BADGES_ID,
+            type: "content" as const,
+            variant: "reading" as const,
+            surface: "default" as const,
+            props: { eyebrow: "", title: "", body: "", badges: content.props.badges },
+          },
+          { ...content, props: { ...content.props, badges: [] } },
+        ]
+      : [content]),
+    offers,
+    feed,
+    proof,
+    faq,
+    buildContactBlockFromHero(hero, false),
+  ];
+}
+
+const FIRST_V2_BLOCK_IDS = [
+  "hero-1",
+  MANIFESTO_ID,
+  "offers-1",
+  "proof-1",
+  "faq-1",
+  "studio-feed-1",
+  "contact-1",
+].join();
+
+/**
+ * Documents saved while the public page was still drawn by the legacy view carry a block order, and a closing block
+ * with only a title, that visitors never saw. Recognises that exact shape and rearranges it to match the legacy page.
+ * Anything already touched by the modular editor has another shape and is returned as is.
+ */
+export function upgradeFirstV2Document(doc: SiteDocumentV2): SiteDocumentV2 {
+  if (doc.blocks.map(block => block.id).join() !== FIRST_V2_BLOCK_IDS) return doc;
+  const [hero, content, offers, proof, faq, feed, contact] = doc.blocks;
+  if (
+    hero?.type !== "hero" ||
+    content?.type !== "content" ||
+    offers?.type !== "offers" ||
+    proof?.type !== "proof" ||
+    faq?.type !== "faq" ||
+    feed?.type !== "studio_feed" ||
+    contact?.type !== "contact" ||
+    proof.surface !== "soft" ||
+    faq.variant !== "single" ||
+    Object.keys(contact.props).join() !== "title"
+  ) {
+    return doc;
+  }
+  return {
+    ...doc,
+    blocks: arrangeLegacyBlocks({
+      hero,
+      content,
+      offers,
+      feed: { ...feed, variant: "cards" },
+      proof: { ...proof, surface: "default" },
+      faq: { ...faq, variant: "split" },
+      isLinks: doc.layoutMode === "links",
+    }),
+  };
+}
+
 /** Converts a legacy 7-section SitePage into a modular SiteDocumentV2 without losing content or WhatsApp state. */
 export function migrateV1PageToV2(v1: SitePage): SiteDocumentV2 {
   const page = normalizeSitePage(v1);
   const ogImageUrl = sanitizeSiteImageUrl(page.seo.ogImageUrl);
 
-  const blocks: SiteBlock[] = [
-    buildHeroBlockFromV1(page),
-    buildContentBlockFromV1(page),
-    buildOffersBlockFromV1(page),
-    buildProofBlockFromV1(page),
-    buildFaqBlockFromV1(page),
-    buildStudioFeedBlockFromV1(page),
-    {
-      id: "contact-1",
-      type: "contact",
-      variant: "banner",
-      surface: "contrast",
-      props: {
-        title: page.contact.footerNote || page.name,
-      },
-    },
-  ];
+  const blocks = arrangeLegacyBlocks({
+    hero: buildHeroBlockFromV1(page),
+    content: buildContentBlockFromV1(page),
+    offers: buildOffersBlockFromV1(page),
+    feed: buildStudioFeedBlockFromV1(page),
+    proof: buildProofBlockFromV1(page),
+    faq: buildFaqBlockFromV1(page),
+    isLinks: page.template === "links",
+  });
 
   return {
     schemaVersion: 2,
@@ -202,7 +318,8 @@ export function migrateV1PageToV2(v1: SitePage): SiteDocumentV2 {
 /** Projects a SiteDocumentV2 back into the SitePage v1 contract for the current SitePageView and AdminSiteEditor. */
 export function projectV2ToV1Page(doc: SiteDocumentV2, published: boolean): SitePage {
   const heroBlock = doc.blocks.find((b): b is SiteHeroBlock => b.type === "hero");
-  const contentBlock = doc.blocks.find((b): b is SiteContentBlock => b.type === "content");
+  const contentBlock = doc.blocks.find((b): b is SiteContentBlock => b.type === "content" && b.id !== BADGES_ID);
+  const badgesBlock = findBadgesBlock(doc.blocks);
   const offersBlock = doc.blocks.find((b): b is SiteOffersBlock => b.type === "offers");
   const proofBlock = doc.blocks.find((b): b is SiteProofBlock => b.type === "proof");
   const faqBlock = doc.blocks.find((b): b is SiteFaqBlock => b.type === "faq");
@@ -243,7 +360,7 @@ export function projectV2ToV1Page(doc: SiteDocumentV2, published: boolean): Site
             eyebrow: contentBlock.props.eyebrow,
             title: contentBlock.props.title,
             body: contentBlock.props.body,
-            badges: [...contentBlock.props.badges],
+            badges: [...(contentBlock.props.badges.length > 0 ? contentBlock : badgesBlock ?? contentBlock).props.badges],
           }
         : { enabled: false, eyebrow: "", title: "", body: "", badges: [] },
       offers: offersBlock
@@ -324,6 +441,9 @@ export function mergeV1IntoV2Document(existing: SiteDocumentV2 | null, rawV1: Si
   const nextFaq = buildFaqBlockFromV1(v1);
   const nextFeed = buildStudioFeedBlockFromV1(v1);
 
+  const badgesBlock = findBadgesBlock(base.blocks);
+  const previousHero = base.blocks.find((b): b is SiteHeroBlock => b.type === "hero");
+
   const updatedTypes = new Set<SiteBlock["type"]>();
   const nextBlocks = base.blocks.map(block => {
     if (block.type === "hero" && !updatedTypes.has("hero")) {
@@ -342,6 +462,9 @@ export function mergeV1IntoV2Document(existing: SiteDocumentV2 | null, rawV1: Si
         },
       };
     }
+    if (block.type === "content" && block.id === BADGES_ID) {
+      return { ...block, props: { ...block.props, badges: nextContent.props.badges } };
+    }
     if (block.type === "content" && !updatedTypes.has("content")) {
       updatedTypes.add("content");
       return {
@@ -350,6 +473,7 @@ export function mergeV1IntoV2Document(existing: SiteDocumentV2 | null, rawV1: Si
         props: {
           ...block.props,
           ...nextContent.props,
+          ...(badgesBlock ? { badges: block.props.badges } : {}),
         },
       };
     }
@@ -417,6 +541,10 @@ export function mergeV1IntoV2Document(existing: SiteDocumentV2 | null, rawV1: Si
           limit: nextFeed.props.limit,
         },
       };
+    }
+    // The closing call follows the cover title for as long as it still repeats it.
+    if (block.type === "contact" && previousHero && block.props.title === previousHero.props.title) {
+      return { ...block, props: { ...block.props, title: nextHero.props.title } };
     }
     return block;
   });

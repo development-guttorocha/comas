@@ -21,7 +21,7 @@ export type SiteRadiusTokens = {
 
 export const SITE_RADIUS_OPTIONS: ReadonlyArray<SiteRadiusTokens> = [
   { id: "sharp", label: "Retos", card: "4px", media: "2px", btn: "6px", chip: "4px" },
-  { id: "soft", label: "Suaves", card: "18px", media: "12px", btn: "9999px", chip: "9999px" },
+  { id: "soft", label: "Suaves", card: "18px", media: "4px", btn: "9999px", chip: "0px" },
   { id: "pill", label: "Arredondados", card: "28px", media: "20px", btn: "9999px", chip: "9999px" },
 ];
 
@@ -120,7 +120,8 @@ export function resolveSiteThemeTokens(
   const contrastPrimaryOnSurface = Number(contrastRatio(primary, surface).toFixed(2));
 
   const onAccent = readableOn(accent, primary, background === primary ? surface : background);
-  const onInk = readableOn(primary, background, surface);
+  // The page background is the natural ink-on text; the surface only steps in when that would not read.
+  const onInk = contrastPrimaryOnBg >= 4.5 ? background : readableOn(primary, background, surface);
 
   const cssVars: Record<string, string> = {
     "--sp-bg": background,
@@ -178,7 +179,6 @@ export function applyThemePresetToConfig(
         muted: brandPalette.muted,
       },
       ...(options?.applyRecommendedFont ? { fontPairId: "editorial_serif" } : {}),
-      radiusScale: "soft",
     });
   }
 

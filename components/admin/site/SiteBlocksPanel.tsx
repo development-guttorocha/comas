@@ -280,7 +280,7 @@ export default function SiteBlocksPanel({
                 onChangeTheme(
                   e.target.checked
                     ? applyThemePresetToConfig(doc.theme, "brand", brandTheme)
-                    : { ...doc.theme, useBrandPalette: false, presetId: doc.theme.presetId === "brand" ? "custom" : doc.theme.presetId },
+                    : { ...doc.theme, useBrandPalette: false, presetId: "custom", palette: { ...resolvedTheme.palette } },
                 )
               }
             />
@@ -435,24 +435,27 @@ export default function SiteBlocksPanel({
             </div>
           </div>
 
-          <label className={se.toggleRow}>
-            <span className={se.toggleText}>
-              <strong>Efeitos visuais suaves</strong>
-              <small>Desative se preferir apenas fundos lisos.</small>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              className={se.switch}
-              checked={doc.theme.decorativeEffectsEnabled}
-              onChange={e =>
-                onChangeTheme({
-                  ...doc.theme,
-                  decorativeEffectsEnabled: e.target.checked,
-                })
-              }
-            />
-          </label>
+          {/* The link-in-bio layout has no decorative details to switch. */}
+          {doc.layoutMode !== "links" ? (
+            <label className={se.toggleRow}>
+              <span className={se.toggleText}>
+                <strong>Detalhes decorativos</strong>
+                <small>Asterisco e sombra colorida na foto da capa e aspas grandes no texto.</small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className={se.switch}
+                checked={doc.theme.decorativeEffectsEnabled}
+                onChange={e =>
+                  onChangeTheme({
+                    ...doc.theme,
+                    decorativeEffectsEnabled: e.target.checked,
+                  })
+                }
+              />
+            </label>
+          ) : null}
         </div>
       )}
 

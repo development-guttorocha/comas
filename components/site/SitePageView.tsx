@@ -12,7 +12,9 @@ import {
 } from "@/lib/site/whatsapp";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import type { SocialTheme } from "@/lib/social/types";
+import { contentBlockHasBody, isSiteBlockShown } from "@/lib/site/visibility";
 import {
+  CtaButton,
   SiteBlockRenderer,
   displayFont,
   externalLinkProps,
@@ -78,12 +80,37 @@ function defaultAnchorFor(type: SiteBlockType): string | undefined {
   }
 }
 
-function defaultNavLabelFor(block: SiteBlock, layout: SiteDocumentV2["legacyTemplate"]): { href: string; label: string } | null {
+function offersNavLabel(doc: SiteDocumentV2): string {
+  if (doc.legacyTemplate === "course") return "Turma";
+  return doc.niche === "health" || doc.niche === "aesthetics" ? "Serviços" : "Cursos";
+}
+
+/** Space above and below a block, so that neighbouring sections breathe the same whatever the order. */
+function blockPadding(block: SiteBlock, previous: SiteBlock | undefined, next: SiteBlock | undefined, isLinks: boolean) {
+  if (isLinks) {
+    if (block.surface !== "default") return `${previous ? "pt-8" : "pt-12"} ${next ? "pb-8" : "pb-16"}`;
+    return `${previous ? "pt-4" : "pt-12"} ${next ? "pb-4" : "pb-16"}`;
+  }
+  const flows = (other: SiteBlock | undefined) =>
+    other !== undefined && isNumberedBlock(other) && other.surface === block.surface;
+  const hasStrip = (other: SiteBlock | undefined) => other?.type === "content" && other.props.badges.length > 0;
+  const top = flows(previous) && !hasStrip(block) ? "pt-10 @3xl:pt-14" : "pt-16 @3xl:pt-24";
+  const bottom = flows(next) && !hasStrip(next) ? "pb-10 @3xl:pb-14" : "pb-16 @3xl:pb-24";
+  return `${top} ${bottom}`;
+}
+
+/** Sections with a running number: everything but the cover, the closing call and a lone badge strip. */
+function isNumberedBlock(block: SiteBlock): boolean {
+  if (block.type === "hero" || block.type === "contact") return false;
+  return block.type !== "content" || contentBlockHasBody(block);
+}
+
+function defaultNavLabelFor(block: SiteBlock, doc: SiteDocumentV2): { href: string; label: string } | null {
   switch (block.type) {
     case "content":
       return { href: "#metodo", label: "Método" };
     case "offers":
-      return { href: "#ofertas", label: layout === "course" ? "Turma" : "Ofertas" };
+      return { href: "#ofertas", label: offersNavLabel(doc) };
     case "gallery":
       return { href: "#galeria", label: "Galeria" };
     case "proof":
@@ -161,9 +188,17 @@ export default function SitePageView({
   // Build navigation anchors (custom header anchors win; otherwise derive from first visible block per type).
   const autoNavSeen = new Set<SiteBlockType>();
   const autoNavItems: Array<{ href: string; label: string }> = [];
-  for (const block of activeDoc.blocks) {
-    if (block.hidden || autoNavSeen.has(block.type)) continue;
-    const item = defaultNavLabelFor(block, activeDoc.legacyTemplate);
+  const shownBlocks = activeDoc.blocks.filter(block =>
+    isSiteBlockShown(block, {
+      layoutMode: activeDoc.layoutMode,
+      recentPosts,
+      effectiveWhatsApp,
+      email: activeDoc.contact.email,
+    }),
+  );
+  for (const block of shownBlocks) {
+    if (autoNavSeen.has(block.type) || !isNumberedBlock(block)) continue;
+    const item = defaultNavLabelFor(block, activeDoc);
     if (item) {
       autoNavSeen.add(block.type);
       autoNavItems.push(item);
@@ -176,14 +211,34 @@ export default function SitePageView({
 
   const seenAnchors = new Set<SiteBlockType>();
   let counter = 0;
-  const visibleBlocks = isEditorPreview ? activeDoc.blocks : activeDoc.blocks.filter(b => !b.hidden);
+  const visibleBlocks = isEditorPreview ? activeDoc.blocks : shownBlocks;
+  // On a links page the cover buttons sit below the list, which comes first for the visitor.
+  const hasCoverButton = [heroBlock?.props.primaryCta, heroBlock?.props.secondaryCta].some(
+    cta =>
+      cta?.label.trim() &&
+      (isEditorPreview ||
+        resolveSiteCtaHref({
+          href: cta.href,
+          whatsappMessage: cta.whatsappMessage,
+          defaultMessage: "Olá!",
+          effectiveWhatsApp,
+        })),
+  );
+  const buttonsAfterId = isLinks && heroBlock && hasCoverButton
+    ? (shownBlocks.find(block => block.type === "offers") ?? heroBlock).id
+    : null;
 
   const blocksMarkup = visibleBlocks.map((block, index) => {
-    const isFirstOfType = !block.hidden && !seenAnchors.has(block.type);
+    const shownIndex = shownBlocks.indexOf(block);
+    const isShown = shownIndex >= 0;
+    const previous = isShown ? shownBlocks[shownIndex - 1] : undefined;
+    const next = isShown ? shownBlocks[shownIndex + 1] : undefined;
+    const isAnchorTarget = isShown && (block.type === "contact" || block.type === "hero" || isNumberedBlock(block));
+    const isFirstOfType = isAnchorTarget && !seenAnchors.has(block.type);
     if (isFirstOfType) seenAnchors.add(block.type);
     const anchorId = isFirstOfType ? defaultAnchorFor(block.type) : undefined;
     const sectionNumber =
-      block.type !== "hero" && block.type !== "contact" && !block.hidden
+      isShown && isNumberedBlock(block)
         ? String(++counter).padStart(2, "0")
         : "";
     const isSelected = selectedBlockId === block.id;
@@ -222,8 +277,31 @@ export default function SitePageView({
             recentPosts={recentPosts}
             effectiveWhatsApp={effectiveWhatsApp}
             isEditorPreview={isEditorPreview}
+            decorative={activeDoc.theme.decorativeEffectsEnabled}
+            pad={blockPadding(block, previous, next ?? (block.id === buttonsAfterId ? block : undefined), isLinks)}
           />
         </div>
+        {heroBlock && block.id === buttonsAfterId ? (
+          <div
+            data-site-block-id={heroBlock.id}
+            data-site-section="hero"
+            className={`mx-auto grid max-w-[520px] gap-3 px-5 pt-4 ${next ? "pb-4" : "pb-16"}`}
+          >
+            <CtaButton
+              cta={heroBlock.props.primaryCta}
+              defaultMessage="Olá! Vim pelo site e gostaria de mais informações."
+              effectiveWhatsApp={effectiveWhatsApp}
+              isEditorPreview={isEditorPreview}
+            />
+            <CtaButton
+              cta={heroBlock.props.secondaryCta}
+              defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp."
+              effectiveWhatsApp={effectiveWhatsApp}
+              isEditorPreview={isEditorPreview}
+              variant="secondary"
+            />
+          </div>
+        ) : null}
         {isEditorPreview ? renderInsertTrigger?.(block.id) : null}
       </div>
     );
@@ -280,7 +358,7 @@ export default function SitePageView({
       {isLinks ? (
         <footer
           data-site-section="contact"
-          className={`${monoFont} flex flex-wrap justify-center gap-x-5 gap-y-2 px-5 pt-4 pb-10 text-[11px] tracking-[0.08em] uppercase text-(--sp-muted)`}
+          className={`${monoFont} flex flex-wrap justify-center gap-x-5 gap-y-2 px-5 pb-10 text-[11px] tracking-[0.08em] uppercase text-(--sp-muted)`}
         >
           {handle ? (
             <a href={instagramProfileUrl(handle)} target="_blank" rel="noreferrer" className="hover:text-(--sp-ink)">
