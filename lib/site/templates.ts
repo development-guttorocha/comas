@@ -395,7 +395,7 @@ const BIO_LINKS: ReadonlyArray<SiteBlock> = [
         {
           id: "link-1",
           title: "Serviço ou curso principal",
-          description: "O que a pessoa encontra ao tocar aqui.",
+          description: "Tire dúvidas sobre este serviço ou curso.",
           ctaLabel: "Saber mais",
           ctaHref: "",
           whatsappMessage: "Olá! Vim pelo link da bio e gostaria de saber mais.",
@@ -482,6 +482,7 @@ export function buildSiteTemplateDocument(
       name: page.name,
       niche: template.niche,
       templateId: template.id,
+      templateRevision: 3,
       legacyTemplate: template.legacyTemplate,
       layoutMode: template.layoutMode,
       theme: template.theme,

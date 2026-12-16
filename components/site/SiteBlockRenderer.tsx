@@ -16,9 +16,10 @@ import {
   type SiteStudioFeedBlock,
   type SiteSurface,
 } from "@/lib/site/schema";
+import { instagramPostUrl } from "@/lib/social/instagramPostUrl";
 import { resolveStudioFeedPosts, type SitePostPreview } from "@/lib/site/studioFeed";
 import { contentBlockHasBody } from "@/lib/site/visibility";
-import { buildOfferWhatsAppMessage, resolveSiteCtaHref } from "@/lib/site/whatsapp";
+import { buildOfferWhatsAppMessage, isWhatsAppUrl, resolveSiteCtaHref } from "@/lib/site/whatsapp";
 import { MarkedSiteText, displayFont, externalLinkProps, instagramProfileUrl, mediaImgProps, monoFont } from "./shared";
 
 export function surfaceStyleFor(surface: SiteSurface): CSSProperties | undefined {
@@ -56,7 +57,7 @@ function SectionHead({
       <p
         className={`${monoFont} m-0 flex items-baseline gap-3 text-[11px] tracking-[0.14em] uppercase text-(--sp-muted)`}
       >
-        <span className="text-current">{number}</span>
+        <span className="text-[color:var(--sp-section-number,currentColor)]">{number}</span>
         {eyebrow ? <span>{eyebrow}</span> : null}
       </p>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -401,6 +402,7 @@ function ContentBlockView({
 
 function OffersBlockView({
   block,
+  revisedBio,
   number,
   brand,
   email,
@@ -410,6 +412,7 @@ function OffersBlockView({
   pad,
 }: {
   block: SiteOffersBlock;
+  revisedBio?: boolean;
   number: string;
   brand: string;
   email?: string;
@@ -456,6 +459,7 @@ function OffersBlockView({
               </div>
             );
           }
+          const destination = revisedBio && (isWhatsAppUrl(href) ? "Falar no WhatsApp" : href.startsWith("mailto:") ? "Enviar e-mail" : "");
           return (
             <a
               key={item.id}
@@ -477,6 +481,7 @@ function OffersBlockView({
                   ) : null}
                 </span>
                 {item.description ? <span className="text-[13px] leading-snug opacity-75">{item.description}</span> : null}
+                {destination ? <span className="text-[13px] font-semibold">{destination}</span> : null}
               </span>
               <span aria-hidden className="text-lg transition-transform group-hover:translate-x-0.5">→</span>
             </a>
@@ -860,7 +865,7 @@ function FaqBlockView({
         <div className="grid content-start gap-5">
           {!isLinks ? (
             <p className={`${monoFont} m-0 flex items-baseline gap-3 text-[11px] tracking-[0.14em] uppercase text-(--sp-muted)`}>
-              <span className="text-current">{number}</span>
+              <span className="text-[color:var(--sp-section-number,currentColor)]">{number}</span>
               {block.props.eyebrow ? <span>{block.props.eyebrow}</span> : null}
             </p>
           ) : null}
@@ -903,6 +908,7 @@ function FaqBlockView({
 
 function StudioFeedBlockView({
   block,
+  revisedBio,
   number,
   handle,
   recentPosts,
@@ -911,6 +917,7 @@ function StudioFeedBlockView({
   pad,
 }: {
   block: SiteStudioFeedBlock;
+  revisedBio?: boolean;
   number: string;
   handle: string;
   recentPosts: SitePostPreview[];
@@ -941,6 +948,8 @@ function StudioFeedBlockView({
 
   const feedHref = block.props.linkHref || (handle ? instagramProfileUrl(handle) : "");
   const isList = block.variant === "list";
+  const profileHref = revisedBio && handle ? instagramProfileUrl(handle) : "";
+  const postHref = (post: SitePostPreview) => revisedBio ? instagramPostUrl(post.instagramPermalink) : feedHref;
 
   return (
     <section
@@ -976,12 +985,13 @@ function StudioFeedBlockView({
       {isList ? (
         <div className={isLinks ? "grid gap-3" : "grid gap-3 @3xl:grid-cols-2"}>
           {posts.map(post => {
+            const href = postHref(post);
             const inner = (
               <>
-                <span className="h-16 w-14 shrink-0 overflow-hidden rounded-[var(--sp-radius-media)] bg-(--sp-soft)">
+                <span className="h-16 w-14 shrink-0 overflow-hidden rounded-[var(--sp-radius-media)] bg-(--sp-soft)" aria-hidden={revisedBio || undefined}>
                   {post.coverImage ? (
                     <img src={post.coverImage} alt="" className="h-full w-full object-cover" />
-                  ) : (
+                  ) : revisedBio ? null : (
                     <span className={`${displayFont} flex h-full w-full items-center justify-center p-1 text-center text-xs`}>
                       {post.title.slice(0, 12)}
                     </span>
@@ -995,11 +1005,12 @@ function StudioFeedBlockView({
                 </span>
               </>
             );
-            return feedHref ? (
+            return href ? (
               <a
                 key={post.id}
-                href={feedHref}
-                {...externalLinkProps(feedHref)}
+                href={href}
+                {...externalLinkProps(href)}
+                aria-label={revisedBio ? `${post.title} no Instagram` : undefined}
                 className="flex items-center gap-3.5 rounded-[var(--sp-radius-card)] border border-(--sp-line) bg-(--sp-surface) p-3 transition-transform hover:-translate-y-0.5"
               >
                 {inner}
@@ -1017,6 +1028,7 @@ function StudioFeedBlockView({
       ) : (
         <div className={isLinks ? "grid grid-cols-3 gap-2" : "grid grid-cols-2 gap-3 @3xl:grid-cols-4 @3xl:gap-4"}>
           {posts.map(post => {
+            const href = postHref(post);
             const cardBody = (
               <>
                 <span
@@ -1032,22 +1044,22 @@ function StudioFeedBlockView({
                       alt=""
                       className="aspect-[4/5] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
-                  ) : (
+                  ) : revisedBio ? <span aria-hidden className="block aspect-[4/5]" /> : (
                     <span className={`${displayFont} flex aspect-[4/5] items-end leading-tight ${isLinks ? "p-2 text-xs" : "p-4 text-lg"}`}>
                       {post.title}
                     </span>
                   )}
                 </span>
-                {isLinks ? null : <span className="line-clamp-2 text-[13px] leading-snug font-medium">{post.title}</span>}
+                {isLinks && !revisedBio ? null : <span className="line-clamp-2 text-[13px] leading-snug font-medium">{post.title}</span>}
               </>
             );
-            return feedHref ? (
+            return href ? (
               <a
                 key={post.id}
-                href={feedHref}
-                {...externalLinkProps(feedHref)}
+                href={href}
+                {...externalLinkProps(href)}
                 className="group grid gap-2.5"
-                aria-label={post.title}
+                aria-label={revisedBio ? `${post.title} no Instagram` : post.title}
               >
                 {cardBody}
               </a>
@@ -1059,6 +1071,16 @@ function StudioFeedBlockView({
           })}
         </div>
       )}
+      {profileHref ? (
+        <a href={profileHref} {...externalLinkProps(profileHref)} className="inline-flex min-h-11 w-fit items-center text-sm font-semibold underline underline-offset-4">
+          Ver perfil no Instagram
+        </a>
+      ) : null}
+      {revisedBio && block.props.linkHref && block.props.linkHref !== profileHref ? (
+        <a href={block.props.linkHref} {...externalLinkProps(block.props.linkHref)} className="inline-flex min-h-11 w-fit items-center text-sm font-semibold underline underline-offset-4">
+          {block.props.linkLabel || "Abrir link do feed"}
+        </a>
+      ) : null}
     </section>
   );
 }
@@ -1158,6 +1180,7 @@ function ContactBlockView({
 
 export function SiteBlockRenderer({
   block,
+  revisedBio,
   number,
   brand,
   handle,
@@ -1170,6 +1193,7 @@ export function SiteBlockRenderer({
   decorative,
 }: {
   block: SiteBlock;
+  revisedBio?: boolean;
   number: string;
   brand: string;
   handle: string;
@@ -1200,6 +1224,7 @@ export function SiteBlockRenderer({
     case "offers":
       return (
         <OffersBlockView
+          revisedBio={revisedBio}
           pad={pad}
           block={block}
           number={number}
@@ -1227,6 +1252,7 @@ export function SiteBlockRenderer({
     case "studio_feed":
       return (
         <StudioFeedBlockView
+          revisedBio={revisedBio}
           pad={pad}
           block={block}
           number={number}

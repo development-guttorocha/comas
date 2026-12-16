@@ -22,6 +22,7 @@ test("local calendar dates survive editing and trash until the post is purged", 
       id: "trash-test",
       title: "Post para teste",
       caption: "Legenda original",
+      instagramPermalink: "https://instagram.com/p/exemplo/?igsh=abc",
       format: "studio_doc",
       status: "in_review",
       slides: [],
@@ -53,7 +54,9 @@ test("local calendar dates survive editing and trash until the post is purged", 
     assert.equal((await listSocialTrash("default"))[0].expiresAt, item.expiresAt);
     await assert.rejects(() => saveSocialPost("default", { ...post, caption: "Autosave atrasado" }), /está na lixeira/);
     assert.equal(await setSocialPostTrashed("default", post.id, false), true);
-    assert.equal((await listSocialState("default")).posts.find(({ id }) => id === post.id)?.caption, post.caption);
+    const restored = (await listSocialState("default")).posts.find(({ id }) => id === post.id);
+    assert.equal(restored?.caption, post.caption);
+    assert.equal(restored?.instagramPermalink, "https://www.instagram.com/p/exemplo/");
     assert.equal((await listCalendarPosts("default")).find(({ id }) => id === post.id)?.plannedDate, date);
 
     await setSocialPostTrashed("default", post.id, true);

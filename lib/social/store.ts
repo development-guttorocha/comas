@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
+import { instagramPostUrl } from "./instagramPostUrl";
 import type { CalendarPost } from "./calendar";
 import { defaultThemeFor, STARTER_POSTS } from "./presets";
 import type { SocialPost, SocialTheme, SocialTrashItem } from "./types";
@@ -21,7 +22,7 @@ let localPostsQueue = Promise.resolve();
 
 type StoredSlidesPayload =
   | SocialPost["slides"]
-  | { slides: SocialPost["slides"]; reel?: SocialPost["reel"]; studioDoc?: SocialPost["studioDoc"] };
+  | { slides: SocialPost["slides"]; reel?: SocialPost["reel"]; studioDoc?: SocialPost["studioDoc"]; instagramPermalink?: string };
 
 type SupabasePostRow = {
   id: string;
@@ -48,6 +49,7 @@ function fromRow(row: SupabasePostRow): SocialPost {
     reel: isWrapped ? payload.reel ?? null : null,
     studioDoc: isWrapped ? payload.studioDoc ?? null : null,
     caption: row.caption ?? "",
+    instagramPermalink: isWrapped ? instagramPostUrl(payload.instagramPermalink) || undefined : undefined,
     sourceIdea: row.source_idea ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -55,6 +57,7 @@ function fromRow(row: SupabasePostRow): SocialPost {
 }
 
 function toRow(ws: string, post: SocialPost): SupabasePostRow {
+  const permalink = post.instagramPermalink;
   return {
     workspace_id: assertWorkspaceId(ws),
     id: post.id,
@@ -62,8 +65,13 @@ function toRow(ws: string, post: SocialPost): SupabasePostRow {
     format: post.format,
     status: post.status,
     slides:
-      post.reel || post.studioDoc
-        ? { slides: post.slides, ...(post.reel ? { reel: post.reel } : {}), ...(post.studioDoc ? { studioDoc: post.studioDoc } : {}) }
+      post.reel || post.studioDoc || permalink
+        ? {
+            slides: post.slides,
+            ...(post.reel ? { reel: post.reel } : {}),
+            ...(post.studioDoc ? { studioDoc: post.studioDoc } : {}),
+            ...(permalink ? { instagramPermalink: permalink } : {}),
+          }
         : post.slides,
     caption: post.caption,
     source_idea: post.sourceIdea ?? null,
@@ -272,6 +280,7 @@ export async function saveSocialPost(ws: string, post: SocialPost, updateOnly = 
   const now = new Date().toISOString();
   const next: LocalPost = {
     ...post,
+    instagramPermalink: instagramPostUrl(post.instagramPermalink) || undefined,
     createdAt: post.createdAt || now,
     updatedAt: now,
   };

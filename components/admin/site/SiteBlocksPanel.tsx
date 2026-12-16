@@ -339,7 +339,13 @@ export default function SiteBlocksPanel({
                 }
                 title="Relação de contraste WCAG entre texto principal e fundo"
               >
-                Contraste {resolvedTheme.contrastPrimaryOnBg}:1
+                Texto {resolvedTheme.contrastPrimaryOnBg}:1
+              </span>
+              <span
+                className={resolvedTheme.contrastAccentAccessible ? se.contrastGood : se.contrastWarn}
+                title="Menor contraste de destaque no fundo, na superfície e com o texto sobre a cor de destaque. Referência para texto comum de 4,5:1."
+              >
+                Destaque {resolvedTheme.contrastAccentMinimum}:1
               </span>
             </div>
             <div className={se.colorGrid}>

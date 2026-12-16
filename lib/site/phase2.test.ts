@@ -34,13 +34,17 @@ function blockOf<T extends SiteBlockType>(doc: SiteDocumentV2, type: T): Extract
   return doc.blocks.find((block): block is Extract<SiteBlock, { type: T }> => block.type === type)!;
 }
 
-function render(doc: SiteDocumentV2, whatsappNumber = "5511999998888"): string {
+function render(
+  doc: SiteDocumentV2,
+  whatsappNumber = "5511999998888",
+  recentPosts = [{ id: "p1", title: "Post do Estúdio", caption: "Legenda", instagramPermalink: "" }],
+): string {
   return renderToStaticMarkup(
     createElement(SitePageView, {
       page: projectV2ToV1Page(doc, true),
       doc,
       theme: { ...DEFAULT_SOCIAL_THEME, whatsappNumber },
-      recentPosts: [{ id: "p1", title: "Post do Estúdio", caption: "Legenda" }],
+      recentPosts,
     }),
   );
 }
@@ -235,4 +239,40 @@ test("the prompt follows the niche, and the teacher's knowledge base stays on te
   assert.match(prompt("saude_terapia", "duvidas").user, /"id": "duvidas"/);
   assert.doesNotMatch(prompt("saude_terapia", "duvidas").user, /"id": "capa"|"seo"/);
   assert.doesNotMatch(prompt("educacao_mentorias").user, /"id": "depoimentos"/, "hidden blocks are not rewritten");
+});
+
+test("revised Bio announces WhatsApp and links only posts with individual Instagram URLs", () => {
+  const doc = pageFrom("links_bio");
+  doc.contact.instagramHandle = "@creadora";
+  const posts = [
+    { id: "one", title: "Publicação individual", caption: "", instagramPermalink: "https://instagram.com/p/Codigo/?igsh=tracking" },
+    { id: "two", title: "Bastidores do trabalho", caption: "Resumo", instagramPermalink: "https://instagram.com/creadora/" },
+  ];
+  const html = render(doc, undefined, posts);
+  assert.match(html, /href="https:\/\/wa\.me\/[^"]+"[^>]*>[\s\S]*?Serviço ou curso principal[\s\S]*?Falar no WhatsApp<\/span>/);
+  assert.match(html, /href="https:\/\/www\.instagram\.com\/p\/Codigo\/"[^>]*aria-label="Publicação individual no Instagram"/);
+  assert.match(html, /href="https:\/\/instagram\.com\/creadora\/?"[^>]*>Ver perfil no Instagram/);
+  assert.doesNotMatch(html, /Bastidores d<\/span>|aria-label="Bastidores/);
+  assert.equal(html.match(/Bastidores do trabalho/g)?.length, 1);
+
+  const existing = render({ ...doc, templateRevision: undefined }, undefined, posts);
+  assert.doesNotMatch(existing, /p\/Codigo|Ver perfil no Instagram/);
+  assert.match(existing, /Bastidores d<\/span>/);
+});
+
+test("revised aesthetics offers a mobile shortcut only when Services is visible", () => {
+  const doc = pageFrom("estetica_portfolio");
+  const html = render(doc);
+  assert.match(html, /href="#ofertas"[^>]*@4xl:hidden[^>]*>Ver serviços/);
+  assert.match(html, /id="ofertas"[^>]*scroll-mt-24/);
+  blockOf(doc, "offers").hidden = true;
+  assert.doesNotMatch(render(doc), />Ver serviços</);
+  assert.doesNotMatch(render({ ...pageFrom("estetica_portfolio"), templateRevision: undefined }), />Ver serviços</);
+});
+
+test("revised Health keeps the registration together after a long professional name", () => {
+  const doc = pageFrom("saude_terapia");
+  blockOf(doc, "hero").props.credential = "Clara Martins Albuquerque de Souza · CRP 06/123456 · Psicóloga";
+  assert.match(render(doc), /Clara Martins Albuquerque de Souza · <span class="whitespace-nowrap">CRP 06\/123456<\/span> · Psicóloga/);
+  assert.doesNotMatch(render({ ...doc, templateRevision: undefined }), /whitespace-nowrap">CRP/);
 });

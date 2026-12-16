@@ -139,6 +139,8 @@ export default function SitePageView({
   const brand = activeTheme.brandName || "Texto em Ciclo";
   const isLinks = activeDoc.layoutMode === "links";
   const refined = isRefinedPage(activeDoc);
+  const revisedTemplate = activeDoc.templateRevision === 3;
+  const revisedBio = revisedTemplate && activeDoc.templateId === "links_bio" && isLinks;
   const container = refined ? refinedContainer : "mx-auto max-w-[1180px] px-5 @3xl:px-10";
   const effectiveWhatsApp = resolveEffectiveWhatsAppNumber(activeDoc, activeTheme.whatsappNumber);
 
@@ -207,6 +209,10 @@ export default function SitePageView({
       : autoNavItems;
 
   const effects = resolveBlockEffects(activeDoc, shownBlocks);
+  const servicesLink = revisedTemplate && activeDoc.templateId === "estetica_portfolio"
+    && shownBlocks.find(block => block.type === "offers")?.id === "servicos"
+    ? "#ofertas"
+    : undefined;
   const seenAnchors = new Set<SiteBlockType>();
   let counter = 0;
   const visibleBlocks = isEditorPreview ? activeDoc.blocks : shownBlocks;
@@ -245,12 +251,16 @@ export default function SitePageView({
       <div key={block.id} className="relative">
         <div
           id={anchorId}
+          tabIndex={servicesLink && anchorId === "ofertas" ? -1 : undefined}
           data-site-block-id={block.id}
           data-site-block-type={block.type}
           data-site-section={legacySectionName(block.type)}
           data-selected={isSelected ? "true" : undefined}
           data-hidden-block={block.hidden ? "true" : undefined}
-          style={refined ? refinedSurfaceStyle(block.surface) : surfaceStyleFor(block.surface)}
+          style={refined ? refinedSurfaceStyle(block.surface) : {
+            ...surfaceStyleFor(block.surface),
+            ...(revisedTemplate ? { "--sp-section-number": block.surface === "contrast" ? "var(--sp-on-ink)" : "var(--sp-ink)" } : {}),
+          } as CSSProperties}
           className={`relative scroll-mt-24 transition-opacity ${
             block.hidden && isEditorPreview ? "opacity-45" : ""
           }`}
@@ -268,6 +278,8 @@ export default function SitePageView({
           {refined ? (
             <RefinedBlock
               block={block}
+              servicesLink={servicesLink}
+              groupCredential={revisedTemplate && activeDoc.templateId === "saude_terapia"}
               effect={effects.get(block.id)}
               brand={brand}
               handle={handle}
@@ -280,6 +292,7 @@ export default function SitePageView({
           ) : (
             <SiteBlockRenderer
               block={block}
+              revisedBio={revisedBio}
               number={sectionNumber}
               brand={brand}
               handle={handle}

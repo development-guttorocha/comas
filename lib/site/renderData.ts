@@ -1,5 +1,6 @@
 import type { Metadata, MetadataRoute } from "next";
 import { getSocialTheme, listSocialState } from "@/lib/social/store";
+import { instagramPostUrl } from "@/lib/social/instagramPostUrl";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
 import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { projectV2ToV1Page } from "./migrate";
@@ -16,6 +17,7 @@ function toPreview(post: SocialPost): SitePostPreview {
     title: post.title,
     caption: post.caption,
     updatedAt: post.updatedAt,
+    instagramPermalink: instagramPostUrl(post.instagramPermalink) || undefined,
     coverImage:
       post.studioDoc?.canvas?.slides?.[0]?.content?.image ||
       post.studioDoc?.canvas?.slides?.[0]?.elements?.find(e => e.type === "image")?.src ||

@@ -1,3 +1,4 @@
+import { instagramPostUrl } from "@/lib/social/instagramPostUrl";
 import { NextResponse, type NextRequest } from "next/server";
 import { getRuntimeEnv } from "@/lib/admin/apiKeys";
 import { getConfiguredAiProvider } from "@/lib/social/ai";
@@ -203,6 +204,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (post.instagramPermalink && !instagramPostUrl(post.instagramPermalink)) {
+      return NextResponse.json({ error: "Informe o link de uma publicação do Instagram ou deixe o campo vazio." }, { status: 400, headers: NO_STORE });
+    }
     const saved = await saveSocialPost(ws, post, body.action === "update_post");
     return NextResponse.json(saved, { headers: NO_STORE });
   } catch (err) {

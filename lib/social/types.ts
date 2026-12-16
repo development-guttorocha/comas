@@ -79,6 +79,7 @@ export type SocialPost = {
   reel?: ReelDoc | null;
   studioDoc?: StudioDocumentData | null;
   caption: string;
+  instagramPermalink?: string;
   sourceIdea?: string;
   createdAt: string;
   updatedAt: string;
