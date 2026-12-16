@@ -30,9 +30,16 @@ const TEMPLATE_LABELS: Record<SitePageTemplate, { label: string; desc: string }>
   },
 };
 
+type SiteRecordListItem = {
+  slug: string;
+  publishedDoc?: unknown | null;
+  hasUnpublishedChanges?: boolean;
+};
+
 export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
   const router = useRouter();
   const [pages, setPages] = useState<SitePage[] | null>(null);
+  const [recordsBySlug, setRecordsBySlug] = useState<Map<string, SiteRecordListItem>>(new Map());
   const [theme, setTheme] = useState<SocialTheme | null>(null);
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -45,8 +52,17 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
   async function load() {
     setError("");
     try {
-      const data = await api<{ pages: SitePage[]; theme?: SocialTheme | null }>("/api/social/site");
+      const data = await api<{
+        pages: SitePage[];
+        records?: SiteRecordListItem[];
+        theme?: SocialTheme | null;
+      }>("/api/social/site");
       setPages(data.pages ?? []);
+      const map = new Map<string, SiteRecordListItem>();
+      for (const rec of data.records ?? []) {
+        map.set(rec.slug, rec);
+      }
+      setRecordsBySlug(map);
       setTheme(data.theme ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível carregar as páginas.");
@@ -156,17 +172,22 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
           <div className="grid gap-3 sm:grid-cols-2">
             {pages.map(page => {
               const path = publicPathForPage(page.slug, publicBase);
-              // Always through preview: it shows the signed-in workspace, whatever domain the admin runs on.
+              const rec = recordsBySlug.get(page.slug);
+              const isPublished = rec ? Boolean(rec.publishedDoc) : page.published;
+              const hasPendingChanges = Boolean(isPublished && rec?.hasUnpublishedChanges);
+              // Always through preview when publicBase is absent so the signed-in workspace renders on any domain.
               const previewPath = `${path}?preview=1`;
+              const livePath = publicBase ? path : previewPath;
               const waAudit = auditSitePageWhatsApp(page, theme?.whatsappNumber);
               return (
                 <Card key={page.slug} className="flex flex-col justify-between gap-4 p-4 transition-shadow hover:shadow-comas-card">
                   <div className="grid gap-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone={page.published ? "good" : "warn"}>
-                          {page.published ? "Publicada" : "Rascunho"}
+                        <Badge tone={isPublished ? "good" : "warn"}>
+                          {isPublished ? "Publicada" : "Rascunho"}
                         </Badge>
+                        {hasPendingChanges ? <Badge tone="warn">Alterações pendentes</Badge> : null}
                         <Badge tone="neutral">{TEMPLATE_LABELS[page.template].label}</Badge>
                         {waAudit.hasIssues ? <Badge tone="warn">WhatsApp pendente</Badge> : null}
                       </div>
@@ -191,15 +212,28 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
                       >
                         Editar página
                       </Link>
-                      <a
-                        href={previewPath}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-comas-border bg-comas-surface px-3 text-[13px] font-medium text-comas-ink hover:bg-comas-surface-hover"
-                      >
-                        <ExternalIcon />
-                        {page.published ? "Abrir" : "Prévia"}
-                      </a>
+                      {isPublished ? (
+                        <a
+                          href={livePath}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-comas-border bg-comas-surface px-3 text-[13px] font-medium text-comas-ink hover:bg-comas-surface-hover"
+                        >
+                          <ExternalIcon />
+                          Abrir
+                        </a>
+                      ) : null}
+                      {!isPublished || hasPendingChanges ? (
+                        <a
+                          href={previewPath}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-comas-border bg-comas-surface px-3 text-[13px] font-medium text-comas-ink hover:bg-comas-surface-hover"
+                        >
+                          <ExternalIcon />
+                          Prévia
+                        </a>
+                      ) : null}
                       <Button variant="ghost" size="sm" onClick={() => copyPublicUrl(page)}>
                         Copiar link
                       </Button>

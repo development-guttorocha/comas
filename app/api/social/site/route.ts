@@ -1,12 +1,31 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { getRuntimeEnv } from "@/lib/admin/apiKeys";
 import { generateSitePageWithAi } from "@/lib/site/ai";
-import { normalizeSitePage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
+import { projectV2ToV1Page } from "@/lib/site/migrate";
+import { normalizeSitePage, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
 import { extractRecentSitePosts } from "@/lib/site/renderData";
-import { createSitePage, deleteSitePage, getSitePage, listSitePages, saveSitePage } from "@/lib/site/store";
-import { auditSitePageWhatsApp } from "@/lib/site/whatsapp";
+import { normalizeSiteNiche, type SiteDocumentV2 } from "@/lib/site/schema";
+import {
+  createSitePageRecord,
+  deleteSitePage,
+  discardSitePageDraft,
+  getSitePageRecord,
+  listSitePageRecords,
+  publishSitePage,
+  rollbackSitePagePublication,
+  saveSitePageDraft,
+  SitePageConflictError,
+  SitePageNotFoundError,
+  SitePageValidationError,
+  unpublishSitePage,
+} from "@/lib/site/store";
+import { auditSiteDocumentWhatsApp } from "@/lib/site/whatsapp";
+import { hasValidWebhookToken } from "@/lib/social/auth";
+import { getSocialTheme, listSocialState } from "@/lib/social/store";
+import { sameOrigin } from "@/lib/translations/auth";
 import { requestWorkspaceId } from "@/lib/workspaces/request";
-import { listSocialState } from "@/lib/social/store";
+import { workspaceSiteBase } from "@/lib/workspaces/sitePath";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,10 +33,36 @@ export const maxDuration = 60;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-const authorized = (request: NextRequest) => requestWorkspaceId(request);
+function errorResponse(err: unknown, fallbackMessage: string) {
+  if (err instanceof SitePageConflictError) {
+    return NextResponse.json(
+      {
+        error: err.message,
+        code: "conflict",
+        record: err.current,
+        page: projectV2ToV1Page(err.current.draftDoc, Boolean(err.current.publishedDoc)),
+      },
+      { status: 409, headers: NO_STORE },
+    );
+  }
+  if (err instanceof SitePageNotFoundError) {
+    return NextResponse.json({ error: err.message }, { status: 404, headers: NO_STORE });
+  }
+  if (err instanceof SitePageValidationError) {
+    return NextResponse.json({ error: err.message }, { status: 422, headers: NO_STORE });
+  }
+  const message = err instanceof Error ? err.message : fallbackMessage;
+  return NextResponse.json({ error: message }, { status: 500, headers: NO_STORE });
+}
+
+function revalidatePublicSite(ws: string, slug: string) {
+  revalidatePath(publicPathForPage(slug));
+  revalidatePath(publicPathForPage(slug, workspaceSiteBase(ws)));
+  revalidatePath("/sitemap.xml");
+}
 
 export async function GET(request: NextRequest) {
-  const ws = await authorized(request);
+  const ws = await requestWorkspaceId(request);
   if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
@@ -26,25 +71,38 @@ export async function GET(request: NextRequest) {
   const slug = request.nextUrl.searchParams.get("slug")?.trim();
   try {
     if (slug) {
-      const [page, social] = await Promise.all([
-        getSitePage(ws, slug),
+      const [record, social] = await Promise.all([
+        getSitePageRecord(ws, slug),
         listSocialState(ws).catch(() => null),
       ]);
-      if (!page) {
+      if (!record) {
         return NextResponse.json({ error: "Página não encontrada." }, { status: 404, headers: NO_STORE });
       }
       const recentPosts = extractRecentSitePosts(social?.posts, 8);
+      const page = projectV2ToV1Page(record.draftDoc, Boolean(record.publishedDoc));
       return NextResponse.json(
-        { page, theme: social?.theme ?? null, recentPosts },
+        {
+          page,
+          record,
+          draftDoc: record.draftDoc,
+          publishedDoc: record.publishedDoc,
+          draftRevision: record.draftRevision,
+          hasPublished: Boolean(record.publishedDoc),
+          hasUnpublishedChanges: record.hasUnpublishedChanges,
+          publishedAt: record.publishedAt,
+          theme: social?.theme ?? null,
+          recentPosts,
+        },
         { headers: NO_STORE },
       );
     }
 
-    const [pages, social] = await Promise.all([
-      listSitePages(ws),
-      listSocialState(ws).catch(() => null),
+    const [records, theme] = await Promise.all([
+      listSitePageRecords(ws),
+      getSocialTheme(ws).catch(() => null),
     ]);
-    return NextResponse.json({ pages, theme: social?.theme ?? null }, { headers: NO_STORE });
+    const pages = records.map(record => projectV2ToV1Page(record.draftDoc, Boolean(record.publishedDoc)));
+    return NextResponse.json({ pages, records, theme }, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Não foi possível carregar as páginas.";
     return NextResponse.json({ error: message }, { status: 500, headers: NO_STORE });
@@ -52,9 +110,13 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const ws = await authorized(request);
+  const viaWebhook = hasValidWebhookToken(request);
+  const ws = await requestWorkspaceId(request);
   if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
+  }
+  if (!viaWebhook && !sameOrigin(request)) {
+    return NextResponse.json({ error: "Origem inválida." }, { status: 403, headers: NO_STORE });
   }
   await getRuntimeEnv(ws);
 
@@ -64,54 +126,146 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    if (body.action === "create") {
+    const action = typeof body.action === "string" ? body.action : "save_draft";
+
+    if (action === "create") {
       const name = typeof body.name === "string" ? body.name : "Nova página";
       const slug = typeof body.slug === "string" ? body.slug : undefined;
       const template: SitePageTemplate =
         body.template === "links" || body.template === "course" ? body.template : "landing";
-      const page = await createSitePage(ws, { name, slug, template });
-      return NextResponse.json({ page }, { headers: NO_STORE });
+      const niche = body.niche ? normalizeSiteNiche(body.niche) : undefined;
+      const templateId = typeof body.templateId === "string" ? body.templateId : undefined;
+      const record = await createSitePageRecord(ws, { name, slug, template, niche, templateId });
+      return NextResponse.json(
+        { page: projectV2ToV1Page(record.draftDoc, false), record },
+        { headers: NO_STORE },
+      );
     }
 
-    if (body.action === "generate") {
+    if (action === "generate") {
       const rawCurrent = body.page as Partial<SitePage> | undefined;
       const brief = typeof body.brief === "string" ? body.brief : "";
       if (!rawCurrent?.slug || typeof rawCurrent.slug !== "string") {
         return NextResponse.json({ error: "Página base ausente." }, { status: 400, headers: NO_STORE });
       }
-      const social = await listSocialState(ws).catch(() => null);
+      const theme = await getSocialTheme(ws).catch(() => null);
       const current = normalizeSitePage(rawCurrent, rawCurrent.slug);
       const generated = await generateSitePageWithAi({
         brief,
         template: current.template,
         current,
-        brandWhatsApp: social?.theme?.whatsappNumber,
+        brandWhatsApp: theme?.whatsappNumber,
       });
       return NextResponse.json({ page: generated }, { headers: NO_STORE });
     }
 
-    const page = (body.page ?? body) as Partial<SitePage> & { slug?: string };
-    if (!page?.slug || typeof page.slug !== "string") {
+    const rawDoc = body.doc as Partial<SiteDocumentV2> | undefined;
+    const rawPage = (body.page ?? (!rawDoc && typeof body.slug === "string" ? body : undefined)) as
+      | (Partial<SitePage> & { slug?: string })
+      | undefined;
+    const slug =
+      (typeof body.slug === "string" && body.slug.trim()) ||
+      (typeof rawDoc?.slug === "string" && rawDoc.slug.trim()) ||
+      (typeof rawPage?.slug === "string" && rawPage.slug.trim()) ||
+      "";
+    if (!slug) {
       return NextResponse.json({ error: "Informe o slug da página." }, { status: 400, headers: NO_STORE });
     }
-    const social = await listSocialState(ws).catch(() => null);
-    const brandWhatsApp = social?.theme?.whatsappNumber;
-    const saved = await saveSitePage(ws, { ...page, slug: page.slug }, { brandWhatsApp });
+
+    const baseRevision =
+      typeof body.baseRevision === "string" ? body.baseRevision : undefined;
+    const nextRevision =
+      typeof body.nextRevision === "string" ? body.nextRevision : undefined;
+
+    if (action === "unpublish") {
+      const record = await unpublishSitePage(ws, { slug, baseRevision, nextRevision });
+      revalidatePublicSite(ws, record.slug);
+      return NextResponse.json(
+        { page: projectV2ToV1Page(record.draftDoc, false), record },
+        { headers: NO_STORE },
+      );
+    }
+
+    const theme = await getSocialTheme(ws).catch(() => null);
+    const brandWhatsApp = theme?.whatsappNumber;
+
+    if (action === "discard_draft") {
+      const record = await discardSitePageDraft(ws, { slug, baseRevision, nextRevision });
+      return NextResponse.json(
+        {
+          page: projectV2ToV1Page(record.draftDoc, Boolean(record.publishedDoc)),
+          record,
+          whatsappAudit: auditSiteDocumentWhatsApp(record.draftDoc, brandWhatsApp),
+        },
+        { headers: NO_STORE },
+      );
+    }
+
+    if (action === "rollback_published") {
+      const record = await rollbackSitePagePublication(ws, { slug, baseRevision, nextRevision });
+      revalidatePublicSite(ws, record.slug);
+      return NextResponse.json(
+        {
+          page: projectV2ToV1Page(record.draftDoc, Boolean(record.publishedDoc)),
+          record,
+          whatsappAudit: auditSiteDocumentWhatsApp(record.draftDoc, brandWhatsApp),
+        },
+        { headers: NO_STORE },
+      );
+    }
+
+    if (action === "publish") {
+      const record = await publishSitePage(ws, {
+        slug,
+        doc: rawDoc,
+        page: rawPage,
+        baseRevision,
+        nextRevision,
+        brandWhatsApp,
+      });
+      revalidatePublicSite(ws, record.slug);
+      return NextResponse.json(
+        {
+          page: projectV2ToV1Page(record.draftDoc, true),
+          record,
+          whatsappAudit: auditSiteDocumentWhatsApp(record.draftDoc, brandWhatsApp),
+        },
+        { headers: NO_STORE },
+      );
+    }
+
+    // Default (`save_draft` / legacy `save`): persists exclusively to `draft_doc`.
+    const record = await saveSitePageDraft(ws, {
+      slug,
+      doc: rawDoc,
+      page: rawPage,
+      baseRevision,
+      nextRevision,
+      brandWhatsApp,
+    });
     return NextResponse.json(
-      { page: saved, whatsappAudit: auditSitePageWhatsApp(saved, brandWhatsApp) },
+      {
+        page: projectV2ToV1Page(record.draftDoc, Boolean(record.publishedDoc)),
+        record,
+        whatsappAudit: auditSiteDocumentWhatsApp(record.draftDoc, brandWhatsApp),
+      },
       { headers: NO_STORE },
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Não foi possível salvar a página.";
-    return NextResponse.json({ error: message }, { status: 422, headers: NO_STORE });
+    return errorResponse(err, "Não foi possível salvar a página.");
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const ws = await authorized(request);
+  const viaWebhook = hasValidWebhookToken(request);
+  const ws = await requestWorkspaceId(request);
   if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
+  if (!viaWebhook && !sameOrigin(request)) {
+    return NextResponse.json({ error: "Origem inválida." }, { status: 403, headers: NO_STORE });
+  }
+
   const slug = request.nextUrl.searchParams.get("slug")?.trim();
   if (!slug) {
     return NextResponse.json({ error: "Informe ?slug=..." }, { status: 400, headers: NO_STORE });
@@ -121,9 +275,9 @@ export async function DELETE(request: NextRequest) {
     if (!removed) {
       return NextResponse.json({ error: "Página não encontrada." }, { status: 404, headers: NO_STORE });
     }
+    revalidatePublicSite(ws, slug === "home" ? "home" : slug);
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Não foi possível excluir a página.";
-    return NextResponse.json({ error: message }, { status: 422, headers: NO_STORE });
+    return errorResponse(err, "Não foi possível excluir a página.");
   }
 }

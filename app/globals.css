@@ -2,6 +2,7 @@
 /* Colours, type scale, grid and radii come from the Sobre page. */
 @import './design-tokens.css';
 @import './comas-tokens.css';
+@import './site-surface.css';
 
 /**
  * Classes só definidas em `lib/*.ts` (ex. `caseTypography.ts`) precisam deste scan
@@ -18,8 +19,8 @@
 
 /* ─── Base ─── */
 html {
-  background: var(--color-surface);
-  color-scheme: dark;
+  background: var(--color-comas-bg, #f7f5f3);
+  color-scheme: light;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -29,19 +30,22 @@ html {
 body {
   min-height: 100vh;
   overflow-x: hidden;
-  background: var(--color-surface);
-  color: var(--color-ink);
+  background: var(--color-comas-bg, #f7f5f3);
+  color: var(--color-comas-ink, #190701);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
-::selection { background: var(--color-ink); color: var(--color-surface); }
+::selection { background: var(--color-comas-ink, #190701); color: var(--color-comas-bg, #f7f5f3); }
 small, sub, sup { font-size: max(14px, 1em); }
-a, a:hover, a:focus-visible { text-decoration: none !important; }
+
+@layer base {
+  a, a:hover, a:focus-visible { text-decoration: none; }
+}
 
 a:focus-visible,
 button:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-comas-ink, #190701);
   outline-offset: 3px;
 }
 
@@ -99,6 +103,18 @@ button:focus-visible {
 .portfolio-case-page {
   background: var(--color-surface);
   color: var(--color-ink);
+  color-scheme: dark;
+}
+
+.portfolio-case-page ::selection {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.portfolio-case-page a:focus-visible,
+.portfolio-case-page button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
 }
 
 .portfolio-case-page .case-content,

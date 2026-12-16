@@ -3,10 +3,13 @@ import path from "node:path";
 import { del, list, put } from "@vercel/blob";
 import sharp from "sharp";
 import { getRuntimeEnv } from "@/lib/admin/apiKeys";
+import { extractSiteDocumentImageUrls, siteRecordLabel } from "@/lib/site/schema";
+import { listSitePageRecords } from "@/lib/site/store";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
 import { listSocialPostsIncludingTrash } from "./store";
 import type { SocialPost } from "./types";
 import { assertWorkspaceId, DEFAULT_WORKSPACE_ID, localStudioFile, settingsRowId } from "@/lib/workspaces/scope";
+import { workspaceSiteBase } from "@/lib/workspaces/sitePath";
 
 export class MediaInUseError extends Error {
   inUseUrls: string[];
@@ -177,10 +180,30 @@ async function collectDocumentImageUrls(ws: string, usage: Map<string, Set<strin
   }
 }
 
+async function collectSiteImageUrls(ws: string, usage: Map<string, Set<string>>): Promise<void> {
+  try {
+    const records = await listSitePageRecords(ws);
+    const publicBase = workspaceSiteBase(ws);
+    for (const record of records) {
+      const label = siteRecordLabel(record, publicBase);
+      for (const doc of [record.draftDoc, record.publishedDoc]) {
+        if (!doc) continue;
+        for (const url of extractSiteDocumentImageUrls(doc)) {
+          const set = usage.get(url) ?? new Set<string>();
+          set.add(label);
+          usage.set(url, set);
+        }
+      }
+    }
+  } catch {
+    // Site records may be unavailable during partial setups
+  }
+}
+
 async function collectAllMediaUsage(ws: string): Promise<Map<string, string[]>> {
   const posts = await listSocialPostsIncludingTrash(ws).catch(() => [] as SocialPost[]);
   const usage = collectPostImageUrls(posts);
-  await collectDocumentImageUrls(ws, usage);
+  await Promise.all([collectDocumentImageUrls(ws, usage), collectSiteImageUrls(ws, usage)]);
   const out = new Map<string, string[]>();
   for (const [url, titles] of usage) out.set(url, [...titles]);
   return out;
@@ -511,7 +534,7 @@ export async function deleteSocialMedia(ws: string, urls: string[], opts?: { for
       const sample = [...referencedBy].slice(0, 3).join(", ");
       const more = referencedBy.size > 3 ? ` e mais ${referencedBy.size - 3}` : "";
       throw new MediaInUseError(
-        `Este arquivo ainda está em uso em ${sample}${more}. Remova-o do post ou documento antes de apagar.`,
+        `Este arquivo ainda está em uso em ${sample}${more}. Remova-o do post, documento ou site antes de apagar.`,
         inUseUrls,
       );
     }

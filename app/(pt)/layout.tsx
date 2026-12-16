@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Anton, Archivo_Black, Caveat, DM_Sans, Fraunces, Great_Vibes, Space_Mono } from "next/font/google";
+import { DM_Sans, Fraunces, Space_Mono } from "next/font/google";
 import "@/app/globals.css";
 
 const dmSans = DM_Sans({
@@ -16,36 +16,9 @@ const studioSerif = Fraunces({
   display: "swap",
 });
 
-const studioDisplay = Archivo_Black({
-  variable: "--font-studio-display",
-  weight: "400",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const studioHand = Caveat({
-  variable: "--font-studio-hand",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const studioCondensed = Anton({
-  variable: "--font-studio-condensed",
-  weight: "400",
-  subsets: ["latin"],
-  display: "swap",
-});
-
 const studioMono = Space_Mono({
   variable: "--font-studio-mono",
   weight: ["400", "700"],
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const studioScript = Great_Vibes({
-  variable: "--font-studio-script",
-  weight: "400",
   subsets: ["latin"],
   display: "swap",
 });
@@ -72,7 +45,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="pt-BR"
-      className={`${dmSans.variable} ${studioSerif.variable} ${studioDisplay.variable} ${studioHand.variable} ${studioCondensed.variable} ${studioMono.variable} ${studioScript.variable}`}
+      className={`${dmSans.variable} ${studioSerif.variable} ${studioMono.variable}`}
       suppressHydrationWarning
     >
       <body className="font-sans">{children}</body>

@@ -444,6 +444,24 @@ export async function setSocialPostTrashed(ws: string, id: string, trashed: bool
   return rows.length > 0;
 }
 
+export async function getSocialTheme(ws: string): Promise<SocialTheme> {
+  const sb = getSupabaseConfig();
+  if (!sb) return readLocalTheme(ws);
+
+  try {
+    const res = await fetch(`${sb.url}/rest/v1/social_settings?id=eq.${themeRowId(ws)}&select=theme`, {
+      headers: supabaseHeaders(sb.key),
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!res.ok) return defaultThemeFor(ws);
+    const rows = (await res.json()) as Array<{ theme?: Partial<SocialTheme> }>;
+    return parseSupabaseTheme(ws, rows);
+  } catch {
+    return defaultThemeFor(ws);
+  }
+}
+
 export async function saveSocialTheme(ws: string, theme: SocialTheme): Promise<SocialTheme> {
   const sb = getSupabaseConfig();
   if (!sb) {
