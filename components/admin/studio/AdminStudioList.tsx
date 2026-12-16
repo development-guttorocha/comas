@@ -1,5 +1,6 @@
 "use client";
 
+import { copyStudioPost } from "@/lib/social/copyPost";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -470,14 +471,7 @@ export default function AdminStudioList() {
     setBusyLabel("Duplicando post…");
     try {
       const now = new Date().toISOString();
-      const copy: SocialPost = {
-        ...structuredClone(doc),
-        instagramPermalink: undefined,
-        id: `studio_${Date.parse(now).toString(36)}`,
-        title: `${doc.title} (cópia)`,
-        createdAt: now,
-        updatedAt: now,
-      };
+      const copy = copyStudioPost(doc, "cópia", now);
       const res = await fetch("/api/social/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

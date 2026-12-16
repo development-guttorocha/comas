@@ -75,6 +75,7 @@ import {
 } from "@/lib/social/studioTypes";
 import { reviewStudioCanvas } from "@/lib/social/studioReview";
 import type { PostVersionSnapshot } from "@/lib/social/versions";
+import { copyStudioPost } from "@/lib/social/copyPost";
 import type { SocialPost, SocialStatus, SocialTheme } from "@/lib/social/types";
 import CanvasSlideView, { type TextSelectionRange } from "@/components/social/CanvasSlideView";
 import AdminShell from "../AdminShell";
@@ -1227,17 +1228,13 @@ function StudioInner({
       const syncedCanvas: StudioCanvas = { ...canvas, slides: canvas.slides.map(syncContent) };
       const adaptedCanvas = reflowCanvas(syncedCanvas, aspect, nextAspect);
       const copy: SocialPost = {
-        ...structuredClone(post),
-        id: `studio_${Date.parse(now).toString(36)}`,
-        title: `${post.title} (${label})`,
+        ...copyStudioPost(post, label, now),
         studioDoc: {
           ...studioDoc,
           aspect: nextAspect,
           canvas: adaptedCanvas,
           blocks: blocksFromCanvas(adaptedCanvas),
         },
-        createdAt: now,
-        updatedAt: now,
       };
       const res = await api<{ post: SocialPost }>("/api/social/posts", {
         method: "POST",
