@@ -1,11 +1,11 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { getRuntimeEnv } from "@/lib/admin/apiKeys";
-import { generateSitePageWithAi } from "@/lib/site/ai";
-import { projectV2ToV1Page } from "@/lib/site/migrate";
+import { writeSiteTextWithAi } from "@/lib/site/ai";
+import { migrateV1PageToV2, projectV2ToV1Page } from "@/lib/site/migrate";
 import { normalizeSitePage, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
 import { collectEligibleSitePosts } from "@/lib/site/renderData";
-import { normalizeSiteNiche, type SiteDocumentV2, type SiteStudioFeedBlock } from "@/lib/site/schema";
+import { normalizeSiteDocumentV2, normalizeSiteNiche, type SiteDocumentV2, type SiteStudioFeedBlock } from "@/lib/site/schema";
 import {
   createSitePageRecord,
   deleteSitePage,
@@ -146,20 +146,25 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === "generate") {
-      const rawCurrent = body.page as Partial<SitePage> | undefined;
-      const brief = typeof body.brief === "string" ? body.brief : "";
-      if (!rawCurrent?.slug || typeof rawCurrent.slug !== "string") {
+      const brief = (typeof body.brief === "string" ? body.brief : "").slice(0, 4000);
+      const blockId = typeof body.blockId === "string" && body.blockId ? body.blockId : undefined;
+      const rawCurrent = body.doc as Partial<SiteDocumentV2> | undefined;
+      const rawV1 = body.page as Partial<SitePage> | undefined;
+      const slug = rawCurrent?.slug ?? rawV1?.slug;
+      if (typeof slug !== "string" || !slug) {
         return NextResponse.json({ error: "Página base ausente." }, { status: 400, headers: NO_STORE });
       }
-      const theme = await getSocialTheme(ws).catch(() => null);
-      const current = normalizeSitePage(rawCurrent, rawCurrent.slug);
-      const generated = await generateSitePageWithAi({
-        brief,
-        template: current.template,
-        current,
-        brandWhatsApp: theme?.whatsappNumber,
-      });
-      return NextResponse.json({ page: generated }, { headers: NO_STORE });
+      const current = rawCurrent
+        ? normalizeSiteDocumentV2(rawCurrent, slug)
+        : migrateV1PageToV2(normalizeSitePage(rawV1, slug));
+      if (blockId && !current.blocks.some(block => block.id === blockId)) {
+        return NextResponse.json({ error: "Bloco não encontrado nesta página." }, { status: 400, headers: NO_STORE });
+      }
+      const doc = await writeSiteTextWithAi({ doc: current, brief, blockId });
+      return NextResponse.json(
+        { doc, page: projectV2ToV1Page(doc, Boolean(rawV1?.published)) },
+        { headers: NO_STORE },
+      );
     }
 
     const rawDoc = body.doc as Partial<SiteDocumentV2> | undefined;

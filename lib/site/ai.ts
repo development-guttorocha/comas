@@ -1,9 +1,9 @@
 import { getRuntimeEnv, type RuntimeEnv } from "@/lib/admin/apiKeys";
 import { getConfiguredAiProvider } from "@/lib/social/ai";
-import { adaptForBrand, brandIntro, currentBrandVoice } from "@/lib/social/brandVoice";
+import { brandIntro, currentBrandVoice, type BrandVoice } from "@/lib/social/brandVoice";
 import { getSocialKnowledgeBase } from "@/lib/social/knowledgeBase";
-import { normalizeSitePage, type SitePage, type SitePageTemplate } from "./model";
-import { applyWhatsAppToPage } from "./whatsapp";
+import { applyAiText, blockTextForAi } from "./aiText";
+import { normalizeSiteDocumentV2, type SiteDocumentV2, type SiteNiche } from "./schema";
 
 async function runPrompt(env: RuntimeEnv, systemPrompt: string, userPrompt: string): Promise<string> {
   const provider = getConfiguredAiProvider(env);
@@ -65,7 +65,7 @@ async function runPrompt(env: RuntimeEnv, systemPrompt: string, userPrompt: stri
       },
       body: JSON.stringify({
         model,
-        max_tokens: 2600,
+        max_tokens: 4000,
         system: systemPrompt,
         messages: [{ role: "user", content: userPrompt }],
       }),
@@ -108,124 +108,79 @@ function parseJsonObject(raw: string): Record<string, unknown> {
   return JSON.parse(cleaned.slice(start, end + 1)) as Record<string, unknown>;
 }
 
-/** Generates a complete site page draft in the workspace's brand voice (Texto em Ciclo in default), keeping slug & existing links intact. */
-export async function generateSitePageWithAi(input: {
+const NICHE_LABELS: Record<SiteNiche, string> = {
+  education: "educação, cursos e mentorias",
+  health: "saúde e terapia",
+  aesthetics: "estética, beleza e portfólio visual",
+  custom: "negócio descrito no briefing",
+};
+
+const NICHE_RULES: Record<SiteNiche, string> = {
+  education:
+    "Fale do que a pessoa aprende e de como são os encontros. Não prometa nota, aprovação nem resultado garantido.",
+  health:
+    "Tom sereno e respeitoso. Não prometa cura, melhora nem resultado; não faça diagnóstico; não use urgência, medo, antes e depois ou relatos de pacientes. Nunca peça que a pessoa conte sintomas, motivo da consulta ou dados de saúde por mensagem.",
+  aesthetics:
+    "Tom acolhedor e visual, sem apontar defeitos do corpo e sem prometer resultado. Leve a pessoa a ver os trabalhos e consultar horários.",
+  custom: "Siga o ramo descrito no briefing, sem supor serviços que não foram citados.",
+};
+
+/** The prompts of a page or of a single block, written for the page's niche. */
+export function buildSiteTextPrompt(input: {
+  doc: SiteDocumentV2;
   brief: string;
-  template: SitePageTemplate;
-  current: SitePage;
-  brandWhatsApp?: string | null;
-}): Promise<SitePage> {
-  const env = await getRuntimeEnv();
-  const voice = await currentBrandVoice();
-  const systemPrompt = voice.legacy
-    ? `Você é a estrategista editorial e copywriter da professora Renata Romero (@textoemciclo).
+  voice: BrandVoice;
+  blockId?: string;
+}): { system: string; user: string } {
+  const { doc, voice, blockId } = input;
+  const role = "a estrategista editorial e copywriter";
+  // The writing teacher's knowledge base only helps pages about teaching; elsewhere it would leak into the copy.
+  const system =
+    voice.legacy && doc.niche === "education"
+      ? `Você é a estrategista editorial e copywriter da professora Renata Romero (@textoemciclo).
 Escreva em português do Brasil claro, acolhedor, autoral e sem clichês de marketing agressivo.
 ${getSocialKnowledgeBase().compact}`
-    : brandIntro(voice, "a estrategista editorial e copywriter");
+      : brandIntro(voice, role);
 
-  const userPrompt = adaptForBrand(`Crie o conteúdo completo de uma página web do tipo "${input.template}" (${
-    input.template === "links"
-      ? "página de links da bio do Instagram"
-      : input.template === "course"
-        ? "página de turma/curso específico de redação"
-        : "página principal institucional do Texto em Ciclo"
-  }).
+  const blocks = doc.blocks.filter(block => (blockId ? block.id === blockId : !block.hidden)).map(blockTextForAi);
+  const brief = input.brief.trim() || "Melhore a clareza dos textos atuais, sem acrescentar informação nova.";
+  const reply = { ...(blockId ? {} : { seo: { title: doc.seo.title, description: doc.seo.description } }), blocks };
 
-OBJETIVO / BRIEFING:
+  const user = `Reescreva ${blockId ? "um bloco" : "os textos"} de uma ${
+    doc.layoutMode === "links" ? "página de links da bio do Instagram" : "página da web"
+  } do ramo: ${NICHE_LABELS[doc.niche]}.
+
+BRIEFING:
 """
-__BRIEF__
+${brief}
 """
 
-Retorne APENAS um JSON válido com esta estrutura:
-{
-  "hero": {
-    "eyebrow": "TEXTO EM CICLO · PROFESSORA RENATA ROMERO",
-    "title": "Título principal forte e humano (máx 75 caracteres); marque 1 a 3 palavras-chave entre sublinhados, ex.: Escrita é _processo_, para aparecerem em itálico",
-    "subtitle": "Subtítulo claro em 1-2 frases",
-    "ctaLabel": "Texto do botão principal",
-    "secondaryLabel": "Texto do botão secundário"
-  },
-  "manifesto": {
-    "enabled": true,
-    "eyebrow": "O MÉTODO",
-    "title": "Frase de posicionamento",
-    "body": "Parágrafo curto explicando o processo de escrita.",
-    "badges": ["ENEM", "Fuvest", "Unicamp", "Vunesp", "UERJ"]
-  },
-  "offers": {
-    "enabled": true,
-    "eyebrow": "COMO ESTUDAR COMIGO",
-    "title": "Título da seção de ofertas/links",
-    "items": [
-      { "id": "o1", "title": "Nome", "badge": "Selo opcional", "description": "Descrição curta", "ctaLabel": "Botão", "ctaHref": "", "whatsappMessage": "Olá! Gostaria de saber mais sobre Nome.", "featured": true }
-    ]
-  },
-  "testimonials": {
-    "enabled": ${input.template !== "links"},
-    "eyebrow": "HISTÓRIAS REAIS",
-    "title": "Quem escreveu em ciclo",
-    "items": [
-      { "id": "t1", "quote": "Depoimento realista", "author": "Nome ou Estudante", "credential": "Ex.: 960 no ENEM" }
-    ]
-  },
-  "faq": {
-    "enabled": ${input.template !== "links"},
-    "eyebrow": "DÚVIDAS",
-    "title": "Perguntas frequentes",
-    "items": [
-      { "id": "f1", "question": "Pergunta comum", "answer": "Resposta objetiva" }
-    ]
-  },
-  "seo": {
-    "title": "Título SEO (máx 60 caracteres)",
-    "description": "Descrição para Google e WhatsApp (máx 155 caracteres)"
+REGRAS DO RAMO:
+${NICHE_RULES[doc.niche]}
+
+REGRAS GERAIS:
+- Use só o que está no briefing, na voz da marca e nos textos atuais. Não invente depoimentos, nomes, registros profissionais, números, preços, datas, endereços nem resultados.
+- Frases curtas e específicas. Sem clichês de marketing, sem emojis, sem travessão.
+- Título da capa com até 60 caracteres. Você pode marcar de 1 a 3 palavras entre sublinhados, como _palavra_, para itálico.
+- Deixe "eyebrow" vazio se ele já está vazio. Botões com até 4 palavras, começando por verbo.
+- Em listas, mantenha o "id" dos itens que continuam e omita o "id" dos novos. Use no máximo 6 itens.${
+    blockId ? "" : "\n- seo.title com até 60 caracteres e seo.description com até 155."
   }
-}`, voice).replace(
-    "__BRIEF__",
-    () =>
-      input.brief.trim() ||
-      (voice.legacy
-        ? "Apresentar o método Texto em Ciclo da Professora Renata Romero, cursos, mentorias e forma de contato."
-        : `Apresentar ${voice.brandName}, o que oferece e a forma de contato.`),
-  );
 
-  const raw = await runPrompt(env, systemPrompt, userPrompt);
-  const parsed = parseJsonObject(raw);
+Retorne APENAS um JSON válido com a mesma estrutura, os mesmos campos e os mesmos "id" de bloco:
+${JSON.stringify(reply, null, 2)}`;
 
-  const normalized = normalizeSitePage(
-    {
-      ...input.current,
-      hero: {
-        ...input.current.hero,
-        ...((parsed.hero as Partial<SitePage["hero"]>) ?? {}),
-        imageUrl: input.current.hero.imageUrl,
-        ctaHref: input.current.hero.ctaHref || "",
-        secondaryHref: input.current.hero.secondaryHref || (input.current.hero.secondaryWhatsappMessage !== undefined ? "" : "#ofertas"),
-      },
-      manifesto: {
-        ...input.current.manifesto,
-        ...((parsed.manifesto as Partial<SitePage["manifesto"]>) ?? {}),
-      },
-      offers: {
-        ...input.current.offers,
-        ...((parsed.offers as Partial<SitePage["offers"]>) ?? {}),
-      },
-      testimonials: {
-        ...input.current.testimonials,
-        ...((parsed.testimonials as Partial<SitePage["testimonials"]>) ?? {}),
-      },
-      faq: {
-        ...input.current.faq,
-        ...((parsed.faq as Partial<SitePage["faq"]>) ?? {}),
-      },
-      seo: {
-        ...input.current.seo,
-        ...((parsed.seo as Partial<SitePage["seo"]>) ?? {}),
-        ogImageUrl: input.current.seo.ogImageUrl,
-      },
-      updatedAt: new Date().toISOString(),
-    },
-    input.current.slug,
-  );
-  return applyWhatsAppToPage(normalized, input.brandWhatsApp);
+  return { system, user };
+}
+
+/** Rewrites the copy of a page, or of one block, keeping links, pictures, prices and other facts as they are. */
+export async function writeSiteTextWithAi(input: {
+  doc: SiteDocumentV2;
+  brief: string;
+  blockId?: string;
+}): Promise<SiteDocumentV2> {
+  const [env, voice] = await Promise.all([getRuntimeEnv(), currentBrandVoice()]);
+  const { system, user } = buildSiteTextPrompt({ ...input, voice });
+  const reply = parseJsonObject(await runPrompt(env, system, user));
+  return normalizeSiteDocumentV2(applyAiText(input.doc, reply, input.blockId), input.doc.slug);
 }

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000"><title>Frascos de vidro</title><path fill="#F3DDDC" d="M0 0h1000v1000H0z"/><path fill="#FBF4F0" d="M0 760h1000v240H0z"/><circle cx="260" cy="260" r="150" fill="#FBF4F0"/>
+<rect x="190" y="430" width="210" height="400" rx="30" fill="#6E2138"/><rect x="250" y="330" width="90" height="110" rx="10" fill="#C9A46B"/><rect x="224" y="560" width="142" height="130" rx="6" fill="#F3DDDC"/>
+<rect x="430" y="300" width="170" height="530" rx="26" fill="#C9838B"/><rect x="470" y="210" width="90" height="100" rx="10" fill="#4A1526"/><rect x="456" y="480" width="118" height="180" rx="6" fill="#FBF4F0"/>
+<rect x="640" y="580" width="210" height="250" rx="30" fill="#C9A46B"/><rect x="630" y="510" width="230" height="84" rx="16" fill="#4A1526"/>
+<path stroke="#FBF4F0" stroke-width="12" stroke-linecap="round" opacity=".45" d="M216 470v60M456 340v90M668 620v120"/></svg>

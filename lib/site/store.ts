@@ -32,6 +32,7 @@ import {
   type SiteNiche,
   type SitePageRecord,
 } from "./schema";
+import { buildSiteTemplateDocument, findSiteTemplate } from "./templates";
 import { applyWhatsAppToDocument, auditSiteDocumentWhatsApp } from "./whatsapp";
 
 const LOCAL_NAME = "site-pages.json";
@@ -736,19 +737,21 @@ export async function createSitePageRecord(
     slug = `${baseSlug.slice(0, 48 - suffixText.length).replace(/-+$/g, "")}${suffixText}`;
   }
 
-  const starterV1 = createStarterSitePage(
-    input.template,
-    slug,
-    input.name.trim() || "Nova página",
-    theme?.whatsappNumber,
-  );
-  const now = starterV1.updatedAt;
-  const baseDoc = migrateV1PageToV2(starterV1);
-  const doc: SiteDocumentV2 = {
-    ...baseDoc,
-    niche: input.niche ?? baseDoc.niche,
-    templateId: input.templateId?.trim() || baseDoc.templateId,
-  };
+  const now = new Date().toISOString();
+  const name = input.name.trim() || "Nova página";
+  const template = findSiteTemplate(input.templateId);
+  let doc: SiteDocumentV2;
+  if (template) {
+    doc = buildSiteTemplateDocument(template, { slug, name, updatedAt: now });
+  } else {
+    const starter = createStarterSitePage(input.template, slug, name, theme?.whatsappNumber);
+    const baseDoc = migrateV1PageToV2({ ...starter, updatedAt: now });
+    doc = {
+      ...baseDoc,
+      niche: input.niche ?? baseDoc.niche,
+      templateId: input.templateId?.trim() || baseDoc.templateId,
+    };
+  }
   const created: SitePageRecord = {
     slug,
     schemaVersion: 2,
@@ -891,16 +894,19 @@ export async function unpublishSitePage(ws: string, input: SiteRevisionMutationI
 
 export async function discardSitePageDraft(ws: string, input: SiteRevisionMutationInput): Promise<SitePageRecord> {
   return mutateSiteRecord(ws, input.slug, input.baseRevision, input.nextRevision, (current, nextRevision, now) => {
+    const template = findSiteTemplate(current.templateId);
     const restoredDraft: SiteDocumentV2 = current.publishedDoc
       ? { ...current.publishedDoc, updatedAt: now }
-      : {
-          ...migrateV1PageToV2(
-            createStarterSitePage(current.draftDoc.legacyTemplate, current.slug, current.draftDoc.name),
-          ),
-          niche: current.niche,
-          templateId: current.templateId,
-          updatedAt: now,
-        };
+      : template
+        ? buildSiteTemplateDocument(template, { slug: current.slug, name: current.draftDoc.name, updatedAt: now })
+        : {
+            ...migrateV1PageToV2(
+              createStarterSitePage(current.draftDoc.legacyTemplate, current.slug, current.draftDoc.name),
+            ),
+            niche: current.niche,
+            templateId: current.templateId,
+            updatedAt: now,
+          };
     const nextNiche = restoredDraft.niche;
     const nextTemplateId = restoredDraft.templateId.slice(0, 64);
     const hasUnpublishedChanges = computeHasUnpublishedChanges(restoredDraft, current.publishedDoc);

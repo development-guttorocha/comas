@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import { isRefinedPage } from "@/lib/site/effects";
 import { BLOCK_REGISTRY, canMoveBlock, reorderBlockById, summarizeBlock } from "@/lib/site/registry";
 import {
   SITE_FONT_PAIRS,
@@ -91,6 +92,7 @@ export default function SiteBlocksPanel({
 }) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ id: string; position: "before" | "after" } | null>(null);
+  const refined = isRefinedPage(doc);
   const [liveStatus, setLiveStatus] = useState("");
 
   const resolvedTheme = resolveSiteThemeTokens(doc.theme, brandTheme);
@@ -435,12 +437,32 @@ export default function SiteBlocksPanel({
             </div>
           </div>
 
-          {/* The link-in-bio layout has no decorative details to switch. */}
           {doc.layoutMode !== "links" ? (
             <label className={se.toggleRow}>
               <span className={se.toggleText}>
+                <strong>Acabamento novo</strong>
+                <small>Títulos mais legíveis, botões maiores e mais opções nos blocos. Só vai ao ar quando você publicar.</small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className={se.switch}
+                checked={refined}
+                onChange={e => onChangeTheme({ ...doc.theme, finish: e.target.checked ? "refined" : undefined })}
+              />
+            </label>
+          ) : null}
+
+          {/* The link-in-bio layout has no decorative details to switch. */}
+          {doc.layoutMode !== "links" && !(refined && doc.niche === "health") ? (
+            <label className={se.toggleRow}>
+              <span className={se.toggleText}>
                 <strong>Detalhes decorativos</strong>
-                <small>Asterisco e sombra colorida na foto da capa e aspas grandes no texto.</small>
+                <small>
+                  {refined
+                    ? "Linhas na capa e luz no contato, escolhidas em cada bloco."
+                    : "Asterisco e sombra colorida na foto da capa e aspas grandes no texto."}
+                </small>
               </span>
               <input
                 type="checkbox"

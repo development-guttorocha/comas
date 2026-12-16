@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import SitePageView, { type SitePostPreview } from "@/components/site/SitePageView";
 import { publicPathForPage, type SitePage } from "@/lib/site/model";
-import { mergeV1IntoV2Document, projectV2ToV1Page } from "@/lib/site/migrate";
+import { projectV2ToV1Page } from "@/lib/site/migrate";
 import { reconcileServerMutationState, type SiteMutationAction } from "@/lib/site/editorState";
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, undoHistory } from "@/lib/site/history";
-import { BLOCK_REGISTRY, ctaFieldPatch, cycleBlockVariant, duplicateBlock, insertBlock, moveBlock, readCtaField, removeBlock, reorderBlockById, setBlockSurface, setBlockVariant, toggleBlockHidden, type BlockFieldDef, type BlockFieldValues } from "@/lib/site/registry";
+import { BLOCK_REGISTRY, ctaFieldPatch, cycleBlockVariant, duplicateBlock, fieldsForDocument, insertBlock, moveBlock, readCtaField, removeBlock, reorderBlockById, setBlockSurface, setBlockVariant, toggleBlockHidden, type BlockFieldDef, type BlockFieldValues } from "@/lib/site/registry";
 import { normalizeSiteDocumentV2, stableDocumentFingerprint, type SiteBlock, type SiteBlockType, type SiteDocumentV2, type SiteMediaRef, type SitePageRecord, type SiteSurface } from "@/lib/site/schema";
+import { blocksWithSampleContent } from "@/lib/site/templates";
 import { SITE_SURFACE_OPTIONS } from "@/lib/site/theme";
 import SiteBlocksPanel, { type LeftPanelTab } from "./SiteBlocksPanel";
 import SiteBlockCatalogModal from "./SiteBlockCatalogModal";
@@ -177,13 +178,6 @@ function WhatsAppCtaControls({
   return null;
 }
 
-/** On a links page the sections show only their items, so the unused heading fields stay out of the panel. */
-function fieldsForLayout(type: SiteBlockType, layoutMode: SiteDocumentV2["layoutMode"]) {
-  const { fields } = BLOCK_REGISTRY[type];
-  if (layoutMode !== "links" || (type !== "offers" && type !== "proof" && type !== "gallery")) return fields;
-  return fields.filter(field => field.path !== "eyebrow" && field.path !== "title");
-}
-
 function BlockFields({
   fields, values, posts, effectiveWhatsApp, onChange, prefix = "",
 }: {
@@ -217,7 +211,7 @@ function BlockFields({
         break;
       case "select":
         input = (
-          <select className={styles.input} value={String(value ?? "")}
+          <select className={styles.input} value={String(value ?? field.options?.[0]?.value ?? "")}
             onChange={e => onChange({ [path]: path === "limit" ? Number(e.target.value) : e.target.value })}>
             {field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
@@ -421,9 +415,11 @@ function SiteEditorInner({
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
+  // Which text the AI dialog rewrites: the whole page or one block.
+  const [aiTarget, setAiTarget] = useState<{ blockId?: string } | null>(null);
   const [aiBrief, setAiBrief] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
+  const pickMedia = useMediaPicker();
   const { toast, show, clear } = useToast();
 
   const setEditorHistory = useCallback((next: typeof history) => {
@@ -655,6 +651,14 @@ function SiteEditorInner({
       );
       return;
     }
+    const samples = blocksWithSampleContent(doc);
+    if (samples.length > 0) {
+      const names = samples.map(block => `• ${BLOCK_REGISTRY[block.type].label}`).join("\n");
+      if (!window.confirm(`Estes blocos ainda têm texto ou imagem de exemplo do modelo:\n\n${names}\n\nPublicar mesmo assim?`)) {
+        selectBlock(samples[0]!.id);
+        return;
+      }
+    }
     await runMutation("publish", {
       successMessage: `Página publicada em ${publicSiteUrl(publicPathForPage(doc.slug, publicBase))}.`,
     });
@@ -683,25 +687,17 @@ function SiteEditorInner({
     setAiBusy(true);
     const version = editVersionRef.current;
     try {
-      const data = await api<{ page: SitePage }>("/api/social/site", {
+      const data = await api<{ doc: SiteDocumentV2 }>("/api/social/site", {
         method: "POST",
-        body: { action: "generate", page, brief: aiBrief },
+        body: { action: "generate", doc, brief: aiBrief, blockId: aiTarget?.blockId },
       });
       if (version !== editVersionRef.current) {
         show("A página mudou enquanto o texto era gerado. Gere novamente para usar a versão atual.", "bad");
         return;
       }
-      updateDoc(prev => {
-        const merged = mergeV1IntoV2Document(prev, data.page);
-        // The AI only writes text: whatever was hidden or shown stays that way.
-        const hiddenById = new Map(prev.blocks.map(block => [block.id, block.hidden]));
-        const blocks = merged.blocks
-          .filter(block => hiddenById.has(block.id))
-          .map(block => ({ ...block, hidden: hiddenById.get(block.id) }));
-        return { ...prev, seo: merged.seo, blocks };
-      });
-      setAiOpen(false);
-      show("Textos novos na página. Revise e ajuste o que quiser.", "good");
+      updateDoc(prev => ({ ...prev, seo: data.doc.seo, blocks: data.doc.blocks }));
+      setAiTarget(null);
+      show(aiTarget?.blockId ? "Textos novos neste bloco. Revise antes de publicar." : "Textos novos na página. Revise antes de publicar.", "good");
     } catch (err) {
       show(err);
     } finally {
@@ -729,6 +725,7 @@ function SiteEditorInner({
   }
 
   const page = projectV2ToV1Page(doc, hasPublished);
+  const aiBlock = doc.blocks.find(block => block.id === aiTarget?.blockId);
   const publicPath = publicPathForPage(doc.slug, publicBase);
   // Always through preview when publicBase is absent so the signed-in workspace renders on any domain.
   const previewPath = `${publicPath}?preview=1`;
@@ -842,6 +839,20 @@ function SiteEditorInner({
       <Field label="Descrição" hint="Uma ou duas frases. Aparece abaixo do título no Google.">
         <Area value={doc.seo.description} onChange={v => patch("seo", { description: v }, "description")} />
       </Field>
+      <fieldset className={se.item}>
+        <legend className={se.label}>Imagem ao compartilhar</legend>
+        <p className={se.hint}>Aparece no WhatsApp e nas redes. Sem ela, usamos a imagem da capa.</p>
+        <div className={se.photoRow}>
+          {doc.seo.ogImageUrl ? <img className={se.photoThumb} src={doc.seo.ogImageUrl} alt="" /> : <span className={se.photoEmpty}><ImageIcon /></span>}
+          <div className={se.photoActions}>
+            <button type="button" className={styles.button} onClick={async () => {
+              const url = await pickMedia(doc.seo.ogImageUrl);
+              if (url) patch("seo", { ogImageUrl: url }, "ogImageUrl");
+            }}>{doc.seo.ogImageUrl ? "Trocar imagem" : "Escolher imagem"}</button>
+            {doc.seo.ogImageUrl ? <button type="button" className={styles.button} onClick={() => patch("seo", { ogImageUrl: undefined }, "ogImageUrl")}>Remover imagem</button> : null}
+          </div>
+        </div>
+      </fieldset>
       </>
     );
   }
@@ -888,7 +899,7 @@ function SiteEditorInner({
           {hasDraftDiff ? (
             <button type="button" className={`${styles.button} ${se.hideMd}`} disabled={saving || Boolean(conflictError)} onClick={() => void discardDraft()}>Descartar rascunho</button>
           ) : null}
-          <button type="button" className={`${styles.button} ${se.hideMd} ${se.hideLg}`} onClick={() => setAiOpen(true)}>
+          <button type="button" className={`${styles.button} ${se.hideMd} ${se.hideLg}`} onClick={() => setAiTarget({})}>
             <SparkIcon /> Escrever com IA
           </button>
           <a href={liveHref} target="_blank" rel="noreferrer" className={`${styles.button} ${se.hideMd}`}>
@@ -914,7 +925,7 @@ function SiteEditorInner({
             </button>
             {menuOpen ? (
               <div className={se.menu} role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setAiOpen(true); }}>
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setAiTarget({}); }}>
                   <SparkIcon /> Escrever com IA
                 </button>
                 <a role="menuitem" href={liveHref} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
@@ -1076,9 +1087,12 @@ function SiteEditorInner({
                     {SITE_SURFACE_OPTIONS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
                   </select>
                 </Field>
+                <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setAiTarget({ blockId: activeBlock.id })}>
+                  <SparkIcon /> Reescrever este bloco com IA
+                </button>
                 <BlockFields
                   key={activeBlock.id}
-                  fields={fieldsForLayout(activeBlock.type, doc.layoutMode)}
+                  fields={fieldsForDocument(activeBlock.type, doc)}
                   values={activeBlock.props}
                   posts={recentPosts}
                   effectiveWhatsApp={effectiveWhatsApp}
@@ -1103,27 +1117,30 @@ function SiteEditorInner({
         onClose={() => setCatalog(null)}
       />
 
-      {aiOpen ? (
-        <div className={se.overlay} role="dialog" aria-modal="true" aria-labelledby="site-ai-title" onClick={() => !aiBusy && setAiOpen(false)}>
+      {aiTarget ? (
+        <div className={se.overlay} role="dialog" aria-modal="true" aria-labelledby="site-ai-title" onClick={() => !aiBusy && setAiTarget(null)}>
           <form className={se.dialog} onClick={e => e.stopPropagation()} onSubmit={handleGenerateAi}>
             <div className={se.dialogHead}>
-              <h2 id="site-ai-title">Escrever a página com IA</h2>
-              <button type="button" className={se.iconBtn} aria-label="Fechar" onClick={() => !aiBusy && setAiOpen(false)}>
+              <h2 id="site-ai-title">{aiBlock ? `Reescrever ${BLOCK_REGISTRY[aiBlock.type].label} com IA` : "Escrever a página com IA"}</h2>
+              <button type="button" className={se.iconBtn} aria-label="Fechar" onClick={() => !aiBusy && setAiTarget(null)}>
                 <CloseIcon />
               </button>
             </div>
             <p className={se.hint}>
-              A IA escreve capa, método, cursos, depoimentos, dúvidas e o texto do Google na voz da marca, como definida em Identidade. Fotos e links que você já colocou ficam como estão.
+              {aiBlock
+                ? "A IA reescreve só os textos deste bloco, na voz da marca."
+                : "A IA reescreve os textos dos blocos visíveis e o texto do Google, na voz da marca."}{" "}
+              Depoimentos, preços, registro profissional, fotos, links, endereço e horários ficam como estão.
             </p>
-            <Field label="O que esta página precisa destacar?">
+            <Field label={aiBlock ? "O que este bloco precisa dizer?" : "O que esta página precisa destacar?"}>
               <Area
                 value={aiBrief}
                 onChange={setAiBrief}
-                placeholder="Ex.: turma extensiva ENEM e Fuvest com correções semanais, início em março."
+                placeholder="Ex.: o que você oferece, para quem, onde atende e o que diferencia o seu trabalho."
               />
             </Field>
             <div className={se.dialogActions}>
-              <button type="button" className={`${styles.button} ${styles.ghost}`} disabled={aiBusy} onClick={() => setAiOpen(false)}>
+              <button type="button" className={`${styles.button} ${styles.ghost}`} disabled={aiBusy} onClick={() => setAiTarget(null)}>
                 Cancelar
               </button>
               <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={aiBusy} aria-busy={aiBusy || undefined}>

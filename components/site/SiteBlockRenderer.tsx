@@ -11,7 +11,6 @@ import {
   type SiteGalleryBlock,
   type SiteHeroBlock,
   type SiteLayoutMode,
-  type SiteMediaRef,
   type SiteOffersBlock,
   type SiteProofBlock,
   type SiteStudioFeedBlock,
@@ -20,36 +19,7 @@ import {
 import { resolveStudioFeedPosts, type SitePostPreview } from "@/lib/site/studioFeed";
 import { contentBlockHasBody } from "@/lib/site/visibility";
 import { buildOfferWhatsAppMessage, resolveSiteCtaHref } from "@/lib/site/whatsapp";
-
-export const displayFont = "font-[family-name:var(--sp-font-display)]";
-export const monoFont = "font-[family-name:var(--sp-font-mono)]";
-
-export function externalLinkProps(raw?: string | null): { target?: string; rel?: string } {
-  return /^https?:\/\//i.test(raw ?? "") ? { target: "_blank", rel: "noreferrer" } : {};
-}
-
-export function instagramProfileUrl(handle: string): string {
-  const clean = handle.replace(/^@/, "").trim();
-  return clean ? `https://instagram.com/${clean}` : "https://instagram.com/";
-}
-
-/** `_palavra_` in a title becomes the editorial italic accent. */
-export function MarkedSiteText({ text }: { text: string }) {
-  const parts = text.split(/(_[^_]+_)/g).filter(Boolean);
-  return (
-    <>
-      {parts.map((part, i) =>
-        /^_[^_]+_$/.test(part) ? (
-          <em key={i} className="italic">
-            {part.slice(1, -1)}
-          </em>
-        ) : (
-          <span key={i}>{part}</span>
-        ),
-      )}
-    </>
-  );
-}
+import { MarkedSiteText, displayFont, externalLinkProps, instagramProfileUrl, mediaImgProps, monoFont } from "./shared";
 
 export function surfaceStyleFor(surface: SiteSurface): CSSProperties | undefined {
   if (surface === "soft") {
@@ -68,17 +38,6 @@ export function surfaceStyleFor(surface: SiteSurface): CSSProperties | undefined
     } as CSSProperties;
   }
   return undefined;
-}
-
-function mediaImgProps(media: SiteMediaRef) {
-  return {
-    src: media.url,
-
-    ...(media.decorative ? { "aria-hidden": true as const } : {}),
-    ...(media.focalPoint
-      ? { style: { objectPosition: `${media.focalPoint.x}% ${media.focalPoint.y}%` } }
-      : {}),
-  };
 }
 
 function SectionHead({
