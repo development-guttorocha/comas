@@ -1,7 +1,6 @@
 import { normalizeSitePage, type SiteOfferItem, type SitePage } from "./model";
 import {
   createDefaultSiteThemeConfig,
-  deterministicRevisionUuid,
   normalizeSiteDocumentV2,
   sanitizeSiteHref,
   sanitizeSiteImageUrl,
@@ -11,7 +10,6 @@ import {
   type SiteFaqBlock,
   type SiteHeroBlock,
   type SiteOffersBlock,
-  type SitePageRecord,
   type SiteProofBlock,
   type SiteStudioFeedBlock,
 } from "./schema";
@@ -210,7 +208,7 @@ export function projectV2ToV1Page(doc: SiteDocumentV2, published: boolean): Site
   const faqBlock = doc.blocks.find((b): b is SiteFaqBlock => b.type === "faq");
   const feedBlock = doc.blocks.find((b): b is SiteStudioFeedBlock => b.type === "studio_feed");
 
-  const template = doc.layoutMode === "links" ? "links" : doc.legacyTemplate;
+  const template = doc.layoutMode === "links" ? "links" : doc.legacyTemplate === "course" ? "course" : "landing";
   const secondary = heroBlock?.props.secondaryCta;
 
   return normalizeSitePage(
@@ -449,25 +447,4 @@ export function mergeV1IntoV2Document(existing: SiteDocumentV2 | null, rawV1: Si
     },
     v1.slug,
   );
-}
-
-/** Converts a legacy v1 SitePage into a persisted SitePageRecord with a deterministic initial revision UUID. */
-export function migrateLegacyV1ToRecord(v1: SitePage): SitePageRecord {
-  const normalized = normalizeSitePage(v1);
-  const doc = migrateV1PageToV2(normalized);
-  const published = Boolean(normalized.published);
-  return {
-    slug: normalized.slug,
-    schemaVersion: 2,
-    niche: doc.niche,
-    templateId: doc.templateId,
-    draftDoc: doc,
-    publishedDoc: published ? doc : null,
-    previousPublishedDoc: null,
-    draftRevision: deterministicRevisionUuid(`${normalized.slug}:${normalized.updatedAt}`),
-    hasUnpublishedChanges: !published,
-    publishedAt: published ? normalized.updatedAt : null,
-    createdAt: normalized.updatedAt,
-    updatedAt: normalized.updatedAt,
-  };
 }

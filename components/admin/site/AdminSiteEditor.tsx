@@ -2,24 +2,24 @@
 /* eslint-disable @next/next/no-img-element -- admin image thumbnails. */
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import SitePageView, { type SitePostPreview } from "@/components/site/SitePageView";
-import {
-  publicPathForPage,
-  type SiteFaqItem,
-  type SiteOfferItem,
-  type SitePage,
-  type SitePageTemplate,
-  type SiteTestimonialItem,
-} from "@/lib/site/model";
+import { publicPathForPage, type SitePage } from "@/lib/site/model";
+import { mergeV1IntoV2Document, projectV2ToV1Page } from "@/lib/site/migrate";
+import { reconcileServerMutationState, type SiteMutationAction } from "@/lib/site/editorState";
+import { canRedo, canUndo, createHistory, pushHistory, redoHistory, undoHistory } from "@/lib/site/history";
+import { BLOCK_REGISTRY, ctaFieldPatch, cycleBlockVariant, duplicateBlock, insertBlock, moveBlock, readCtaField, removeBlock, reorderBlockById, setBlockSurface, setBlockVariant, toggleBlockHidden, type BlockFieldDef, type BlockFieldValues } from "@/lib/site/registry";
+import { normalizeSiteDocumentV2, stableDocumentFingerprint, type SiteBlock, type SiteBlockType, type SiteDocumentV2, type SiteMediaRef, type SitePageRecord, type SiteSurface } from "@/lib/site/schema";
+import { SITE_SURFACE_OPTIONS } from "@/lib/site/theme";
+import SiteBlocksPanel, { type LeftPanelTab } from "./SiteBlocksPanel";
+import SiteBlockCatalogModal from "./SiteBlockCatalogModal";
+import { SiteCanvasInsertTrigger, SiteCanvasQuickBar } from "./SiteCanvasQuickBar";
 import { publicSiteUrl } from "@/lib/workspaces/sitePath";
 import {
-  applyWhatsAppToPage,
-  auditSitePageWhatsApp,
-  buildOfferWhatsAppMessage,
+  applyWhatsAppToDocument,
+  auditSiteDocumentWhatsApp,
   buildWhatsAppUrl,
   extractWhatsAppMessageFromUrl,
-  isDynamicWhatsAppCta,
   isWhatsAppCta,
   isWhatsAppUrl,
   linkCtaToWhatsApp,
@@ -37,17 +37,10 @@ import {
   CloseIcon,
   DownIcon,
   ExternalIcon,
-  HomeIcon,
   ImageIcon,
-  ImagesIcon,
-  MailIcon,
-  MessageIcon,
   MoreIcon,
   PlusIcon,
-  SectionIcon,
-  ServicesIcon,
   SparkIcon,
-  TextIcon,
   TrashIcon,
   UpIcon,
 } from "../icons";
@@ -57,24 +50,6 @@ import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import se from "./siteEditor.module.css";
 
-type SectionId = "hero" | "manifesto" | "offers" | "testimonials" | "faq" | "posts" | "contact";
-
-const SECTIONS: Array<{ id: SectionId; label: string; title: string; icon: ReactNode }> = [
-  { id: "hero", label: "Capa", title: "Capa", icon: <HomeIcon /> },
-  { id: "manifesto", label: "Método", title: "Método e selos", icon: <TextIcon /> },
-  { id: "offers", label: "Cursos", title: "Cursos e links", icon: <ServicesIcon /> },
-  { id: "testimonials", label: "Depoim.", title: "Depoimentos", icon: <MessageIcon /> },
-  { id: "faq", label: "Dúvidas", title: "Perguntas frequentes", icon: <SectionIcon /> },
-  { id: "posts", label: "Posts", title: "Posts do Estúdio", icon: <ImagesIcon /> },
-  { id: "contact", label: "Contato", title: "Contato e Google", icon: <MailIcon /> },
-];
-
-const TEMPLATE_LABELS: Record<SitePageTemplate, string> = {
-  landing: "Página principal",
-  course: "Turma ou curso",
-  links: "Links da bio",
-};
-
 function moveItem<T>(list: T[], from: number, to: number): T[] {
   if (to < 0 || to >= list.length) return list;
   const copy = [...list];
@@ -82,14 +57,6 @@ function moveItem<T>(list: T[], from: number, to: number): T[] {
   copy.splice(to, 0, moved!);
   return copy;
 }
-
-function sectionEnabled(page: SitePage, id: SectionId): boolean {
-  if (id === "hero" || id === "contact") return true;
-  if (id === "posts") return page.recentPosts.enabled;
-  return page[id].enabled;
-}
-
-/* ---------- Small field primitives (same look as the Estúdio inspector) ---------- */
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -145,55 +112,6 @@ function Area({
       aria-label={ariaLabel}
       onChange={e => onChange(e.target.value)}
     />
-  );
-}
-
-function ShowToggle({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <label className={se.toggleRow}>
-      <span className={se.toggleText}>
-        <strong>Mostrar na página</strong>
-        <small>{checked ? "Esta seção aparece no site." : "Escondida. Os textos ficam guardados."}</small>
-      </span>
-      <input type="checkbox" role="switch" className={se.switch} checked={checked} onChange={e => onChange(e.target.checked)} />
-    </label>
-  );
-}
-
-function ItemCard({
-  index,
-  total,
-  title,
-  onMove,
-  onRemove,
-  children,
-}: {
-  index: number;
-  total: number;
-  title: string;
-  onMove: (to: number) => void;
-  onRemove: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className={se.item}>
-      <div className={se.itemHead}>
-        <span className={se.itemNum}>{String(index + 1).padStart(2, "0")}</span>
-        <strong className={se.itemTitle}>{title || "Sem título"}</strong>
-        <span className={se.itemActions}>
-          <button type="button" className={se.iconBtn} disabled={index === 0} aria-label="Subir" onClick={() => onMove(index - 1)}>
-            <UpIcon />
-          </button>
-          <button type="button" className={se.iconBtn} disabled={index === total - 1} aria-label="Descer" onClick={() => onMove(index + 1)}>
-            <DownIcon />
-          </button>
-          <button type="button" className={`${se.iconBtn} ${se.danger}`} aria-label="Remover" onClick={onRemove}>
-            <TrashIcon />
-          </button>
-        </span>
-      </div>
-      {children}
-    </div>
   );
 }
 
@@ -259,6 +177,177 @@ function WhatsAppCtaControls({
   return null;
 }
 
+function BlockFields({
+  fields, values, posts, effectiveWhatsApp, onChange, prefix = "",
+}: {
+  fields: readonly BlockFieldDef[];
+  values: BlockFieldValues;
+  posts: SitePostPreview[];
+  effectiveWhatsApp: string;
+  onChange: (patch: BlockFieldValues, field?: string) => void;
+  prefix?: string;
+}) {
+  const pickMedia = useMediaPicker();
+
+  return fields.map(field => {
+    const { path, label, hint, placeholder, kind } = field;
+    if (field.visibleWhen && values[field.visibleWhen.path] !== field.visibleWhen.equals) return null;
+    const value = values[path];
+    const fieldKey = prefix + path;
+    const typeText = (next: string) => onChange({ [path]: next }, fieldKey);
+    let input: ReactNode;
+
+    switch (kind) {
+      case "text":
+      case "map_url":
+        input = <Text value={typeof value === "string" ? value : ""} placeholder={placeholder} onChange={typeText} />;
+        break;
+      case "textarea":
+        input = <Area value={typeof value === "string" ? value : ""} placeholder={placeholder} onChange={typeText} />;
+        break;
+      case "tags":
+        input = <Area value={Array.isArray(value) ? value.join("\n") : ""} placeholder="Um por linha" onChange={next => onChange({ [path]: next.split("\n") }, fieldKey)} />;
+        break;
+      case "select":
+        input = (
+          <select className={styles.input} value={String(value ?? "")}
+            onChange={e => onChange({ [path]: path === "limit" ? Number(e.target.value) : e.target.value })}>
+            {field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        );
+        break;
+      case "checkbox":
+        input = <input type="checkbox" checked={Boolean(value)} onChange={e => onChange({ [path]: e.target.checked })} />;
+        break;
+      case "cta": {
+        const cta = readCtaField(field, values);
+        return (
+          <fieldset key={path} className={se.item}>
+            <legend className={se.label}>{label}</legend>
+            <Field label="Texto do botão"><Text value={cta.label} onChange={label => onChange(ctaFieldPatch(field, { ...cta, label }), fieldKey + ".label")} /></Field>
+            <Field label="Endereço do botão"><Text value={cta.href} onChange={href => onChange(ctaFieldPatch(field, { ...cta, ...updateCtaHrefValue(cta, href) }), fieldKey + ".href")} /></Field>
+            <WhatsAppCtaControls
+              href={cta.href}
+              whatsappMessage={cta.whatsappMessage}
+              defaultMessage={field.defaultMessage ?? "Olá! Vim pelo site e gostaria de mais informações."}
+              effectiveWhatsApp={effectiveWhatsApp}
+              messageAriaLabel={`Mensagem de WhatsApp de ${label}`}
+              onUpdate={next => onChange(ctaFieldPatch(field, { ...cta, ...next }), fieldKey + ".whatsapp")}
+            />
+          </fieldset>
+        );
+      }
+      case "media": {
+        const media = value as SiteMediaRef | undefined;
+        return (
+          <fieldset key={path} className={se.item}>
+            <legend className={se.label}>{label}</legend>
+            {hint ? <p className={se.hint}>{hint}</p> : null}
+            <div className={se.photoRow}>
+              {media?.url ? <img className={se.photoThumb} src={media.url} alt="" /> : <span className={se.photoEmpty}><ImageIcon /></span>}
+              <div className={se.photoActions}>
+                <button type="button" className={styles.button} onClick={async () => {
+                  const url = await pickMedia(media?.url);
+                  if (url) onChange({ [path]: url === media?.url ? media : { url, alt: "", decorative: media?.decorative } });
+                }}>{media?.url ? "Trocar imagem" : "Escolher imagem"}</button>
+                {media?.url && !field.required ? <button type="button" className={styles.button} onClick={() => onChange({ [path]: undefined })}>Remover imagem</button> : null}
+              </div>
+            </div>
+            {media?.url ? (
+              <>
+                <label className={se.check}>
+                  <input type="checkbox" checked={Boolean(media.decorative)} onChange={e => onChange({ [path]: { ...media, decorative: e.target.checked } })} />
+                  Imagem decorativa
+                </label>
+                {!media.decorative ? <Field label="Descrição da imagem"><Text value={media.alt ?? ""} onChange={alt => onChange({ [path]: { ...media, alt } }, fieldKey + ".alt")} /></Field> : null}
+              </>
+            ) : null}
+          </fieldset>
+        );
+      }
+      case "studio_posts": {
+        const selected: string[] = Array.isArray(value) ? value : [];
+        const chosen = selected.map(id => posts.find(post => post.id === id) ?? { id, title: "Post indisponível" });
+        return (
+          <fieldset key={path} className={se.item}>
+            <legend className={se.label}>{label}</legend>
+            {hint ? <p className={se.hint}>{hint}</p> : null}
+            {chosen.map((post, index) => (
+              <div className={se.itemHead} key={post.id}>
+                <span className={se.itemTitle}>{post.title}</span>
+                <ListActions label={post.title} index={index} total={chosen.length}
+                  onMove={to => onChange({ [path]: moveItem(selected, index, to) })}
+                  onRemove={() => onChange({ [path]: selected.filter(id => id !== post.id) })} />
+              </div>
+            ))}
+            <select className={styles.input} aria-label="Adicionar post" value="" onChange={e => {
+              if (e.target.value) onChange({ [path]: [...selected, e.target.value] });
+            }}>
+              <option value="">Adicionar post</option>
+              {posts.filter(post => !selected.includes(post.id)).map(post => <option key={post.id} value={post.id}>{post.title}</option>)}
+            </select>
+          </fieldset>
+        );
+      }
+      case "list": {
+        const items: Array<BlockFieldValues & { id: string }> = Array.isArray(value) ? value : [];
+        const itemLabel = field.itemLabel ?? "Item";
+        return (
+          <fieldset key={path} className={se.group}>
+            <legend className={se.label}>{label}</legend>
+            {items.map((item, index) => {
+              const title = item[field.itemTitlePath ?? ""];
+              const name = typeof title === "string" && title ? title : `${itemLabel} ${index + 1}`;
+              return (
+                <div className={se.item} key={item.id}>
+                  <div className={se.itemHead}>
+                    <strong className={se.itemTitle}>{name}</strong>
+                    <ListActions label={name} index={index} total={items.length}
+                      onMove={to => onChange({ [path]: moveItem(items, index, to) })}
+                      onRemove={() => onChange({ [path]: items.filter(entry => entry.id !== item.id) })} />
+                  </div>
+                  <BlockFields
+                    fields={field.itemFields ?? []} values={item} posts={posts} effectiveWhatsApp={effectiveWhatsApp}
+                    prefix={`${fieldKey}.${item.id}.`}
+                    onChange={(patch, nestedKey) => onChange({
+                      [path]: items.map(entry => entry.id === item.id ? { ...entry, ...patch } : entry),
+                    }, nestedKey)}
+                  />
+                </div>
+              );
+            })}
+            <button type="button" className={se.addBtn} onClick={async () => {
+              const id = generateClientRevision() ?? String(Date.now());
+              const requiresPhoto = field.itemFields?.some(itemField => itemField.required);
+              const url = requiresPhoto ? await pickMedia() : undefined;
+              if (requiresPhoto && !url) return;
+              onChange({ [path]: [...items, { id, ...field.newItem, ...(url ? { image: { url, alt: "" } } : {}) }] });
+            }}><PlusIcon /> {field.addLabel ?? "Adicionar item"}</button>
+          </fieldset>
+        );
+      }
+    }
+
+    return <Field key={path} label={label} hint={hint}>{input}</Field>;
+  });
+}
+
+function ListActions({ label, index, total, onMove, onRemove }: {
+  label: string;
+  index: number;
+  total: number;
+  onMove: (to: number) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <span className={se.itemActions}>
+      <button type="button" className={se.iconBtn} aria-label={`Subir ${label}`} disabled={index === 0} onClick={() => onMove(index - 1)}><UpIcon /></button>
+      <button type="button" className={se.iconBtn} aria-label={`Descer ${label}`} disabled={index === total - 1} onClick={() => onMove(index + 1)}><DownIcon /></button>
+      <button type="button" className={se.iconBtn} aria-label={`Remover ${label}`} onClick={onRemove}><TrashIcon /></button>
+    </span>
+  );
+}
+
 type SiteRecordMeta = {
   draftRevision: string;
   hasPublished: boolean;
@@ -274,35 +363,41 @@ function generateClientRevision(): string | undefined {
 }
 
 function SiteEditorInner({
-  initialPage,
+  initialDoc,
   initialRecord,
   theme,
   recentPosts,
   publicBase,
   onReload,
 }: {
-  initialPage: SitePage;
+  initialDoc: SiteDocumentV2;
   initialRecord: SiteRecordMeta;
   theme: SocialTheme;
   recentPosts: SitePostPreview[];
   publicBase?: string;
   onReload: () => void;
 }) {
-  const pickMedia = useMediaPicker();
   const editVersionRef = useRef(0);
   const draftRevisionRef = useRef(initialRecord.draftRevision);
   const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const previewRef = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState<SitePage>(initialPage);
-  const [savedSnapshot, setSavedSnapshot] = useState<SitePage>(initialPage);
-  const [savedRevision, setSavedRevision] = useState(initialRecord.draftRevision || initialPage.updatedAt);
+  const historyRef = useRef(createHistory(initialDoc));
+  const [history, setHistory] = useState(() => createHistory(initialDoc));
+  const doc = history.present;
+  const [savedSnapshot, setSavedSnapshot] = useState(initialDoc);
+  const [savedRevision, setSavedRevision] = useState(initialRecord.draftRevision || initialDoc.updatedAt);
   const [hasPublished, setHasPublished] = useState(initialRecord.hasPublished);
   const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(initialRecord.hasUnpublishedChanges);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [conflictError, setConflictError] = useState("");
-  const [section, setSection] = useState<SectionId>("hero");
+  const [selectedId, setSelectedId] = useState<string | null>(initialDoc.blocks[0]?.id ?? null);
+  const [leftTab, setLeftTab] = useState<LeftPanelTab>("blocks");
+  const [catalog, setCatalog] = useState<{ after: string | null } | null>(null);
+  const activeBlock = selectedId === null ? undefined : doc.blocks.find(b => b.id === selectedId) ?? doc.blocks[0];
+  const activeId = activeBlock?.id;
+  const selection = activeBlock ? { kind: "block" as const, blockId: activeBlock.id } : { kind: "settings" as const };
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -311,85 +406,80 @@ function SiteEditorInner({
   const [aiBusy, setAiBusy] = useState(false);
   const { toast, show, clear } = useToast();
 
-  const updatePage = useCallback((updater: (prev: SitePage) => SitePage) => {
-    setPage(prev => updater(prev));
+  const setEditorHistory = useCallback((next: typeof history) => {
+    historyRef.current = next;
+    setHistory(next);
+  }, []);
+
+  const editHistory = useCallback((next: typeof history) => {
+    if (next === historyRef.current) return;
+    setEditorHistory(next);
     editVersionRef.current += 1;
     setSaveError("");
     setDirty(true);
-  }, []);
+  }, [setEditorHistory]);
 
-  /** Shallow patch of one block of the page, e.g. `patch("hero", { title })`. */
-  const patch = useCallback(
-    <K extends Exclude<keyof SitePage, "slug" | "name" | "template" | "published" | "updatedAt">>(
-      key: K,
-      value: Partial<SitePage[K]>,
-    ) => updatePage(p => ({ ...p, [key]: { ...(p[key] as object), ...value } })),
-    [updatePage],
-  );
+  const updateDoc = useCallback((updater: (prev: SiteDocumentV2) => SiteDocumentV2, coalesceKey?: string) => {
+    const current = historyRef.current;
+    editHistory(pushHistory(current, updater(current.present), { coalesceKey }));
+  }, [editHistory]);
 
-  type SiteMutationResponse = {
-    page: SitePage;
-    record?: {
-      draftRevision?: string;
-      publishedDoc?: unknown | null;
-      hasUnpublishedChanges?: boolean;
-      publishedAt?: string | null;
-    };
-  };
+  const patch = <K extends "contact" | "seo" | "header" | "floatingWhatsApp">(key: K, value: Partial<SiteDocumentV2[K]>, field: string) =>
+    updateDoc(prev => ({ ...prev, [key]: { ...prev[key], ...value } }), `${key}:${field}`);
 
-  const applyServerState = useCallback(
-    (data: SiteMutationResponse, versionAtStart?: number, forceSyncPage = false) => {
-      const nextRev = data.record?.draftRevision || data.page.updatedAt;
-      if (data.record?.draftRevision) {
-        draftRevisionRef.current = data.record.draftRevision;
+  const applyServerState = useCallback((
+    record: SitePageRecord,
+    action: SiteMutationAction,
+    versionAtStart: number,
+    dirtyAtStart: boolean,
+  ) => {
+    draftRevisionRef.current = record.draftRevision;
+    setHasPublished(Boolean(record.publishedDoc));
+    setHasUnpublishedChanges(record.hasUnpublishedChanges);
+    setSavedSnapshot(record.draftDoc);
+    setSavedRevision(record.draftRevision);
+    setConflictError("");
+    const current = historyRef.current;
+    const result = reconcileServerMutationState({
+      action,
+      currentDoc: current.present,
+      serverDoc: record.draftDoc,
+      dirtyAtStart,
+      currentDirty: dirtyAtStart,
+      editVersionAtStart: versionAtStart,
+      currentEditVersion: editVersionRef.current,
+    });
+    if (result.syncedWithServer) {
+      if (action === "discard_draft") setEditorHistory(createHistory(result.doc));
+      else if (action === "publish" || stableDocumentFingerprint(result.doc) === stableDocumentFingerprint(current.present)) {
+        setEditorHistory({ ...current, present: result.doc });
       }
-      const nextHasPublished = data.record ? Boolean(data.record.publishedDoc) : Boolean(data.page.published);
-      const nextHasPending = data.record?.hasUnpublishedChanges ?? !nextHasPublished;
-      setHasPublished(nextHasPublished);
-      setHasUnpublishedChanges(nextHasPending);
-      setSavedSnapshot(data.page);
-      setSavedRevision(nextRev);
-      setConflictError("");
-      if (forceSyncPage) {
-        editVersionRef.current += 1;
-        setPage(data.page);
-        setDirty(false);
-        return;
-      }
-      if (versionAtStart === undefined || editVersionRef.current === versionAtStart) {
-        setPage(data.page);
-        setDirty(false);
-        return;
-      }
-      // Preserve in-flight local edits while keeping the publication badge accurate.
-      setPage(prev => (prev.published === nextHasPublished ? prev : { ...prev, published: nextHasPublished }));
-    },
-    [],
-  );
+    }
+    setDirty(result.dirty);
+  }, [setEditorHistory]);
 
   const runMutation = useCallback(
     (
-      action: "save_draft" | "publish" | "unpublish" | "discard_draft",
-      override?: SitePage,
-      options?: { silent?: boolean; forceSyncPage?: boolean; successMessage?: string },
+      action: SiteMutationAction,
+      options?: { silent?: boolean; successMessage?: string },
     ): Promise<boolean> => {
-      const target = override ?? page;
+      const target = historyRef.current.present;
       const versionAtStart = editVersionRef.current;
       const run = saveChainRef.current.then(async () => {
         setSaving(true);
         setSaveError("");
         try {
-          const data = await api<SiteMutationResponse>("/api/social/site", {
+          const data = await api<{ record: SitePageRecord }>("/api/social/site", {
             method: "POST",
             body: {
               action,
               slug: target.slug,
-              ...(action === "save_draft" || action === "publish" ? { page: target } : {}),
+              ...(action === "save_draft" || action === "publish" ? { doc: target } : {}),
               baseRevision: draftRevisionRef.current,
               nextRevision: generateClientRevision(),
             },
           });
-          applyServerState(data, versionAtStart, options?.forceSyncPage);
+          applyServerState(data.record, action, versionAtStart, dirty);
           if (!options?.silent) {
             show(options?.successMessage ?? "Rascunho salvo.", "good");
           }
@@ -412,36 +502,34 @@ function SiteEditorInner({
       saveChainRef.current = run.catch(() => false);
       return run;
     },
-    [applyServerState, page, show],
+    [applyServerState, dirty, show],
   );
 
   const save = useCallback(
-    (override?: SitePage, silent = false): Promise<boolean> =>
-      runMutation("save_draft", override, { silent, successMessage: "Rascunho salvo." }),
+    (silent = false): Promise<boolean> =>
+      runMutation("save_draft", { silent, successMessage: "Rascunho salvo." }),
     [runMutation],
   );
 
   // Quiet autosave after 1.6s without typing, strictly into `draft_doc`.
   useEffect(() => {
     if (!dirty || saving || saveError || conflictError || aiBusy) return;
-    const timer = window.setTimeout(() => void save(undefined, true), 1600);
+    const timer = window.setTimeout(() => void save(true), 1600);
     return () => window.clearTimeout(timer);
-  }, [aiBusy, conflictError, dirty, save, saveError, saving]);
+  }, [aiBusy, conflictError, dirty, doc, save, saveError, saving]);
 
-  const leaveGuard = useLeaveGuard<SitePage>({
-    id: `site:${page.slug}`,
+  const leaveGuard = useLeaveGuard<SiteDocumentV2>({
+    id: `site:v2:${doc.slug}`,
     dirty,
-    value: page,
+    value: doc,
     base: savedRevision,
     restore: "offer",
     onRestore: restored => {
-      setPage(restored);
-      editVersionRef.current += 1;
-      setSaveError("");
-      setDirty(true);
+      updateDoc(() => restored);
     },
     onDiscard: () => {
-      setPage(savedSnapshot);
+      editVersionRef.current += 1;
+      setEditorHistory(createHistory(savedSnapshot));
       setSaveError("");
       setDirty(false);
     },
@@ -471,20 +559,32 @@ function SiteEditorInner({
 
   // Selecting a section scrolls the preview to it.
   const firstScrollRef = useRef(true);
+  const frameReady = frameWidth > 0;
   useEffect(() => {
+    if (!frameReady) return;
     const root = previewRef.current;
     const scroller = frameRef.current;
-    const target = root?.querySelector<HTMLElement>(`[data-site-section="${section}"]`);
+    const target = [...(root?.querySelectorAll<HTMLElement>("[data-site-block-id]") ?? [])]
+      .find(el => el.dataset.siteBlockId === activeId);
     if (!root || !scroller || !target) return;
     const behavior = firstScrollRef.current ? "auto" : "smooth";
     firstScrollRef.current = false;
-    if (section === "hero") {
-      scroller.scrollTo({ top: 0, behavior });
-      return;
-    }
     const top = target.getBoundingClientRect().top - root.getBoundingClientRect().top;
     scroller.scrollTo({ top: Math.max(0, top - 16), behavior });
-  }, [section, device, mobileView]);
+  }, [activeId, device, frameReady, mobileView]);
+
+  // ⌘Z / ⇧⌘Z outside text fields, like the Estúdio; inside a field the browser undoes the typing.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.repeat || e.defaultPrevented || e.key.toLowerCase() !== "z") return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest("dialog[open], [role=dialog], textarea, select, input:not([type=checkbox])")) return;
+      e.preventDefault();
+      editHistory(e.shiftKey ? redoHistory(historyRef.current) : undoHistory(historyRef.current));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editHistory]);
 
   // The "…" menu closes on Esc or a click outside, like the Estúdio's.
   const menuRef = useRef<HTMLDivElement>(null);
@@ -505,7 +605,7 @@ function SiteEditorInner({
   async function publishNow() {
     setMenuOpen(false);
     if (whatsappAudit.hasIssues) {
-      setSection("contact");
+      setSelectedId(null);
       setMobileView("edit");
       show(
         whatsappAudit.invalidPageNumber ??
@@ -514,15 +614,14 @@ function SiteEditorInner({
       );
       return;
     }
-    const next = { ...page, published: true };
-    await runMutation("publish", next, {
-      successMessage: `Página publicada em ${publicSiteUrl(publicPathForPage(next.slug, publicBase))}.`,
+    await runMutation("publish", {
+      successMessage: `Página publicada em ${publicSiteUrl(publicPathForPage(doc.slug, publicBase))}.`,
     });
   }
 
   async function unpublishNow() {
     setMenuOpen(false);
-    await runMutation("unpublish", page, {
+    await runMutation("unpublish", {
       successMessage: "A página foi tirada do ar e voltou para rascunho.",
     });
   }
@@ -533,8 +632,7 @@ function SiteEditorInner({
       ? "Descartar todas as alterações não publicadas e voltar exatamente à versão que está no ar?"
       : "Descartar as alterações e restaurar o conteúdo inicial deste modelo?";
     if (!window.confirm(question)) return;
-    await runMutation("discard_draft", page, {
-      forceSyncPage: true,
+    await runMutation("discard_draft", {
       successMessage: "Rascunho descartado.",
     });
   }
@@ -542,12 +640,21 @@ function SiteEditorInner({
   async function handleGenerateAi(e: React.FormEvent) {
     e.preventDefault();
     setAiBusy(true);
+    const version = editVersionRef.current;
     try {
       const data = await api<{ page: SitePage }>("/api/social/site", {
         method: "POST",
         body: { action: "generate", page, brief: aiBrief },
       });
-      updatePage(() => data.page);
+      if (version !== editVersionRef.current) {
+        show("A página mudou enquanto o texto era gerado. Gere novamente para usar a versão atual.", "bad");
+        return;
+      }
+      updateDoc(prev => {
+        const merged = mergeV1IntoV2Document(prev, data.page);
+        const ids = new Set(prev.blocks.map(block => block.id));
+        return { ...prev, seo: merged.seo, blocks: merged.blocks.filter(block => ids.has(block.id)) };
+      });
       setAiOpen(false);
       show("Textos novos na página. Revise e ajuste o que quiser.", "good");
     } catch (err) {
@@ -557,456 +664,141 @@ function SiteEditorInner({
     }
   }
 
-  async function chooseHeroImage() {
-    const picked = await pickMedia(page.hero.imageUrl);
-    if (picked) patch("hero", { imageUrl: picked });
+  function selectBlock(id: string) {
+    setSelectedId(id);
+    setMobileView("edit");
   }
 
   function onPreviewClick(event: React.MouseEvent<HTMLDivElement>) {
-    const el = (event.target as HTMLElement).closest<HTMLElement>("[data-site-section]");
-    if ((event.target as HTMLElement).closest("a, summary")) event.preventDefault();
-    const id = el?.dataset.siteSection as SectionId | undefined;
-    if (id && SECTIONS.some(s => s.id === id)) {
-      setSection(id);
-      setMobileView("edit");
-    }
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("a, summary")) event.preventDefault();
+    const id = target?.closest<HTMLElement>("[data-site-block-id]")?.dataset.siteBlockId;
+    if (id) setSelectedId(id);
   }
 
-  const publicPath = publicPathForPage(page.slug, publicBase);
+  function addBlock(type: SiteBlockType, after: string | null) {
+    const result = insertBlock(historyRef.current.present, type, { afterBlockId: after });
+    if (!result.inserted) return;
+    updateDoc(() => result.doc);
+    selectBlock(result.block.id);
+  }
+
+  const page = projectV2ToV1Page(doc, hasPublished);
+  const publicPath = publicPathForPage(doc.slug, publicBase);
   // Always through preview when publicBase is absent so the signed-in workspace renders on any domain.
   const previewPath = `${publicPath}?preview=1`;
-  const livePublicPath = publicBase ? publicPath : previewPath;
+  const livePublicPath = publicPath;
   const hasDraftDiff = hasUnpublishedChanges || dirty;
   const needsPreview = !hasPublished || hasDraftDiff;
   const liveHref = needsPreview ? previewPath : livePublicPath;
   const liveLabel = needsPreview ? "Ver prévia" : "Ver no site";
-  const current = SECTIONS.find(s => s.id === section)!;
-  const isLinks = page.template === "links";
   const statusText = conflictError || saveError
     ? ""
     : saving
       ? "Salvando rascunho…"
       : dirty
-        ? "Alterações por salvar"
+        ? "Rascunho com alterações pendentes"
         : hasPublished && hasUnpublishedChanges
           ? "Rascunho salvo · alterações pendentes"
           : hasPublished
-            ? "✓ Publicada e atualizada"
+            ? "Publicado"
             : "✓ Rascunho salvo";
   const publishLabel = hasPublished
     ? hasDraftDiff
       ? "Publicar alterações"
       : "Publicada ✓"
     : "Publicar";
-  const whatsappAudit = auditSitePageWhatsApp(page, theme.whatsappNumber);
+  const whatsappAudit = auditSiteDocumentWhatsApp(doc, theme.whatsappNumber);
   const effectiveWhatsApp = whatsappAudit.effectiveNumber;
-  const pageWaCheck = validateWhatsAppNumber(page.contact.whatsappNumber);
+  const pageWaCheck = validateWhatsAppNumber(doc.contact.whatsappNumber);
   const brandWaCheck = validateWhatsAppNumber(theme.whatsappNumber);
 
-  /* ---------------- Inspector content per section ---------------- */
+  function applyDefaultWhatsApp() {
+    updateDoc(current => applyWhatsAppToDocument(current, theme.whatsappNumber, { overwriteExistingWhatsApp: true }));
+    show("Botões de WhatsApp atualizados para o número padrão da página ou da marca.", "good");
+  }
 
-  function renderSection(): ReactNode {
-    switch (section) {
-      case "hero":
-        return (
-          <>
-            <Field label="Tipo de página">
-              <select
-                className={styles.select}
-                value={page.template}
-                onChange={e => updatePage(p => ({ ...p, template: e.target.value as SitePageTemplate }))}
-              >
-                {(Object.keys(TEMPLATE_LABELS) as SitePageTemplate[]).map(t => (
-                  <option key={t} value={t}>{TEMPLATE_LABELS[t]}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Selo acima do título">
-              <Text value={page.hero.eyebrow} onChange={v => patch("hero", { eyebrow: v })} />
-            </Field>
-            <Field label="Título" hint="Use _palavra_ para deixar uma palavra em itálico.">
-              <Area value={page.hero.title} onChange={v => patch("hero", { title: v })} />
-            </Field>
-            <Field label="Texto de apoio">
-              <Area value={page.hero.subtitle} onChange={v => patch("hero", { subtitle: v })} />
-            </Field>
-            <div className={se.group}>
-              <span className={se.label}>{isLinks ? "Foto de perfil" : "Foto da capa"}</span>
-              <div className={se.photoRow}>
-                {page.hero.imageUrl ? (
-                  <img src={page.hero.imageUrl} alt="" className={se.photoThumb} />
-                ) : (
-                  <span className={se.photoEmpty}><ImageIcon /></span>
-                )}
-                <div className={se.photoActions}>
-                  <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => void chooseHeroImage()}>
-                    {page.hero.imageUrl ? "Trocar foto" : "Escolher foto"}
-                  </button>
-                  {page.hero.imageUrl ? (
-                    <button type="button" className={`${styles.button} ${styles.small} ${styles.ghost}`} onClick={() => patch("hero", { imageUrl: "" })}>
-                      Remover
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-            <div className={se.group}>
-              <span className={se.label}>Botão principal</span>
-              <Text ariaLabel="Texto do botão principal" value={page.hero.ctaLabel} onChange={v => patch("hero", { ctaLabel: v })} placeholder="Texto do botão" />
-              <Text
-                ariaLabel="Link do botão principal"
-                value={page.hero.ctaHref}
-                onChange={v => {
-                  const next = updateCtaHrefValue(
-                    { href: page.hero.ctaHref, whatsappMessage: page.hero.ctaWhatsappMessage },
-                    v,
-                  );
-                  patch("hero", { ctaHref: next.href, ctaWhatsappMessage: next.whatsappMessage });
-                }}
-                placeholder={
-                  isDynamicWhatsAppCta(page.hero.ctaHref, page.hero.ctaWhatsappMessage)
-                    ? "Automático (WhatsApp da página/marca) ou cole um link"
-                    : "#ofertas ou link externo"
-                }
-              />
-              <WhatsAppCtaControls
-                href={page.hero.ctaHref}
-                whatsappMessage={page.hero.ctaWhatsappMessage}
-                defaultMessage="Olá! Vim pelo site e gostaria de mais informações."
-                effectiveWhatsApp={effectiveWhatsApp}
-                messageAriaLabel="Mensagem do WhatsApp do botão principal"
-                onUpdate={next => patch("hero", { ctaHref: next.href, ctaWhatsappMessage: next.whatsappMessage })}
-              />
-            </div>
-            <div className={se.group}>
-              <span className={se.label}>Botão secundário (opcional)</span>
-              <Text ariaLabel="Texto do botão secundário" value={page.hero.secondaryLabel ?? ""} onChange={v => patch("hero", { secondaryLabel: v })} placeholder="Texto do botão" />
-              <Text
-                ariaLabel="Link do botão secundário"
-                value={page.hero.secondaryHref ?? ""}
-                onChange={v => {
-                  const next = updateCtaHrefValue(
-                    { href: page.hero.secondaryHref, whatsappMessage: page.hero.secondaryWhatsappMessage },
-                    v,
-                  );
-                  patch("hero", { secondaryHref: next.href, secondaryWhatsappMessage: next.whatsappMessage });
-                }}
-                placeholder={
-                  isDynamicWhatsAppCta(page.hero.secondaryHref, page.hero.secondaryWhatsappMessage)
-                    ? "Automático (WhatsApp da página/marca) ou cole um link"
-                    : "Link externo ou #secao"
-                }
-              />
-              <WhatsAppCtaControls
-                href={page.hero.secondaryHref}
-                whatsappMessage={page.hero.secondaryWhatsappMessage}
-                defaultMessage="Olá! Gostaria de falar no WhatsApp."
-                effectiveWhatsApp={effectiveWhatsApp}
-                messageAriaLabel="Mensagem do WhatsApp do botão secundário"
-                onUpdate={next => patch("hero", { secondaryHref: next.href, secondaryWhatsappMessage: next.whatsappMessage })}
-                onLink={() => {
-                  const next = linkCtaToWhatsApp("Olá! Gostaria de falar no WhatsApp.");
-                  patch("hero", {
-                    secondaryHref: next.href,
-                    secondaryWhatsappMessage: next.whatsappMessage,
-                    ...(!page.hero.secondaryLabel?.trim() ? { secondaryLabel: "Falar no WhatsApp" } : {}),
-                  });
-                }}
-              />
-            </div>
-          </>
-        );
-
-      case "manifesto":
-        return (
-          <>
-            <ShowToggle checked={page.manifesto.enabled} onChange={v => patch("manifesto", { enabled: v })} />
-            <Field label="Selo da seção">
-              <Text value={page.manifesto.eyebrow} onChange={v => patch("manifesto", { eyebrow: v })} />
-            </Field>
-            <Field label="Título" hint="Use _palavra_ para itálico.">
-              <Area value={page.manifesto.title} onChange={v => patch("manifesto", { title: v })} />
-            </Field>
-            <Field label="Texto">
-              <Area value={page.manifesto.body} onChange={v => patch("manifesto", { body: v })} />
-            </Field>
-            <Field label="Provas e selos" hint="Separados por vírgula. Aparecem na faixa colorida abaixo da capa.">
-              <Text
-                value={page.manifesto.badges.join(", ")}
-                onChange={v => patch("manifesto", { badges: v.split(",").map(s => s.trim()).filter(Boolean) })}
-              />
-            </Field>
-          </>
-        );
-
-      case "offers": {
-        const items = page.offers.items;
-        const setItem = (idx: number, value: Partial<SiteOfferItem>) =>
-          patch("offers", { items: items.map((o, j) => (j === idx ? { ...o, ...value } : o)) });
-        return (
-          <>
-            <ShowToggle checked={page.offers.enabled} onChange={v => patch("offers", { enabled: v })} />
-            {!isLinks ? (
-              <>
-                <Field label="Selo da seção">
-                  <Text value={page.offers.eyebrow} onChange={v => patch("offers", { eyebrow: v })} />
-                </Field>
-                <Field label="Título da seção">
-                  <Text value={page.offers.title} onChange={v => patch("offers", { title: v })} />
-                </Field>
-              </>
-            ) : null}
-            {items.map((item, idx) => (
-              <ItemCard
-                key={item.id}
-                index={idx}
-                total={items.length}
-                title={item.title}
-                onMove={to => patch("offers", { items: moveItem(items, idx, to) })}
-                onRemove={() => patch("offers", { items: items.filter((_, j) => j !== idx) })}
-              >
-                <Text ariaLabel="Título" value={item.title} onChange={v => setItem(idx, { title: v })} placeholder="Título do curso ou link" />
-                <Area ariaLabel="Descrição" value={item.description} onChange={v => setItem(idx, { description: v })} placeholder="Descrição curta" />
-                <div className={se.pair}>
-                  <Text ariaLabel="Selo" value={item.badge ?? ""} onChange={v => setItem(idx, { badge: v })} placeholder="Selo (Mais procurada)" />
-                  <Text ariaLabel="Valor" value={item.price ?? ""} onChange={v => setItem(idx, { price: v })} placeholder="Valor (opcional)" />
-                </div>
-                <div className={se.pair}>
-                  <Text ariaLabel="Texto do botão" value={item.ctaLabel} onChange={v => setItem(idx, { ctaLabel: v })} placeholder="Texto do botão" />
-                  <Text
-                    ariaLabel="Link do botão"
-                    value={item.ctaHref}
-                    onChange={v => {
-                      const next = updateCtaHrefValue(
-                        { href: item.ctaHref, whatsappMessage: item.whatsappMessage },
-                        v,
-                      );
-                      setItem(idx, { ctaHref: next.href, whatsappMessage: next.whatsappMessage });
-                    }}
-                    placeholder={
-                      isDynamicWhatsAppCta(item.ctaHref, item.whatsappMessage)
-                        ? "Automático (WhatsApp da página/marca)"
-                        : "Link externo ou /pagina"
-                    }
-                  />
-                </div>
-                <WhatsAppCtaControls
-                  href={item.ctaHref}
-                  whatsappMessage={item.whatsappMessage}
-                  defaultMessage={buildOfferWhatsAppMessage(item.title, page.name)}
-                  effectiveWhatsApp={effectiveWhatsApp}
-                  messageAriaLabel="Mensagem do WhatsApp"
-                  onUpdate={next => setItem(idx, { ctaHref: next.href, whatsappMessage: next.whatsappMessage })}
-                />
-                <label className={se.check}>
-                  <input type="checkbox" checked={Boolean(item.featured)} onChange={e => setItem(idx, { featured: e.target.checked })} />
-                  Destacar (cartão escuro)
-                </label>
-              </ItemCard>
-            ))}
-            <button
-              type="button"
-              className={se.addBtn}
-              onClick={() => {
-                const title = isLinks ? "Novo link" : "Novo curso";
-                const msg = buildOfferWhatsAppMessage(title, page.name);
-                const nextItem: SiteOfferItem = {
-                  id: `offer-${Date.now().toString(36)}`,
-                  title,
-                  description: "",
-                  ctaLabel: "Saber mais",
-                  ctaHref: "",
-                  whatsappMessage: msg,
-                };
-                patch("offers", { items: [...items, nextItem] });
-              }}
-            >
-              <PlusIcon /> {isLinks ? "Adicionar link" : "Adicionar curso"}
-            </button>
-          </>
-        );
-      }
-
-      case "testimonials": {
-        const items = page.testimonials.items;
-        const setItem = (idx: number, value: Partial<SiteTestimonialItem>) =>
-          patch("testimonials", { items: items.map((o, j) => (j === idx ? { ...o, ...value } : o)) });
-        return (
-          <>
-            <ShowToggle checked={page.testimonials.enabled} onChange={v => patch("testimonials", { enabled: v })} />
-            <Field label="Selo da seção">
-              <Text value={page.testimonials.eyebrow} onChange={v => patch("testimonials", { eyebrow: v })} />
-            </Field>
-            <Field label="Título da seção">
-              <Text value={page.testimonials.title} onChange={v => patch("testimonials", { title: v })} />
-            </Field>
-            {items.map((item, idx) => (
-              <ItemCard
-                key={item.id}
-                index={idx}
-                total={items.length}
-                title={item.author}
-                onMove={to => patch("testimonials", { items: moveItem(items, idx, to) })}
-                onRemove={() => patch("testimonials", { items: items.filter((_, j) => j !== idx) })}
-              >
-                <Area ariaLabel="Depoimento" value={item.quote} onChange={v => setItem(idx, { quote: v })} placeholder="O que a pessoa disse" />
-                <div className={se.pair}>
-                  <Text ariaLabel="Nome" value={item.author} onChange={v => setItem(idx, { author: v })} placeholder="Nome" />
-                  <Text ariaLabel="Resultado" value={item.credential ?? ""} onChange={v => setItem(idx, { credential: v })} placeholder="Resultado (960 no ENEM)" />
-                </div>
-              </ItemCard>
-            ))}
-            <button
-              type="button"
-              className={se.addBtn}
-              onClick={() => {
-                const nextItem: SiteTestimonialItem = { id: `t-${Date.now().toString(36)}`, quote: "", author: "" };
-                patch("testimonials", { items: [...items, nextItem] });
-              }}
-            >
-              <PlusIcon /> Adicionar depoimento
-            </button>
-          </>
-        );
-      }
-
-      case "faq": {
-        const items = page.faq.items;
-        const setItem = (idx: number, value: Partial<SiteFaqItem>) =>
-          patch("faq", { items: items.map((o, j) => (j === idx ? { ...o, ...value } : o)) });
-        return (
-          <>
-            <ShowToggle checked={page.faq.enabled} onChange={v => patch("faq", { enabled: v })} />
-            <Field label="Selo da seção">
-              <Text value={page.faq.eyebrow} onChange={v => patch("faq", { eyebrow: v })} />
-            </Field>
-            <Field label="Título da seção">
-              <Text value={page.faq.title} onChange={v => patch("faq", { title: v })} />
-            </Field>
-            {items.map((item, idx) => (
-              <ItemCard
-                key={item.id}
-                index={idx}
-                total={items.length}
-                title={item.question}
-                onMove={to => patch("faq", { items: moveItem(items, idx, to) })}
-                onRemove={() => patch("faq", { items: items.filter((_, j) => j !== idx) })}
-              >
-                <Text ariaLabel="Pergunta" value={item.question} onChange={v => setItem(idx, { question: v })} placeholder="Pergunta" />
-                <Area ariaLabel="Resposta" value={item.answer} onChange={v => setItem(idx, { answer: v })} placeholder="Resposta" />
-              </ItemCard>
-            ))}
-            <button
-              type="button"
-              className={se.addBtn}
-              onClick={() => {
-                const nextItem: SiteFaqItem = { id: `faq-${Date.now().toString(36)}`, question: "", answer: "" };
-                patch("faq", { items: [...items, nextItem] });
-              }}
-            >
-              <PlusIcon /> Adicionar pergunta
-            </button>
-          </>
-        );
-      }
-
-      case "posts":
-        return (
-          <>
-            <ShowToggle checked={page.recentPosts.enabled} onChange={v => patch("recentPosts", { enabled: v })} />
-            <p className={se.hint}>
-              Mostra as capas dos últimos posts baixados no Estúdio. {recentPosts.length === 0 ? "Ainda não há posts baixados, então a seção fica escondida no site." : ""}
-            </p>
-            <Field label="Selo da seção">
-              <Text value={page.recentPosts.eyebrow} onChange={v => patch("recentPosts", { eyebrow: v })} />
-            </Field>
-            <Field label="Título">
-              <Text value={page.recentPosts.title} onChange={v => patch("recentPosts", { title: v })} />
-            </Field>
-            <Field label="Quantos posts mostrar">
-              <select
-                className={styles.select}
-                value={page.recentPosts.limit}
-                onChange={e => patch("recentPosts", { limit: Number(e.target.value) })}
-              >
-                {[2, 3, 4, 5, 6, 7, 8].map(n => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-            </Field>
-          </>
-        );
-
-      case "contact":
-        return (
-          <>
-            <Field label="Instagram">
-              <Text value={page.contact.instagramHandle} onChange={v => patch("contact", { instagramHandle: v })} placeholder="@seuperfil" />
-            </Field>
-            <Field
-              label="Número do WhatsApp (com DDD)"
-              hint="Ex.: (11) 99999-8888 ou 5511999998888. Se ficar vazio, usa o número padrão de Identidade da Marca."
-            >
-              <Text
-                value={page.contact.whatsappNumber ?? ""}
-                onChange={v => {
-                  const check = validateWhatsAppNumber(v);
-                  patch("contact", {
-                    whatsappNumber: v,
-                    whatsappUrl: check.valid ? buildWhatsAppUrl(check.digits) : "",
-                  });
-                }}
-                placeholder={brandWaCheck.valid ? `Padrão da marca: ${brandWaCheck.digits}` : "(11) 99999-8888"}
-              />
-            </Field>
-            {!pageWaCheck.empty ? (
-              pageWaCheck.valid ? (
-                <p className={se.fieldGood} role="status">
-                  Link gerado: <code>{buildWhatsAppUrl(pageWaCheck.digits)}</code>
-                </p>
-              ) : (
-                <p className={se.fieldBad} role="alert">{pageWaCheck.error}</p>
-              )
-            ) : brandWaCheck.valid ? (
-              <p className={se.fieldGood} role="status">
-                Usando o WhatsApp da marca: <code>{buildWhatsAppUrl(brandWaCheck.digits)}</code> ·{" "}
-                <Link href="/admin/marca">Alterar em Identidade</Link>
-              </p>
-            ) : (
-              <p className={se.fieldWarn} role="status">
-                Nenhum WhatsApp configurado. Botões de WhatsApp ficam ocultos até configurar um número aqui ou em{" "}
-                <Link href="/admin/marca">Identidade da Marca</Link>.
-              </p>
-            )}
-            {effectiveWhatsApp ? (
-              <button
-                type="button"
-                className={`${styles.button} ${styles.small}`}
-                onClick={() => {
-                  updatePage(p => applyWhatsAppToPage(p, theme.whatsappNumber, { overwriteExistingWhatsApp: true }));
-                  show("Botões de WhatsApp atualizados para usar o número padrão da página/marca.", "good");
-                }}
-              >
-                Usar WhatsApp padrão em todos os botões
-              </button>
-            ) : null}
-            <Field label="E-mail (opcional)">
-              <Text type="email" value={page.contact.email} onChange={v => patch("contact", { email: v })} />
-            </Field>
-            <Field label="Assinatura do rodapé">
-              <Text value={page.contact.footerNote} onChange={v => patch("contact", { footerNote: v })} />
-            </Field>
-            <div className={se.divider} />
-            <span className={se.groupTitle}>No Google e ao compartilhar</span>
-            <Field label="Título" hint="Se ficar vazio, usamos o título da capa.">
-              <Text value={page.seo.title} onChange={v => patch("seo", { title: v })} />
-            </Field>
-            <Field label="Descrição" hint="Uma ou duas frases. Aparece abaixo do título no Google.">
-              <Area value={page.seo.description} onChange={v => patch("seo", { description: v })} />
-            </Field>
-          </>
-        );
-    }
+  function renderSettings() {
+    return (
+      <>
+      <Field label="Instagram">
+        <Text value={doc.contact.instagramHandle} onChange={v => patch("contact", { instagramHandle: v }, "instagram")} placeholder="@seuperfil" />
+      </Field>
+      <Field
+        label="Número do WhatsApp (com DDD)"
+        hint="Ex.: (11) 99999-8888 ou 5511999998888. Se ficar vazio, usa o número padrão de Identidade da Marca."
+      >
+        <Text
+          value={doc.contact.whatsappNumber ?? ""}
+          onChange={v => {
+            const check = validateWhatsAppNumber(v);
+            patch("contact", {
+              whatsappNumber: v,
+              whatsappUrl: check.valid ? buildWhatsAppUrl(check.digits) : "",
+            }, "whatsapp");
+          }}
+          placeholder={brandWaCheck.valid ? `Padrão da marca: ${brandWaCheck.digits}` : "(11) 99999-8888"}
+        />
+      </Field>
+      {!pageWaCheck.empty ? (
+        pageWaCheck.valid ? (
+          <p className={se.fieldGood} role="status">
+            Link gerado: <code>{buildWhatsAppUrl(pageWaCheck.digits)}</code>
+          </p>
+        ) : (
+          <p className={se.fieldBad} role="alert">{pageWaCheck.error}</p>
+        )
+      ) : brandWaCheck.valid ? (
+        <p className={se.fieldGood} role="status">
+          Usando o WhatsApp da marca: <code>{buildWhatsAppUrl(brandWaCheck.digits)}</code> ·{" "}
+          <Link href="/admin/marca">Alterar em Identidade</Link>
+        </p>
+      ) : (
+        <p className={se.fieldWarn} role="status">
+          Nenhum WhatsApp configurado. Botões de WhatsApp ficam ocultos até configurar um número aqui ou em{" "}
+          <Link href="/admin/marca">Identidade da Marca</Link>.
+        </p>
+      )}
+      {effectiveWhatsApp ? (
+        <button
+          type="button"
+          className={`${styles.button} ${styles.small}`}
+          onClick={applyDefaultWhatsApp}
+        >
+          Usar WhatsApp padrão em todos os botões
+        </button>
+      ) : null}
+      <Field label="E-mail (opcional)">
+        <Text type="email" value={doc.contact.email} onChange={v => patch("contact", { email: v }, "email")} />
+      </Field>
+      <Field label="Assinatura do rodapé">
+        <Text value={doc.contact.footerNote} onChange={v => patch("contact", { footerNote: v }, "footerNote")} />
+      </Field>
+      <Field label="Texto do botão no cabeçalho">
+        <Text value={doc.header.ctaLabel ?? ""} onChange={v => patch("header", { ctaLabel: v }, "label")} />
+      </Field>
+      <Field label="Link do botão no cabeçalho">
+        <Text value={doc.header.ctaHref ?? ""} onChange={v => patch("header", { ctaHref: v }, "link")} />
+      </Field>
+      <label className={se.check}>
+        <input type="checkbox" checked={doc.floatingWhatsApp.enabled} onChange={e => patch("floatingWhatsApp", { enabled: e.target.checked }, "enabled")} />
+        Mostrar botão flutuante do WhatsApp
+      </label>
+      {doc.floatingWhatsApp.enabled ? (
+        <Field label="Mensagem do botão flutuante">
+          <Text value={doc.floatingWhatsApp.message ?? ""} onChange={v => patch("floatingWhatsApp", { message: v }, "message")} />
+        </Field>
+      ) : null}
+      <div className={se.divider} />
+      <span className={se.groupTitle}>No Google e ao compartilhar</span>
+      <Field label="Título" hint="Se ficar vazio, usamos o título da capa.">
+        <Text value={doc.seo.title} onChange={v => patch("seo", { title: v }, "title")} />
+      </Field>
+      <Field label="Descrição" hint="Uma ou duas frases. Aparece abaixo do título no Google.">
+        <Area value={doc.seo.description} onChange={v => patch("seo", { description: v }, "description")} />
+      </Field>
+      </>
+    );
   }
 
   const deviceSwitch = (
@@ -1027,8 +819,8 @@ function SiteEditorInner({
           </Link>
           <input
             className={se.title}
-            value={page.name}
-            onChange={e => updatePage(p => ({ ...p, name: e.target.value }))}
+            value={doc.name}
+            onChange={e => updateDoc(p => ({ ...p, name: e.target.value }), "page:name")}
             placeholder="Nome da página"
             aria-label="Nome da página"
           />
@@ -1045,8 +837,13 @@ function SiteEditorInner({
           )}
         </div>
         <div className={se.topRight}>
+          <button type="button" className={styles.button} disabled={!canUndo(history)} onClick={() => editHistory(undoHistory(historyRef.current))}>Desfazer</button>
+          <button type="button" className={styles.button} disabled={!canRedo(history)} onClick={() => editHistory(redoHistory(historyRef.current))}>Refazer</button>
           <span className={se.hideMd}>{deviceSwitch}</span>
-          <button type="button" className={`${styles.button} ${se.hideMd}`} onClick={() => setAiOpen(true)}>
+          {hasDraftDiff ? (
+            <button type="button" className={`${styles.button} ${se.hideMd}`} disabled={saving || Boolean(conflictError)} onClick={() => void discardDraft()}>Descartar rascunho</button>
+          ) : null}
+          <button type="button" className={`${styles.button} ${se.hideMd} ${se.hideLg}`} onClick={() => setAiOpen(true)}>
             <SparkIcon /> Escrever com IA
           </button>
           <a href={liveHref} target="_blank" rel="noreferrer" className={`${styles.button} ${se.hideMd}`}>
@@ -1086,7 +883,7 @@ function SiteEditorInner({
                 <button type="button" role="menuitem" disabled={saving || !dirty || Boolean(conflictError)} onClick={() => { setMenuOpen(false); void save(); }}>
                   Salvar rascunho agora
                 </button>
-                {hasPublished && hasDraftDiff ? (
+                {hasDraftDiff ? (
                   <button type="button" role="menuitem" disabled={saving || Boolean(conflictError)} onClick={() => void discardDraft()}>
                     Descartar alterações do rascunho
                   </button>
@@ -1128,7 +925,7 @@ function SiteEditorInner({
                   type="button"
                   className={`${styles.button} ${styles.small}`}
                   onClick={() => {
-                    setSection("contact");
+                    setSelectedId(null);
                     setMobileView("edit");
                   }}
                 >
@@ -1152,26 +949,21 @@ function SiteEditorInner({
       </div>
 
       <div className={se.body} data-view={mobileView}>
-        {/* Coluna de seções (como a coluna de ferramentas do Estúdio) */}
-        <nav className={se.dock} aria-label="Seções da página">
-          {SECTIONS.map(item => {
-            const hidden = !sectionEnabled(page, item.id);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={se.dockTile}
-                aria-pressed={section === item.id}
-                onClick={() => setSection(item.id)}
-                title={hidden ? `${item.title} (escondida)` : item.title}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-                {hidden ? <i className={se.dockHidden} aria-label="escondida" /> : null}
-              </button>
-            );
-          })}
-        </nav>
+        <SiteBlocksPanel
+          doc={doc}
+          brandTheme={theme}
+          activeTab={leftTab}
+          selection={selection}
+          hasWhatsAppIssue={whatsappAudit.hasIssues}
+          onChangeTab={setLeftTab}
+          onSelectBlock={selectBlock}
+          onSelectSettings={() => setSelectedId(null)}
+          onMoveBlock={(from, to) => updateDoc(prev => moveBlock(prev, from, to))}
+          onReorderBlock={(from, to, position) => updateDoc(prev => reorderBlockById(prev, from, to, position))}
+          onOpenCatalog={after => setCatalog({ after })}
+          onChangeTheme={(theme, key) => updateDoc(prev => ({ ...prev, theme }), key)}
+          onChangeLayoutMode={layoutMode => updateDoc(prev => ({ ...prev, layoutMode }))}
+        />
 
         {/* Palco: a página de verdade, clicável para escolher a seção */}
         <section className={se.stage} aria-label="Prévia da página">
@@ -1184,11 +976,37 @@ function SiteEditorInner({
               <div
                 ref={previewRef}
                 className={se.preview}
-                data-active={section}
-                onClickCapture={onPreviewClick}
-                style={{ width: pageWidth, transform: scale < 1 ? `scale(${scale})` : undefined }}
+                onClick={onPreviewClick}
+                style={{ width: pageWidth, transform: scale < 1 ? `scale(${scale})` : undefined, "--canvas-unscale": 1 / scale } as CSSProperties}
               >
-                <SitePageView page={page} theme={theme} recentPosts={recentPosts} isEditorPreview />
+                <SitePageView
+                  page={page}
+                  doc={normalizeSiteDocumentV2(doc, doc.slug)}
+                  theme={theme}
+                  recentPosts={recentPosts}
+                  isEditorPreview
+                  selectedBlockId={activeId}
+                  renderBlockOverlay={(block, index) => block.id === activeId ? (
+                    <SiteCanvasQuickBar
+                      doc={doc} block={block} index={index}
+                      onMoveUp={() => updateDoc(prev => moveBlock(prev, index, index - 1))}
+                      onMoveDown={() => updateDoc(prev => moveBlock(prev, index, index + 1))}
+                      onCycleVariant={() => updateDoc(prev => cycleBlockVariant(prev, block.id))}
+                      onDuplicate={() => {
+                        const result = duplicateBlock(historyRef.current.present, block.id);
+                        updateDoc(() => result.doc);
+                        if (result.block) setSelectedId(result.block.id);
+                      }}
+                      onToggleHidden={() => updateDoc(prev => toggleBlockHidden(prev, block.id))}
+                      onRemove={() => {
+                        const result = removeBlock(historyRef.current.present, block.id);
+                        updateDoc(() => result.doc);
+                        setSelectedId(result.nextSelectedId);
+                      }}
+                    />
+                  ) : null}
+                  renderInsertTrigger={id => id === activeId ? <SiteCanvasInsertTrigger afterBlockId={id} onInsertAfter={after => setCatalog({ after })} /> : null}
+                />
               </div>
             </div>
           </div>
@@ -1197,12 +1015,48 @@ function SiteEditorInner({
         {/* Coluna fixa de ajustes à direita */}
         <aside className={se.rail} aria-labelledby="site-section-title">
           <div className={se.railHead}>
-            <span>Esta seção</span>
-            <strong id="site-section-title">{current.title}</strong>
+            <strong id="site-section-title">{activeBlock ? BLOCK_REGISTRY[activeBlock.type].label : "Configurações da página"}</strong>
+            <button type="button" className={se.addBtn} onClick={() => setCatalog({ after: activeId ?? null })}><PlusIcon /> Adicionar bloco</button>
           </div>
-          <div className={se.railBody}>{renderSection()}</div>
+          <div className={se.railBody}>
+            {activeBlock ? (
+              <>
+                <Field label="Variante">
+                  <select className={styles.input} value={activeBlock.variant} onChange={e => updateDoc(prev => setBlockVariant(prev, activeBlock.id, e.target.value))}>
+                    {BLOCK_REGISTRY[activeBlock.type].variants.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+                  </select>
+                </Field>
+                <Field label="Visual do fundo">
+                  <select className={styles.input} value={activeBlock.surface} onChange={e => updateDoc(prev => setBlockSurface(prev, activeBlock.id, e.target.value as SiteSurface))}>
+                    {SITE_SURFACE_OPTIONS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+                  </select>
+                </Field>
+                <BlockFields
+                  key={activeBlock.id}
+                  fields={BLOCK_REGISTRY[activeBlock.type].fields}
+                  values={activeBlock.props}
+                  posts={recentPosts}
+                  effectiveWhatsApp={effectiveWhatsApp}
+                  onChange={(patch, field) => updateDoc(prev => ({
+                    ...prev,
+                    blocks: prev.blocks.map(block => block.id === activeBlock.id
+                      ? { ...block, props: { ...block.props, ...patch } } as SiteBlock
+                      : block),
+                  }), field ? `${activeBlock.id}:${field}` : undefined)}
+                />
+              </>
+            ) : renderSettings()}
+          </div>
         </aside>
       </div>
+
+      <SiteBlockCatalogModal
+        open={catalog !== null}
+        doc={doc}
+        afterBlockId={catalog?.after ?? null}
+        onSelectType={addBlock}
+        onClose={() => setCatalog(null)}
+      />
 
       {aiOpen ? (
         <div className={se.overlay} role="dialog" aria-modal="true" aria-labelledby="site-ai-title" onClick={() => !aiBusy && setAiOpen(false)}>
@@ -1242,7 +1096,7 @@ function SiteEditorInner({
 }
 
 export default function AdminSiteEditor({ slug, publicBase }: { slug: string; publicBase?: string }) {
-  const [page, setPage] = useState<SitePage | null | undefined>(undefined);
+  const [doc, setDoc] = useState<SiteDocumentV2 | null | undefined>(undefined);
   const [recordMeta, setRecordMeta] = useState<SiteRecordMeta | null>(null);
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const [recentPosts, setRecentPosts] = useState<SitePostPreview[]>([]);
@@ -1260,11 +1114,12 @@ export default function AdminSiteEditor({ slug, publicBase }: { slug: string; pu
           return null;
         }
         if (r.status === 404) {
-          if (!cancelled) setPage(null);
+          if (!cancelled) setDoc(null);
           return null;
         }
         const data = (await r.json().catch(() => null)) as {
           page?: SitePage;
+          draftDoc?: SiteDocumentV2;
           draftRevision?: string;
           hasPublished?: boolean;
           hasUnpublishedChanges?: boolean;
@@ -1279,17 +1134,17 @@ export default function AdminSiteEditor({ slug, publicBase }: { slug: string; pu
           recentPosts?: SitePostPreview[];
           error?: string;
         } | null;
-        if (!r.ok || !data?.page) throw new Error(data?.error || "Não foi possível abrir a página.");
+        if (!r.ok || !data?.page || !data.draftDoc) throw new Error(data?.error || "Não foi possível abrir a página.");
         return data;
       })
       .then(data => {
-        if (cancelled || !data?.page) return;
+        if (cancelled || !data?.page || !data.draftDoc) return;
         const hasPublished = data.hasPublished ?? Boolean(data.record?.publishedDoc ?? data.page.published);
         const draftRevision = data.draftRevision || data.record?.draftRevision || data.page.updatedAt;
         const hasUnpublishedChanges =
           data.hasUnpublishedChanges ?? data.record?.hasUnpublishedChanges ?? !hasPublished;
         const publishedAt = data.publishedAt ?? data.record?.publishedAt ?? null;
-        setPage(data.page);
+        setDoc(data.draftDoc);
         setRecordMeta({
           draftRevision,
           hasPublished,
@@ -1324,11 +1179,11 @@ export default function AdminSiteEditor({ slug, publicBase }: { slug: string; pu
             </div>
           </div>
         </div>
-      ) : page === undefined ? (
+      ) : doc === undefined ? (
         <div className={se.center}>
           <Skeleton kind="text" label="Abrindo a página…" />
         </div>
-      ) : page === null ? (
+      ) : doc === null ? (
         <div className={se.center}>
           <div className={se.centerCard}>
             <strong>Página não encontrada</strong>
@@ -1336,15 +1191,15 @@ export default function AdminSiteEditor({ slug, publicBase }: { slug: string; pu
           </div>
         </div>
       ) : (
-        <MediaProvider folder="site" slug={page.slug} source="social">
+        <MediaProvider folder="site" slug={doc.slug} source="social">
           <SiteEditorInner
-            key={`${page.slug}-${fetchVersion}`}
-            initialPage={page}
+            key={`${doc.slug}-${fetchVersion}`}
+            initialDoc={doc}
             initialRecord={
               recordMeta ?? {
-                draftRevision: page.updatedAt,
-                hasPublished: Boolean(page.published),
-                hasUnpublishedChanges: !page.published,
+                draftRevision: doc.updatedAt,
+                hasPublished: false,
+                hasUnpublishedChanges: true,
                 publishedAt: null,
               }
             }

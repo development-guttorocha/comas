@@ -4,8 +4,8 @@ import { getRuntimeEnv } from "@/lib/admin/apiKeys";
 import { generateSitePageWithAi } from "@/lib/site/ai";
 import { projectV2ToV1Page } from "@/lib/site/migrate";
 import { normalizeSitePage, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
-import { extractRecentSitePosts } from "@/lib/site/renderData";
-import { normalizeSiteNiche, type SiteDocumentV2 } from "@/lib/site/schema";
+import { collectEligibleSitePosts } from "@/lib/site/renderData";
+import { normalizeSiteNiche, type SiteDocumentV2, type SiteStudioFeedBlock } from "@/lib/site/schema";
 import {
   createSitePageRecord,
   deleteSitePage,
@@ -78,7 +78,10 @@ export async function GET(request: NextRequest) {
       if (!record) {
         return NextResponse.json({ error: "Página não encontrada." }, { status: 404, headers: NO_STORE });
       }
-      const recentPosts = extractRecentSitePosts(social?.posts, 8);
+      const pinnedIds = record.draftDoc.blocks
+        .filter((b): b is SiteStudioFeedBlock => b.type === "studio_feed")
+        .flatMap(b => b.props.pinnedPostIds);
+      const recentPosts = collectEligibleSitePosts(social?.posts, 24, pinnedIds);
       const page = projectV2ToV1Page(record.draftDoc, Boolean(record.publishedDoc));
       return NextResponse.json(
         {

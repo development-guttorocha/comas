@@ -1,12 +1,14 @@
 import type { Metadata, MetadataRoute } from "next";
-import type { SitePostPreview } from "@/components/site/SitePageView";
 import { getSocialTheme, listSocialState } from "@/lib/social/store";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
 import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { projectV2ToV1Page } from "./migrate";
 import { plainSiteText, publicPathForPage, type SitePage } from "./model";
-import { findStudioFeedBlock, type SiteDocumentV2, type SitePageRecord } from "./schema";
+import { type SiteDocumentV2, type SitePageRecord, type SiteStudioFeedBlock } from "./schema";
 import { getSitePageRecord } from "./store";
+import { resolveStudioFeedPosts, type SitePostPreview } from "./studioFeed";
+
+export { resolveStudioFeedPosts, type SitePostPreview };
 
 function toPreview(post: SocialPost): SitePostPreview {
   return {
@@ -27,24 +29,45 @@ export function extractRecentSitePosts(
   limit = 8,
   options?: { mode?: "auto" | "manual"; pinnedPostIds?: string[] },
 ): SitePostPreview[] {
-  const eligible = (posts ?? []).filter(p => p.format !== "reel" && p.status === "exported");
+  const eligible = (posts ?? [])
+    .filter(p => p.format !== "reel" && p.status === "exported")
+    .map(toPreview);
 
   if (options?.mode === "manual" && Array.isArray(options.pinnedPostIds) && options.pinnedPostIds.length > 0) {
-    const byId = new Map(eligible.map(post => [post.id, post]));
-    const seen = new Set<string>();
-    const picked: SitePostPreview[] = [];
-    for (const id of options.pinnedPostIds) {
-      if (seen.has(id)) continue;
-      const found = byId.get(id);
-      if (!found) continue;
-      seen.add(id);
-      picked.push(toPreview(found));
-      if (picked.length >= limit) break;
-    }
-    return picked;
+    return resolveStudioFeedPosts(eligible, {
+      mode: "manual",
+      pinnedPostIds: options.pinnedPostIds,
+      limit,
+    });
   }
 
-  return eligible.slice(0, limit).map(toPreview);
+  return eligible.slice(0, limit);
+}
+
+/** Returns recent eligible posts plus any pinned posts outside the head slice so manual feeds work for older posts. */
+export function collectEligibleSitePosts(
+  posts: SocialPost[] | undefined,
+  limit = 24,
+  pinnedPostIds?: ReadonlyArray<string>,
+): SitePostPreview[] {
+  const eligible = (posts ?? [])
+    .filter(p => p.format !== "reel" && p.status === "exported")
+    .map(toPreview);
+
+  const head = eligible.slice(0, Math.max(1, limit));
+  if (!pinnedPostIds?.length) return head;
+
+  const seen = new Set(head.map(p => p.id));
+  const byId = new Map(eligible.map(p => [p.id, p]));
+  const extras: SitePostPreview[] = [];
+  for (const id of pinnedPostIds) {
+    if (seen.has(id)) continue;
+    const found = byId.get(id);
+    if (!found) continue;
+    seen.add(id);
+    extras.push(found);
+  }
+  return [...head, ...extras];
 }
 
 /**
@@ -75,17 +98,18 @@ export async function loadPublicSitePageData(
     return { record, doc: null, page: null, theme, recentPosts: [], isPreviewDraft: false };
   }
 
-  const feedBlock = findStudioFeedBlock(targetDoc);
+  const visibleFeeds = targetDoc.blocks.filter(
+    (b): b is SiteStudioFeedBlock => b.type === "studio_feed" && !b.hidden,
+  );
   let theme: SocialTheme | null = null;
   let recentPosts: SitePostPreview[] = [];
 
-  if (feedBlock) {
+  if (visibleFeeds.length > 0) {
     const social = await listSocialState(ws).catch(() => null);
     theme = social?.theme ?? null;
-    recentPosts = extractRecentSitePosts(social?.posts, Math.max(feedBlock.props.limit, 4), {
-      mode: feedBlock.props.mode,
-      pinnedPostIds: feedBlock.props.pinnedPostIds,
-    });
+    const maxLimit = Math.max(8, ...visibleFeeds.map(f => f.props.limit));
+    const pinnedIds = visibleFeeds.flatMap(f => f.props.pinnedPostIds);
+    recentPosts = collectEligibleSitePosts(social?.posts, maxLimit, pinnedIds);
   } else {
     theme = await getSocialTheme(ws).catch(() => null);
   }

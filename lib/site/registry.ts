@@ -1,0 +1,870 @@
+import {
+  type SiteBlock,
+  type SiteBlockType,
+  type SiteContactBlock,
+  type SiteContentBlock,
+  type SiteCtaLink,
+  type SiteDocumentV2,
+  type SiteFaqBlock,
+  type SiteGalleryBlock,
+  type SiteHeroBlock,
+  type SiteLayoutMode,
+  type SiteNiche,
+  type SiteOffersBlock,
+  type SiteProofBlock,
+  type SiteStudioFeedBlock,
+  type SiteSurface,
+} from "./schema";
+
+export type BlockCategory = "abertura" | "conteudo" | "conversao" | "prova";
+
+export const BLOCK_CATEGORY_LABELS: Record<BlockCategory, string> = {
+  abertura: "Abertura",
+  conteudo: "Conteúdo",
+  conversao: "Ofertas e contato",
+  prova: "Prova e galeria",
+};
+
+export type BlockVariantDef = {
+  id: string;
+  label: string;
+  description: string;
+};
+
+export type BlockFieldKind =
+  | "text"
+  | "textarea"
+  | "media"
+  | "cta"
+  | "tags"
+  | "select"
+  | "checkbox"
+  | "map_url"
+  | "studio_posts"
+  | "list";
+
+export type BlockFieldDef = {
+  path: string;
+  label: string;
+  kind: BlockFieldKind;
+  placeholder?: string;
+  hint?: string;
+  defaultMessage?: string;
+  options?: ReadonlyArray<{ value: string; label: string }>;
+  itemLabel?: string;
+  itemTitlePath?: string;
+  addLabel?: string;
+  itemFields?: ReadonlyArray<BlockFieldDef>;
+  visibleWhen?: { path: string; equals: string | boolean };
+  /** Media that the item cannot exist without: picked when the item is created and only replaceable. */
+  required?: boolean;
+  /** The link is stored as ctaLabel/ctaHref/whatsappMessage next to the other values, not as one object at `path`. */
+  flatCta?: boolean;
+  /** Starting values of a new list item; the editor adds the id. */
+  newItem?: Readonly<Record<string, unknown>>;
+};
+
+export type BlockFieldValues = Record<string, unknown>;
+
+export function readCtaField(field: BlockFieldDef, values: BlockFieldValues): SiteCtaLink {
+  const source = (field.flatCta
+    ? { label: values.ctaLabel, href: values.ctaHref, whatsappMessage: values.whatsappMessage }
+    : values[field.path] ?? {}) as Partial<SiteCtaLink>;
+  return {
+    label: source.label ?? "",
+    href: source.href ?? "",
+    ...(source.whatsappMessage !== undefined ? { whatsappMessage: source.whatsappMessage } : {}),
+  };
+}
+
+export function ctaFieldPatch(field: BlockFieldDef, cta: SiteCtaLink): BlockFieldValues {
+  return field.flatCta
+    ? { ctaLabel: cta.label, ctaHref: cta.href, whatsappMessage: cta.whatsappMessage }
+    : { [field.path]: cta };
+}
+
+export type BlockCreateContext = {
+  pageName?: string;
+  layoutMode?: SiteLayoutMode;
+  niche?: SiteNiche;
+};
+
+export type BlockDefinition<T extends SiteBlock = SiteBlock> = {
+  type: T["type"];
+  label: string;
+  shortLabel: string;
+  description: string;
+  category: BlockCategory;
+  maxInstances?: number;
+  defaultVariant: T["variant"];
+  defaultSurface: SiteSurface;
+  variants: ReadonlyArray<BlockVariantDef>;
+  fields: ReadonlyArray<BlockFieldDef>;
+  createDefault: (ctx?: BlockCreateContext) => T;
+  summarize: (block: T) => string;
+};
+
+let localIdSeq = 0;
+
+function makeId(prefix: string): string {
+  localIdSeq += 1;
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `${prefix}-${Date.now().toString(36)}-${localIdSeq.toString(36)}`;
+}
+
+export const BLOCK_CATALOG_ORDER: ReadonlyArray<SiteBlockType> = [
+  "hero",
+  "content",
+  "offers",
+  "gallery",
+  "proof",
+  "faq",
+  "studio_feed",
+  "contact",
+];
+
+export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<SiteBlock, { type: K }>> } = {
+  hero: {
+    type: "hero",
+    label: "Capa",
+    shortLabel: "Capa",
+    description: "Abertura principal da página com título, resumo, foto e botão de ação.",
+    category: "abertura",
+    maxInstances: 1,
+    defaultVariant: "split",
+    defaultSurface: "default",
+    variants: [
+      {
+        id: "split",
+        label: "Texto + foto ao lado",
+        description: "Apresentação em duas colunas no computador e texto primeiro no celular.",
+      },
+      {
+        id: "editorial",
+        label: "Editorial centralizada",
+        description: "Chamada centralizada com imagem em destaque abaixo dos botões.",
+      },
+    ],
+    fields: [
+      { path: "eyebrow", label: "Selo acima do título", kind: "text", placeholder: "Ex.: MENTORIA & CURSOS" },
+      {
+        path: "credential",
+        label: "Registro ou credencial (opcional)",
+        kind: "text",
+        placeholder: "Ex.: CRP 06/123456 · Psicóloga Clínica",
+      },
+      {
+        path: "title",
+        label: "Título principal",
+        kind: "textarea",
+        hint: "Use _palavra_ para destacar em itálico editorial.",
+        placeholder: "Título direto para quem chega à página",
+      },
+      {
+        path: "subtitle",
+        label: "Texto de apoio",
+        kind: "textarea",
+        placeholder: "Explique em uma ou duas frases o que você resolve.",
+      },
+      { path: "image", label: "Imagem da capa", kind: "media" },
+      {
+        path: "primaryCta",
+        label: "Botão principal",
+        kind: "cta",
+        defaultMessage: "Olá! Vim pelo site e gostaria de mais informações.",
+      },
+      {
+        path: "secondaryCta",
+        label: "Botão secundário (opcional)",
+        kind: "cta",
+        defaultMessage: "Olá! Gostaria de falar no WhatsApp.",
+      },
+    ],
+    createDefault: (ctx): SiteHeroBlock => ({
+      id: makeId("hero"),
+      type: "hero",
+      variant: ctx?.layoutMode === "links" ? "editorial" : "split",
+      surface: "default",
+      props: {
+        eyebrow: "APRESENTAÇÃO",
+        title: ctx?.pageName ? `${ctx.pageName}` : "Uma apresentação clara _do seu trabalho_",
+        subtitle: "Conte em poucas linhas quem você atende e o primeiro passo para conversar.",
+        primaryCta: {
+          label: "Falar no WhatsApp",
+          href: "",
+          whatsappMessage: "Olá! Vim pelo site e gostaria de mais informações.",
+        },
+        secondaryCta: {
+          label: "Ver serviços",
+          href: "#ofertas",
+        },
+      },
+    }),
+    summarize: block => block.props.title || block.props.eyebrow || "Capa da página",
+  },
+
+  content: {
+    type: "content",
+    label: "Conteúdo e método",
+    shortLabel: "Conteúdo",
+    description: "Texto editorial, passos numerados de atendimento e selos de destaque.",
+    category: "conteudo",
+    defaultVariant: "reading",
+    defaultSurface: "default",
+    variants: [
+      {
+        id: "reading",
+        label: "Coluna de leitura",
+        description: "Foco total no texto, passos e selos em coluna confortável.",
+      },
+      {
+        id: "split",
+        label: "Texto e imagem lado a lado",
+        description: "Combina explicação e retrato ou foto de ambiente em duas colunas.",
+      },
+    ],
+    fields: [
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: COMO FUNCIONA" },
+      {
+        path: "title",
+        label: "Título",
+        kind: "textarea",
+        hint: "Use _palavra_ para itálico.",
+        placeholder: "Como o trabalho acontece na prática",
+      },
+      { path: "body", label: "Texto principal", kind: "textarea", placeholder: "Conte a abordagem, o método ou sua história." },
+      { path: "image", label: "Imagem de apoio (opcional)", kind: "media", hint: "Aparece na variante Texto e imagem lado a lado." },
+      {
+        path: "badges",
+        label: "Selos e destaques",
+        kind: "tags",
+        hint: "Um por linha. Ex.: Atendimento presencial.",
+      },
+      {
+        path: "steps",
+        label: "Etapas ou pilares (opcional)",
+        kind: "list",
+        itemLabel: "Etapa",
+        itemTitlePath: "title",
+        addLabel: "Adicionar etapa",
+        newItem: { title: "", description: "" },
+        itemFields: [
+          { path: "title", label: "Título da etapa", kind: "text", placeholder: "Ex.: 1. Primeiro contato" },
+          { path: "description", label: "Explicação curta", kind: "textarea", placeholder: "O que acontece nesta etapa" },
+        ],
+      },
+    ],
+    createDefault: (): SiteContentBlock => ({
+      id: makeId("content"),
+      type: "content",
+      variant: "reading",
+      surface: "default",
+      props: {
+        eyebrow: "COMO FUNCIONA",
+        title: "Um caminho claro _do primeiro contato à prática_",
+        body: "Explique sua forma de trabalhar em linguagem simples, sem termos complicados.",
+        badges: ["Atendimento personalizado", "Acompanhamento próximo"],
+        steps: [
+          { id: makeId("step"), title: "Conversa inicial", description: "Alinhamento do objetivo e formato ideal." },
+          { id: makeId("step"), title: "Plano sob medida", description: "Cronograma claro para cada etapa." },
+        ],
+      },
+    }),
+    summarize: block => block.props.title || block.props.eyebrow || "Texto e método",
+  },
+
+  offers: {
+    type: "offers",
+    label: "Ofertas e serviços",
+    shortLabel: "Ofertas",
+    description: "Lista ou cartões de cursos, serviços, atendimentos e links com botão direto.",
+    category: "conversao",
+    defaultVariant: "cards",
+    defaultSurface: "default",
+    variants: [
+      {
+        id: "cards",
+        label: "Cartões em grade",
+        description: "Destaca nome, imagem opcional, preço e botão em cartões visuais.",
+      },
+      {
+        id: "list",
+        label: "Lista comparativa",
+        description: "Linhas organizadas para comparar serviços, horários ou links.",
+      },
+    ],
+    fields: [
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: SERVIÇOS E TURMAS" },
+      { path: "title", label: "Título da seção", kind: "text", placeholder: "Como podemos trabalhar juntos" },
+      {
+        path: "items",
+        label: "Itens da lista",
+        kind: "list",
+        itemLabel: "Oferta",
+        itemTitlePath: "title",
+        addLabel: "Adicionar oferta ou serviço",
+        newItem: { title: "", description: "", ctaLabel: "Saber mais", ctaHref: "", whatsappMessage: "" },
+        itemFields: [
+          { path: "title", label: "Nome", kind: "text", placeholder: "Nome do serviço, curso ou link" },
+          { path: "description", label: "Descrição curta", kind: "textarea", placeholder: "Para quem é e o que inclui" },
+          { path: "badge", label: "Selo (opcional)", kind: "text", placeholder: "Ex.: Mais procurado" },
+          { path: "price", label: "Valor (opcional)", kind: "text", placeholder: "Ex.: R$ 280 / mês" },
+          { path: "image", label: "Imagem (opcional)", kind: "media", hint: "Aparece na variante Cartões em grade." },
+          {
+            path: "cta",
+            label: "Botão da oferta",
+            kind: "cta",
+            flatCta: true,
+            defaultMessage: "Olá! Gostaria de saber mais sobre este atendimento.",
+          },
+          { path: "featured", label: "Destacar este item", kind: "checkbox" },
+        ],
+      },
+    ],
+    createDefault: (ctx): SiteOffersBlock => ({
+      id: makeId("offers"),
+      type: "offers",
+      variant: ctx?.layoutMode === "links" ? "list" : "cards",
+      surface: "default",
+      props: {
+        eyebrow: "OFERTAS",
+        title: "Opções para começar agora",
+        items: [
+          {
+            id: makeId("offer"),
+            title: "Atendimento ou turma principal",
+            badge: "Destaque",
+            description: "Apresente o que está incluído e como funciona a inscrição ou agenda.",
+            ctaLabel: "Saber mais",
+            ctaHref: "",
+            whatsappMessage: "Olá! Gostaria de saber mais sobre Atendimento ou turma principal.",
+            featured: true,
+          },
+        ],
+      },
+    }),
+    summarize: block => `${block.props.items.length} ${block.props.items.length === 1 ? "item" : "itens"}`,
+  },
+
+  proof: {
+    type: "proof",
+    label: "Depoimentos e provas",
+    shortLabel: "Prova",
+    description: "Citações autorizadas de alunos, clientes ou pacientes com nome e contexto.",
+    category: "prova",
+    defaultVariant: "grid",
+    defaultSurface: "soft",
+    variants: [
+      {
+        id: "grid",
+        label: "Grade de depoimentos",
+        description: "Exibe os relatos em colunas equilibradas.",
+      },
+      {
+        id: "featured",
+        label: "Destaque + lista",
+        description: "Primeiro relato em tamanho editorial maior seguido dos demais.",
+      },
+    ],
+    fields: [
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: HISTÓRIAS REAIS" },
+      { path: "title", label: "Título da seção", kind: "text", placeholder: "Quem já passou por aqui" },
+      {
+        path: "items",
+        label: "Depoimentos",
+        kind: "list",
+        itemLabel: "Depoimento",
+        itemTitlePath: "author",
+        addLabel: "Adicionar depoimento",
+        newItem: { quote: "", author: "" },
+        itemFields: [
+          { path: "quote", label: "Relato", kind: "textarea", placeholder: "O que a pessoa contou com autorização" },
+          { path: "author", label: "Nome", kind: "text", placeholder: "Nome ou iniciais" },
+          { path: "credential", label: "Contexto ou resultado", kind: "text", placeholder: "Ex.: Aluna da turma 2026" },
+        ],
+      },
+    ],
+    createDefault: (): SiteProofBlock => ({
+      id: makeId("proof"),
+      type: "proof",
+      variant: "grid",
+      surface: "soft",
+      props: {
+        eyebrow: "DEPOIMENTOS",
+        title: "Experiências reais",
+        items: [
+          {
+            id: makeId("proof-item"),
+            quote: "Depoimento autorizado mostrando a mudança concreta após o acompanhamento.",
+            author: "Mariana S.",
+            credential: "Acompanhamento individual",
+          },
+        ],
+      },
+    }),
+    summarize: block => `${block.props.items.length} ${block.props.items.length === 1 ? "relato" : "relatos"}`,
+  },
+
+  gallery: {
+    type: "gallery",
+    label: "Galeria visual",
+    shortLabel: "Galeria",
+    description: "Mostra resultados, trabalhos autorizados, espaço físico ou pares Antes e Depois.",
+    category: "prova",
+    defaultVariant: "grid",
+    defaultSurface: "default",
+    variants: [
+      {
+        id: "grid",
+        label: "Grade uniforme",
+        description: "Fotos alinhadas com legendas curtas e leitura limpa.",
+      },
+      {
+        id: "featured",
+        label: "Foto principal + grade",
+        description: "Abre com uma imagem grande de destaque seguida das demais.",
+      },
+    ],
+    fields: [
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: PORTFÓLIO" },
+      { path: "title", label: "Título da galeria", kind: "text", placeholder: "Resultados e ambiente" },
+      {
+        path: "items",
+        label: "Imagens da galeria",
+        kind: "list",
+        itemLabel: "Imagem",
+        itemTitlePath: "caption",
+        addLabel: "Adicionar imagem da Biblioteca",
+        itemFields: [
+          { path: "image", label: "Imagem principal", kind: "media", required: true },
+          { path: "caption", label: "Legenda curta (opcional)", kind: "text", placeholder: "Contexto da imagem" },
+          { path: "pairAfterImage", label: "Imagem de comparação (Depois, opcional)", kind: "media" },
+          { path: "pairLabel", label: "Rótulo do par (opcional)", kind: "text", placeholder: "Ex.: Antes e depois · 30 dias" },
+        ],
+      },
+    ],
+    createDefault: (): SiteGalleryBlock => ({
+      id: makeId("gallery"),
+      type: "gallery",
+      variant: "grid",
+      surface: "default",
+      props: {
+        eyebrow: "GALERIA",
+        title: "Trabalhos e espaço",
+        items: [],
+      },
+    }),
+    summarize: block =>
+      block.props.items.length
+        ? `${block.props.items.length} ${block.props.items.length === 1 ? "foto" : "fotos"}`
+        : "Sem imagens ainda",
+  },
+
+  faq: {
+    type: "faq",
+    label: "Perguntas frequentes",
+    shortLabel: "Dúvidas",
+    description: "Lista expansível com as dúvidas mais comuns antes do contato.",
+    category: "conteudo",
+    defaultVariant: "single",
+    defaultSurface: "default",
+    variants: [
+      {
+        id: "single",
+        label: "Uma coluna",
+        description: "Título e perguntas empilhadas em fluxo contínuo.",
+      },
+      {
+        id: "split",
+        label: "Introdução ao lado",
+        description: "Título e resumo à esquerda com perguntas à direita no computador.",
+      },
+    ],
+    fields: [
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: DÚVIDAS" },
+      { path: "title", label: "Título", kind: "text", placeholder: "Perguntas frequentes" },
+      {
+        path: "intro",
+        label: "Texto introdutório (opcional)",
+        kind: "textarea",
+        placeholder: "Resumo rápido antes das perguntas.",
+      },
+      {
+        path: "items",
+        label: "Perguntas e respostas",
+        kind: "list",
+        itemLabel: "Pergunta",
+        itemTitlePath: "question",
+        addLabel: "Adicionar pergunta",
+        newItem: { question: "", answer: "" },
+        itemFields: [
+          { path: "question", label: "Pergunta", kind: "text", placeholder: "Como funciona o atendimento?" },
+          { path: "answer", label: "Resposta", kind: "textarea", placeholder: "Resposta direta e clara." },
+        ],
+      },
+    ],
+    createDefault: (): SiteFaqBlock => ({
+      id: makeId("faq"),
+      type: "faq",
+      variant: "single",
+      surface: "default",
+      props: {
+        eyebrow: "DÚVIDAS",
+        title: "Perguntas frequentes",
+        items: [
+          {
+            id: makeId("faq-item"),
+            question: "Como agendar ou tirar uma dúvida antes de começar?",
+            answer: "Basta clicar no botão de WhatsApp desta página para conversar diretamente com a equipe.",
+          },
+        ],
+      },
+    }),
+    summarize: block => `${block.props.items.length} ${block.props.items.length === 1 ? "pergunta" : "perguntas"}`,
+  },
+
+  studio_feed: {
+    type: "studio_feed",
+    label: "Posts do Estúdio",
+    shortLabel: "Posts",
+    description: "Exibe publicações exportadas do Estúdio automaticamente ou por escolha manual.",
+    category: "prova",
+    defaultVariant: "cards",
+    defaultSurface: "default",
+    variants: [
+      {
+        id: "cards",
+        label: "Grade com capas",
+        description: "Cartões verticais com capa e título de cada post.",
+      },
+      {
+        id: "list",
+        label: "Lista compacta",
+        description: "Miniatura ao lado do título e legenda resumida.",
+      },
+    ],
+    fields: [
+      { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: DO ESTÚDIO" },
+      { path: "title", label: "Título", kind: "text", placeholder: "Conteúdos recentes" },
+      {
+        path: "mode",
+        label: "Como escolher os posts",
+        kind: "select",
+        options: [
+          { value: "auto", label: "Automático (últimos exportados)" },
+          { value: "manual", label: "Seleção manual (escolher e ordenar)" },
+        ],
+      },
+      {
+        path: "pinnedPostIds",
+        label: "Posts selecionados",
+        kind: "studio_posts",
+        visibleWhen: { path: "mode", equals: "manual" },
+      },
+      {
+        path: "limit",
+        label: "Quantidade máxima exibida",
+        kind: "select",
+        options: [1, 2, 3, 4, 5, 6, 7, 8].map(count => ({
+          value: String(count),
+          label: count === 1 ? "1 post" : `${count} posts`,
+        })),
+      },
+      { path: "linkLabel", label: "Texto do link externo (opcional)", kind: "text", placeholder: "Ver no Instagram" },
+      { path: "linkHref", label: "Endereço do link (opcional)", kind: "text", placeholder: "https://instagram.com/..." },
+    ],
+    createDefault: (ctx): SiteStudioFeedBlock => ({
+      id: makeId("studio-feed"),
+      type: "studio_feed",
+      variant: ctx?.layoutMode === "links" ? "list" : "cards",
+      surface: "default",
+      props: {
+        eyebrow: "DO ESTÚDIO",
+        title: "Publicações recentes",
+        mode: "auto",
+        pinnedPostIds: [],
+        limit: 4,
+      },
+    }),
+    summarize: block =>
+      block.props.mode === "manual"
+        ? `Manual (${block.props.pinnedPostIds.length})`
+        : `Automático (${block.props.limit})`,
+  },
+
+  contact: {
+    type: "contact",
+    label: "Contato e localização",
+    shortLabel: "Contato",
+    description: "Chamada final para conversa com horários, endereço e link seguro do Google Maps.",
+    category: "conversao",
+    defaultVariant: "banner",
+    defaultSurface: "contrast",
+    variants: [
+      {
+        id: "banner",
+        label: "Faixa de chamada",
+        description: "Chamada ampla com título forte e botão em destaque.",
+      },
+      {
+        id: "card",
+        label: "Cartão com atendimento",
+        description: "Reúne botão, endereço, horários e link de mapa em duas colunas.",
+      },
+    ],
+    fields: [
+      { path: "eyebrow", label: "Selo (opcional)", kind: "text", placeholder: "Ex.: AGENDAMENTO" },
+      { path: "title", label: "Título da chamada", kind: "textarea", placeholder: "Vamos conversar sobre o próximo passo?" },
+      { path: "description", label: "Texto de apoio (opcional)", kind: "textarea", placeholder: "Explique como funciona o atendimento presencial ou online." },
+      {
+        path: "cta",
+        label: "Botão de contato",
+        kind: "cta",
+        defaultMessage: "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
+      },
+      { path: "address", label: "Endereço (opcional)", kind: "text", placeholder: "Rua, bairro e cidade ou atendimento online" },
+      { path: "hours", label: "Horários (opcional)", kind: "text", placeholder: "Seg a Sex · 9h às 18h" },
+      {
+        path: "mapUrl",
+        label: "Link do Google Maps (opcional)",
+        kind: "map_url",
+        placeholder: "https://maps.app.goo.gl/...",
+        hint: "Aceita apenas links oficiais do Google Maps (https://).",
+      },
+    ],
+    createDefault: (): SiteContactBlock => ({
+      id: makeId("contact"),
+      type: "contact",
+      variant: "banner",
+      surface: "contrast",
+      props: {
+        eyebrow: "CONTATO",
+        title: "Pronto para conversar?",
+        description: "Envie uma mensagem para tirar dúvidas ou combinar o melhor horário.",
+        cta: {
+          label: "Falar no WhatsApp",
+          href: "",
+          whatsappMessage: "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
+        },
+      },
+    }),
+    summarize: block => block.props.title || block.props.address || "Contato final",
+  },
+};
+
+export function createBlockByType(type: SiteBlockType, ctx?: BlockCreateContext): SiteBlock {
+  return BLOCK_REGISTRY[type].createDefault(ctx);
+}
+
+export function canAddBlockType(doc: SiteDocumentV2, type: SiteBlockType): boolean {
+  const max = BLOCK_REGISTRY[type].maxInstances;
+  if (!max) return true;
+  const count = doc.blocks.filter(block => block.type === type).length;
+  return count < max;
+}
+
+export function canDuplicateBlock(doc: SiteDocumentV2, blockId: string): boolean {
+  const found = doc.blocks.find(b => b.id === blockId);
+  if (!found) return false;
+  return canAddBlockType(doc, found.type);
+}
+
+export function canRemoveBlock(doc: SiteDocumentV2, blockId: string): boolean {
+  if (doc.blocks.length <= 1) return false;
+  const target = doc.blocks.find(b => b.id === blockId);
+  if (!target) return false;
+  if (target.type === "hero") {
+    const heroCount = doc.blocks.filter(b => b.type === "hero").length;
+    if (heroCount <= 1) return false;
+  }
+  return true;
+}
+
+function cloneWithFreshIds(block: SiteBlock): SiteBlock {
+  const base = JSON.parse(JSON.stringify(block)) as SiteBlock;
+  base.id = makeId(base.type);
+  if (base.type === "content" && Array.isArray(base.props.steps)) {
+    base.props.steps = base.props.steps.map(s => ({ ...s, id: makeId("step") }));
+  } else if (base.type === "offers") {
+    base.props.items = base.props.items.map(item => ({ ...item, id: makeId("offer") }));
+  } else if (base.type === "proof") {
+    base.props.items = base.props.items.map(item => ({ ...item, id: makeId("proof-item") }));
+  } else if (base.type === "gallery") {
+    base.props.items = base.props.items.map(item => ({ ...item, id: makeId("gallery-item") }));
+  } else if (base.type === "faq") {
+    base.props.items = base.props.items.map(item => ({ ...item, id: makeId("faq-item") }));
+  }
+  return base;
+}
+
+export function insertBlock(
+  doc: SiteDocumentV2,
+  type: SiteBlockType,
+  options?: { afterBlockId?: string | null; ctx?: BlockCreateContext },
+): { doc: SiteDocumentV2; block: SiteBlock; inserted: boolean } {
+  if (!canAddBlockType(doc, type)) {
+    const existing = doc.blocks.find(b => b.type === type) ?? doc.blocks[0]!;
+    return { doc, block: existing, inserted: false };
+  }
+
+  const block = createBlockByType(type, {
+    pageName: doc.name,
+    layoutMode: doc.layoutMode,
+    niche: doc.niche,
+    ...options?.ctx,
+  });
+
+  const nextBlocks = [...doc.blocks];
+  const afterId = options?.afterBlockId;
+  if (afterId) {
+    const idx = nextBlocks.findIndex(b => b.id === afterId);
+    if (idx >= 0) {
+      nextBlocks.splice(idx + 1, 0, block);
+    } else {
+      nextBlocks.push(block);
+    }
+  } else if (type === "contact") {
+    nextBlocks.push(block);
+  } else {
+    const lastIdx = nextBlocks.length - 1;
+    if (lastIdx >= 0 && nextBlocks[lastIdx]!.type === "contact") {
+      nextBlocks.splice(lastIdx, 0, block);
+    } else {
+      nextBlocks.push(block);
+    }
+  }
+
+  return { doc: { ...doc, blocks: nextBlocks }, block, inserted: true };
+}
+
+/** The cover opens the page: once it is first, no other block goes above it. */
+export function canMoveBlock(doc: SiteDocumentV2, fromIndex: number, toIndex: number): boolean {
+  if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return false;
+  if (fromIndex >= doc.blocks.length || toIndex >= doc.blocks.length) return false;
+  return !(doc.blocks[0]?.type === "hero" && (fromIndex === 0 || toIndex === 0));
+}
+
+export function moveBlock(doc: SiteDocumentV2, fromIndex: number, toIndex: number): SiteDocumentV2 {
+  if (!canMoveBlock(doc, fromIndex, toIndex)) return doc;
+  const nextBlocks = [...doc.blocks];
+  const [moved] = nextBlocks.splice(fromIndex, 1);
+  if (!moved) return doc;
+  nextBlocks.splice(toIndex, 0, moved);
+  return { ...doc, blocks: nextBlocks };
+}
+
+export function moveBlockById(
+  doc: SiteDocumentV2,
+  blockId: string,
+  direction: "up" | "down",
+): SiteDocumentV2 {
+  const idx = doc.blocks.findIndex(b => b.id === blockId);
+  if (idx < 0) return doc;
+  const target = direction === "up" ? idx - 1 : idx + 1;
+  return moveBlock(doc, idx, target);
+}
+
+export function reorderBlockById(
+  doc: SiteDocumentV2,
+  draggedId: string,
+  targetId: string,
+  position: "before" | "after" = "before",
+): SiteDocumentV2 {
+  if (draggedId === targetId) return doc;
+  const fromIndex = doc.blocks.findIndex(b => b.id === draggedId);
+  const targetIndex = doc.blocks.findIndex(b => b.id === targetId);
+  if (fromIndex < 0 || targetIndex < 0) return doc;
+  const adjusted = targetIndex - (fromIndex < targetIndex ? 1 : 0);
+  return moveBlock(doc, fromIndex, position === "after" ? adjusted + 1 : adjusted);
+}
+
+export function duplicateBlock(
+  doc: SiteDocumentV2,
+  blockId: string,
+): { doc: SiteDocumentV2; block: SiteBlock | null } {
+  const idx = doc.blocks.findIndex(b => b.id === blockId);
+  if (idx < 0) return { doc, block: null };
+  const source = doc.blocks[idx]!;
+  if (!canAddBlockType(doc, source.type)) {
+    return { doc, block: null };
+  }
+  const clone = cloneWithFreshIds(source);
+  const nextBlocks = [...doc.blocks];
+  nextBlocks.splice(idx + 1, 0, clone);
+  return { doc: { ...doc, blocks: nextBlocks }, block: clone };
+}
+
+export function removeBlock(
+  doc: SiteDocumentV2,
+  blockId: string,
+): { doc: SiteDocumentV2; removed: boolean; nextSelectedId: string | null } {
+  const idx = doc.blocks.findIndex(b => b.id === blockId);
+  if (idx < 0 || !canRemoveBlock(doc, blockId)) {
+    return { doc, removed: false, nextSelectedId: blockId };
+  }
+  const nextBlocks = doc.blocks.filter(b => b.id !== blockId);
+  const nextSelectedId = nextBlocks[Math.min(idx, nextBlocks.length - 1)]?.id ?? null;
+  return {
+    doc: { ...doc, blocks: nextBlocks },
+    removed: true,
+    nextSelectedId,
+  };
+}
+
+export function toggleBlockHidden(doc: SiteDocumentV2, blockId: string): SiteDocumentV2 {
+  return {
+    ...doc,
+    blocks: doc.blocks.map(block => {
+      if (block.id !== blockId) return block;
+      const nextHidden = !block.hidden;
+      if (nextHidden) return { ...block, hidden: true };
+      const rest = { ...block };
+      delete rest.hidden;
+      return rest;
+    }),
+  };
+}
+
+export function setBlockVariant(
+  doc: SiteDocumentV2,
+  blockId: string,
+  variant: string,
+): SiteDocumentV2 {
+  return {
+    ...doc,
+    blocks: doc.blocks.map(block => {
+      if (block.id !== blockId) return block;
+      const def = BLOCK_REGISTRY[block.type];
+      if (!def.variants.some(v => v.id === variant)) return block;
+      return { ...block, variant } as SiteBlock;
+    }),
+  };
+}
+
+export function cycleBlockVariant(doc: SiteDocumentV2, blockId: string): SiteDocumentV2 {
+  const block = doc.blocks.find(b => b.id === blockId);
+  if (!block) return doc;
+  const variants = BLOCK_REGISTRY[block.type].variants;
+  if (variants.length <= 1) return doc;
+  const currentIdx = variants.findIndex(v => v.id === block.variant);
+  const nextVariant = variants[(currentIdx + 1) % variants.length]!.id;
+  return setBlockVariant(doc, blockId, nextVariant);
+}
+
+export function setBlockSurface(
+  doc: SiteDocumentV2,
+  blockId: string,
+  surface: SiteSurface,
+): SiteDocumentV2 {
+  return {
+    ...doc,
+    blocks: doc.blocks.map(block => (block.id === blockId ? { ...block, surface } : block)),
+  };
+}
+
+export function summarizeBlock(block: SiteBlock): string {
+  const def = BLOCK_REGISTRY[block.type] as BlockDefinition<SiteBlock>;
+  return def.summarize(block);
+}

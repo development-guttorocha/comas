@@ -22,10 +22,11 @@ export default async function WorkspaceSiteHome({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [{ espaco }, query] = await Promise.all([params, searchParams]);
-  const { page, record, theme, recentPosts, isPreviewDraft, base } = await loadWorkspacePathPage(espaco, "home", query.preview === "1");
+  const { page, doc, record, theme, recentPosts, isPreviewDraft, base } = await loadWorkspacePathPage(espaco, "home", query.preview === "1");
   return (
     <SitePageView
       page={page}
+      doc={doc}
       theme={theme}
       recentPosts={recentPosts}
       previewBanner={isPreviewDraft}
