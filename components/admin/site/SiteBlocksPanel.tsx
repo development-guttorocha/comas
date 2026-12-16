@@ -10,6 +10,7 @@ import {
   type SiteBlockType,
   type SiteDocumentV2,
   type SiteLayoutMode,
+  type SiteMotionLevel,
   type SiteRadiusScale,
   type SiteThemeConfig,
 } from "@/lib/site/schema";
@@ -452,6 +453,33 @@ export default function SiteBlocksPanel({
               </button>
             </div>
           </div>
+
+          {doc.layoutMode !== "links" && doc.niche !== "health" ? (
+            <div className={se.group}>
+              <span className={se.label}>Movimento da página</span>
+              <div className={se.segmentedFull} role="radiogroup" aria-label="Movimento da página">
+                {(
+                  [
+                    ["expressive", "Expressivo"],
+                    ["subtle", "Sutil"],
+                    ["off", "Desligado"],
+                  ] as ReadonlyArray<readonly [SiteMotionLevel, string]>
+                ).map(([level, label]) => (
+                  <button
+                    key={level}
+                    type="button"
+                    role="radio"
+                    aria-checked={(doc.theme.motionLevel ?? "expressive") === level}
+                    onClick={() =>
+                      onChangeTheme({ ...doc.theme, motionLevel: level })
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           {onOpenTemplateGallery ? (
             <div className={se.group}>

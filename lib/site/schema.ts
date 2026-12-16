@@ -7,6 +7,22 @@ export type SiteSurface = "default" | "soft" | "contrast";
 export type SiteRadiusScale = "sharp" | "gentle" | "soft" | "pill";
 /** `static` draws the block's ornament; `motion` adds one short entrance on wide screens; `shader` adds an ambient canvas shader on desktop. */
 export type SiteDecorativeEffect = "none" | "static" | "motion" | "shader";
+export type SiteMotionLevel = "expressive" | "subtle" | "off";
+export type SiteProjectPresentation = "image" | "disc" | "book" | "posters";
+
+export type SiteProjectItem = {
+  id: string;
+  title: string;
+  category?: string;
+  year?: string;
+  description?: string;
+  image?: SiteMediaRef;
+  imageFit?: "contain" | "cover";
+  presentation?: SiteProjectPresentation;
+  accentBg?: string;
+  sceneBg?: string;
+  sceneText?: string;
+};
 
 export type SiteThemePalette = {
   background: string;
@@ -24,6 +40,7 @@ export type SiteThemeConfig = {
   fontPairId: string;
   radiusScale: SiteRadiusScale;
   decorativeEffectsEnabled: boolean;
+  motionLevel?: SiteMotionLevel;
   /** Absent on pages created before the refined finish, which keep the look they were published with. */
   finish?: "refined";
 };
@@ -62,7 +79,7 @@ export type SiteCtaLink = {
   whatsappMessage?: string;
 };
 
-export type SiteHeroVariant = "split" | "editorial" | "cinema" | "split_warm" | "split_card";
+export type SiteHeroVariant = "split" | "editorial" | "cinema" | "split_warm" | "split_card" | "editorial_fan";
 
 export type SiteHeroBlock = {
   id: string;
@@ -95,10 +112,11 @@ export type SiteContentStep = {
   tag?: string;
   title: string;
   description: string;
+  image?: SiteMediaRef;
   span?: "wide" | "normal";
 };
 
-export type SiteContentVariant = "reading" | "split" | "collage" | "bento";
+export type SiteContentVariant = "reading" | "split" | "collage" | "bento" | "manifesto" | "process_stack";
 
 export type SiteContentBlock = {
   id: string;
@@ -119,6 +137,7 @@ export type SiteContentBlock = {
     cta?: SiteCtaLink;
     trustBadge?: SiteTrustBadge;
     frameless?: boolean;
+    projectId?: string;
     badges: string[];
     steps?: SiteContentStep[];
   };
@@ -138,7 +157,7 @@ export type SiteOfferBlockItem = {
   featured?: boolean;
 };
 
-export type SiteOffersVariant = "list" | "cards" | "showcase";
+export type SiteOffersVariant = "list" | "cards" | "showcase" | "accordion_list";
 
 export type SiteOffersBlock = {
   id: string;
@@ -190,7 +209,7 @@ export type SiteGalleryItem = {
   pairLabel?: string;
 };
 
-export type SiteGalleryVariant = "grid" | "featured" | "compare";
+export type SiteGalleryVariant = "grid" | "featured" | "compare" | "showcase_rail";
 
 export type SiteGalleryBlock = {
   id: string;
@@ -249,10 +268,12 @@ export type SiteStudioFeedBlock = {
   };
 };
 
+export type SiteContactVariant = "banner" | "card" | "poster";
+
 export type SiteContactBlock = {
   id: string;
   type: "contact";
-  variant: "banner" | "card";
+  variant: SiteContactVariant;
   surface: SiteSurface;
   anchorId?: string;
   hidden?: boolean;
@@ -303,6 +324,7 @@ export type SiteDocumentV2 = {
   };
   contact: SitePage["contact"];
   seo: SitePage["seo"];
+  projects?: SiteProjectItem[];
   blocks: SiteBlock[];
   updatedAt: string;
 };
@@ -322,6 +344,18 @@ export type SitePageRecord = {
   updatedAt: string;
 };
 
+export type SiteThemeExpressive = {
+  darkBg: string;
+  darkInk: string;
+  darkHighlight: string;
+  stickerBg: string;
+  stickerInk: string;
+  contactBg: string;
+  contactInk: string;
+  decoA: string;
+  decoB: string;
+};
+
 export type SiteThemePreset = {
   id: string;
   label: string;
@@ -330,6 +364,7 @@ export type SiteThemePreset = {
   recommendedFontPairId: string;
   palette: SiteThemePalette;
   radiusScale: SiteRadiusScale;
+  expressive?: SiteThemeExpressive;
 };
 
 export const SITE_THEME_PRESETS: ReadonlyArray<SiteThemePreset> = temasData.themes as ReadonlyArray<SiteThemePreset>;
@@ -375,6 +410,13 @@ export const SITE_FONT_PAIRS: ReadonlyArray<{
     description: "Contraste editorial com detalhes técnicos em monoespaçada.",
     displayVar: "var(--font-studio-serif)",
     bodyVar: "var(--font-studio-mono)",
+  },
+  {
+    id: "grotesk_impact",
+    label: "Editorial Sans (Arial / Neo-Grotesk)",
+    description: "Sem serifa de alto impacto com títulos densos e leitura direta.",
+    displayVar: "var(--font-site-grotesk)",
+    bodyVar: "var(--font-site-grotesk)",
   },
 ];
 
@@ -648,7 +690,8 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         raw.variant === "editorial" ||
         raw.variant === "cinema" ||
         raw.variant === "split_warm" ||
-        raw.variant === "split_card"
+        raw.variant === "split_card" ||
+        raw.variant === "editorial_fan"
           ? raw.variant
           : "split";
       return {
@@ -681,13 +724,17 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
       const p = (raw.props ?? {}) as Partial<SiteContentBlock["props"]>;
       const image = normalizeMediaRef(p.image);
       const steps = Array.isArray(p.steps)
-        ? p.steps.slice(0, 6).map((s, j) => ({
-            id: typeof s?.id === "string" && s.id.trim() ? s.id.trim() : `step-${j + 1}`,
-            ...(typeof s?.tag === "string" && s.tag ? { tag: s.tag } : {}),
-            title: typeof s?.title === "string" ? s.title : "",
-            description: typeof s?.description === "string" ? s.description : "",
-            ...(s?.span === "wide" || s?.span === "normal" ? { span: s.span } : {}),
-          }))
+        ? p.steps.slice(0, 12).map((s, j) => {
+            const stepImage = normalizeMediaRef(s?.image);
+            return {
+              id: typeof s?.id === "string" && s.id.trim() ? s.id.trim() : `step-${j + 1}`,
+              ...(typeof s?.tag === "string" && s.tag ? { tag: s.tag } : {}),
+              title: typeof s?.title === "string" ? s.title : "",
+              description: typeof s?.description === "string" ? s.description : "",
+              ...(stepImage ? { image: stepImage } : {}),
+              ...(s?.span === "wide" || s?.span === "normal" ? { span: s.span } : {}),
+            };
+          })
         : undefined;
       const collageImages: SiteCollageImage[] = [];
       for (const [j, item] of (Array.isArray(p.collageImages) ? p.collageImages : []).slice(0, 4).entries()) {
@@ -705,7 +752,11 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           : undefined;
       const trustBadge = normalizeTrustBadge(p.trustBadge);
       const variant: SiteContentVariant =
-        raw.variant === "split" || raw.variant === "collage" || raw.variant === "bento"
+        raw.variant === "split" ||
+        raw.variant === "collage" ||
+        raw.variant === "bento" ||
+        raw.variant === "manifesto" ||
+        raw.variant === "process_stack"
           ? raw.variant
           : "reading";
       return {
@@ -726,6 +777,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           ...(cta ? { cta } : {}),
           ...(trustBadge ? { trustBadge } : {}),
           ...(typeof p.frameless === "boolean" ? { frameless: p.frameless } : {}),
+          ...(typeof p.projectId === "string" && p.projectId.trim() ? { projectId: p.projectId.trim() } : {}),
           badges: Array.isArray(p.badges) ? p.badges.filter((b): b is string => typeof b === "string" && b.trim().length > 0) : [],
           ...(steps ? { steps } : {}),
         },
@@ -760,7 +812,9 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           ? normalizeCtaLink(p.footerCta)
           : undefined;
       const variant: SiteOffersVariant =
-        raw.variant === "list" || raw.variant === "showcase" ? raw.variant : "cards";
+        raw.variant === "list" || raw.variant === "showcase" || raw.variant === "accordion_list"
+          ? raw.variant
+          : "cards";
       return {
         id,
         type: "offers",
@@ -822,7 +876,9 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         });
       }
       const variant: SiteGalleryVariant =
-        raw.variant === "featured" || raw.variant === "compare" ? raw.variant : "grid";
+        raw.variant === "featured" || raw.variant === "compare" || raw.variant === "showcase_rail"
+          ? raw.variant
+          : "grid";
       return {
         id,
         type: "gallery",
@@ -899,10 +955,12 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         (p.secondaryCta.label || p.secondaryCta.href || p.secondaryCta.whatsappMessage !== undefined)
           ? normalizeCtaLink(p.secondaryCta)
           : undefined;
+      const contactVariant: SiteContactVariant =
+        raw.variant === "card" || raw.variant === "poster" ? raw.variant : "banner";
       return {
         id,
         type: "contact",
-        variant: raw.variant === "card" ? "card" : "banner",
+        variant: contactVariant,
         surface: normalizeSurface(raw.surface, "contrast"),
         ...sharedMeta,
         props: {
@@ -958,8 +1016,46 @@ export function normalizeSiteThemeConfig(raw?: Partial<SiteThemeConfig> | null):
         : preset?.radiusScale ?? base.radiusScale,
     decorativeEffectsEnabled:
       typeof raw.decorativeEffectsEnabled === "boolean" ? raw.decorativeEffectsEnabled : base.decorativeEffectsEnabled,
+    ...(raw.motionLevel === "expressive" || raw.motionLevel === "subtle" || raw.motionLevel === "off"
+      ? { motionLevel: raw.motionLevel }
+      : {}),
     ...(raw.finish === "refined" ? { finish: "refined" as const } : {}),
   };
+}
+
+function normalizeProjectPresentation(value: unknown): SiteProjectPresentation | undefined {
+  return value === "image" || value === "disc" || value === "book" || value === "posters"
+    ? value
+    : undefined;
+}
+
+function normalizeProjectsList(rawProjects: unknown): SiteProjectItem[] | undefined {
+  if (!Array.isArray(rawProjects)) return undefined;
+  const out: SiteProjectItem[] = [];
+  for (const [idx, entry] of rawProjects.slice(0, 24).entries()) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Partial<SiteProjectItem>;
+    const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : `proj-${idx + 1}`;
+    const image = normalizeMediaRef(item.image);
+    const presentation = normalizeProjectPresentation(item.presentation);
+    const accentBg = typeof item.accentBg === "string" && HEX_COLOR_PATTERN.test(item.accentBg.trim()) ? item.accentBg.trim() : undefined;
+    const sceneBg = typeof item.sceneBg === "string" && HEX_COLOR_PATTERN.test(item.sceneBg.trim()) ? item.sceneBg.trim() : undefined;
+    const sceneText = typeof item.sceneText === "string" && HEX_COLOR_PATTERN.test(item.sceneText.trim()) ? item.sceneText.trim() : undefined;
+    out.push({
+      id,
+      title: typeof item.title === "string" ? item.title : "",
+      ...(typeof item.category === "string" && item.category.trim() ? { category: item.category.trim() } : {}),
+      ...(typeof item.year === "string" && item.year.trim() ? { year: item.year.trim() } : {}),
+      ...(typeof item.description === "string" && item.description.trim() ? { description: item.description } : {}),
+      ...(image ? { image } : {}),
+      ...(item.imageFit === "contain" || item.imageFit === "cover" ? { imageFit: item.imageFit } : {}),
+      ...(presentation ? { presentation } : {}),
+      ...(accentBg ? { accentBg } : {}),
+      ...(sceneBg ? { sceneBg } : {}),
+      ...(sceneText ? { sceneText } : {}),
+    });
+  }
+  return out;
 }
 
 export function normalizeSiteDocumentV2(
@@ -974,6 +1070,7 @@ export function normalizeSiteDocumentV2(
   const blocks = Array.isArray(raw?.blocks)
     ? raw.blocks.map((block, index) => normalizeBlock(block, index)).filter((b): b is SiteBlock => b !== null)
     : [];
+  const projects = normalizeProjectsList(raw?.projects);
 
   const ogImageUrl = sanitizeSiteImageUrl(raw?.seo?.ogImageUrl);
 
@@ -1017,6 +1114,7 @@ export function normalizeSiteDocumentV2(
       description: typeof raw?.seo?.description === "string" ? raw.seo.description : "",
       ...(ogImageUrl ? { ogImageUrl } : {}),
     },
+    ...(projects !== undefined ? { projects } : {}),
     blocks,
     updatedAt: typeof raw?.updatedAt === "string" ? raw.updatedAt : new Date().toISOString(),
   };
@@ -1079,6 +1177,9 @@ export function extractSiteDocumentImageUrls(doc: SiteDocumentV2): string[] {
   };
 
   add(doc.seo.ogImageUrl);
+  for (const project of doc.projects ?? []) {
+    addMedia(project.image);
+  }
   for (const block of doc.blocks) {
     switch (block.type) {
       case "hero":
@@ -1089,6 +1190,7 @@ export function extractSiteDocumentImageUrls(doc: SiteDocumentV2): string[] {
       case "content":
         addMedia(block.props.image);
         for (const item of block.props.collageImages ?? []) addMedia(item.image);
+        for (const step of block.props.steps ?? []) addMedia(step.image);
         for (const avatar of block.props.trustBadge?.avatars ?? []) addMedia(avatar);
         break;
       case "offers":

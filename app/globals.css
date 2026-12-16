@@ -21,6 +21,7 @@
 html {
   background: var(--color-comas-bg, #f7f5f3);
   color-scheme: light;
+  --font-site-grotesk: Arial, "Helvetica Neue", Helvetica, var(--font-site-jakarta), sans-serif;
 }
 
 @media (prefers-reduced-motion: no-preference) {

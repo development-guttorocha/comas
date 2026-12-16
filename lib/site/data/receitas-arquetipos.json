@@ -370,6 +370,214 @@
           }
         }
       ]
+    },
+    {
+      "id": "prova-de-cor-02",
+      "name": "Prova de Cor · Portfólio",
+      "niche": "aesthetics",
+      "nicheLabel": "Design, direção de arte e portfólio",
+      "tagline": "Leque interativo, exposição horizontal, manifesto vivo e processo em pilha",
+      "recommendedTheme": "prova_de_cor",
+      "motionLevel": "expressive",
+      "goodFor": ["Design gráfico", "Direção de arte", "Editorial", "Motion", "Portfólio"],
+      "projects": [
+        {
+          "id": "proj-1",
+          "title": "Projeto 01 · Som",
+          "category": "Identidade visual",
+          "year": "2026",
+          "presentation": "disc",
+          "accentBg": "#E6E2FC",
+          "sceneBg": "#272331",
+          "sceneText": "#E6E2FC",
+          "imageFit": "contain",
+          "image": {
+            "url": "/site-modelos/portfolio-som.svg",
+            "alt": "Cartaz geométrico laranja com ondas concêntricas escuras (exemplo)"
+          },
+          "description": "Apresente em duas frases o conceito visual, o sistema gráfico e onde este projeto ganhou vida (exemplo)."
+        },
+        {
+          "id": "proj-2",
+          "title": "Projeto 02 · Livro",
+          "category": "Design editorial",
+          "year": "2025",
+          "presentation": "book",
+          "accentBg": "#FFDFBD",
+          "sceneBg": "#80364B",
+          "sceneText": "#FFD6E8",
+          "imageFit": "contain",
+          "image": {
+            "url": "/site-modelos/portfolio-editorial.svg",
+            "alt": "Capa editorial rosa com formas botânicas e detalhe amarelo (exemplo)"
+          },
+          "description": "Conte o formato da publicação, escolhas de papel, tipografia e ritmo das páginas (exemplo)."
+        },
+        {
+          "id": "proj-3",
+          "title": "Projeto 03 · Série",
+          "category": "Direção de arte",
+          "year": "2026",
+          "presentation": "posters",
+          "accentBg": "#D5EDDB",
+          "sceneBg": "#133E3B",
+          "sceneText": "#D6F9DA",
+          "imageFit": "contain",
+          "image": {
+            "url": "/site-modelos/portfolio-cartaz.svg",
+            "alt": "Cartaz azul cobalto com faixas rítmicas em creme (exemplo)"
+          },
+          "description": "Explique a ideia central desta campanha ou série de cartazes e o contexto de exibição (exemplo)."
+        }
+      ],
+      "blocks": [
+        {
+          "id": "capa",
+          "type": "hero",
+          "variant": "editorial_fan",
+          "surface": "paper",
+          "data": {
+            "eyebrow": "Design gráfico",
+            "title": "Estúdio Forma",
+            "subtitle": "Sua cidade (exemplo)",
+            "primaryCta": "Contato ↗",
+            "primaryHref": "#contato"
+          }
+        },
+        {
+          "id": "projetos",
+          "type": "gallery",
+          "variant": "showcase_rail",
+          "surface": "strong",
+          "data": {
+            "eyebrow": "Projetos selecionados",
+            "title": "Projetos selecionados"
+          }
+        },
+        {
+          "id": "sobre",
+          "type": "content",
+          "variant": "manifesto",
+          "surface": "strong",
+          "data": {
+            "eyebrow": "Sobre mim",
+            "body": "Apresente quem você é, onde atua e o que move o seu trabalho. Desenhe _identidades_, publique _livros_ e crie _cultura_ com a sua voz (exemplo).",
+            "image": {
+              "url": "/site-modelos/portfolio-retrato.svg",
+              "alt": "Ilustração de retrato do estúdio (exemplo)",
+              "focalPoint": { "x": 50, "y": 26 }
+            }
+          }
+        },
+        {
+          "id": "servicos",
+          "type": "offers",
+          "variant": "accordion_list",
+          "surface": "paper",
+          "data": {
+            "title": "Serviços",
+            "subtitle": "O que eu faço ↓",
+            "items": [
+              {
+                "id": "srv-1",
+                "title": "Identidade visual",
+                "description": "Descreva como você cria assinaturas, cores e sistemas práticos para o dia a dia da marca (exemplo).",
+                "image": {
+                  "url": "/site-modelos/portfolio-som.svg",
+                  "alt": "Amostra de identidade visual (exemplo)"
+                }
+              },
+              {
+                "id": "srv-2",
+                "title": "Direção de arte",
+                "description": "Conte como conduz conceito visual para campanhas, lançamentos e projetos culturais (exemplo).",
+                "image": {
+                  "url": "/site-modelos/portfolio-cartaz.svg",
+                  "alt": "Amostra de direção de arte (exemplo)"
+                }
+              },
+              {
+                "id": "srv-3",
+                "title": "Design editorial",
+                "description": "Explique formato, papel, capa e diagramação de livros, revistas e publicações (exemplo).",
+                "image": {
+                  "url": "/site-modelos/portfolio-editorial.svg",
+                  "alt": "Amostra de design editorial (exemplo)"
+                }
+              },
+              {
+                "id": "srv-4",
+                "title": "Motion design",
+                "description": "Apresente vinhetas, cartazes digitais e movimentos pensados para a linguagem da marca (exemplo).",
+                "image": {
+                  "url": "/site-modelos/portfolio-som.svg",
+                  "alt": "Amostra de motion design (exemplo)"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "processo",
+          "type": "content",
+          "variant": "process_stack",
+          "surface": "soft",
+          "data": {
+            "projectId": "proj-1",
+            "eyebrow": "Bastidores",
+            "cards": [
+              {
+                "id": "etapa-1",
+                "title": "Escuta",
+                "body": "Conte como nasce o ponto de partida de um projeto e o que orienta as primeiras decisões (exemplo).",
+                "image": {
+                  "url": "/site-modelos/processo-escuta.svg",
+                  "alt": "Estudo gráfico de ondas verticais (exemplo)"
+                }
+              },
+              {
+                "id": "etapa-2",
+                "title": "Pesquisa",
+                "body": "Descreva as referências, materiais ou testes iniciais que viraram matéria-prima visual (exemplo).",
+                "image": {
+                  "url": "/site-modelos/processo-pesquisa.svg",
+                  "alt": "Estudo gráfico de círculos concêntricos (exemplo)"
+                }
+              },
+              {
+                "id": "etapa-3",
+                "title": "Testes",
+                "body": "Mostre como você experimenta escalas, ritmos e variações antes de fechar o sistema (exemplo).",
+                "image": {
+                  "url": "/site-modelos/processo-testes.svg",
+                  "alt": "Estudo gráfico de elipses rotacionadas (exemplo)"
+                }
+              },
+              {
+                "id": "etapa-4",
+                "title": "Entrega",
+                "body": "Resuma como a peça final ganhou cor, contraste e aplicação no mundo real (exemplo).",
+                "image": {
+                  "url": "/site-modelos/portfolio-som.svg",
+                  "alt": "Aplicação final do projeto de exemplo"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "contato",
+          "type": "contact",
+          "variant": "poster",
+          "surface": "paper",
+          "data": {
+            "eyebrow": "Tem um projeto em mente?",
+            "title": "Vamos criar?",
+            "cta": "Conversar sobre um projeto",
+            "ctaWhatsappMessage": "Olá! Vi seu portfólio e gostaria de conversar sobre um projeto."
+          }
+        }
+      ]
     }
   ]
 }

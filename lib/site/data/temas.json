@@ -144,6 +144,33 @@
         "accentSoft": "#E9EDF9",
         "muted": "#4B5877"
       }
+    },
+    {
+      "id": "prova_de_cor",
+      "label": "Prova de Cor",
+      "description": "Lavanda editorial, creme, lilás, preto profundo e azul vibrante para portfólios criativos.",
+      "niche": "aesthetics",
+      "recommendedFontPairId": "grotesk_impact",
+      "radiusScale": "pill",
+      "palette": {
+        "background": "#E6E2FC",
+        "surface": "#FAF8EF",
+        "primary": "#181622",
+        "accent": "#3223D2",
+        "accentSoft": "#C7C4EE",
+        "muted": "#4A4560"
+      },
+      "expressive": {
+        "darkBg": "#16151B",
+        "darkInk": "#FFFFFF",
+        "darkHighlight": "#FFB6DA",
+        "stickerBg": "#ECFA66",
+        "stickerInk": "#201523",
+        "contactBg": "#FF633C",
+        "contactInk": "#181622",
+        "decoA": "#FFB6DA",
+        "decoB": "#EAFB78"
+      }
     }
   ]
 }

@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- dynamic user-uploaded/remote media on published pages. */
 import type { CSSProperties, ReactNode } from "react";
 import { NOTEBOOK_WAVE_PATHS, type ResolvedBlockEffect } from "@/lib/site/effects";
-import { plainSiteText } from "@/lib/site/model";
+import { plainSiteText, type SitePage } from "@/lib/site/model";
 import {
   isSafeGoogleMapsUrl,
   type SiteBlock,
@@ -22,6 +22,14 @@ import {
 } from "@/lib/site/schema";
 import { resolveStudioFeedPosts, type SitePostPreview } from "@/lib/site/studioFeed";
 import { buildOfferWhatsAppMessage, resolveSiteCtaHref } from "@/lib/site/whatsapp";
+import {
+  PortfolioContactPoster,
+  PortfolioExhibition,
+  PortfolioHeroFan,
+  PortfolioManifesto,
+  PortfolioProcessStack,
+  PortfolioServices,
+} from "./PortfolioBlocks";
 import SiteAmbientShader from "./SiteAmbientShader";
 import SiteImageCompare from "./SiteImageCompare";
 import { MarkedSiteText, SitePicture, displayFont, externalLinkProps, instagramProfileUrl, mediaImgProps } from "./shared";
@@ -48,7 +56,15 @@ export function refinedSurfaceStyle(surface: SiteSurface): CSSProperties | undef
 
 /** Space above and below a block. Neighbours on the same background share one gap instead of adding two. */
 export function refinedPadding(block: SiteBlock, previous: SiteBlock | undefined): string {
-  if (block.type === "hero" && block.variant === "cinema") return "";
+  if (block.type === "hero" && (block.variant === "cinema" || block.variant === "editorial_fan")) return "";
+  if (
+    (block.type === "gallery" && block.variant === "showcase_rail") ||
+    (block.type === "content" && (block.variant === "manifesto" || block.variant === "process_stack")) ||
+    (block.type === "offers" && block.variant === "accordion_list") ||
+    (block.type === "contact" && block.variant === "poster")
+  ) {
+    return "";
+  }
   if (block.type === "hero" && !previous) return "pt-9 pb-12 @3xl:pt-16 @3xl:pb-20";
   const flows = previous?.surface === block.surface;
   return `${flows ? "pt-0" : "pt-12 @3xl:pt-20"} pb-12 @3xl:pb-20`;
@@ -261,6 +277,19 @@ function Hero({
     ? /^(.*?)(CRP +[0-9]+(?:[-/][0-9]+)+)(.*)$/u.exec(credential)
     : null;
   const fallbackAlt = plainSiteText(title) || shared.brand;
+
+  if (block.variant === "editorial_fan") {
+    return (
+      <PortfolioHeroFan
+        block={block}
+        brand={shared.brand}
+        navItems={navItems}
+        homeHref={homeHref}
+        effectiveWhatsApp={shared.effectiveWhatsApp}
+        isEditorPreview={shared.isEditorPreview}
+      />
+    );
+  }
 
   if (block.variant === "cinema") {
     const navCtaHref = primaryCta.label.trim()
@@ -595,6 +624,14 @@ function Content({ block, shared }: { block: SiteContentBlock; shared: Shared })
     return <EmptyBlock pad={shared.pad} title="Conteúdo">Escreva um título ou texto no painel ao lado. Vazio, este bloco não aparece no site.</EmptyBlock>;
   }
 
+  if (block.variant === "manifesto") {
+    return <PortfolioManifesto block={block} />;
+  }
+
+  if (block.variant === "process_stack") {
+    return <PortfolioProcessStack block={block} />;
+  }
+
   if (block.variant === "collage") {
     const showWm = showWatermark !== false && Boolean(watermark?.trim());
     const slotClass = [
@@ -801,6 +838,17 @@ function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shar
     );
   };
 
+  if (block.variant === "accordion_list") {
+    return (
+      <PortfolioServices
+        block={block}
+        brand={shared.brand}
+        effectiveWhatsApp={shared.effectiveWhatsApp}
+        isEditorPreview={shared.isEditorPreview}
+      />
+    );
+  }
+
   if (block.variant === "showcase") {
     const isFrameless = frameless !== false;
     const cols =
@@ -958,6 +1006,10 @@ function Proof({ block, shared }: { block: SiteProofBlock; shared: Shared }) {
 
 function Gallery({ block, shared, servicesLink }: { block: SiteGalleryBlock; shared: Shared; servicesLink?: string }) {
   const { eyebrow, title, subtitle, frameless, items, imageFit } = block.props;
+  if (block.variant === "showcase_rail") {
+    return <PortfolioExhibition block={block} isEditorPreview={shared.isEditorPreview} />;
+  }
+
   if (items.length === 0) {
     return <EmptyBlock pad={shared.pad} title={title}>Adicione fotos da Biblioteca no painel ao lado. Sem fotos, este bloco não aparece no site.</EmptyBlock>;
   }
@@ -1171,7 +1223,35 @@ function Posts({ block, shared, handle, recentPosts }: {
   );
 }
 
-function Contact({ block, shared, effect }: { block: SiteContactBlock; shared: Shared; effect?: ResolvedBlockEffect }) {
+function Contact({
+  block,
+  shared,
+  effect,
+  handle,
+  contact,
+  asPosterFooter,
+}: {
+  block: SiteContactBlock;
+  shared: Shared;
+  effect?: ResolvedBlockEffect;
+  handle: string;
+  contact?: SitePage["contact"];
+  asPosterFooter?: boolean;
+}) {
+  if (block.variant === "poster") {
+    return (
+      <PortfolioContactPoster
+        block={block}
+        brand={shared.brand}
+        handle={handle}
+        contact={contact}
+        footerNote={contact?.footerNote}
+        effectiveWhatsApp={shared.effectiveWhatsApp}
+        isEditorPreview={shared.isEditorPreview}
+        asFooter={asPosterFooter}
+      />
+    );
+  }
   const { eyebrow, title, description, cta, secondaryCta, address, hours, mapUrl } = block.props;
   // Never an iframe: the map opens on Google, and only on its own hosts.
   const safeMapUrl = isSafeGoogleMapsUrl(mapUrl) ? mapUrl!.trim() : "";
@@ -1236,6 +1316,8 @@ export function RefinedBlock({
   homeHref,
   handle,
   email,
+  contact,
+  asPosterFooter,
   recentPosts,
   ...shared
 }: Shared & {
@@ -1247,6 +1329,8 @@ export function RefinedBlock({
   homeHref?: string;
   handle: string;
   email?: string;
+  contact?: SitePage["contact"];
+  asPosterFooter?: boolean;
   recentPosts: SitePostPreview[];
 }) {
   switch (block.type) {
@@ -1274,6 +1358,15 @@ export function RefinedBlock({
     case "studio_feed":
       return <Posts block={block} shared={shared} handle={handle} recentPosts={recentPosts} />;
     case "contact":
-      return <Contact block={block} shared={shared} effect={effect} />;
+      return (
+        <Contact
+          block={block}
+          shared={shared}
+          effect={effect}
+          handle={handle}
+          contact={contact}
+          asPosterFooter={asPosterFooter}
+        />
+      );
   }
 }

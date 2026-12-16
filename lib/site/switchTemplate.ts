@@ -219,11 +219,26 @@ export function applySiteTemplateToDocument(
         ...structuredClone(currentDoc.theme),
         decorativeEffectsEnabled:
           targetTemplate.niche === "health" ? false : currentDoc.theme.decorativeEffectsEnabled,
+        ...(targetTemplate.niche === "health"
+          ? { motionLevel: "off" as const }
+          : targetTemplate.theme.motionLevel && !currentDoc.theme.motionLevel
+            ? { motionLevel: targetTemplate.theme.motionLevel }
+            : {}),
         ...(targetTemplate.theme.finish === "refined"
           ? { finish: "refined" as const }
           : { finish: undefined }),
       }
     : structuredClone(targetTemplate.theme);
+
+  const nextProjects = preserveContent
+    ? currentDoc.projects?.length
+      ? structuredClone(currentDoc.projects)
+      : targetTemplate.projects
+        ? structuredClone([...targetTemplate.projects])
+        : undefined
+    : targetTemplate.projects
+      ? structuredClone([...targetTemplate.projects])
+      : undefined;
 
   let nextBlocks: SiteBlock[] = [];
   let preservedCount = 0;
@@ -272,6 +287,7 @@ export function applySiteTemplateToDocument(
       floatingWhatsApp: structuredClone(currentDoc.floatingWhatsApp),
       contact: structuredClone(currentDoc.contact),
       seo: structuredClone(currentDoc.seo),
+      ...(nextProjects !== undefined ? { projects: nextProjects } : {}),
       blocks: ensureUniqueBlockIds(nextBlocks),
       updatedAt: new Date().toISOString(),
     },
