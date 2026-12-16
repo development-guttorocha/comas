@@ -1,3 +1,4 @@
+import { migrateLegacyV1ToRecord, deterministicRevisionUuid } from "./records";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -18,13 +19,12 @@ import {
 } from "./model";
 import {
   mergeV1IntoV2Document,
-  migrateLegacyV1ToRecord,
   migrateV1PageToV2,
   projectV2ToV1Page,
+  upgradeFirstV2Document,
 } from "./migrate";
 import {
   computeHasUnpublishedChanges,
-  deterministicRevisionUuid,
   isSiteDocumentV2,
   normalizeSiteDocumentV2,
   normalizeSiteNiche,
@@ -134,10 +134,10 @@ function ensureUuid(candidate?: string | null, fallbackSeed?: string): string {
 
 function normalizeRecord(raw: Partial<SitePageRecord> & { slug?: string }): SitePageRecord {
   const slug = cleanSlug(raw.slug || "home");
-  const draftDoc = normalizeSiteDocumentV2(raw.draftDoc, slug);
-  const publishedDoc = raw.publishedDoc ? normalizeSiteDocumentV2(raw.publishedDoc, slug) : null;
+  const draftDoc = upgradeFirstV2Document(normalizeSiteDocumentV2(raw.draftDoc, slug));
+  const publishedDoc = raw.publishedDoc ? upgradeFirstV2Document(normalizeSiteDocumentV2(raw.publishedDoc, slug)) : null;
   const previousPublishedDoc = raw.previousPublishedDoc
-    ? normalizeSiteDocumentV2(raw.previousPublishedDoc, slug)
+    ? upgradeFirstV2Document(normalizeSiteDocumentV2(raw.previousPublishedDoc, slug))
     : null;
   const updatedAt = typeof raw.updatedAt === "string" ? raw.updatedAt : draftDoc.updatedAt;
   const createdAt = typeof raw.createdAt === "string" ? raw.createdAt : updatedAt;
@@ -198,10 +198,18 @@ function recordToRow(ws: string, record: SitePageRecord): SupabaseSitePageRow {
   };
 }
 
+/** Starter pages are rebuilt on every read until the first save, so their date (and the revision made
+ *  from it) must not change between reads, or the first save would look like a conflict. */
+const STARTER_UPDATED_AT = "2026-01-01T00:00:00.000Z";
+
+function starterRecord(template: SitePageTemplate, slug: string, name: string): SitePageRecord {
+  return migrateLegacyV1ToRecord({ ...createStarterSitePage(template, slug, name), updatedAt: STARTER_UPDATED_AT });
+}
+
 function defaultRecords(): SitePageRecord[] {
   return [
-    migrateLegacyV1ToRecord(createStarterSitePage("landing", "home", "Página Principal — Texto em Ciclo")),
-    migrateLegacyV1ToRecord(createStarterSitePage("links", "links", "Links da Bio (@textoemciclo)")),
+    starterRecord("landing", "home", "Página Principal — Texto em Ciclo"),
+    starterRecord("links", "links", "Links da Bio (@textoemciclo)"),
   ];
 }
 
@@ -220,9 +228,7 @@ function sortRecordsHomeFirst(records: SitePageRecord[]): SitePageRecord[] {
 function ensureHomeFirstRecords(records: SitePageRecord[]): SitePageRecord[] {
   const ordered = sortRecordsHomeFirst(records);
   if (ordered[0]?.slug === "home") return ordered;
-  const fallbackHome = migrateLegacyV1ToRecord(
-    createStarterSitePage("landing", "home", "Página Principal — Texto em Ciclo"),
-  );
+  const fallbackHome = starterRecord("landing", "home", "Página Principal — Texto em Ciclo");
   return [fallbackHome, ...ordered];
 }
 

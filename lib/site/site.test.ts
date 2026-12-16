@@ -1,3 +1,4 @@
+import { migrateLegacyV1ToRecord } from "./records";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -9,7 +10,6 @@ import type { SocialPost } from "@/lib/social/types";
 import { sameOrigin } from "@/lib/translations/auth";
 import {
   mergeV1IntoV2Document,
-  migrateLegacyV1ToRecord,
   migrateV1PageToV2,
   projectV2ToV1Page,
 } from "./migrate";
@@ -878,6 +878,31 @@ test("multi-tenant store lifecycle: isolation, draft/published, 409, rollback, h
     else process.env.COMAS_SITE_STORE_PATH = prevEnv;
     if (prevSbUrl !== undefined) process.env.SUPABASE_URL = prevSbUrl;
     if (prevSbKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevSbKey;
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("starter page that was never saved keeps its revision between reads, so the first save is not a conflict", async () => {
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), "izibizi-site-starter-"));
+  const prevEnv = process.env.COMAS_SITE_STORE_PATH;
+  const prevSbUrl = process.env.SUPABASE_URL;
+  process.env.COMAS_SITE_STORE_PATH = path.join(tmpDir, "site-pages.json");
+  delete process.env.SUPABASE_URL;
+  try {
+    const opened = await getSitePageRecord("default", "home");
+    assert.ok(opened);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    const saved = await saveSitePageDraft("default", {
+      slug: "home",
+      doc: { ...opened.draftDoc, name: "Primeira edição" },
+      baseRevision: opened.draftRevision,
+    });
+    assert.equal(saved.draftDoc.name, "Primeira edição");
+    assert.notEqual(saved.draftRevision, opened.draftRevision);
+  } finally {
+    if (prevEnv === undefined) delete process.env.COMAS_SITE_STORE_PATH;
+    else process.env.COMAS_SITE_STORE_PATH = prevEnv;
+    if (prevSbUrl !== undefined) process.env.SUPABASE_URL = prevSbUrl;
     await rm(tmpDir, { recursive: true, force: true });
   }
 });

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { publicPathForPage, sanitizeSiteSlug, type SitePage, type SitePageTemplate } from "./model";
 
 export type SiteNiche = "education" | "health" | "aesthetics" | "custom";
@@ -194,6 +193,7 @@ export type SiteContactBlock = {
     title: string;
     description?: string;
     cta?: SiteCtaLink;
+    secondaryCta?: SiteCtaLink;
     address?: string;
     mapUrl?: string;
     hours?: string;
@@ -255,14 +255,18 @@ export type SitePageRecord = {
 export const SITE_THEME_PRESETS: ReadonlyArray<{
   id: string;
   label: string;
+  description: string;
   niche: SiteNiche;
+  recommendedFontPairId: string;
   palette: SiteThemePalette;
   radiusScale: SiteRadiusScale;
 }> = [
   {
     id: "brand",
     label: "Identidade da marca",
+    description: "Segue automaticamente as cores salvas em Identidade da Marca (/admin/marca).",
     niche: "custom",
+    recommendedFontPairId: "editorial_serif",
     palette: {
       background: "#F7F5F3",
       surface: "#FFFFFF",
@@ -276,7 +280,9 @@ export const SITE_THEME_PRESETS: ReadonlyArray<{
   {
     id: "editorial_linho",
     label: "Editorial Linho",
+    description: "Papel claro com tinta índigo e destaque suave para cursos e mentorias.",
     niche: "education",
+    recommendedFontPairId: "editorial_serif",
     palette: {
       background: "#F4F2FA",
       surface: "#FFFFFF",
@@ -288,9 +294,27 @@ export const SITE_THEME_PRESETS: ReadonlyArray<{
     radiusScale: "soft",
   },
   {
+    id: "lavanda_caderno",
+    label: "Lavanda & Caderno",
+    description: "Papel creme acolhedor com roxo profundo e faixa lavanda inspirada em cadernos.",
+    niche: "education",
+    recommendedFontPairId: "editorial_serif",
+    palette: {
+      background: "#FAF3E5",
+      surface: "#FFFFFF",
+      primary: "#271938",
+      accent: "#38204F",
+      accentSoft: "#EDE3FA",
+      muted: "#5B4B6B",
+    },
+    radiusScale: "soft",
+  },
+  {
     id: "saude_calma",
     label: "Saúde Calma",
+    description: "Fundo mineral sereno e verde botânico para consultórios, psicologia e terapias.",
     niche: "health",
+    recommendedFontPairId: "classic_editorial",
     palette: {
       background: "#F5F7F5",
       surface: "#FFFFFF",
@@ -304,7 +328,9 @@ export const SITE_THEME_PRESETS: ReadonlyArray<{
   {
     id: "estetica_areia",
     label: "Estética Areia & Vinho",
+    description: "Areia quente e vinho editorial com cantos retos para beleza e portfólios visuais.",
     niche: "aesthetics",
+    recommendedFontPairId: "atelier_serif",
     palette: {
       background: "#EFEAD8",
       surface: "#FAF7EE",
@@ -315,35 +341,63 @@ export const SITE_THEME_PRESETS: ReadonlyArray<{
     },
     radiusScale: "sharp",
   },
+  {
+    id: "espresso_papel",
+    label: "Espresso & Terracota",
+    description: "Papel neutro de alta leitura com espresso profundo e destaque terracota.",
+    niche: "custom",
+    recommendedFontPairId: "clean_sans",
+    palette: {
+      background: "#F7F5F3",
+      surface: "#FFFFFF",
+      primary: "#190701",
+      accent: "#9E3B1D",
+      accentSoft: "#EFE4DE",
+      muted: "#635249",
+    },
+    radiusScale: "soft",
+  },
 ];
 
 export const SITE_FONT_PAIRS: ReadonlyArray<{
   id: string;
   label: string;
+  description: string;
   displayVar: string;
   bodyVar: string;
 }> = [
   {
     id: "editorial_serif",
     label: "Editorial (Fraunces + DM Sans)",
+    description: "Títulos expressivos em serifa moderna com leitura limpa no corpo.",
     displayVar: "var(--font-studio-serif)",
     bodyVar: "var(--font-dm-sans)",
   },
   {
     id: "clean_sans",
-    label: "Contemporânea (DM Sans)",
-    displayVar: "var(--font-dm-sans)",
+    label: "Contemporânea (Plus Jakarta + DM Sans)",
+    description: "Sem serifa, direta e leve para cursos, serviços e links.",
+    displayVar: "var(--font-site-jakarta)",
     bodyVar: "var(--font-dm-sans)",
   },
   {
     id: "classic_editorial",
-    label: "Clássica Suave (Fraunces + DM Sans)",
-    displayVar: "var(--font-studio-serif)",
+    label: "Serena (Lora + DM Sans)",
+    description: "Serifa clássica e acolhedora para saúde, terapia e textos longos.",
+    displayVar: "var(--font-site-lora)",
+    bodyVar: "var(--font-dm-sans)",
+  },
+  {
+    id: "atelier_serif",
+    label: "Atelier (Cormorant + DM Sans)",
+    description: "Serifa fina de revista para estética, beleza e portfólios visuais.",
+    displayVar: "var(--font-site-cormorant)",
     bodyVar: "var(--font-dm-sans)",
   },
   {
     id: "studio_mono",
     label: "Estúdio (Fraunces + Space Mono)",
+    description: "Contraste editorial com detalhes técnicos em monoespaçada.",
     displayVar: "var(--font-studio-serif)",
     bodyVar: "var(--font-studio-mono)",
   },
@@ -721,6 +775,11 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         p.cta && (p.cta.label || p.cta.href || p.cta.whatsappMessage !== undefined)
           ? normalizeCtaLink(p.cta)
           : undefined;
+      const secondaryCta =
+        p.secondaryCta &&
+        (p.secondaryCta.label || p.secondaryCta.href || p.secondaryCta.whatsappMessage !== undefined)
+          ? normalizeCtaLink(p.secondaryCta)
+          : undefined;
       return {
         id,
         type: "contact",
@@ -732,6 +791,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           title: typeof p.title === "string" ? p.title : "",
           ...(typeof p.description === "string" && p.description ? { description: p.description } : {}),
           ...(cta ? { cta } : {}),
+          ...(secondaryCta ? { secondaryCta } : {}),
           ...(typeof p.address === "string" && p.address ? { address: p.address } : {}),
           ...(mapUrl ? { mapUrl } : {}),
           ...(typeof p.hours === "string" && p.hours ? { hours: p.hours } : {}),
@@ -915,16 +975,6 @@ export function extractSiteDocumentImageUrls(doc: SiteDocumentV2): string[] {
     }
   }
   return [...urls];
-}
-
-/** Deterministic RFC-4122 UUIDv4-formatted identifier for migrating legacy records without a stored revision. */
-export function deterministicRevisionUuid(seed: string): string {
-  const hex = createHash("sha256").update(seed).digest("hex").slice(0, 32).split("");
-  hex[12] = "4";
-  const variant = parseInt(hex[16]!, 16);
-  hex[16] = ((variant & 0x3) | 0x8).toString(16);
-  const s = hex.join("");
-  return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20, 32)}`;
 }
 
 export function siteRecordLabel(record: SitePageRecord, publicBase = ""): string {

@@ -9,7 +9,20 @@
   color: var(--sp-ink, #190701);
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
+  --sp-font-display: var(--font-studio-serif), Georgia, serif;
+  --sp-font-body: var(--font-dm-sans), system-ui, sans-serif;
+  --sp-font-mono: var(--font-studio-mono), ui-monospace, monospace;
+  --sp-radius-card: 18px;
+  --sp-radius-media: 4px;
+  --sp-radius-btn: 9999px;
+  --sp-radius-chip: 0px;
   overflow-wrap: break-word;
+}
+
+/* Palavra longa sem espaço quebra dentro do bloco, em vez de alargar a página. */
+.comas-site-root section.grid > *,
+.comas-site-root section .grid > * {
+  min-width: 0;
 }
 
 .comas-site-root small,

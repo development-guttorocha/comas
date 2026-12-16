@@ -358,6 +358,12 @@ export function auditSiteDocumentWhatsApp(
         ) {
           unconfiguredLocations.push("Botão de contato");
         }
+        if (
+          block.props.secondaryCta?.label.trim() &&
+          isDynamicWhatsAppCta(block.props.secondaryCta.href, block.props.secondaryCta.whatsappMessage)
+        ) {
+          unconfiguredLocations.push("Segundo botão de contato");
+        }
       } else if (block.type === "studio_feed") {
         if (isBrokenWhatsAppHref(block.props.linkHref)) {
           unconfiguredLocations.push("Feed do Estúdio");
@@ -548,16 +554,15 @@ export function applyWhatsAppToDocument(
       };
     }
 
-    if (block.type === "contact" && block.props.cta) {
+    if (block.type === "contact") {
+      const { cta, secondaryCta } = block.props;
+      const message = "Olá! Vim pelo site e gostaria de falar no WhatsApp.";
       return {
         ...block,
         props: {
           ...block.props,
-          cta: applyFieldToCta(
-            block.props.cta,
-            "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
-            overwrite,
-          ),
+          ...(cta ? { cta: applyFieldToCta(cta, message, overwrite) } : {}),
+          ...(secondaryCta ? { secondaryCta: applyFieldToCta(secondaryCta, message, overwrite) } : {}),
         },
       };
     }

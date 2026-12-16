@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, Fraunces, Space_Mono } from "next/font/google";
+import { Cormorant_Garamond, DM_Sans, Fraunces, Lora, Plus_Jakarta_Sans, Space_Mono } from "next/font/google";
 import "@/app/globals.css";
 
 const dmSans = DM_Sans({
@@ -21,6 +21,30 @@ const studioMono = Space_Mono({
   weight: ["400", "700"],
   subsets: ["latin"],
   display: "swap",
+});
+
+const siteLora = Lora({
+  variable: "--font-site-lora",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  display: "swap",
+  preload: false,
+});
+
+const siteJakarta = Plus_Jakarta_Sans({
+  variable: "--font-site-jakarta",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  display: "swap",
+  preload: false,
+});
+
+const siteCormorant = Cormorant_Garamond({
+  variable: "--font-site-cormorant",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -45,7 +69,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="pt-BR"
-      className={`${dmSans.variable} ${studioSerif.variable} ${studioMono.variable}`}
+      className={`${dmSans.variable} ${studioSerif.variable} ${studioMono.variable} ${siteLora.variable} ${siteJakarta.variable} ${siteCormorant.variable}`}
       suppressHydrationWarning
     >
       <body className="font-sans">{children}</body>
