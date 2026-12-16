@@ -77,6 +77,8 @@ export type ResolvedSiteThemeTokens = {
   radiusTokens: SiteRadiusTokens;
   contrastPrimaryOnBg: number;
   contrastPrimaryOnSurface: number;
+  contrastAccentMinimum: number;
+  contrastAccentAccessible: boolean;
   contrastAccessible: boolean;
   cssVars: Record<string, string>;
 };
@@ -121,6 +123,7 @@ export function resolveSiteThemeTokens(
   const contrastPrimaryOnSurface = Number(contrastRatio(primary, surface).toFixed(2));
 
   const onAccent = readableOn(accent, primary, background === primary ? surface : background);
+  const accentMinimum = Math.min(contrastRatio(accent, background), contrastRatio(accent, surface), contrastRatio(onAccent, accent));
   // The page background is the natural ink-on text; the surface only steps in when that would not read.
   const onInk = contrastPrimaryOnBg >= 4.5 ? background : readableOn(primary, background, surface);
 
@@ -159,6 +162,8 @@ export function resolveSiteThemeTokens(
     radiusTokens,
     contrastPrimaryOnBg,
     contrastPrimaryOnSurface,
+    contrastAccentMinimum: Number(accentMinimum.toFixed(2)),
+    contrastAccentAccessible: accentMinimum >= 4.5,
     contrastAccessible: contrastPrimaryOnBg >= 4.5 && contrastPrimaryOnSurface >= 4.5,
     cssVars,
   };

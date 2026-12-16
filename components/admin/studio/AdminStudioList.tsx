@@ -472,6 +472,7 @@ export default function AdminStudioList() {
       const now = new Date().toISOString();
       const copy: SocialPost = {
         ...structuredClone(doc),
+        instagramPermalink: undefined,
         id: `studio_${Date.parse(now).toString(36)}`,
         title: `${doc.title} (cópia)`,
         createdAt: now,

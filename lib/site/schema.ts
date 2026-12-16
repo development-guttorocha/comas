@@ -225,6 +225,8 @@ export type SiteDocumentV2 = {
   name: string;
   niche: SiteNiche;
   templateId: string;
+  /** Revisão visual gravada ao criar a página. Documentos anteriores não ganham novos padrões ao abrir. */
+  templateRevision?: 3;
   legacyTemplate: SitePageTemplate;
   layoutMode: SiteLayoutMode;
   theme: SiteThemeConfig;
@@ -539,17 +541,18 @@ export function isSafeGoogleMapsUrl(raw?: string | null): boolean {
   if (!trimmed || /[<>"'\s]/.test(trimmed)) return false;
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== "https:") return false;
+    const authority = /^https:\/\/([^/?#]+)/i.exec(trimmed)?.[1];
+    if (parsed.protocol !== "https:" || !authority || /[@:\\]/.test(authority)) return false;
     const host = parsed.hostname.toLowerCase();
     const pathname = parsed.pathname.toLowerCase();
     if (host === "maps.app.goo.gl") {
       return pathname.length > 1;
     }
     if (host === "goo.gl") {
-      return pathname.startsWith("/maps");
+      return pathname.startsWith("/maps/") && pathname.length > "/maps/".length;
     }
     if (host === "maps.google.com" || host === "maps.google.com.br") {
-      return true;
+      return pathname === "/" || pathname === "/maps" || pathname.startsWith("/maps/");
     }
     if (
       host === "google.com" ||
@@ -905,6 +908,7 @@ export function normalizeSiteDocumentV2(
     name: typeof raw?.name === "string" && raw.name.trim() ? raw.name : "Página sem título",
     niche: normalizeSiteNiche(raw?.niche),
     templateId: typeof raw?.templateId === "string" && raw.templateId.trim() ? raw.templateId.trim() : legacyTemplate,
+    ...(raw?.templateRevision === 3 ? { templateRevision: 3 as const } : {}),
     legacyTemplate,
     layoutMode,
     theme: normalizeSiteThemeConfig(raw?.theme),

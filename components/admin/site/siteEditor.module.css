@@ -398,6 +398,7 @@
 @media (max-width: 560px) {
   .hideSm { display: none; }
   .status { display: none; }
+  .conflictBanner { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
   .title { font-size: 14px; }
   .stageHint > span:first-child { display: none; }
   .pair { grid-template-columns: minmax(0, 1fr); }

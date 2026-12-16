@@ -3040,6 +3040,21 @@ function StudioInner({
                             markDirty();
                           }}
                         />
+                        <label>
+                          <span className={st.sectionLabel}>Link do post publicado no Instagram (opcional)</span>
+                          <input
+                            className={styles.input}
+                            type="url"
+                            placeholder="https://www.instagram.com/p/..."
+                            value={post.instagramPermalink ?? ""}
+                            onChange={e => {
+                              const instagramPermalink = e.target.value;
+                              setPost(p => p ? { ...p, instagramPermalink } : p);
+                              markDirty();
+                            }}
+                          />
+                          <span className={styles.hint}>Use o link do post para abrir a publicação a partir de Links da Bio.</span>
+                        </label>
                       </div>
                     ) : (
                       <div style={{ display: "grid", gap: 10 }}>

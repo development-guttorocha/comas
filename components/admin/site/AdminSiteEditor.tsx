@@ -750,6 +750,7 @@ function SiteEditorInner({
       ? "Publicar alterações"
       : "Publicada ✓"
     : "Publicar";
+  const multipleCovers = doc.blocks.filter(block => block.type === "hero" && !block.hidden).length > 1;
   const whatsappAudit = auditSiteDocumentWhatsApp(doc, theme.whatsappNumber);
   const effectiveWhatsApp = whatsappAudit.effectiveNumber;
   const pageWaCheck = validateWhatsAppNumber(doc.contact.whatsappNumber);
@@ -881,7 +882,7 @@ function SiteEditorInner({
             aria-label="Nome da página"
           />
           {conflictError ? (
-            <button type="button" className={se.saveError} title={conflictError} onClick={onReload}>
+            <button type="button" className={`${se.saveError} ${se.hideSm}`} title={conflictError} onClick={onReload}>
               Conflito entre abas · Recarregar
             </button>
           ) : saveError ? (
@@ -956,11 +957,11 @@ function SiteEditorInner({
         </div>
       </header>
 
-      {(leaveGuard.note || conflictError || whatsappAudit.hasIssues) ? (
+      {(leaveGuard.note || conflictError || whatsappAudit.hasIssues || multipleCovers) ? (
         <div className={se.notice}>
           {leaveGuard.note}
           {conflictError ? (
-            <div className={se.warnBanner} role="alert">
+            <div className={`${se.warnBanner} ${se.conflictBanner}`} role="alert">
               <span>{conflictError}</span>
               <span className={se.warnActions}>
                 <button type="button" className={`${styles.button} ${styles.small} ${styles.primary}`} onClick={onReload}>
@@ -968,6 +969,9 @@ function SiteEditorInner({
                 </button>
               </span>
             </div>
+          ) : null}
+          {multipleCovers ? (
+            <p className={se.fieldWarn} role="status">Há mais de uma capa visível. Mantenha uma capa para que a página tenha um único título principal.</p>
           ) : null}
           {whatsappAudit.hasIssues ? (
             <div className={se.warnBanner} role="alert">

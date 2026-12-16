@@ -152,8 +152,11 @@ function NotebookLines({ effect, className }: { effect: ResolvedBlockEffect; cla
   );
 }
 
-function Hero({ block, shared, effect }: { block: SiteHeroBlock; shared: Shared; effect?: ResolvedBlockEffect }) {
+function Hero({ block, shared, effect, groupCredential }: { block: SiteHeroBlock; shared: Shared; effect?: ResolvedBlockEffect; groupCredential?: boolean }) {
   const { eyebrow, credential, title, subtitle, image, primaryCta, secondaryCta } = block.props;
+  const credentialParts = groupCredential && credential
+    ? /^(.*?)(CRP +[0-9]+(?:[-/][0-9]+)+)(.*)$/u.exec(credential)
+    : null;
   const centered = block.variant === "editorial";
   const hasArt = Boolean(image || effect);
   const fallbackAlt = plainSiteText(title) || shared.brand;
@@ -161,7 +164,11 @@ function Hero({ block, shared, effect }: { block: SiteHeroBlock; shared: Shared;
   const copy = (
     <div className={`grid gap-5 ${centered ? "mx-auto max-w-[46rem] justify-items-center text-center" : "justify-items-start"}`}>
       {eyebrow.trim() ? <p className="m-0 text-[16px] font-semibold text-(--sp-muted)">{eyebrow}</p> : null}
-      {credential ? <p className="m-0 text-[16px] font-semibold">{credential}</p> : null}
+      {credential ? (
+        <p className={`m-0 text-[16px] font-semibold${groupCredential ? " min-w-0 wrap-anywhere" : ""}`}>
+          {credentialParts ? <>{credentialParts[1]}<span className="whitespace-nowrap">{credentialParts[2]}</span>{credentialParts[3]}</> : credential}
+        </p>
+      ) : null}
       <h1
         className={`${displayFont} m-0 max-w-[16ch] text-[clamp(2rem,10cqi,2.5rem)] leading-[1.06] font-normal tracking-[-0.02em] text-balance @3xl:text-[52px] @5xl:text-[62px]`}
       >
@@ -391,7 +398,7 @@ function Proof({ block, shared }: { block: SiteProofBlock; shared: Shared }) {
   );
 }
 
-function Gallery({ block, shared }: { block: SiteGalleryBlock; shared: Shared }) {
+function Gallery({ block, shared, servicesLink }: { block: SiteGalleryBlock; shared: Shared; servicesLink?: string }) {
   const { eyebrow, title, items, imageFit } = block.props;
   if (items.length === 0) {
     return <EmptyBlock pad={shared.pad} title={title}>Adicione fotos da Biblioteca no painel ao lado. Sem fotos, este bloco não aparece no site.</EmptyBlock>;
@@ -444,7 +451,12 @@ function Gallery({ block, shared }: { block: SiteGalleryBlock; shared: Shared })
   const columns = compact ? "grid-cols-2 @3xl:grid-cols-3" : opening || items.length % 3 === 0 ? "@md:grid-cols-2 @3xl:grid-cols-3" : items.length > 1 ? "@md:grid-cols-2" : "max-w-[34rem]";
   return (
     <section className={`${refinedContainer} grid gap-7 @4xl:gap-10 ${shared.pad}`}>
-      <Heading title={title} eyebrow={eyebrow} />
+      {servicesLink ? (
+        <div className="grid gap-2">
+          <Heading title={title} eyebrow={eyebrow} />
+          <a href={servicesLink} className={`${textLink} inline-flex min-h-11 w-fit items-center @4xl:hidden`}>Ver serviços</a>
+        </div>
+      ) : <Heading title={title} eyebrow={eyebrow} />}
       <div className={`grid gap-x-4 gap-y-7 @4xl:gap-x-5 ${columns}`}>
         {items.map(figure)}
       </div>
@@ -608,6 +620,8 @@ function Contact({ block, shared, effect }: { block: SiteContactBlock; shared: S
 export function RefinedBlock({
   block,
   effect,
+  groupCredential,
+  servicesLink,
   handle,
   email,
   recentPosts,
@@ -615,13 +629,15 @@ export function RefinedBlock({
 }: Shared & {
   block: SiteBlock;
   effect?: ResolvedBlockEffect;
+  groupCredential?: boolean;
+  servicesLink?: string;
   handle: string;
   email?: string;
   recentPosts: SitePostPreview[];
 }) {
   switch (block.type) {
     case "hero":
-      return <Hero block={block} shared={shared} effect={effect} />;
+      return <Hero block={block} shared={shared} effect={effect} groupCredential={groupCredential} />;
     case "content":
       return <Content block={block} shared={shared} />;
     case "offers":
@@ -629,7 +645,7 @@ export function RefinedBlock({
     case "proof":
       return <Proof block={block} shared={shared} />;
     case "gallery":
-      return <Gallery block={block} shared={shared} />;
+      return <Gallery block={block} shared={shared} servicesLink={servicesLink} />;
     case "faq":
       return <Faq block={block} shared={shared} />;
     case "studio_feed":

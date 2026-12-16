@@ -437,6 +437,12 @@ test("sanitizeSiteSlug, strict allowlist URL sanitizers, theme hex validation, a
   assert.equal(isSafeGoogleMapsUrl("http://maps.google.com/?q=x"), false);
   assert.equal(isSafeGoogleMapsUrl('<iframe src="https://evil.example"></iframe>'), false);
   assert.equal(isSafeGoogleMapsUrl("https://evil.example/maps"), false);
+  assert.equal(isSafeGoogleMapsUrl("https://goo.gl/maps/abc"), true);
+  assert.equal(isSafeGoogleMapsUrl("https://goo.gl/mapsX"), false);
+  assert.equal(isSafeGoogleMapsUrl("https://maps.google.com:443/?q=x"), false);
+  assert.equal(isSafeGoogleMapsUrl("https://maps.google.com:8443/?q=x"), false);
+  assert.equal(isSafeGoogleMapsUrl("https://usuario@maps.google.com/?q=x"), false);
+  assert.equal(isSafeGoogleMapsUrl("https://maps.google.com/search"), false);
 });
 
 test("v1 <-> v2 migration preserves extra v2 fields, unlinks offer CTA/badge/price/featured, and preserves hero image metadata", () => {

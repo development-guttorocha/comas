@@ -4,6 +4,7 @@ export type SitePostPreview = {
   caption?: string;
   updatedAt?: string;
   coverImage?: string;
+  instagramPermalink?: string;
 };
 
 /**
