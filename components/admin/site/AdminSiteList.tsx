@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { migrateV1PageToV2 } from "@/lib/site/migrate";
 import { plainSiteText, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
-import type { SiteDocumentV2, SitePageRecord } from "@/lib/site/schema";
+import { isPorDentroPilotDocument, resolvePilotContact } from "@/lib/site/publishReadiness";
+import type { SiteDocumentV2, SitePageRecord, SitePilotStartMode } from "@/lib/site/schema";
 import { applySiteTemplateToDocument, groupSitePagesByTemplate } from "@/lib/site/switchTemplate";
 import { findSiteTemplate, SITE_ARCHETYPE_TEMPLATES, SITE_TEMPLATES, type SiteTemplate } from "@/lib/site/templates";
 import { auditSitePageWhatsApp } from "@/lib/site/whatsapp";
@@ -82,7 +83,10 @@ function SiteRow({
   const livePath = publicBase ? path : previewPath;
   const openHref = isPublished && !hasPendingChanges ? livePath : previewPath;
   const openLabel = isPublished && !hasPendingChanges ? "Abrir" : "Prévia";
+  const isPilot = isPorDentroPilotDocument(draftDoc);
+  const pilotContact = isPilot ? resolvePilotContact(draftDoc, theme?.whatsappNumber) : null;
   const waAudit = auditSitePageWhatsApp(page, theme?.whatsappNumber);
+  const hasContactBadgeIssue = isPilot ? pilotContact?.channel === "none" : waAudit.hasIssues;
   const template = findSiteTemplate(item.templateId);
   const templateLabel = template?.label ?? LEGACY_TEMPLATE_LABELS[page.template];
   const heroTitle = plainSiteText(page.hero.title);
@@ -110,6 +114,7 @@ function SiteRow({
             {page.name}
           </Link>
           {page.slug === "home" ? <Badge tone="solid">Principal</Badge> : null}
+          {isPilot ? <Badge tone="good">Piloto Por Dentro</Badge> : null}
           {showModelBadge ? <Badge tone="neutral">{templateLabel}</Badge> : null}
           {!template ? (
             <button
@@ -131,13 +136,17 @@ function SiteRow({
 
         <div className="flex flex-wrap items-center gap-1.5 md:hidden">
           {statusBadge}
-          {waAudit.hasIssues ? <Badge tone="warn">WhatsApp pendente</Badge> : null}
+          {hasContactBadgeIssue ? (
+            <Badge tone="warn">{isPilot ? "Contato pendente" : "WhatsApp pendente"}</Badge>
+          ) : null}
         </div>
       </div>
 
       <div className="hidden items-center justify-end gap-1.5 md:flex">
         {statusBadge}
-        {waAudit.hasIssues ? <Badge tone="warn">WhatsApp pendente</Badge> : null}
+        {hasContactBadgeIssue ? (
+          <Badge tone="warn">{isPilot ? "Contato pendente" : "WhatsApp pendente"}</Badge>
+        ) : null}
       </div>
 
       <div className="col-span-2 flex flex-wrap items-center gap-1.5 md:col-span-1 md:justify-end">
@@ -366,6 +375,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
     template: SiteTemplate;
     name: string;
     slug?: string;
+    startMode?: SitePilotStartMode;
   }) {
     setBusyAction(true);
     try {
@@ -377,6 +387,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
           slug: input.slug,
           template: input.template.legacyTemplate,
           templateId: input.template.id,
+          ...(input.startMode ? { startMode: input.startMode } : {}),
         },
       });
       setCreateInitialTemplateId(null);
@@ -394,7 +405,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
     if (!switchTarget) return;
     setBusyAction(true);
     try {
-      const { doc: nextDoc, hiddenExtraCount, truncatedProjectsCount } = applySiteTemplateToDocument(
+      const { doc: nextDoc, hiddenExtraCount, hiddenExtraBlockIds, truncatedProjectsCount } = applySiteTemplateToDocument(
         switchTarget.draftDoc,
         template,
         options,
@@ -417,6 +428,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
             prevDoc: switchTarget.draftDoc,
             templateLabel: template.label,
             hiddenExtraCount,
+            hiddenExtraBlockIds,
             truncatedProjectsCount,
             createdAt: Date.now(),
           }),
@@ -499,7 +511,15 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
           </Card>
         ) : null}
 
-        {pages && pages.some(p => auditSitePageWhatsApp(p, theme?.whatsappNumber).hasIssues) ? (
+        {pages &&
+        pages.some(p => {
+          const rec = recordsBySlug.get(p.slug);
+          const draft = rec?.draftDoc;
+          if (draft && isPorDentroPilotDocument(draft)) {
+            return resolvePilotContact(draft, theme?.whatsappNumber).channel === "none";
+          }
+          return auditSitePageWhatsApp(p, theme?.whatsappNumber).hasIssues;
+        }) ? (
           <Card className="flex flex-wrap items-center justify-between gap-3 border-amber-300 bg-amber-50 p-4 text-amber-950">
             <div className="grid gap-0.5">
               <strong className="text-sm">WhatsApp pendente em páginas do site</strong>

@@ -9,6 +9,13 @@ import { projectV2ToV1Page } from "@/lib/site/migrate";
 import { reconcileServerMutationState, type SiteMutationAction } from "@/lib/site/editorState";
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, undoHistory } from "@/lib/site/history";
 import {
+  auditSitePublishReadiness,
+  isPlaceholderBrandName,
+  isPorDentroPilotDocument,
+  validateSiteEmail,
+  type SitePublishIssue,
+} from "@/lib/site/publishReadiness";
+import {
   BLOCK_REGISTRY,
   ctaFieldPatch,
   cycleBlockVariant,
@@ -40,6 +47,7 @@ import {
   type SiteMotionLevel,
   type SiteNiche,
   type SitePageRecord,
+  type SitePilotContactChannel,
   type SiteProjectItem,
   type SiteProjectPresentation,
   type SiteSurface,
@@ -98,10 +106,25 @@ function moveItem<T>(list: T[], from: number, to: number): T[] {
   return copy;
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Field({
+  label,
+  hint,
+  isSample = false,
+  fieldPath,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  isSample?: boolean;
+  fieldPath?: string;
+  children: ReactNode;
+}) {
   return (
-    <label className={styles.field}>
-      <span className={se.label}>{label}</span>
+    <label className={styles.field} data-field-path={fieldPath}>
+      <span className={se.labelRow}>
+        <span className={se.label}>{label}</span>
+        {isSample ? <span className={se.sampleBadge}>Exemplo fictício</span> : null}
+      </span>
       {children}
       {hint ? <span className={styles.hint}>{hint}</span> : null}
     </label>
@@ -910,7 +933,7 @@ function DocProjectsField({
 }
 
 function BlockFields({
-  fields, values, posts, effectiveWhatsApp, onChange, prefix = "", blockVariant, docNiche, projects = [], motionLevel = "expressive", onChangeProjects, onChangeMotionLevel,
+  fields, values, posts, effectiveWhatsApp, onChange, prefix = "", blockVariant, docNiche, projects = [], motionLevel = "expressive", onChangeProjects, onChangeMotionLevel, sampleFieldPaths, relativePathPrefix = "",
 }: {
   fields: readonly BlockFieldDef[];
   values: BlockFieldValues;
@@ -924,8 +947,19 @@ function BlockFields({
   motionLevel?: SiteMotionLevel;
   onChangeProjects?: (next: SiteProjectItem[]) => void;
   onChangeMotionLevel?: (next: SiteMotionLevel) => void;
+  sampleFieldPaths?: ReadonlySet<string>;
+  relativePathPrefix?: string;
 }) {
   const pickMedia = useMediaPicker();
+  const hasSamplePrefix = (pathKey: string) => {
+    if (!sampleFieldPaths?.size) return false;
+    const full = `${relativePathPrefix}${pathKey}`;
+    if (sampleFieldPaths.has(full)) return true;
+    for (const candidate of sampleFieldPaths) {
+      if (candidate.startsWith(`${full}.`)) return true;
+    }
+    return false;
+  };
 
   return fields.map(field => {
     const override = blockVariant ? field.variantOverrides?.[blockVariant] : undefined;
@@ -936,6 +970,8 @@ function BlockFields({
     if (field.visibleWhen && values[field.visibleWhen.path] !== field.visibleWhen.equals) return null;
     const value = values[path];
     const fieldKey = prefix + path;
+    const fullFieldPath = `${relativePathPrefix}${path}`;
+    const isFieldSample = hasSamplePrefix(path);
     const typeText = (next: string) => onChange({ [path]: next }, fieldKey);
     let input: ReactNode;
 
@@ -1034,10 +1070,14 @@ function BlockFields({
       case "cta": {
         const cta = readCtaField(field, values);
         return (
-          <fieldset key={path} className={se.item}>
+          <fieldset key={path} className={se.item} data-field-path={fullFieldPath}>
             <legend className={se.label}>{label}</legend>
-            <Field label="Texto do botão"><Text value={cta.label} onChange={label => onChange(ctaFieldPatch(field, { ...cta, label }), fieldKey + ".label")} /></Field>
-            <Field label="Endereço do botão"><Text value={cta.href} onChange={href => onChange(ctaFieldPatch(field, { ...cta, ...updateCtaHrefValue(cta, href) }), fieldKey + ".href")} /></Field>
+            <Field label="Texto do botão" fieldPath={`${fullFieldPath}.label`}>
+              <Text value={cta.label} onChange={label => onChange(ctaFieldPatch(field, { ...cta, label }), fieldKey + ".label")} />
+            </Field>
+            <Field label="Endereço do botão" fieldPath={`${fullFieldPath}.href`}>
+              <Text value={cta.href} onChange={href => onChange(ctaFieldPatch(field, { ...cta, ...updateCtaHrefValue(cta, href) }), fieldKey + ".href")} />
+            </Field>
             <WhatsAppCtaControls
               href={cta.href}
               whatsappMessage={cta.whatsappMessage}
@@ -1052,15 +1092,22 @@ function BlockFields({
       case "media": {
         const media = value as SiteMediaRef | undefined;
         return (
-          <fieldset key={path} className={se.item}>
-            <legend className={se.label}>{label}</legend>
+          <fieldset key={path} className={se.item} data-field-path={fullFieldPath}>
+            <legend className={se.labelRow}>
+              <span className={se.label}>{label}</span>
+              {isFieldSample ? <span className={se.sampleBadge}>Exemplo fictício</span> : null}
+            </legend>
             {hint ? <p className={se.hint}>{hint}</p> : null}
             <div className={se.photoRow}>
               {media?.url ? <img className={se.photoThumb} src={media.url} alt="" /> : <span className={se.photoEmpty}><ImageIcon /></span>}
               <div className={se.photoActions}>
                 <button type="button" className={styles.button} onClick={async () => {
                   const url = await pickMedia(media?.url);
-                  if (url) onChange({ [path]: url === media?.url ? media : { ...media, url, alt: media?.alt ?? "", focalPoint: undefined } });
+                  if (url) {
+                    const cleanAlt =
+                      media?.alt && /\(exemplo\)/i.test(media.alt) ? "" : (media?.alt ?? "");
+                    onChange({ [path]: url === media?.url ? media : { ...media, url, alt: cleanAlt, focalPoint: undefined } });
+                  }
                 }}>{media?.url ? "Trocar imagem" : "Escolher imagem"}</button>
                 {media?.url ? (
                   <button type="button" className={`${styles.button} ${styles.small}`} onClick={async () => {
@@ -1117,15 +1164,23 @@ function BlockFields({
         const items: Array<BlockFieldValues & { id: string }> = Array.isArray(value) ? value : [];
         const itemLabel = field.itemLabel ?? "Item";
         return (
-          <fieldset key={path} className={se.group}>
-            <legend className={se.label}>{label}</legend>
+          <fieldset key={path} className={se.group} data-field-path={fullFieldPath}>
+            <legend className={se.labelRow}>
+              <span className={se.label}>{label}</span>
+              {isFieldSample ? <span className={se.sampleBadge}>Exemplo fictício</span> : null}
+            </legend>
             {items.map((item, index) => {
               const title = item[field.itemTitlePath ?? ""];
               const name = typeof title === "string" && title ? title : `${itemLabel} ${index + 1}`;
+              const itemRelPrefix = `${fullFieldPath}.${item.id}.`;
+              const itemHasSample = hasSamplePrefix(`${path}.${item.id}`);
               return (
                 <div className={se.item} key={item.id}>
                   <div className={se.itemHead}>
-                    <strong className={se.itemTitle}>{name}</strong>
+                    <span className={se.labelRow}>
+                      <strong className={se.itemTitle}>{name}</strong>
+                      {itemHasSample ? <span className={se.sampleBadge}>Exemplo fictício</span> : null}
+                    </span>
                     <ListActions label={name} index={index} total={items.length}
                       onMove={to => onChange({ [path]: moveItem(items, index, to) })}
                       onRemove={() => onChange({ [path]: items.filter(entry => entry.id !== item.id) })} />
@@ -1134,6 +1189,8 @@ function BlockFields({
                     fields={field.itemFields ?? []} values={item} posts={posts} effectiveWhatsApp={effectiveWhatsApp}
                     blockVariant={blockVariant} docNiche={docNiche} projects={projects} motionLevel={motionLevel}
                     prefix={`${fieldKey}.${item.id}.`}
+                    sampleFieldPaths={sampleFieldPaths}
+                    relativePathPrefix={itemRelPrefix}
                     onChange={(patch, nestedKey) => onChange({
                       [path]: items.map(entry => entry.id === item.id ? { ...entry, ...patch } : entry),
                     }, nestedKey)}
@@ -1153,7 +1210,11 @@ function BlockFields({
       }
     }
 
-    return <Field key={path} label={label} hint={hint}>{input}</Field>;
+    return (
+      <Field key={path} label={label} hint={hint} isSample={isFieldSample} fieldPath={fullFieldPath}>
+        {input}
+      </Field>
+    );
   });
 }
 
@@ -1219,13 +1280,20 @@ function SiteEditorInner({
   publicBase?: string;
   onReload: () => void;
 }) {
+  const [editVersion, setEditVersion] = useState(0);
   const editVersionRef = useRef(0);
+  useEffect(() => {
+    editVersionRef.current = editVersion;
+  }, [editVersion]);
   const draftRevisionRef = useRef(initialRecord.draftRevision);
   const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const lostRevisionRef = useRef<string | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const historyRef = useRef(createHistory(initialDoc));
   const [history, setHistory] = useState(() => createHistory(initialDoc));
+  useEffect(() => {
+    historyRef.current = history;
+  }, [history]);
   const doc = history.present;
   const [savedSnapshot, setSavedSnapshot] = useState(initialDoc);
   const [savedRevision, setSavedRevision] = useState(initialRecord.draftRevision || initialDoc.updatedAt);
@@ -1247,6 +1315,9 @@ function SiteEditorInner({
   const [themePopoverOpen, setThemePopoverOpen] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [showAllVariants, setShowAllVariants] = useState(false);
+  const [showAllIssues, setShowAllIssues] = useState(false);
+  const [pendingFocusField, setPendingFocusField] = useState<string | null>(null);
+  const railBodyRef = useRef<HTMLDivElement>(null);
   // Which text the AI dialog rewrites: the whole page or one block.
   const [aiTarget, setAiTarget] = useState<{ blockId?: string } | null>(null);
   const [aiBrief, setAiBrief] = useState("");
@@ -1262,15 +1333,20 @@ function SiteEditorInner({
   const editHistory = useCallback((next: typeof history) => {
     if (next === historyRef.current) return;
     setEditorHistory(next);
-    editVersionRef.current += 1;
+    setEditVersion(v => v + 1);
     setSaveError("");
     setDirty(true);
   }, [setEditorHistory]);
 
   const updateDoc = useCallback((updater: (prev: SiteDocumentV2) => SiteDocumentV2, coalesceKey?: string) => {
-    const current = historyRef.current;
-    editHistory(pushHistory(current, updater(current.present), { coalesceKey }));
-  }, [editHistory]);
+    setHistory(current => {
+      const next = pushHistory(current, updater(current.present), { coalesceKey });
+      return next === current ? current : next;
+    });
+    setEditVersion(v => v + 1);
+    setSaveError("");
+    setDirty(true);
+  }, []);
 
   const patch = <K extends "contact" | "seo" | "header" | "floatingWhatsApp">(key: K, value: Partial<SiteDocumentV2[K]>, field: string) =>
     updateDoc(prev => ({ ...prev, [key]: { ...prev[key], ...value } }), `${key}:${field}`);
@@ -1397,7 +1473,7 @@ function SiteEditorInner({
       updateDoc(() => restored);
     },
     onDiscard: () => {
-      editVersionRef.current += 1;
+      setEditVersion(v => v + 1);
       setEditorHistory(createHistory(savedSnapshot));
       setSaveError("");
       setDirty(false);
@@ -1482,6 +1558,38 @@ function SiteEditorInner({
     setShowAllVariants(false);
   }, [activeId]);
 
+  useEffect(() => {
+    if (!pendingFocusField) return;
+    const container = railBodyRef.current;
+    if (!container) return;
+    const timer = window.setTimeout(() => {
+      const candidates = [...container.querySelectorAll<HTMLElement>("[data-field-path]")];
+      const exactMatch = candidates.find(el => (el.dataset.fieldPath ?? "") === pendingFocusField);
+      const match =
+        exactMatch ??
+        candidates
+          .filter(el => {
+            const fp = el.dataset.fieldPath ?? "";
+            return Boolean(fp) && pendingFocusField.startsWith(`${fp}.`);
+          })
+          .sort((a, b) => (b.dataset.fieldPath?.length ?? 0) - (a.dataset.fieldPath?.length ?? 0))[0];
+      if (match) {
+        match.scrollIntoView({ behavior: "smooth", block: "center" });
+        const focusable =
+          match.tagName === "LABEL"
+            ? match.querySelector<HTMLElement>(
+                "input:not([disabled]), textarea:not([disabled]), select:not([disabled])",
+              )
+            : match.querySelector<HTMLElement>(
+                "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled])",
+              );
+        focusable?.focus();
+      }
+      setPendingFocusField(null);
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [pendingFocusField, selectedId, mobileView]);
+
   const swapToastShownRef = useRef(false);
   useEffect(() => {
     if (swapToastShownRef.current || typeof window === "undefined") return;
@@ -1495,6 +1603,7 @@ function SiteEditorInner({
         prevDoc?: SiteDocumentV2;
         templateLabel?: string;
         hiddenExtraCount?: number;
+        hiddenExtraBlockIds?: string[];
         truncatedProjectsCount?: number;
         createdAt?: number;
       };
@@ -1510,9 +1619,12 @@ function SiteEditorInner({
           future: [],
         });
         const label = parsed.templateLabel || "novo modelo";
+        const newHiddenCount = Array.isArray(parsed.hiddenExtraBlockIds)
+          ? parsed.hiddenExtraBlockIds.length
+          : (parsed.hiddenExtraCount ?? 0);
         const extra =
-          parsed.hiddenExtraCount && parsed.hiddenExtraCount > 0
-            ? ` ${parsed.hiddenExtraCount} ${parsed.hiddenExtraCount === 1 ? "bloco extra guardado como oculto" : "blocos extras guardados como ocultos"}.`
+          newHiddenCount > 0
+            ? ` ${newHiddenCount} ${newHiddenCount === 1 ? "bloco guardado como oculto" : "blocos guardados como ocultos"}.`
             : "";
         const truncatedNote =
           parsed.truncatedProjectsCount && parsed.truncatedProjectsCount > 0
@@ -1535,6 +1647,23 @@ function SiteEditorInner({
 
   async function publishNow() {
     setMenuOpen(false);
+    if (isPilot) {
+      if (!publishReadiness.ready) {
+        const firstIssue = publishReadiness.issues[0];
+        if (firstIssue) focusPilotIssue(firstIssue);
+        show(
+          firstIssue
+            ? `Resolva antes de publicar: ${firstIssue.label}`
+            : "Resolva as pendências do piloto antes de publicar.",
+          "bad",
+        );
+        return;
+      }
+      await runMutation("publish", {
+        successMessage: `Página publicada em ${publicSiteUrl(publicPathForPage(doc.slug, publicBase))}.`,
+      });
+      return;
+    }
     if (whatsappAudit.hasIssues) {
       setSelectedId(null);
       setMobileView("edit");
@@ -1645,15 +1774,115 @@ function SiteEditorInner({
       : "Publicada ✓"
     : "Publicar";
   const multipleCovers = doc.blocks.filter(block => block.type === "hero" && !block.hidden).length > 1;
+  const isPilot = isPorDentroPilotDocument(doc);
+  const publishReadiness = auditSitePublishReadiness(doc, {
+    brandName: theme.brandName,
+    brandWhatsApp: theme.whatsappNumber,
+  });
   const whatsappAudit = auditSiteDocumentWhatsApp(doc, theme.whatsappNumber);
-  const effectiveWhatsApp = whatsappAudit.effectiveNumber;
+  const effectiveWhatsApp = isPilot
+    ? publishReadiness.contact.channel === "whatsapp"
+      ? publishReadiness.contact.effectiveWhatsApp
+      : ""
+    : whatsappAudit.effectiveNumber;
   const pageWaCheck = validateWhatsAppNumber(doc.contact.whatsappNumber);
   const brandWaCheck = validateWhatsAppNumber(theme.whatsappNumber);
+  const emailCheck = validateSiteEmail(doc.contact.email);
   const resolvedEditorTheme = resolveSiteThemeTokens(doc.theme, theme);
   const currentTemplateLabel = findSiteTemplate(doc.templateId)?.label ?? "Clássico";
   const currentThemeLabel = doc.theme.useBrandPalette
     ? "Identidade da marca"
     : SITE_THEME_PRESETS.find(preset => preset.id === doc.theme.presetId)?.label ?? "Personalizado";
+
+  const pilotHiddenBlocks = (() => {
+    if (!isPilot) return [];
+    const trackedIds = new Set<string>([
+      ...(doc.pilot?.lastSwitchHiddenBlockIds ?? []),
+      ...publishReadiness.hiddenRequiredBlockIds,
+    ]);
+    return doc.blocks.filter(block => block.hidden && trackedIds.has(block.id));
+  })();
+
+  const issueBlockIds = (() => {
+    const ids = new Set<string>();
+    for (const issue of publishReadiness.issues) {
+      if (issue.blockId) ids.add(issue.blockId);
+    }
+    return ids;
+  })();
+
+  const activeBlockSampleFields = (() => {
+    const paths = new Set<string>();
+    if (!isPilot || !activeBlock) return paths;
+    for (const issue of publishReadiness.issues) {
+      if (issue.reason === "sample" && issue.blockId === activeBlock.id) {
+        paths.add(issue.fieldPath);
+      }
+    }
+    return paths;
+  })();
+
+  function pilotBlockFriendlyName(block: SiteBlock): string {
+    if (block.id === "contexto") return "Contexto";
+    if (block.id === "contribuicao") return "Contribuição (O que eu fiz)";
+    if (block.id === "galeria") return "Tela final (Galeria)";
+    if (block.id === "capa") return "Capa (Título do caso)";
+    if (block.type === "content" && block.props.title.trim()) return block.props.title.trim();
+    return BLOCK_REGISTRY[block.type].label;
+  }
+
+  function restoreHiddenBlock(blockId: string) {
+    updateDoc(prev => {
+      const nextBlocks = prev.blocks.map(b => (b.id === blockId ? { ...b, hidden: false } : b));
+      if (!prev.pilot?.lastSwitchHiddenBlockIds?.length) {
+        return { ...prev, blocks: nextBlocks };
+      }
+      const remaining = prev.pilot.lastSwitchHiddenBlockIds.filter(id => id !== blockId);
+      const nextPilot = { ...prev.pilot };
+      if (remaining.length > 0) nextPilot.lastSwitchHiddenBlockIds = remaining;
+      else {
+        delete nextPilot.lastSwitchHiddenBlockIds;
+        delete nextPilot.lastSwitchTemplateLabel;
+      }
+      return { ...prev, blocks: nextBlocks, pilot: nextPilot };
+    });
+    selectBlock(blockId);
+  }
+
+  function restoreAllHiddenBlocks(blockIds: string[]) {
+    const idSet = new Set(blockIds);
+    updateDoc(prev => {
+      const nextBlocks = prev.blocks.map(b => (idSet.has(b.id) ? { ...b, hidden: false } : b));
+      if (!prev.pilot) return { ...prev, blocks: nextBlocks };
+      const nextPilot = { ...prev.pilot };
+      delete nextPilot.lastSwitchHiddenBlockIds;
+      delete nextPilot.lastSwitchTemplateLabel;
+      return { ...prev, blocks: nextBlocks, pilot: nextPilot };
+    });
+    if (blockIds[0]) selectBlock(blockIds[0]);
+  }
+
+  function focusPilotIssue(issue: SitePublishIssue) {
+    if (issue.blockId) {
+      selectBlock(issue.blockId);
+      setPendingFocusField(issue.fieldPath);
+      return;
+    }
+    setSelectedId(null);
+    setMobileView("edit");
+    setPendingFocusField(issue.fieldPath);
+  }
+
+  const hasContactOrBrandIssue = isPilot
+    ? publishReadiness.issues.some(
+        issue =>
+          issue.blockId === null &&
+          (issue.reason === "missing_identity" ||
+            issue.reason === "missing_contact" ||
+            issue.reason === "invalid_contact" ||
+            issue.reason === "sample"),
+      )
+    : whatsappAudit.hasIssues;
 
   function handleConfirmTemplateSwitch(
     template: SiteTemplate,
@@ -1663,9 +1892,10 @@ function SiteEditorInner({
     updateDoc(() => result.doc);
     setSelectedId(result.doc.blocks[0]?.id ?? null);
     setTemplateModalOpen(false);
+    const hiddenCount = isPilot ? result.hiddenExtraBlockIds.length : result.hiddenExtraCount;
     const extraNote =
-      result.hiddenExtraCount > 0
-        ? ` ${result.hiddenExtraCount} ${result.hiddenExtraCount === 1 ? "bloco extra guardado como oculto" : "blocos extras guardados como ocultos"}.`
+      hiddenCount > 0
+        ? ` ${hiddenCount} ${hiddenCount === 1 ? "bloco guardado como oculto" : "blocos guardados como ocultos"}.`
         : "";
     const truncatedNote =
       result.truncatedProjectsCount > 0
@@ -1688,13 +1918,120 @@ function SiteEditorInner({
   }
 
   function renderSettings() {
+    const rawSpaceBrand = (theme.brandName ?? "").trim();
+    const spaceBrandName = isPilot && isPlaceholderBrandName(rawSpaceBrand) ? "" : rawSpaceBrand;
+    const pageBrandName = doc.brandDisplayName ?? "";
+    const activeBrandSourceLabel = pageBrandName.trim()
+      ? "Apenas neste site"
+      : spaceBrandName
+        ? `Da marca ${spaceBrandName}`
+        : "Não configurado";
+    const activeContactSourceLabel =
+      publishReadiness.contact.source === "brand"
+        ? spaceBrandName
+          ? `Da marca ${spaceBrandName}`
+          : "Da marca"
+        : publishReadiness.contact.source === "page"
+          ? "Apenas neste site"
+          : "Pendente";
+
     return (
       <>
-      <Field label="Instagram">
-        <Text value={doc.contact.instagramHandle} onChange={v => patch("contact", { instagramHandle: v }, "instagram")} placeholder="@seuperfil" />
+      {isPilot ? (
+        <div className={se.pilotSummaryBar} style={{ marginBottom: 4 }}>
+          <div className={se.pilotSummaryItems}>
+            <span className={se.pilotSummaryItem}>
+              <span>Marca:</span>
+              <strong>{publishReadiness.brand.value || "Pendente"}</strong>
+              <span className={se.pilotOriginTag}>{activeBrandSourceLabel}</span>
+            </span>
+            <span className={se.pilotSummaryItem}>
+              <span>Contato:</span>
+              <strong>{publishReadiness.contact.displayDestination}</strong>
+              <span className={se.pilotOriginTag}>{activeContactSourceLabel}</span>
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      <Field
+        label="Nome da marca neste site"
+        fieldPath="brandDisplayName"
+        isSample={isPilot && publishReadiness.brand.isSample}
+        hint={
+          pageBrandName.trim()
+            ? "Apenas neste site — não altera a Identidade da Marca do espaço."
+            : spaceBrandName
+              ? `Herdado da marca (${spaceBrandName}). Digite aqui se quiser um nome só para esta página.`
+              : "Informe o nome da marca no espaço ou digite um nome para esta página."
+        }
+      >
+        <Text
+          value={pageBrandName}
+          onChange={v =>
+            updateDoc(
+              prev => ({
+                ...prev,
+                brandDisplayName: v.trim() ? v : undefined,
+              }),
+              "brandDisplayName",
+            )
+          }
+          placeholder={spaceBrandName ? `Da marca ${spaceBrandName}` : "Ex.: Estúdio Horizonte"}
+        />
       </Field>
+      {pageBrandName.trim() && spaceBrandName ? (
+        <button
+          type="button"
+          className={`${styles.button} ${styles.small} ${styles.ghost}`}
+          onClick={() => updateDoc(prev => ({ ...prev, brandDisplayName: undefined }))}
+        >
+          Usar nome da marca ({spaceBrandName})
+        </button>
+      ) : null}
+
+      {isPilot ? (
+        <div className={se.group} data-field-path="contact.channel">
+          <span className={se.label}>Canal de contato principal deste caso</span>
+          <div className={se.segmentedFull} role="radiogroup" aria-label="Canal de contato principal">
+            {(
+              [
+                ["auto", "Automático"],
+                ["whatsapp", "WhatsApp"],
+                ["email", "E-mail"],
+              ] as const
+            ).map(([option, optLabel]) => {
+              const currentChannel = doc.pilot?.contactChannel ?? "auto";
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={currentChannel === option}
+                  onClick={() =>
+                    updateDoc(prev => {
+                      if (!prev.pilot) return prev;
+                      const nextPilot = { ...prev.pilot };
+                      if (option === "auto") delete nextPilot.contactChannel;
+                      else nextPilot.contactChannel = option as SitePilotContactChannel;
+                      return { ...prev, pilot: nextPilot };
+                    })
+                  }
+                >
+                  {optLabel}
+                </button>
+              );
+            })}
+          </div>
+          <span className={styles.hint}>
+            No automático, usa o WhatsApp (da página ou da marca) e passa para o e-mail quando não há WhatsApp configurado.
+          </span>
+        </div>
+      ) : null}
+
       <Field
         label="Número do WhatsApp (com DDD)"
+        fieldPath="contact.whatsappNumber"
         hint="Ex.: (11) 99999-8888 ou 5511999998888. Se ficar vazio, usa o número padrão de Identidade da Marca."
       >
         <Text
@@ -1706,25 +2043,29 @@ function SiteEditorInner({
               whatsappUrl: check.valid ? buildWhatsAppUrl(check.digits) : "",
             }, "whatsapp");
           }}
-          placeholder={brandWaCheck.valid ? `Padrão da marca: ${brandWaCheck.digits}` : "(11) 99999-8888"}
+          placeholder={brandWaCheck.valid ? `Da marca: ${brandWaCheck.digits}` : "(11) 99999-8888"}
         />
       </Field>
       {!pageWaCheck.empty ? (
         pageWaCheck.valid ? (
           <p className={se.fieldGood} role="status">
-            Link gerado: <code>{buildWhatsAppUrl(pageWaCheck.digits)}</code>
+            Link gerado (apenas neste site): <code>{buildWhatsAppUrl(pageWaCheck.digits)}</code>
           </p>
         ) : (
           <p className={se.fieldBad} role="alert">{pageWaCheck.error}</p>
         )
-      ) : brandWaCheck.valid ? (
+      ) : brandWaCheck.valid && publishReadiness.contact.channel !== "email" ? (
         <p className={se.fieldGood} role="status">
-          Usando o WhatsApp da marca: <code>{buildWhatsAppUrl(brandWaCheck.digits)}</code> ·{" "}
+          Da marca {spaceBrandName || "do espaço"}: <code>{buildWhatsAppUrl(brandWaCheck.digits)}</code> ·{" "}
           <Link href="/admin/marca">Alterar em Identidade</Link>
+        </p>
+      ) : isPilot && publishReadiness.contact.channel === "email" ? (
+        <p className={se.fieldGood} role="status">
+          Usando e-mail como canal ativo: <code>mailto:{publishReadiness.contact.validEmail}</code>
         </p>
       ) : (
         <p className={se.fieldWarn} role="status">
-          Nenhum WhatsApp configurado. Botões de WhatsApp ficam ocultos até configurar um número aqui ou em{" "}
+          Nenhum WhatsApp configurado. Informe um número acima, um e-mail válido abaixo ou configure em{" "}
           <Link href="/admin/marca">Identidade da Marca</Link>.
         </p>
       )}
@@ -1737,8 +2078,27 @@ function SiteEditorInner({
           Usar WhatsApp padrão em todos os botões
         </button>
       ) : null}
-      <Field label="E-mail (opcional)">
-        <Text type="email" value={doc.contact.email} onChange={v => patch("contact", { email: v }, "email")} />
+      <Field label={isPilot ? "E-mail de contato" : "E-mail (opcional)"} fieldPath="contact.email">
+        <Text
+          type="email"
+          value={doc.contact.email}
+          onChange={v => patch("contact", { email: v }, "email")}
+          placeholder="Ex.: oi@horizonte.test"
+        />
+      </Field>
+      {!emailCheck.empty ? (
+        emailCheck.valid ? (
+          isPilot && publishReadiness.contact.channel === "email" ? (
+            <p className={se.fieldGood} role="status">
+              E-mail ativo nos botões de capa, contato e rodapé: <code>mailto:{emailCheck.normalized}</code>
+            </p>
+          ) : null
+        ) : (
+          <p className={se.fieldBad} role="alert">{emailCheck.error}</p>
+        )
+      ) : null}
+      <Field label="Instagram">
+        <Text value={doc.contact.instagramHandle} onChange={v => patch("contact", { instagramHandle: v }, "instagram")} placeholder="@seuperfil" />
       </Field>
       <Field label="Assinatura do rodapé">
         <Text value={doc.contact.footerNote} onChange={v => patch("contact", { footerNote: v }, "footerNote")} />
@@ -1746,7 +2106,7 @@ function SiteEditorInner({
       <Field label="Texto do botão no cabeçalho">
         <Text value={doc.header.ctaLabel ?? ""} onChange={v => patch("header", { ctaLabel: v }, "label")} />
       </Field>
-      <Field label="Link do botão no cabeçalho">
+      <Field label="Link do botão no cabeçalho" fieldPath="header.ctaHref">
         <Text value={doc.header.ctaHref ?? ""} onChange={v => patch("header", { ctaHref: v }, "link")} />
       </Field>
       <label className={se.check}>
@@ -1780,6 +2140,188 @@ function SiteEditorInner({
           </div>
         </div>
       </fieldset>
+      </>
+    );
+  }
+
+  function renderActiveBlockInspector(inspectedBlock: SiteBlock) {
+    const { main: mainFields, advanced: advancedFields } = splitBlockFields(inspectedBlock, doc);
+    const blockVariants = variantsForDocument(inspectedBlock.type, doc);
+    const visibleVariants = (() => {
+      if (showAllVariants || blockVariants.length <= 4) return blockVariants;
+      const prioritized =
+        inspectedBlock.type === "hero"
+          ? ["editorial_fan", "cinema", "split_warm", "split_card"]
+              .map(id => blockVariants.find(item => item.id === id))
+              .filter((item): item is (typeof blockVariants)[number] => Boolean(item))
+          : inspectedBlock.type === "content"
+            ? ["manifesto", "process_stack", "collage", "bento"]
+                .map(id => blockVariants.find(item => item.id === id))
+                .filter((item): item is (typeof blockVariants)[number] => Boolean(item))
+            : blockVariants.slice(0, 4);
+      const firstFour = prioritized.length === 4 ? prioritized : blockVariants.slice(0, 4);
+      if (firstFour.some(item => item.id === inspectedBlock.variant)) return firstFour;
+      const activeVariantDef = blockVariants.find(item => item.id === inspectedBlock.variant);
+      return activeVariantDef ? [...firstFour.slice(0, 3), activeVariantDef] : firstFour;
+    })();
+    const surfaceSwatches: Array<{
+      id: SiteSurface;
+      label: string;
+      hint: string;
+      color: string;
+    }> = [
+      {
+        id: "default",
+        label: "Papel",
+        hint: SITE_SURFACE_OPTIONS[0]!.hint,
+        color: resolvedEditorTheme.palette.background,
+      },
+      {
+        id: "soft",
+        label: "Suave",
+        hint: SITE_SURFACE_OPTIONS[1]!.hint,
+        color: resolvedEditorTheme.palette.accentSoft,
+      },
+      {
+        id: "contrast",
+        label: "Contraste",
+        hint: SITE_SURFACE_OPTIONS[2]!.hint,
+        color:
+          doc.theme.finish === "refined" && doc.layoutMode === "page"
+            ? resolvedEditorTheme.cssVars["--sp-band"] ?? resolvedEditorTheme.palette.primary
+            : resolvedEditorTheme.palette.primary,
+      },
+    ];
+    const currentSurfaceMeta =
+      surfaceSwatches.find(item => item.id === inspectedBlock.surface) ?? surfaceSwatches[0]!;
+    const patchBlockProps = (patch: BlockFieldValues, field?: string) =>
+      updateDoc(prev => ({
+        ...prev,
+        blocks: prev.blocks.map(block => block.id === inspectedBlock.id
+          ? { ...block, props: { ...block.props, ...patch } } as SiteBlock
+          : block),
+      }), field ? `${inspectedBlock.id}:${field}` : undefined);
+
+    return (
+      <>
+        <section className={se.inspectorSection} aria-label="Estilo do bloco">
+          <span className={se.inspectorKicker}>Estilo do bloco</span>
+          {blockVariants.length > 1 ? (
+            <div className={se.group}>
+              <span className={se.label}>Variante</span>
+              <div className={se.variantGrid}>
+                {visibleVariants.map(item => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={inspectedBlock.variant === item.id}
+                    title={item.description}
+                    className={se.variantCard}
+                    onClick={() => updateDoc(prev => setBlockVariant(prev, inspectedBlock.id, item.id))}
+                  >
+                    <VariantThumbIcon blockType={inspectedBlock.type} variantId={item.id} />
+                    <span className={se.variantName}>{item.shortLabel ?? item.label}</span>
+                  </button>
+                ))}
+              </div>
+              {blockVariants.length > 4 ? (
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.small} ${styles.ghost}`}
+                  onClick={() => setShowAllVariants(v => !v)}
+                >
+                  {showAllVariants
+                    ? "Mostrar menos variantes"
+                    : `Ver +${blockVariants.length - 4} ${blockVariants.length - 4 === 1 ? "variante" : "variantes"}`}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className={se.surfaceBar}>
+            <div className={se.surfaceMeta}>
+              <strong>Fundo da seção</strong>
+              <small>{currentSurfaceMeta.label}</small>
+            </div>
+            <div className={se.surfaceDots} role="group" aria-label="Fundo da seção">
+              {surfaceSwatches.map(swatch => (
+                <button
+                  key={swatch.id}
+                  type="button"
+                  aria-pressed={inspectedBlock.surface === swatch.id}
+                  aria-label={`Fundo ${swatch.label}`}
+                  title={`${swatch.label}: ${swatch.hint}`}
+                  className={se.surfaceDot}
+                  style={{ backgroundColor: swatch.color }}
+                  onClick={() => updateDoc(prev => setBlockSurface(prev, inspectedBlock.id, swatch.id))}
+                />
+              ))}
+            </div>
+          </div>
+          {inspectedBlock.type === "hero" && inspectedBlock.variant === "cinema" ? (
+            <p className={se.hint}>Na capa Cinema a foto cobre o fundo; o tom aparece se não houver foto.</p>
+          ) : null}
+        </section>
+
+        <section className={se.inspectorSection} aria-label="Conteúdo do bloco">
+          <span className={se.inspectorKicker}>Conteúdo do bloco</span>
+          <BlockFields
+            key={`${inspectedBlock.id}-main`}
+            fields={mainFields}
+            values={inspectedBlock.props}
+            posts={recentPosts}
+            effectiveWhatsApp={effectiveWhatsApp}
+            blockVariant={inspectedBlock.variant}
+            docNiche={doc.niche}
+            projects={doc.projects ?? []}
+            motionLevel={doc.theme.motionLevel ?? "expressive"}
+            sampleFieldPaths={activeBlockSampleFields}
+            onChangeProjects={nextProjects =>
+              updateDoc(prev => ({ ...prev, projects: nextProjects }))
+            }
+            onChangeMotionLevel={nextLevel =>
+              updateDoc(prev => ({ ...prev, theme: { ...prev.theme, motionLevel: nextLevel } }))
+            }
+            onChange={patchBlockProps}
+          />
+          <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setAiTarget({ blockId: inspectedBlock.id })}>
+            <SparkIcon /> Reescrever este bloco com IA
+          </button>
+        </section>
+
+        <details className={se.advancedDetails} data-advanced-options="true">
+          <summary>Mais opções</summary>
+          <div className={se.advancedBody}>
+            <Field label="ID de âncora (#secao)" hint="Só altere se algum link apontar diretamente para #nome.">
+              <Text
+                value={inspectedBlock.anchorId ?? ""}
+                placeholder="Automático"
+                onChange={v => updateDoc(prev => setBlockAnchorId(prev, inspectedBlock.id, v), `${inspectedBlock.id}:anchor`)}
+              />
+            </Field>
+            {advancedFields.length > 0 ? (
+              <BlockFields
+                key={`${inspectedBlock.id}-adv`}
+                fields={advancedFields}
+                values={inspectedBlock.props}
+                posts={recentPosts}
+                effectiveWhatsApp={effectiveWhatsApp}
+                blockVariant={inspectedBlock.variant}
+                docNiche={doc.niche}
+                projects={doc.projects ?? []}
+                motionLevel={doc.theme.motionLevel ?? "expressive"}
+                sampleFieldPaths={activeBlockSampleFields}
+                onChangeProjects={nextProjects =>
+                  updateDoc(prev => ({ ...prev, projects: nextProjects }))
+                }
+                onChangeMotionLevel={nextLevel =>
+                  updateDoc(prev => ({ ...prev, theme: { ...prev.theme, motionLevel: nextLevel } }))
+                }
+                onChange={patchBlockProps}
+              />
+            ) : null}
+          </div>
+        </details>
       </>
     );
   }
@@ -1918,11 +2460,15 @@ function SiteEditorInner({
               setSelectedId(null);
               setMobileView("edit");
             }}
-            title="Abrir configurações de WhatsApp, cabeçalho e Google"
+            title={
+              isPilot
+                ? "Abrir configurações de marca e destino de contato"
+                : "Abrir configurações de WhatsApp, cabeçalho e Google"
+            }
           >
             <GearIcon />
-            <span>WhatsApp, cabeçalho e Google</span>
-            {whatsappAudit.hasIssues ? <i className={se.warnDot} aria-label="atenção" /> : null}
+            <span>{isPilot ? "Marca e contato" : "WhatsApp, cabeçalho e Google"}</span>
+            {hasContactOrBrandIssue ? <i className={se.warnDot} aria-label="atenção" /> : null}
           </button>
           {conflictError ? (
             <button type="button" className={`${se.saveError} ${se.hideSm}`} title={conflictError} onClick={onReload}>
@@ -2000,7 +2546,11 @@ function SiteEditorInner({
         </div>
       </header>
 
-      {(leaveGuard.note || conflictError || whatsappAudit.hasIssues || multipleCovers) ? (
+      {(leaveGuard.note ||
+        conflictError ||
+        (!isPilot && whatsappAudit.hasIssues) ||
+        (isPilot && (pilotHiddenBlocks.length > 0 || publishReadiness.issues.length > 0)) ||
+        multipleCovers) ? (
         <div className={se.notice}>
           {leaveGuard.note}
           {conflictError ? (
@@ -2016,7 +2566,116 @@ function SiteEditorInner({
           {multipleCovers ? (
             <p className={se.fieldWarn} role="status">Há mais de uma capa visível. Mantenha uma capa para que a página tenha um único título principal.</p>
           ) : null}
-          {whatsappAudit.hasIssues ? (
+          {isPilot && pilotHiddenBlocks.length > 0 ? (
+            <div className={se.warnBanner} role="alert" data-pilot-hidden-banner="true">
+              <span>
+                <strong>
+                  {pilotHiddenBlocks.map(b => pilotBlockFriendlyName(b)).join(" e ")}
+                </strong>{" "}
+                {pilotHiddenBlocks.length === 1
+                  ? "ficou oculto neste modelo. O conteúdo continua no rascunho."
+                  : "ficaram ocultos neste modelo. O conteúdo continua no rascunho."}
+              </span>
+              <span className={se.warnActions}>
+                {pilotHiddenBlocks.map(block => (
+                  <button
+                    key={`restore-${block.id}`}
+                    type="button"
+                    className={`${styles.button} ${styles.small} ${styles.primary}`}
+                    onClick={() => restoreHiddenBlock(block.id)}
+                  >
+                    Restaurar {pilotBlockFriendlyName(block)}
+                  </button>
+                ))}
+                {pilotHiddenBlocks.length === 1 ? (
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.small}`}
+                    onClick={() => selectBlock(pilotHiddenBlocks[0]!.id)}
+                  >
+                    Ver bloco oculto
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.small}`}
+                    onClick={() => restoreAllHiddenBlocks(pilotHiddenBlocks.map(b => b.id))}
+                  >
+                    Restaurar todos
+                  </button>
+                )}
+                {canUndo(history) ? (
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.small} ${styles.ghost}`}
+                    onClick={() => editHistory(undoHistory(historyRef.current))}
+                  >
+                    Desfazer troca
+                  </button>
+                ) : null}
+              </span>
+            </div>
+          ) : null}
+          {isPilot && publishReadiness.issues.length > 0 ? (
+            <div className={se.readinessCard} role="region" aria-label="Pendências para publicar" data-pilot-readiness="blocked">
+              <div className={se.readinessHead}>
+                <span className={se.labelRow}>
+                  <strong>
+                    {publishReadiness.issues.length === 1
+                      ? "1 pendência impede a publicação"
+                      : `${publishReadiness.issues.length} pendências impedem a publicação`}
+                  </strong>
+                  {publishReadiness.hasSampleContent ? (
+                    <span className={se.sampleBadge}>Exemplo fictício</span>
+                  ) : null}
+                </span>
+                <span className={se.warnActions}>
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.small} ${styles.primary}`}
+                    onClick={() => focusPilotIssue(publishReadiness.issues[0]!)}
+                  >
+                    Resolver pendências
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.small} ${styles.ghost}`}
+                    onClick={() => setShowAllIssues(v => !v)}
+                  >
+                    {showAllIssues ? "Ocultar lista" : `Ver lista (${publishReadiness.issues.length})`}
+                  </button>
+                </span>
+              </div>
+              {showAllIssues || publishReadiness.issues.length <= 4 ? (
+                <ul className={se.readinessList}>
+                  {publishReadiness.issues.map((issue, idx) => (
+                    <li key={`${issue.blockId ?? "global"}-${issue.fieldPath}-${idx}`} className={se.readinessItem}>
+                      <span>{issue.label}</span>
+                      <span className={se.warnActions}>
+                        {issue.canUnhide && issue.blockId ? (
+                          <button
+                            type="button"
+                            className={`${styles.button} ${styles.small}`}
+                            onClick={() => restoreHiddenBlock(issue.blockId!)}
+                          >
+                            Restaurar bloco
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className={`${styles.button} ${styles.small}`}
+                          onClick={() => focusPilotIssue(issue)}
+                        >
+                          Ir para campo
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+          {!isPilot && whatsappAudit.hasIssues ? (
             <div className={se.warnBanner} role="alert">
               <span>
                 {whatsappAudit.invalidPageNumber
@@ -2057,7 +2716,8 @@ function SiteEditorInner({
           brandTheme={theme}
           activeTab={leftTab}
           selection={selection}
-          hasWhatsAppIssue={whatsappAudit.hasIssues}
+          hasWhatsAppIssue={hasContactOrBrandIssue}
+          issueBlockIds={isPilot ? issueBlockIds : undefined}
           onChangeTab={setLeftTab}
           onSelectBlock={selectBlock}
           onSelectSettings={() => setSelectedId(null)}
@@ -2071,6 +2731,57 @@ function SiteEditorInner({
 
         {/* Palco: a página de verdade, clicável para escolher a seção */}
         <section className={se.stage} aria-label="Prévia da página">
+          {isPilot ? (
+            <div className={se.pilotSummaryBar} data-pilot-preview-summary="true">
+              <div className={se.pilotSummaryItems}>
+                {(() => {
+                  const rawSpaceBrand = (theme.brandName ?? "").trim();
+                  const effectiveSpaceBrand = isPlaceholderBrandName(rawSpaceBrand) ? "" : rawSpaceBrand;
+                  return (
+                    <>
+                      <span className={se.pilotSummaryItem}>
+                        <span>Marca:</span>
+                        <strong>{publishReadiness.brand.value || "Pendente"}</strong>
+                        <span className={se.pilotOriginTag}>
+                          {publishReadiness.brand.source === "page"
+                            ? "Apenas neste site"
+                            : publishReadiness.brand.source === "brand" && effectiveSpaceBrand
+                              ? `Da marca ${effectiveSpaceBrand}`
+                              : "Pendente"}
+                        </span>
+                      </span>
+                      <span className={se.pilotSummaryItem}>
+                        <span>Destino do contato:</span>
+                        <strong>{publishReadiness.contact.displayDestination}</strong>
+                        <span className={se.pilotOriginTag}>
+                          {publishReadiness.contact.source === "page"
+                            ? "Apenas neste site"
+                            : publishReadiness.contact.source === "brand"
+                              ? effectiveSpaceBrand
+                                ? `Da marca ${effectiveSpaceBrand}`
+                                : "Da marca"
+                              : "Pendente"}
+                        </span>
+                      </span>
+                    </>
+                  );
+                })()}
+                {publishReadiness.hasSampleContent ? (
+                  <span className={se.sampleBadge}>Exemplo fictício</span>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.small}`}
+                onClick={() => {
+                  setSelectedId(null);
+                  setMobileView("edit");
+                }}
+              >
+                Editar marca e contato
+              </button>
+            </div>
+          ) : null}
           <div className={se.stageHint}>
             <span>Clique numa parte da página para editar ali ao lado.</span>
             <span className={se.showMd}>{deviceSwitch}</span>
@@ -2119,189 +2830,29 @@ function SiteEditorInner({
         {/* Coluna fixa de ajustes à direita */}
         <aside className={se.rail} aria-labelledby="site-section-title">
           <div className={se.railHead}>
-            <strong id="site-section-title">{activeBlock ? BLOCK_REGISTRY[activeBlock.type].label : "Configurações da página"}</strong>
+            <strong id="site-section-title">
+              {activeBlock
+                ? BLOCK_REGISTRY[activeBlock.type].label
+                : isPilot
+                  ? "Marca e contato"
+                  : "Configurações da página"}
+            </strong>
             <button type="button" className={se.addBtn} onClick={() => setCatalog({ after: activeId ?? null })}><PlusIcon /> Adicionar bloco</button>
           </div>
-          <div className={se.railBody}>
-            {activeBlock ? (() => {
-              const { main: mainFields, advanced: advancedFields } = splitBlockFields(activeBlock, doc);
-              const blockVariants = variantsForDocument(activeBlock.type, doc);
-              const visibleVariants = (() => {
-                if (showAllVariants || blockVariants.length <= 4) return blockVariants;
-                const prioritized =
-                  activeBlock.type === "hero"
-                    ? ["editorial_fan", "cinema", "split_warm", "split_card"]
-                        .map(id => blockVariants.find(item => item.id === id))
-                        .filter((item): item is (typeof blockVariants)[number] => Boolean(item))
-                    : activeBlock.type === "content"
-                      ? ["manifesto", "process_stack", "collage", "bento"]
-                          .map(id => blockVariants.find(item => item.id === id))
-                          .filter((item): item is (typeof blockVariants)[number] => Boolean(item))
-                      : blockVariants.slice(0, 4);
-                const firstFour = prioritized.length === 4 ? prioritized : blockVariants.slice(0, 4);
-                if (firstFour.some(item => item.id === activeBlock.variant)) return firstFour;
-                const activeVariantDef = blockVariants.find(item => item.id === activeBlock.variant);
-                return activeVariantDef ? [...firstFour.slice(0, 3), activeVariantDef] : firstFour;
-              })();
-              const surfaceSwatches: Array<{
-                id: SiteSurface;
-                label: string;
-                hint: string;
-                color: string;
-              }> = [
-                {
-                  id: "default",
-                  label: "Papel",
-                  hint: SITE_SURFACE_OPTIONS[0]!.hint,
-                  color: resolvedEditorTheme.palette.background,
-                },
-                {
-                  id: "soft",
-                  label: "Suave",
-                  hint: SITE_SURFACE_OPTIONS[1]!.hint,
-                  color: resolvedEditorTheme.palette.accentSoft,
-                },
-                {
-                  id: "contrast",
-                  label: "Contraste",
-                  hint: SITE_SURFACE_OPTIONS[2]!.hint,
-                  color:
-                    doc.theme.finish === "refined" && doc.layoutMode === "page"
-                      ? resolvedEditorTheme.cssVars["--sp-band"] ?? resolvedEditorTheme.palette.primary
-                      : resolvedEditorTheme.palette.primary,
-                },
-              ];
-              const currentSurfaceMeta =
-                surfaceSwatches.find(item => item.id === activeBlock.surface) ?? surfaceSwatches[0]!;
-              const patchBlockProps = (patch: BlockFieldValues, field?: string) =>
-                updateDoc(prev => ({
-                  ...prev,
-                  blocks: prev.blocks.map(block => block.id === activeBlock.id
-                    ? { ...block, props: { ...block.props, ...patch } } as SiteBlock
-                    : block),
-                }), field ? `${activeBlock.id}:${field}` : undefined);
-
-              return (
-                <>
-                  <section className={se.inspectorSection} aria-label="Estilo do bloco">
-                    <span className={se.inspectorKicker}>Estilo do bloco</span>
-                    {blockVariants.length > 1 ? (
-                      <div className={se.group}>
-                        <span className={se.label}>Variante</span>
-                        <div className={se.variantGrid}>
-                          {visibleVariants.map(item => (
-                            <button
-                              key={item.id}
-                              type="button"
-                              aria-pressed={activeBlock.variant === item.id}
-                              title={item.description}
-                              className={se.variantCard}
-                              onClick={() => updateDoc(prev => setBlockVariant(prev, activeBlock.id, item.id))}
-                            >
-                              <VariantThumbIcon blockType={activeBlock.type} variantId={item.id} />
-                              <span className={se.variantName}>{item.shortLabel ?? item.label}</span>
-                            </button>
-                          ))}
-                        </div>
-                        {blockVariants.length > 4 ? (
-                          <button
-                            type="button"
-                            className={`${styles.button} ${styles.small} ${styles.ghost}`}
-                            onClick={() => setShowAllVariants(v => !v)}
-                          >
-                            {showAllVariants
-                              ? "Mostrar menos variantes"
-                              : `Ver +${blockVariants.length - 4} ${blockVariants.length - 4 === 1 ? "variante" : "variantes"}`}
-                          </button>
-                        ) : null}
-                      </div>
-                    ) : null}
-
-                    <div className={se.surfaceBar}>
-                      <div className={se.surfaceMeta}>
-                        <strong>Fundo da seção</strong>
-                        <small>{currentSurfaceMeta.label}</small>
-                      </div>
-                      <div className={se.surfaceDots} role="group" aria-label="Fundo da seção">
-                        {surfaceSwatches.map(swatch => (
-                          <button
-                            key={swatch.id}
-                            type="button"
-                            aria-pressed={activeBlock.surface === swatch.id}
-                            aria-label={`Fundo ${swatch.label}`}
-                            title={`${swatch.label}: ${swatch.hint}`}
-                            className={se.surfaceDot}
-                            style={{ backgroundColor: swatch.color }}
-                            onClick={() => updateDoc(prev => setBlockSurface(prev, activeBlock.id, swatch.id))}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    {activeBlock.type === "hero" && activeBlock.variant === "cinema" ? (
-                      <p className={se.hint}>Na capa Cinema a foto cobre o fundo; o tom aparece se não houver foto.</p>
-                    ) : null}
-                  </section>
-
-                  <section className={se.inspectorSection} aria-label="Conteúdo do bloco">
-                    <span className={se.inspectorKicker}>Conteúdo do bloco</span>
-                    <BlockFields
-                      key={`${activeBlock.id}-main`}
-                      fields={mainFields}
-                      values={activeBlock.props}
-                      posts={recentPosts}
-                      effectiveWhatsApp={effectiveWhatsApp}
-                      blockVariant={activeBlock.variant}
-                      docNiche={doc.niche}
-                      projects={doc.projects ?? []}
-                      motionLevel={doc.theme.motionLevel ?? "expressive"}
-                      onChangeProjects={nextProjects =>
-                        updateDoc(prev => ({ ...prev, projects: nextProjects }))
-                      }
-                      onChangeMotionLevel={nextLevel =>
-                        updateDoc(prev => ({ ...prev, theme: { ...prev.theme, motionLevel: nextLevel } }))
-                      }
-                      onChange={patchBlockProps}
-                    />
-                    <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setAiTarget({ blockId: activeBlock.id })}>
-                      <SparkIcon /> Reescrever este bloco com IA
-                    </button>
-                  </section>
-
-                  <details className={se.advancedDetails} data-advanced-options="true">
-                    <summary>Mais opções</summary>
-                    <div className={se.advancedBody}>
-                      <Field label="ID de âncora (#secao)" hint="Só altere se algum link apontar diretamente para #nome.">
-                        <Text
-                          value={activeBlock.anchorId ?? ""}
-                          placeholder="Automático"
-                          onChange={v => updateDoc(prev => setBlockAnchorId(prev, activeBlock.id, v), `${activeBlock.id}:anchor`)}
-                        />
-                      </Field>
-                      {advancedFields.length > 0 ? (
-                        <BlockFields
-                          key={`${activeBlock.id}-adv`}
-                          fields={advancedFields}
-                          values={activeBlock.props}
-                          posts={recentPosts}
-                          effectiveWhatsApp={effectiveWhatsApp}
-                          blockVariant={activeBlock.variant}
-                          docNiche={doc.niche}
-                          projects={doc.projects ?? []}
-                          motionLevel={doc.theme.motionLevel ?? "expressive"}
-                          onChangeProjects={nextProjects =>
-                            updateDoc(prev => ({ ...prev, projects: nextProjects }))
-                          }
-                          onChangeMotionLevel={nextLevel =>
-                            updateDoc(prev => ({ ...prev, theme: { ...prev.theme, motionLevel: nextLevel } }))
-                          }
-                          onChange={patchBlockProps}
-                        />
-                      ) : null}
-                    </div>
-                  </details>
-                </>
-              );
-            })() : renderSettings()}
+          <div className={se.railBody} ref={railBodyRef}>
+            {activeBlock && activeBlock.hidden ? (
+              <div className={se.warnBanner} role="status">
+                <span>Este bloco está oculto na página pública.</span>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.small} ${styles.primary}`}
+                  onClick={() => restoreHiddenBlock(activeBlock.id)}
+                >
+                  Mostrar este bloco no site
+                </button>
+              </div>
+            ) : null}
+            {activeBlock ? renderActiveBlockInspector(activeBlock) : renderSettings()}
           </div>
         </aside>
       </div>

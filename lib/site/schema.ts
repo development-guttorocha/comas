@@ -304,6 +304,22 @@ export type SiteBlock =
 
 export type SiteBlockType = SiteBlock["type"];
 
+export type SitePilotFlowId = "por_dentro_v1";
+export type SitePilotStartMode = "blank" | "sample";
+export type SitePilotContactChannel = "whatsapp" | "email";
+export type SitePilotConfig = {
+  flow: SitePilotFlowId;
+  originTemplateId: string;
+  startMode: SitePilotStartMode;
+  createdAt?: string;
+  /** Opcional: força canal no piloto mesmo quando o espaço tem WhatsApp configurado. */
+  contactChannel?: SitePilotContactChannel;
+  /** IDs de blocos antes visíveis que ficaram ocultos na última troca de modelo (persiste na recarga e some ao restaurar visibilidade ou publicar). */
+  lastSwitchHiddenBlockIds?: string[];
+  /** Nome do modelo de destino da última troca que ocultou blocos. */
+  lastSwitchTemplateLabel?: string;
+};
+
 export type SiteDocumentV2 = {
   schemaVersion: 2;
   slug: string;
@@ -312,6 +328,8 @@ export type SiteDocumentV2 = {
   templateId: string;
   /** Revisão visual gravada ao criar a página. Documentos anteriores não ganham novos padrões ao abrir. */
   templateRevision?: 3;
+  pilot?: SitePilotConfig;
+  brandDisplayName?: string;
   legacyTemplate: SitePageTemplate;
   layoutMode: SiteLayoutMode;
   theme: SiteThemeConfig;
@@ -1370,6 +1388,59 @@ function normalizeProjectsList(rawProjects: unknown): SiteProjectItem[] | undefi
   return out;
 }
 
+function normalizeSitePilotConfig(
+  raw: unknown,
+  blocks: ReadonlyArray<SiteBlock>,
+): SitePilotConfig | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const candidate = raw as Partial<SitePilotConfig>;
+  if (candidate.flow !== "por_dentro_v1") return undefined;
+
+  const originTemplateId =
+    typeof candidate.originTemplateId === "string" && candidate.originTemplateId.trim()
+      ? candidate.originTemplateId.trim().slice(0, 64)
+      : "por-dentro-caso";
+  const startMode: SitePilotStartMode = candidate.startMode === "sample" ? "sample" : "blank";
+  const createdAt =
+    typeof candidate.createdAt === "string" && candidate.createdAt.trim()
+      ? candidate.createdAt.trim().slice(0, 64)
+      : undefined;
+  const contactChannel: SitePilotContactChannel | undefined =
+    candidate.contactChannel === "whatsapp" || candidate.contactChannel === "email"
+      ? candidate.contactChannel
+      : undefined;
+
+  const hiddenIds = new Set(blocks.filter(block => block.hidden).map(block => block.id));
+  const seenHidden = new Set<string>();
+  const lastSwitchHiddenBlockIds = Array.isArray(candidate.lastSwitchHiddenBlockIds)
+    ? candidate.lastSwitchHiddenBlockIds
+        .slice(0, 20)
+        .map(id => (typeof id === "string" ? id.trim().slice(0, 64) : ""))
+        .filter(id => {
+          if (!id || !hiddenIds.has(id) || seenHidden.has(id)) return false;
+          seenHidden.add(id);
+          return true;
+        })
+    : [];
+
+  const lastSwitchTemplateLabel =
+    lastSwitchHiddenBlockIds.length > 0 &&
+    typeof candidate.lastSwitchTemplateLabel === "string" &&
+    candidate.lastSwitchTemplateLabel.trim()
+      ? candidate.lastSwitchTemplateLabel.trim().slice(0, 120)
+      : undefined;
+
+  return {
+    flow: "por_dentro_v1",
+    originTemplateId,
+    startMode,
+    ...(createdAt ? { createdAt } : {}),
+    ...(contactChannel ? { contactChannel } : {}),
+    ...(lastSwitchHiddenBlockIds.length > 0 ? { lastSwitchHiddenBlockIds } : {}),
+    ...(lastSwitchTemplateLabel ? { lastSwitchTemplateLabel } : {}),
+  };
+}
+
 export function normalizeSiteDocumentV2(
   raw: Partial<SiteDocumentV2> | null | undefined,
   fallbackSlug = "home",
@@ -1383,6 +1454,11 @@ export function normalizeSiteDocumentV2(
     ? raw.blocks.map((block, index) => normalizeBlock(block, index)).filter((b): b is SiteBlock => b !== null)
     : [];
   const projects = normalizeProjectsList(raw?.projects);
+  const pilot = normalizeSitePilotConfig(raw?.pilot, blocks);
+  const brandDisplayName =
+    typeof raw?.brandDisplayName === "string" && raw.brandDisplayName.trim()
+      ? raw.brandDisplayName.trim().slice(0, 120)
+      : undefined;
 
   const ogImageUrl = sanitizeSiteImageUrl(raw?.seo?.ogImageUrl);
 
@@ -1393,6 +1469,8 @@ export function normalizeSiteDocumentV2(
     niche: normalizeSiteNiche(raw?.niche),
     templateId: typeof raw?.templateId === "string" && raw.templateId.trim() ? raw.templateId.trim() : legacyTemplate,
     ...(raw?.templateRevision === 3 ? { templateRevision: 3 as const } : {}),
+    ...(pilot ? { pilot } : {}),
+    ...(brandDisplayName ? { brandDisplayName } : {}),
     legacyTemplate,
     layoutMode,
     theme: normalizeSiteThemeConfig(raw?.theme),

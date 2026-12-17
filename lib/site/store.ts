@@ -24,6 +24,11 @@ import {
   upgradeFirstV2Document,
 } from "./migrate";
 import {
+  auditSitePublishReadiness,
+  isPorDentroPilotDocument,
+  type SitePublishIssue,
+} from "./publishReadiness";
+import {
   computeHasUnpublishedChanges,
   isSiteDocumentV2,
   normalizeSiteDocumentV2,
@@ -32,6 +37,8 @@ import {
   type SiteDocumentV2,
   type SiteNiche,
   type SitePageRecord,
+  type SitePilotConfig,
+  type SitePilotStartMode,
 } from "./schema";
 import { buildSiteTemplateDocument, findSiteTemplate } from "./templates";
 import { applyWhatsAppToDocument, auditSiteDocumentWhatsApp } from "./whatsapp";
@@ -60,9 +67,13 @@ export class SitePageNotFoundError extends Error {
 }
 
 export class SitePageValidationError extends Error {
-  constructor(message: string) {
+  readonly code?: string;
+  readonly issues?: SitePublishIssue[];
+  constructor(message: string, options?: { code?: string; issues?: SitePublishIssue[] }) {
     super(message);
     this.name = "SitePageValidationError";
+    if (options?.code) this.code = options.code;
+    if (options?.issues) this.issues = options.issues;
   }
 }
 
@@ -81,6 +92,7 @@ export type PublishSiteInput = {
   page?: Partial<SitePage>;
   baseRevision?: string | null;
   nextRevision?: string;
+  brandName?: string | null;
   brandWhatsApp?: string | null;
 };
 
@@ -405,6 +417,65 @@ async function bootstrapDedicatedTable(
   return { available: true, records: seedRecords };
 }
 
+function persistedPilotForRecord(current: SitePageRecord): SitePilotConfig | undefined {
+  return (
+    current.draftDoc.pilot ??
+    current.publishedDoc?.pilot ??
+    current.previousPublishedDoc?.pilot
+  );
+}
+
+function retainPilotConfig(
+  doc: SiteDocumentV2,
+  persistedPilot: SitePilotConfig | undefined,
+  fallbackCreatedAt?: string,
+): SiteDocumentV2 {
+  if (persistedPilot) {
+    const incomingPilot = doc.pilot;
+    const createdAt = persistedPilot.createdAt || incomingPilot?.createdAt || fallbackCreatedAt;
+    const nextContactChannel = incomingPilot
+      ? incomingPilot.contactChannel
+      : persistedPilot.contactChannel;
+    const nextHiddenIds = incomingPilot
+      ? incomingPilot.lastSwitchHiddenBlockIds
+      : persistedPilot.lastSwitchHiddenBlockIds;
+    const nextHiddenLabel = incomingPilot
+      ? incomingPilot.lastSwitchTemplateLabel
+      : persistedPilot.lastSwitchTemplateLabel;
+    const candidatePilot: SitePilotConfig = {
+      flow: persistedPilot.flow,
+      originTemplateId: persistedPilot.originTemplateId,
+      startMode: persistedPilot.startMode,
+      ...(createdAt ? { createdAt } : {}),
+      ...(nextContactChannel ? { contactChannel: nextContactChannel } : {}),
+      ...(nextHiddenIds?.length
+        ? {
+            lastSwitchHiddenBlockIds: nextHiddenIds,
+            ...(nextHiddenLabel ? { lastSwitchTemplateLabel: nextHiddenLabel } : {}),
+          }
+        : {}),
+    };
+    return normalizeSiteDocumentV2({ ...doc, pilot: candidatePilot }, doc.slug);
+  }
+
+  if (doc.pilot) {
+    const tpl = findSiteTemplate(doc.templateId);
+    if (!tpl?.pilotFlow || tpl.pilotFlow !== doc.pilot.flow) {
+      const stripped = { ...doc };
+      delete stripped.pilot;
+      return normalizeSiteDocumentV2(stripped, doc.slug);
+    }
+    const createdAt = doc.pilot.createdAt || fallbackCreatedAt;
+    if (createdAt && doc.pilot.createdAt !== createdAt) {
+      return normalizeSiteDocumentV2(
+        { ...doc, pilot: { ...doc.pilot, createdAt } },
+        doc.slug,
+      );
+    }
+  }
+  return doc;
+}
+
 function buildDraftDocFromInput(
   current: SitePageRecord,
   input: { doc?: Partial<SiteDocumentV2>; page?: Partial<SitePage> },
@@ -415,27 +486,32 @@ function buildDraftDocFromInput(
       `A coleção aceita no máximo ${SITE_MAX_PROJECTS} projetos. Remova um item antes de salvar.`,
     );
   }
+  const persistedPilot = persistedPilotForRecord(current);
+  let candidate: SiteDocumentV2;
   if (input.doc && isSiteDocumentV2(input.doc)) {
-    return normalizeSiteDocumentV2(
+    candidate = normalizeSiteDocumentV2(
       { ...input.doc, slug: current.slug, updatedAt: now },
       current.slug,
     );
-  }
-  if (input.doc) {
-    return normalizeSiteDocumentV2(
+  } else if (input.doc) {
+    candidate = normalizeSiteDocumentV2(
       { ...current.draftDoc, ...input.doc, slug: current.slug, updatedAt: now },
       current.slug,
     );
-  }
-  if (input.page) {
+  } else if (input.page) {
     const baseV1 = projectV2ToV1Page(current.draftDoc, Boolean(current.publishedDoc));
     const mergedV1 = normalizeSitePage(
       { ...baseV1, ...input.page, slug: current.slug, updatedAt: now },
       current.slug,
     );
-    return mergeV1IntoV2Document(current.draftDoc, mergedV1);
+    candidate = mergeV1IntoV2Document(current.draftDoc, mergedV1);
+    if (current.draftDoc.brandDisplayName && !candidate.brandDisplayName) {
+      candidate = { ...candidate, brandDisplayName: current.draftDoc.brandDisplayName };
+    }
+  } else {
+    candidate = { ...current.draftDoc, updatedAt: now };
   }
-  return { ...current.draftDoc, updatedAt: now };
+  return retainPilotConfig(candidate, persistedPilot, current.createdAt);
 }
 
 function assertExpectedRevision(
@@ -727,6 +803,7 @@ export async function createSitePageRecord(
     template: SitePageTemplate;
     niche?: SiteNiche;
     templateId?: string;
+    startMode?: SitePilotStartMode;
   },
 ): Promise<SitePageRecord> {
   const cleanWs = assertWorkspaceId(ws);
@@ -748,7 +825,12 @@ export async function createSitePageRecord(
   const template = findSiteTemplate(input.templateId);
   let doc: SiteDocumentV2;
   if (template) {
-    doc = buildSiteTemplateDocument(template, { slug, name, updatedAt: now });
+    doc = buildSiteTemplateDocument(template, {
+      slug,
+      name,
+      updatedAt: now,
+      ...(template.pilotFlow ? { startMode: input.startMode ?? "blank" } : {}),
+    });
   } else {
     const starter = createStarterSitePage(input.template, slug, name, theme?.whatsappNumber);
     const baseDoc = migrateV1PageToV2({ ...starter, updatedAt: now });
@@ -828,20 +910,67 @@ export async function saveSitePageDraft(ws: string, input: SaveSiteDraftInput): 
   });
 }
 
-/** Validates WhatsApp rules and atomically promotes `draft_doc` to `published_doc`, saving `previous_published_doc`. */
+/** Validates publishing rules and atomically promotes `draft_doc` to `published_doc`, saving `previous_published_doc`. */
 export async function publishSitePage(ws: string, input: PublishSiteInput): Promise<SitePageRecord> {
   return mutateSiteRecord(ws, input.slug, input.baseRevision, input.nextRevision, (current, nextRevision, now) => {
     const candidateDraft = buildDraftDocFromInput(current, input, now);
-    const audit = auditSiteDocumentWhatsApp(candidateDraft, input.brandWhatsApp);
-    if (audit.invalidPageNumber) {
-      throw new SitePageValidationError(audit.invalidPageNumber);
+    let cleaned: SiteDocumentV2;
+
+    if (isPorDentroPilotDocument(candidateDraft)) {
+      const readiness = auditSitePublishReadiness(candidateDraft, {
+        brandName: input.brandName,
+        brandWhatsApp: input.brandWhatsApp,
+      });
+      if (!readiness.ready) {
+        const summary = readiness.issues
+          .slice(0, 3)
+          .map(issue => issue.label)
+          .join(" ");
+        throw new SitePageValidationError(
+          `Resolva as pendências do piloto antes de publicar: ${summary}`,
+          { code: "publish_blocked", issues: readiness.issues },
+        );
+      }
+
+      const publishedPilot: SitePilotConfig = {
+        flow: candidateDraft.pilot!.flow,
+        originTemplateId: candidateDraft.pilot!.originTemplateId,
+        startMode: candidateDraft.pilot!.startMode,
+        ...(candidateDraft.pilot!.createdAt
+          ? { createdAt: candidateDraft.pilot!.createdAt }
+          : {}),
+        ...(candidateDraft.pilot!.contactChannel
+          ? { contactChannel: candidateDraft.pilot!.contactChannel }
+          : {}),
+      };
+      const baseReadyDoc: SiteDocumentV2 = {
+        ...candidateDraft,
+        pilot: publishedPilot,
+      };
+      if (readiness.contact.channel === "whatsapp") {
+        cleaned = applyWhatsAppToDocument(baseReadyDoc, input.brandWhatsApp);
+      } else {
+        cleaned = {
+          ...baseReadyDoc,
+          floatingWhatsApp: {
+            ...baseReadyDoc.floatingWhatsApp,
+            enabled: false,
+          },
+        };
+      }
+    } else {
+      const audit = auditSiteDocumentWhatsApp(candidateDraft, input.brandWhatsApp);
+      if (audit.invalidPageNumber) {
+        throw new SitePageValidationError(audit.invalidPageNumber);
+      }
+      if (audit.hasIssues) {
+        throw new SitePageValidationError(
+          "Configure um número de WhatsApp válido (em Contato ou em Identidade da Marca) ou ajuste os links de WhatsApp antes de publicar esta página.",
+        );
+      }
+      cleaned = applyWhatsAppToDocument(candidateDraft, input.brandWhatsApp);
     }
-    if (audit.hasIssues) {
-      throw new SitePageValidationError(
-        "Configure um número de WhatsApp válido (em Contato ou em Identidade da Marca) ou ajuste os links de WhatsApp antes de publicar esta página.",
-      );
-    }
-    const cleaned = applyWhatsAppToDocument(candidateDraft, input.brandWhatsApp);
+
     const previousPublished = current.publishedDoc ?? current.previousPublishedDoc;
     const nextRecord: SitePageRecord = {
       ...current,
@@ -900,11 +1029,21 @@ export async function unpublishSitePage(ws: string, input: SiteRevisionMutationI
 
 export async function discardSitePageDraft(ws: string, input: SiteRevisionMutationInput): Promise<SitePageRecord> {
   return mutateSiteRecord(ws, input.slug, input.baseRevision, input.nextRevision, (current, nextRevision, now) => {
-    const template = findSiteTemplate(current.templateId);
-    const restoredDraft: SiteDocumentV2 = current.publishedDoc
+    const persistedPilot = persistedPilotForRecord(current);
+    const template = findSiteTemplate(
+      current.publishedDoc ? current.templateId : persistedPilot?.originTemplateId ?? current.templateId,
+    );
+    const baseRestored: SiteDocumentV2 = current.publishedDoc
       ? { ...current.publishedDoc, updatedAt: now }
       : template
-        ? buildSiteTemplateDocument(template, { slug: current.slug, name: current.draftDoc.name, updatedAt: now })
+        ? buildSiteTemplateDocument(template, {
+            slug: current.slug,
+            name: current.draftDoc.name,
+            updatedAt: now,
+            ...(template.pilotFlow && persistedPilot
+              ? { startMode: persistedPilot.startMode }
+              : {}),
+          })
         : {
             ...migrateV1PageToV2(
               createStarterSitePage(current.draftDoc.legacyTemplate, current.slug, current.draftDoc.name),
@@ -913,6 +1052,7 @@ export async function discardSitePageDraft(ws: string, input: SiteRevisionMutati
             templateId: current.templateId,
             updatedAt: now,
           };
+    const restoredDraft = retainPilotConfig(baseRestored, persistedPilot, current.createdAt);
     const nextNiche = restoredDraft.niche;
     const nextTemplateId = restoredDraft.templateId.slice(0, 64);
     const hasUnpublishedChanges = computeHasUnpublishedChanges(restoredDraft, current.publishedDoc);
@@ -944,7 +1084,12 @@ export async function rollbackSitePagePublication(ws: string, input: SiteRevisio
     if (!current.previousPublishedDoc) {
       throw new SitePageValidationError("Não há versão publicada anterior disponível para restaurar.");
     }
-    const nextPublished: SiteDocumentV2 = { ...current.previousPublishedDoc, updatedAt: now };
+    const persistedPilot = persistedPilotForRecord(current);
+    const nextPublished: SiteDocumentV2 = retainPilotConfig(
+      { ...current.previousPublishedDoc, updatedAt: now },
+      persistedPilot,
+      current.createdAt,
+    );
     const previousPublished = current.publishedDoc;
     const nextNiche = nextPublished.niche;
     const nextTemplateId = nextPublished.templateId.slice(0, 64);

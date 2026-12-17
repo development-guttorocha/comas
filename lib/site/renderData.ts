@@ -5,6 +5,7 @@ import type { SocialPost, SocialTheme } from "@/lib/social/types";
 import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { projectV2ToV1Page } from "./migrate";
 import { plainSiteText, publicPathForPage, type SitePage } from "./model";
+import { isPlaceholderBrandName, isPorDentroPilotDocument } from "./publishReadiness";
 import { type SiteDocumentV2, type SitePageRecord, type SiteStudioFeedBlock } from "./schema";
 import { getSitePageRecord } from "./store";
 import { resolveStudioFeedPosts, type SitePostPreview } from "./studioFeed";
@@ -166,12 +167,33 @@ export function buildSitemapEntries(
   return out;
 }
 
-export function resolveAppleWebAppTitle(page: SitePage, theme?: SocialTheme | null): string {
-  const raw = plainSiteText(page.seo.title || page.hero.title || page.name || theme?.brandName || "izibizi").trim();
+function effectiveMetadataBrand(
+  theme?: SocialTheme | null,
+  doc?: SiteDocumentV2 | null,
+): string {
+  const pageBrand = doc?.brandDisplayName?.trim() || "";
+  if (pageBrand) return pageBrand;
+  const rawThemeBrand = theme?.brandName?.trim() || "";
+  if (!rawThemeBrand) return "";
+  if (isPorDentroPilotDocument(doc) && isPlaceholderBrandName(rawThemeBrand)) return "";
+  return rawThemeBrand;
+}
+
+export function resolveAppleWebAppTitle(
+  page: SitePage,
+  theme?: SocialTheme | null,
+  doc?: SiteDocumentV2 | null,
+): string {
+  const effectiveBrand = effectiveMetadataBrand(theme, doc);
+  const raw = plainSiteText(page.seo.title || page.hero.title || page.name || effectiveBrand || "izibizi").trim();
   return raw || "izibizi";
 }
 
-export function metadataForSitePage(page: SitePage | null, theme?: SocialTheme | null): Metadata {
+export function metadataForSitePage(
+  page: SitePage | null,
+  theme?: SocialTheme | null,
+  doc?: SiteDocumentV2 | null,
+): Metadata {
   if (!page || !page.published) {
     return {
       title: "izibizi · Estúdio",
@@ -179,8 +201,8 @@ export function metadataForSitePage(page: SitePage | null, theme?: SocialTheme |
     };
   }
   const title = plainSiteText(page.seo.title || page.hero.title || page.name);
-  const appleTitle = resolveAppleWebAppTitle(page, theme);
-  const siteName = theme?.brandName?.trim() || title;
+  const appleTitle = resolveAppleWebAppTitle(page, theme, doc);
+  const siteName = effectiveMetadataBrand(theme, doc) || title;
   const description = page.seo.description || page.hero.subtitle || "";
   const image = page.seo.ogImageUrl || page.hero.imageUrl;
   return {

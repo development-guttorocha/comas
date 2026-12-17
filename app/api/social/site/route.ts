@@ -5,7 +5,7 @@ import { writeSiteTextWithAi } from "@/lib/site/ai";
 import { migrateV1PageToV2, projectV2ToV1Page } from "@/lib/site/migrate";
 import { normalizeSitePage, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
 import { collectEligibleSitePosts } from "@/lib/site/renderData";
-import { normalizeSiteDocumentV2, normalizeSiteNiche, type SiteDocumentV2, type SiteStudioFeedBlock } from "@/lib/site/schema";
+import { normalizeSiteDocumentV2, normalizeSiteNiche, type SiteDocumentV2, type SitePilotStartMode, type SiteStudioFeedBlock } from "@/lib/site/schema";
 import {
   createSitePageRecord,
   deleteSitePage,
@@ -49,7 +49,14 @@ function errorResponse(err: unknown, fallbackMessage: string) {
     return NextResponse.json({ error: err.message }, { status: 404, headers: NO_STORE });
   }
   if (err instanceof SitePageValidationError) {
-    return NextResponse.json({ error: err.message }, { status: 422, headers: NO_STORE });
+    return NextResponse.json(
+      {
+        error: err.message,
+        ...(err.code ? { code: err.code } : {}),
+        ...(err.issues ? { issues: err.issues } : {}),
+      },
+      { status: 422, headers: NO_STORE },
+    );
   }
   const message = err instanceof Error ? err.message : fallbackMessage;
   return NextResponse.json({ error: message }, { status: 500, headers: NO_STORE });
@@ -138,7 +145,9 @@ export async function POST(request: NextRequest) {
         body.template === "links" || body.template === "course" ? body.template : "landing";
       const niche = body.niche ? normalizeSiteNiche(body.niche) : undefined;
       const templateId = typeof body.templateId === "string" ? body.templateId : undefined;
-      const record = await createSitePageRecord(ws, { name, slug, template, niche, templateId });
+      const startMode: SitePilotStartMode | undefined =
+        body.startMode === "blank" || body.startMode === "sample" ? body.startMode : undefined;
+      const record = await createSitePageRecord(ws, { name, slug, template, niche, templateId, startMode });
       return NextResponse.json(
         { page: projectV2ToV1Page(record.draftDoc, false), record },
         { headers: NO_STORE },
@@ -229,6 +238,7 @@ export async function POST(request: NextRequest) {
         page: rawPage,
         baseRevision,
         nextRevision,
+        brandName: theme?.brandName,
         brandWhatsApp,
       });
       revalidatePublicSite(ws, record.slug);

@@ -1,4 +1,5 @@
 import { plainSiteText, publicPathForPage, type SitePage } from "./model";
+import { isPorDentroPilotDocument, isSampleTextValue } from "./publishReadiness";
 import {
   mergeGalleryItemsIntoProjects,
   mergeProjectsIntoGalleryItems,
@@ -7,6 +8,7 @@ import {
   type SiteBlockType,
   type SiteDocumentV2,
   type SiteGalleryBlock,
+  type SitePilotConfig,
   type SiteProjectItem,
 } from "./schema";
 import {
@@ -24,6 +26,7 @@ export type ApplySiteTemplateResult = {
   doc: SiteDocumentV2;
   preservedCount: number;
   hiddenExtraCount: number;
+  hiddenExtraBlockIds: string[];
   addedSampleCount: number;
   truncatedProjectsCount: number;
 };
@@ -33,6 +36,7 @@ function mergeBlockWithTemplate(
   templateBlock: SiteBlock,
   currentDoc: SiteDocumentV2,
   targetTemplate: SiteTemplate,
+  isPilot: boolean,
 ): SiteBlock {
   const isHealth = targetTemplate.niche === "health";
   const hidden = sourceBlock.hidden && sourceBlock.type !== "hero" ? true : undefined;
@@ -44,7 +48,10 @@ function mergeBlockWithTemplate(
 
   if (sourceBlock.type === "hero" && templateBlock.type === "hero") {
     const props = structuredClone(sourceBlock.props);
-    if (templateBlock.variant === "cinema") {
+    if (isPilot) {
+      if (isSampleTextValue(props.brandLabel)) delete props.brandLabel;
+      if (isSampleTextValue(props.megaWord)) delete props.megaWord;
+    } else if (templateBlock.variant === "cinema") {
       if (!props.brandLabel?.trim() && currentDoc.name.trim()) {
         props.brandLabel = currentDoc.name.trim();
       }
@@ -78,7 +85,9 @@ function mergeBlockWithTemplate(
     } else {
       delete props.frameless;
     }
-    if (templateBlock.variant === "collage") {
+    if (isPilot) {
+      if (isSampleTextValue(props.watermark)) delete props.watermark;
+    } else if (templateBlock.variant === "collage") {
       if (!props.watermark?.trim() && currentDoc.name.trim()) {
         props.watermark = currentDoc.name.trim().toUpperCase();
       }
@@ -233,6 +242,7 @@ export function applySiteTemplateToDocument(
 ): ApplySiteTemplateResult {
   const preserveContent = options.preserveContent ?? true;
   const keepCurrentTheme = options.keepCurrentTheme ?? false;
+  const isPilot = isPorDentroPilotDocument(currentDoc);
 
   const nextTheme = keepCurrentTheme
     ? {
@@ -262,11 +272,16 @@ export function applySiteTemplateToDocument(
   let nextBlocks: SiteBlock[] = [];
   let preservedCount = 0;
   let hiddenExtraCount = 0;
+  const hiddenExtraBlockIds: string[] = [];
   let addedSampleCount = 0;
   let matchedGalleryForProjects: SiteGalleryBlock | null = null;
 
   if (!preserveContent) {
-    nextBlocks = structuredClone([...targetTemplate.blocks]);
+    nextBlocks = structuredClone(
+      isPilot && targetTemplate.pilotFlow && targetTemplate.blankBlocks
+        ? [...targetTemplate.blankBlocks]
+        : [...targetTemplate.blocks],
+    );
     addedSampleCount = nextBlocks.filter(b => !b.hidden).length;
   } else {
     const pool = currentDoc.blocks.map(b => structuredClone(b));
@@ -289,9 +304,9 @@ export function applySiteTemplateToDocument(
           matchedGalleryForProjects = sourceBlock;
         }
         nextBlocks.push(
-          mergeBlockWithTemplate(sourceBlock, templateBlock, currentDoc, targetTemplate),
+          mergeBlockWithTemplate(sourceBlock, templateBlock, currentDoc, targetTemplate, isPilot),
         );
-      } else {
+      } else if (!isPilot) {
         const added = structuredClone(templateBlock);
         nextBlocks.push(added);
         if (!added.hidden) addedSampleCount += 1;
@@ -302,6 +317,9 @@ export function applySiteTemplateToDocument(
       if (consumed.has(i)) continue;
       const extra = pool[i]!;
       hiddenExtraCount += 1;
+      if (!extra.hidden) {
+        hiddenExtraBlockIds.push(extra.id);
+      }
       nextBlocks.push({ ...extra, hidden: true });
     }
   }
@@ -370,6 +388,31 @@ export function applySiteTemplateToDocument(
     });
   }
 
+  const now = new Date().toISOString();
+  const finalBlocks = ensureUniqueBlockIds(nextBlocks);
+  const nextPilot: SitePilotConfig | undefined = currentDoc.pilot
+    ? {
+        flow: currentDoc.pilot.flow,
+        originTemplateId: currentDoc.pilot.originTemplateId,
+        startMode: currentDoc.pilot.startMode,
+        ...(currentDoc.pilot.createdAt ? { createdAt: currentDoc.pilot.createdAt } : {}),
+        ...(currentDoc.pilot.contactChannel ? { contactChannel: currentDoc.pilot.contactChannel } : {}),
+        ...(hiddenExtraBlockIds.length > 0
+          ? {
+              lastSwitchHiddenBlockIds: hiddenExtraBlockIds,
+              lastSwitchTemplateLabel: targetTemplate.label,
+            }
+          : {}),
+      }
+    : targetTemplate.pilotFlow
+      ? {
+          flow: targetTemplate.pilotFlow,
+          originTemplateId: targetTemplate.id,
+          startMode: preserveContent ? "blank" : "sample",
+          createdAt: now,
+        }
+      : undefined;
+
   const normalized = normalizeSiteDocumentV2(
     {
       slug: currentDoc.slug,
@@ -377,6 +420,8 @@ export function applySiteTemplateToDocument(
       niche: targetTemplate.niche,
       templateId: targetTemplate.id,
       templateRevision: 3,
+      ...(nextPilot ? { pilot: nextPilot } : {}),
+      ...(currentDoc.brandDisplayName ? { brandDisplayName: currentDoc.brandDisplayName } : {}),
       legacyTemplate: targetTemplate.legacyTemplate,
       layoutMode: targetTemplate.layoutMode,
       theme: nextTheme,
@@ -385,8 +430,8 @@ export function applySiteTemplateToDocument(
       contact: structuredClone(currentDoc.contact),
       seo: structuredClone(currentDoc.seo),
       ...(nextProjects !== undefined ? { projects: nextProjects } : {}),
-      blocks: ensureUniqueBlockIds(nextBlocks),
-      updatedAt: new Date().toISOString(),
+      blocks: finalBlocks,
+      updatedAt: now,
     },
     currentDoc.slug,
   );
@@ -395,6 +440,7 @@ export function applySiteTemplateToDocument(
     doc: normalized,
     preservedCount,
     hiddenExtraCount,
+    hiddenExtraBlockIds,
     addedSampleCount,
     truncatedProjectsCount,
   };

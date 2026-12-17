@@ -19,7 +19,7 @@ import {
 import { instagramPostUrl } from "@/lib/social/instagramPostUrl";
 import { resolveStudioFeedPosts, type SitePostPreview } from "@/lib/site/studioFeed";
 import { contentBlockHasBody } from "@/lib/site/visibility";
-import { buildOfferWhatsAppMessage, isWhatsAppUrl, resolveSiteCtaHref } from "@/lib/site/whatsapp";
+import { buildOfferWhatsAppMessage, isWhatsAppUrl, resolvePilotCtaLabel, resolveSiteCtaHref } from "@/lib/site/whatsapp";
 import { MarkedSiteText, displayFont, externalLinkProps, instagramProfileUrl, mediaImgProps, monoFont } from "./shared";
 
 export function surfaceStyleFor(surface: SiteSurface): CSSProperties | undefined {
@@ -78,6 +78,9 @@ export function CtaButton({
   cta,
   defaultMessage,
   effectiveWhatsApp,
+  isPilot = false,
+  pilotFallbackEmail,
+  pilotContactChannel,
   isEditorPreview,
   variant = "primary",
   inverted = false,
@@ -85,6 +88,9 @@ export function CtaButton({
   cta?: SiteCtaLink | null;
   defaultMessage: string;
   effectiveWhatsApp: string;
+  isPilot?: boolean;
+  pilotFallbackEmail?: string;
+  pilotContactChannel?: "whatsapp" | "email" | "none";
   isEditorPreview: boolean;
   variant?: "primary" | "secondary";
   inverted?: boolean;
@@ -95,13 +101,18 @@ export function CtaButton({
     whatsappMessage: cta.whatsappMessage,
     defaultMessage,
     effectiveWhatsApp,
+    fallbackEmail: pilotFallbackEmail,
+    pilotContactChannel,
   });
+  const displayLabel = isPilot
+    ? resolvePilotCtaLabel(cta.label, href, pilotContactChannel)
+    : cta.label;
 
   if (!href) {
     if (!isEditorPreview) return null;
     return (
       <span className="inline-flex min-h-11 items-center justify-center rounded-[var(--sp-radius-btn)] border border-dashed border-current/45 px-5 text-[13.5px] font-medium opacity-75">
-        {cta.label} · WhatsApp pendente
+        {displayLabel} · {isPilot ? "contato pendente" : "WhatsApp pendente"}
       </span>
     );
   }
@@ -117,7 +128,7 @@ export function CtaButton({
 
   return (
     <a href={href} {...externalLinkProps(href)} className={cls}>
-      {cta.label}
+      {displayLabel}
       {variant === "primary" ? (
         <span aria-hidden className="transition-transform group-hover:translate-x-0.5">
           →
@@ -133,6 +144,9 @@ function HeroBlockView({
   handle,
   layoutMode,
   effectiveWhatsApp,
+  isPilot = false,
+  pilotFallbackEmail,
+  pilotContactChannel,
   isEditorPreview,
   pad,
   decorative,
@@ -142,6 +156,9 @@ function HeroBlockView({
   handle: string;
   layoutMode: SiteLayoutMode;
   effectiveWhatsApp: string;
+  isPilot?: boolean;
+  pilotFallbackEmail?: string;
+  pilotContactChannel?: "whatsapp" | "email" | "none";
   isEditorPreview: boolean;
   pad: string;
   decorative: boolean;
@@ -227,6 +244,9 @@ function HeroBlockView({
               cta={block.props.primaryCta}
               defaultMessage="Olá! Vim pelo site e gostaria de mais informações."
               effectiveWhatsApp={effectiveWhatsApp}
+              isPilot={isPilot}
+              pilotFallbackEmail={pilotFallbackEmail}
+              pilotContactChannel={pilotContactChannel}
               isEditorPreview={isEditorPreview}
               inverted={inverted}
             />
@@ -234,6 +254,9 @@ function HeroBlockView({
               cta={block.props.secondaryCta}
               defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp."
               effectiveWhatsApp={effectiveWhatsApp}
+              isPilot={isPilot}
+              pilotFallbackEmail={pilotFallbackEmail}
+              pilotContactChannel={pilotContactChannel}
               isEditorPreview={isEditorPreview}
               variant="secondary"
               inverted={inverted}
@@ -408,6 +431,9 @@ function OffersBlockView({
   email,
   layoutMode,
   effectiveWhatsApp,
+  isPilot = false,
+  pilotFallbackEmail,
+  pilotContactChannel,
   isEditorPreview,
   pad,
 }: {
@@ -418,6 +444,9 @@ function OffersBlockView({
   email?: string;
   layoutMode: SiteLayoutMode;
   effectiveWhatsApp: string;
+  isPilot?: boolean;
+  pilotFallbackEmail?: string;
+  pilotContactChannel?: "whatsapp" | "email" | "none";
   isEditorPreview: boolean;
   pad: string;
 }) {
@@ -430,9 +459,11 @@ function OffersBlockView({
       whatsappMessage,
       defaultMessage: buildOfferWhatsAppMessage(itemTitle, brand),
       effectiveWhatsApp,
+      fallbackEmail: pilotFallbackEmail,
+      pilotContactChannel,
     });
     if (resolved) return resolved;
-    if (email?.trim()) return `mailto:${email.trim()}`;
+    if (!isPilot && email?.trim()) return `mailto:${email.trim()}`;
     return null;
   };
 
@@ -716,12 +747,14 @@ function GalleryBlockView({
   block,
   number,
   layoutMode,
+  isPilot = false,
   isEditorPreview,
   pad,
 }: {
   block: SiteGalleryBlock;
   number: string;
   layoutMode: SiteLayoutMode;
+  isPilot?: boolean;
   isEditorPreview: boolean;
   pad: string;
 }) {
@@ -773,9 +806,13 @@ function GalleryBlockView({
           <img
             {...mediaImgProps(item.image)}
             alt={item.image.decorative ? "" : item.image.alt || (item.caption || "Galeria")}
-            className={`w-full rounded-[var(--sp-radius-media)] object-cover ${
-              featured ? "aspect-[16/9]" : "aspect-[4/3]"
-            }`}
+            className={
+              isPilot && block.props.imageFit === "full"
+                ? "h-auto w-full rounded-[var(--sp-radius-media)] bg-(--sp-panel,var(--sp-soft)) object-contain"
+                : `w-full rounded-[var(--sp-radius-media)] object-cover ${
+                    featured ? "aspect-[16/9]" : "aspect-[4/3]"
+                  }`
+            }
           />
         )}
         {(item.caption || item.pairLabel) ? (
@@ -1089,11 +1126,17 @@ function ContactBlockView({
   block,
   layoutMode,
   effectiveWhatsApp,
+  isPilot = false,
+  pilotFallbackEmail,
+  pilotContactChannel,
   isEditorPreview,
 }: {
   block: SiteContactBlock;
   layoutMode: SiteLayoutMode;
   effectiveWhatsApp: string;
+  isPilot?: boolean;
+  pilotFallbackEmail?: string;
+  pilotContactChannel?: "whatsapp" | "email" | "none";
   isEditorPreview: boolean;
 }) {
   const isLinks = layoutMode === "links";
@@ -1144,6 +1187,9 @@ function ContactBlockView({
               cta={block.props.cta}
               defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp."
               effectiveWhatsApp={effectiveWhatsApp}
+              isPilot={isPilot}
+              pilotFallbackEmail={pilotFallbackEmail}
+              pilotContactChannel={pilotContactChannel}
               isEditorPreview={isEditorPreview}
               inverted={inverted}
             />
@@ -1151,6 +1197,9 @@ function ContactBlockView({
               cta={block.props.secondaryCta}
               defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp."
               effectiveWhatsApp={effectiveWhatsApp}
+              isPilot={isPilot}
+              pilotFallbackEmail={pilotFallbackEmail}
+              pilotContactChannel={pilotContactChannel}
               isEditorPreview={isEditorPreview}
               variant="secondary"
               inverted={inverted}
@@ -1188,6 +1237,9 @@ export function SiteBlockRenderer({
   layoutMode,
   recentPosts,
   effectiveWhatsApp,
+  isPilot = false,
+  pilotFallbackEmail,
+  pilotContactChannel,
   isEditorPreview,
   pad,
   decorative,
@@ -1201,6 +1253,9 @@ export function SiteBlockRenderer({
   layoutMode: SiteLayoutMode;
   recentPosts: SitePostPreview[];
   effectiveWhatsApp: string;
+  isPilot?: boolean;
+  pilotFallbackEmail?: string;
+  pilotContactChannel?: "whatsapp" | "email" | "none";
   isEditorPreview: boolean;
   pad: string;
   decorative: boolean;
@@ -1216,6 +1271,9 @@ export function SiteBlockRenderer({
           handle={handle}
           layoutMode={layoutMode}
           effectiveWhatsApp={effectiveWhatsApp}
+          isPilot={isPilot}
+          pilotFallbackEmail={pilotFallbackEmail}
+          pilotContactChannel={pilotContactChannel}
           isEditorPreview={isEditorPreview}
         />
       );
@@ -1232,6 +1290,9 @@ export function SiteBlockRenderer({
           email={email}
           layoutMode={layoutMode}
           effectiveWhatsApp={effectiveWhatsApp}
+          isPilot={isPilot}
+          pilotFallbackEmail={pilotFallbackEmail}
+          pilotContactChannel={pilotContactChannel}
           isEditorPreview={isEditorPreview}
         />
       );
@@ -1244,6 +1305,7 @@ export function SiteBlockRenderer({
           block={block}
           number={number}
           layoutMode={layoutMode}
+          isPilot={isPilot}
           isEditorPreview={isEditorPreview}
         />
       );
@@ -1268,6 +1330,9 @@ export function SiteBlockRenderer({
           block={block}
           layoutMode={layoutMode}
           effectiveWhatsApp={effectiveWhatsApp}
+          isPilot={isPilot}
+          pilotFallbackEmail={pilotFallbackEmail}
+          pilotContactChannel={pilotContactChannel}
           isEditorPreview={isEditorPreview}
         />
       );

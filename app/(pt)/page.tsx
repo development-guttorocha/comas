@@ -25,8 +25,8 @@ export async function generateMetadata({
     return comasLandingMetadata(resolveRequestSiteOrigin(hdrs));
   }
   const ws = await workspaceForRequestHeaders(hdrs);
-  const { page, theme } = await loadPublicSitePageData("home", ws);
-  return metadataForSitePage(page, theme);
+  const { page, theme, doc } = await loadPublicSitePageData("home", ws);
+  return metadataForSitePage(page, theme, doc);
 }
 
 export default async function HomePage({
