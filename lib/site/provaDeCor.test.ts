@@ -22,6 +22,7 @@ import {
 } from "./schema";
 import {
   createSitePageRecord,
+  getSitePageRecord,
   publishSitePage,
   saveSitePageDraft,
   SitePageValidationError,
@@ -406,4 +407,343 @@ test("site-surface.css keeps lateral fan poster transforms intact in off and red
   const css = readFileSync(path.join("app", "site-surface.css"), "utf8");
   assert.doesNotMatch(css, /\.pdc-paper:hover[^{]*\{[^}]*transform:\s*none/);
   assert.match(css, /\[data-motion-level="off"\]\s+\.pdc-paper:hover\s*\{\s*translate:\s*none;\s*\}/);
+});
+
+test("round-trip estetica_portfolio -> prova-de-cor-02 -> estetica_portfolio preserves all 26 photos and before/after pairs across store persistence", async () => {
+  const prevOverride = process.env.COMAS_SITE_STORE_PATH;
+  const dir = mkdtempSync(path.join(os.tmpdir(), "comas-pdc-roundtrip-"));
+  process.env.COMAS_SITE_STORE_PATH = path.join(dir, "site-pages.json");
+  try {
+    const esteticaTemplate = findSiteTemplate("estetica_portfolio")!;
+    const provaTemplate = findSiteTemplate("prova-de-cor-02")!;
+    const created = await createSitePageRecord("default", {
+      name: "Ateliê Ida e Volta",
+      slug: "atelie-ida-volta",
+      template: "landing",
+      templateId: esteticaTemplate.id,
+    });
+
+    const items26 = Array.from({ length: 26 }, (_, i) => ({
+      id: `foto-${i + 1}`,
+      image: { url: "/site-modelos/comparar-antes.svg", alt: `Foto ${i + 1}` },
+      caption: `Foto real ${i + 1}`,
+      ...(i === 0
+        ? {
+            beforeLabel: "Dia 1",
+            pairAfterImage: { url: "/site-modelos/comparar-depois.svg", alt: "Depois 1" },
+            afterLabel: "Semana 8",
+            pairLabel: "Antes e depois · 8 semanas",
+          }
+        : {}),
+      ...(i === 24
+        ? {
+            pairAfterImage: { url: "/site-modelos/comparar-depois.svg", alt: "Depois 25" },
+          }
+        : {}),
+    }));
+
+    const docWith26: SiteDocumentV2 = {
+      ...created.draftDoc,
+      blocks: created.draftDoc.blocks.map(b =>
+        b.type === "gallery" ? { ...b, props: { ...b.props, items: items26 } } : b,
+      ),
+    };
+
+    const rev1 = randomUUID();
+    const savedInitial = await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: docWith26,
+      baseRevision: created.draftRevision,
+      nextRevision: rev1,
+    });
+
+    const toProva = applySiteTemplateToDocument(savedInitial.draftDoc, provaTemplate, {
+      preserveContent: true,
+      keepCurrentTheme: false,
+    });
+    assert.equal(toProva.doc.projects?.length, SITE_MAX_PROJECTS);
+    assert.equal(toProva.truncatedProjectsCount, 2);
+
+    const rev2 = randomUUID();
+    await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: toProva.doc,
+      baseRevision: savedInitial.draftRevision,
+      nextRevision: rev2,
+    });
+
+    const reopenedInProva = await getSitePageRecord("default", created.slug);
+    assert.ok(reopenedInProva);
+    assert.equal(reopenedInProva.draftDoc.projects?.length, SITE_MAX_PROJECTS);
+
+    const backToEstetica = applySiteTemplateToDocument(reopenedInProva.draftDoc, esteticaTemplate, {
+      preserveContent: true,
+      keepCurrentTheme: false,
+    });
+    assert.equal(backToEstetica.truncatedProjectsCount, 0);
+
+    const rev3 = randomUUID();
+    await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: backToEstetica.doc,
+      baseRevision: reopenedInProva.draftRevision,
+      nextRevision: rev3,
+    });
+
+    const reopenedInEstetica = await getSitePageRecord("default", created.slug);
+    assert.ok(reopenedInEstetica);
+    const finalGallery = reopenedInEstetica.draftDoc.blocks.find(b => b.type === "gallery");
+    assert.ok(finalGallery && finalGallery.type === "gallery");
+    assert.equal(finalGallery.props.items.length, 26);
+    assert.equal(finalGallery.props.items[0]?.caption, "Foto real 1");
+    assert.equal(finalGallery.props.items[0]?.pairLabel, "Antes e depois · 8 semanas");
+    assert.equal(finalGallery.props.items[0]?.beforeLabel, "Dia 1");
+    assert.equal(finalGallery.props.items[0]?.afterLabel, "Semana 8");
+    assert.equal(finalGallery.props.items[0]?.pairAfterImage?.url, "/site-modelos/comparar-depois.svg");
+    assert.equal(finalGallery.props.items[24]?.id, "foto-25");
+    assert.equal(finalGallery.props.items[24]?.pairAfterImage?.url, "/site-modelos/comparar-depois.svg");
+    assert.equal(finalGallery.props.items[25]?.id, "foto-26");
+    assert.equal(finalGallery.props.items[25]?.caption, "Foto real 26");
+
+    // Independentemente do limite de 24: 6 fotos com par antes/depois também preservam a segunda imagem
+    const createdSix = await createSitePageRecord("default", {
+      name: "Ateliê Seis Fotos",
+      slug: "atelie-seis-fotos",
+      template: "landing",
+      templateId: esteticaTemplate.id,
+    });
+    const docWith6: SiteDocumentV2 = {
+      ...createdSix.draftDoc,
+      blocks: createdSix.draftDoc.blocks.map((b, blockIdx) =>
+        blockIdx >= 0 && b.type === "gallery"
+          ? {
+              ...b,
+              props: {
+                ...b.props,
+                items: b.props.items.map((it, idx) =>
+                  idx === 0
+                    ? {
+                        ...it,
+                        caption: "Antes e depois real",
+                        beforeLabel: "Antes",
+                        pairAfterImage: { url: "/site-modelos/comparar-depois.svg", alt: "Depois seis" },
+                        afterLabel: "Depois",
+                      }
+                    : it,
+                ),
+              },
+            }
+          : b,
+      ),
+    };
+    const savedSix = await saveSitePageDraft("default", {
+      slug: createdSix.slug,
+      doc: docWith6,
+      baseRevision: createdSix.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const sixToProva = applySiteTemplateToDocument(savedSix.draftDoc, provaTemplate, { preserveContent: true });
+    const savedSixProva = await saveSitePageDraft("default", {
+      slug: createdSix.slug,
+      doc: sixToProva.doc,
+      baseRevision: savedSix.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const reopenedSixProva = await getSitePageRecord("default", createdSix.slug);
+    assert.ok(reopenedSixProva);
+    const sixBack = applySiteTemplateToDocument(reopenedSixProva.draftDoc, esteticaTemplate, { preserveContent: true });
+    await saveSitePageDraft("default", {
+      slug: createdSix.slug,
+      doc: sixBack.doc,
+      baseRevision: savedSixProva.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const reopenedSixEstetica = await getSitePageRecord("default", createdSix.slug);
+    assert.ok(reopenedSixEstetica);
+    const finalSixGallery = reopenedSixEstetica.draftDoc.blocks.find(b => b.type === "gallery");
+    assert.ok(finalSixGallery && finalSixGallery.type === "gallery");
+    assert.equal(finalSixGallery.props.items.length, 6);
+    assert.equal(finalSixGallery.props.items[0]?.pairAfterImage?.url, "/site-modelos/comparar-depois.svg");
+    assert.equal(finalSixGallery.props.items[0]?.beforeLabel, "Antes");
+    assert.equal(finalSixGallery.props.items[0]?.afterLabel, "Depois");
+  } finally {
+    if (prevOverride === undefined) delete process.env.COMAS_SITE_STORE_PATH;
+    else process.env.COMAS_SITE_STORE_PATH = prevOverride;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("reconciles project edits/additions/removals back to gallery and preserves metadata across Prova de Cor and Atelier round-trips", () => {
+  const esteticaTemplate = findSiteTemplate("estetica_portfolio")!;
+  const provaTemplate = findSiteTemplate("prova-de-cor-02")!;
+  const atelierTemplate = findSiteTemplate("atelier-full-bleed")!;
+
+  // 1. Edits in Prova de Cor 02 apply to returning gallery while keeping before/after and overflow items
+  const source26 = buildSiteTemplateDocument(esteticaTemplate, { slug: "edicao", name: "Estúdio Edição" });
+  const bigGallery = source26.blocks.find(b => b.type === "gallery")!;
+  assert.equal(bigGallery.type, "gallery");
+  bigGallery.props.items = Array.from({ length: 26 }, (_, i) => ({
+    id: `foto-${i + 1}`,
+    image: { url: "/site-modelos/comparar-antes.svg", alt: `Alt ${i + 1}` },
+    caption: `Foto ${i + 1}`,
+    ...(i === 0
+      ? {
+          beforeLabel: "Antes",
+          pairAfterImage: { url: "/site-modelos/comparar-depois.svg", alt: "Depois 1" },
+          afterLabel: "Depois",
+        }
+      : {}),
+  }));
+
+  const inProva = applySiteTemplateToDocument(source26, provaTemplate, { preserveContent: true }).doc;
+  const editedProjects = (inProva.projects ?? [])
+    .filter(p => p.id !== "foto-2")
+    .map(p =>
+      p.id === "foto-1"
+        ? {
+            ...p,
+            title: "Foto 1 editada no portfólio",
+            image: p.image ? { ...p.image, alt: "Alt editado" } : undefined,
+          }
+        : p,
+    );
+  editedProjects.push({
+    id: "proj-novo",
+    title: "Projeto novo",
+    category: "Editorial",
+    image: { url: "/site-modelos/portfolio-som.svg", alt: "Projeto novo" },
+    presentation: "image",
+  });
+
+  const returned = applySiteTemplateToDocument({ ...inProva, projects: editedProjects }, esteticaTemplate, {
+    preserveContent: true,
+  }).doc;
+  const returnedGallery = returned.blocks.find(b => b.type === "gallery");
+  assert.ok(returnedGallery && returnedGallery.type === "gallery");
+  assert.equal(returnedGallery.props.items.length, 26); // 24 - 1 removed + 1 added + 2 overflow
+  assert.equal(returnedGallery.props.items[0]?.caption, "Foto 1 editada no portfólio");
+  assert.equal(returnedGallery.props.items[0]?.image.alt, "Alt editado");
+  assert.equal(returnedGallery.props.items[0]?.pairAfterImage?.url, "/site-modelos/comparar-depois.svg");
+  assert.equal(returnedGallery.props.items[0]?.beforeLabel, "Antes");
+  assert.equal(returnedGallery.props.items[0]?.afterLabel, "Depois");
+  assert.ok(!returnedGallery.props.items.some(it => it.id === "foto-2"));
+  assert.ok(returnedGallery.props.items.some(it => it.id === "proj-novo" && it.pairLabel === "Editorial"));
+  assert.equal(returnedGallery.props.items[24]?.id, "foto-25");
+  assert.equal(returnedGallery.props.items[25]?.id, "foto-26");
+
+  // 2. Round-trip Prova de Cor 02 -> Estética -> Prova de Cor 02 preserves project metadata and imageless projects
+  const provaBase = buildProvaDoc([
+    {
+      id: "p-som",
+      title: "Identidade Sonora",
+      category: "Áudio",
+      year: "2025",
+      description: "Descrição rica do projeto.",
+      presentation: "disc",
+      accentBg: "#112233",
+      sceneBg: "#223344",
+      sceneText: "#FFEECC",
+      imageFit: "cover",
+      image: { url: "/site-modelos/portfolio-som.svg", alt: "Capa disco" },
+    },
+    {
+      id: "p-sem-foto",
+      title: "Projeto só texto",
+      category: "Consultoria",
+      year: "2024",
+      description: "Sem imagem de capa.",
+      presentation: "book",
+    },
+  ]);
+  const provaToEstetica = applySiteTemplateToDocument(provaBase, esteticaTemplate, { preserveContent: true }).doc;
+  const esteticaBackToProva = applySiteTemplateToDocument(provaToEstetica, provaTemplate, {
+    preserveContent: true,
+  }).doc;
+  assert.equal(esteticaBackToProva.projects?.length, 2);
+  const restoredSom = esteticaBackToProva.projects?.find(p => p.id === "p-som");
+  assert.ok(restoredSom);
+  assert.equal(restoredSom.year, "2025");
+  assert.equal(restoredSom.description, "Descrição rica do projeto.");
+  assert.equal(restoredSom.presentation, "disc");
+  assert.equal(restoredSom.accentBg, "#112233");
+  assert.equal(restoredSom.sceneBg, "#223344");
+  assert.equal(restoredSom.sceneText, "#FFEECC");
+  assert.equal(restoredSom.imageFit, "cover");
+  const restoredImageless = esteticaBackToProva.projects?.find(p => p.id === "p-sem-foto");
+  assert.ok(restoredImageless);
+  assert.equal(restoredImageless.title, "Projeto só texto");
+  assert.equal(restoredImageless.presentation, "book");
+
+  // 3. Round-trip Atelier Full-Bleed (gallery.compare) -> Prova de Cor -> Atelier Full-Bleed preserves compare pairs
+  const atelierBase = buildSiteTemplateDocument(atelierTemplate, { slug: "atelier-rt", name: "Atelier RT" });
+  const atelierGallery = atelierBase.blocks.find(b => b.type === "gallery")!;
+  assert.equal(atelierGallery.type, "gallery");
+  atelierGallery.props.items[0]!.image = { url: "/site-modelos/portfolio-som.svg", alt: "Antes real" };
+  atelierGallery.props.items[0]!.pairAfterImage = {
+    url: "/site-modelos/portfolio-cartaz.svg",
+    alt: "Depois real",
+  };
+  atelierGallery.props.items[0]!.beforeLabel = "Antes real";
+  atelierGallery.props.items[0]!.afterLabel = "Depois real";
+
+  const atelierToProva = applySiteTemplateToDocument(atelierBase, provaTemplate, { preserveContent: true }).doc;
+  const atelierBack = applySiteTemplateToDocument(atelierToProva, atelierTemplate, { preserveContent: true }).doc;
+  const finalAtelierGallery = atelierBack.blocks.find(b => b.type === "gallery");
+  assert.ok(finalAtelierGallery && finalAtelierGallery.type === "gallery");
+  assert.equal(finalAtelierGallery.props.items[0]?.pairAfterImage?.url, "/site-modelos/portfolio-cartaz.svg");
+  assert.equal(finalAtelierGallery.props.items[0]?.beforeLabel, "Antes real");
+  assert.equal(finalAtelierGallery.props.items[0]?.afterLabel, "Depois real");
+});
+
+test("manual setBlockVariant round-trip and blocksWithSampleContent ignore hidden gallery sample items", () => {
+  const esteticaTemplate = findSiteTemplate("estetica_portfolio")!;
+  const provaTemplate = findSiteTemplate("prova-de-cor-02")!;
+  const source26 = buildSiteTemplateDocument(esteticaTemplate, { slug: "variante-rt", name: "Variante RT" });
+  const gBlock = source26.blocks.find(b => b.type === "gallery")!;
+  assert.equal(gBlock.type, "gallery");
+  gBlock.props.items = Array.from({ length: 26 }, (_, i) => ({
+    id: `foto-${i + 1}`,
+    image: { url: "/site-modelos/comparar-antes.svg", alt: `Alt ${i + 1}` },
+    caption: `Foto ${i + 1}`,
+    ...(i === 0
+      ? {
+          beforeLabel: "Antes",
+          pairAfterImage: { url: "/site-modelos/comparar-depois.svg", alt: "Depois" },
+          afterLabel: "Depois",
+        }
+      : {}),
+  }));
+
+  const toRail = setBlockVariant(source26, gBlock.id, "showcase_rail");
+  assert.equal(toRail.projects?.length, SITE_MAX_PROJECTS);
+  const editedRail: SiteDocumentV2 = {
+    ...toRail,
+    projects: toRail.projects?.map((p, idx) => (idx === 0 ? { ...p, title: "Título atualizado no trilho" } : p)),
+  };
+  const backFeatured = setBlockVariant(editedRail, gBlock.id, "featured");
+  const featuredGallery = backFeatured.blocks.find(b => b.id === gBlock.id);
+  assert.ok(featuredGallery && featuredGallery.type === "gallery");
+  assert.equal(featuredGallery.props.items.length, 26);
+  assert.equal(featuredGallery.props.items[0]?.caption, "Título atualizado no trilho");
+  assert.equal(featuredGallery.props.items[0]?.pairAfterImage?.url, "/site-modelos/comparar-depois.svg");
+  assert.equal(featuredGallery.props.items[25]?.id, "foto-26");
+
+  // Switched estetica -> prova-de-cor-02 with user-replaced projects must not falsely flag hidden sample gallery items
+  const esteticaSample = buildSiteTemplateDocument(esteticaTemplate, { slug: "sem-falso-positivo", name: "Limpo" });
+  const switched = applySiteTemplateToDocument(esteticaSample, provaTemplate, { preserveContent: true }).doc;
+  const customizedProjectsDoc: SiteDocumentV2 = {
+    ...switched,
+    projects: [
+      {
+        id: "real-1",
+        title: "Projeto real",
+        category: "Marca",
+        year: "2026",
+        presentation: "image",
+        image: { url: "https://cdn.example.com/projeto-real.jpg", alt: "Projeto real" },
+      },
+    ],
+  };
+  const flagged = blocksWithSampleContent(customizedProjectsDoc);
+  assert.ok(!flagged.some(b => b.type === "gallery"));
 });

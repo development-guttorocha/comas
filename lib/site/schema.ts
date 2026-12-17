@@ -1088,6 +1088,186 @@ export function projectsToGalleryItems(projects: ReadonlyArray<SiteProjectItem>)
   return out;
 }
 
+/**
+ * Reconciles `projects` back into `existingItems` without losing overflow items beyond
+ * `SITE_MAX_PROJECTS` or gallery-only fields (`pairAfterImage`, `beforeLabel`, `afterLabel`,
+ * `pairLabel`) that projects cannot represent.
+ */
+export function mergeProjectsIntoGalleryItems(
+  projects: ReadonlyArray<SiteProjectItem>,
+  existingItems: ReadonlyArray<SiteGalleryItem>,
+  imageFit?: "crop" | "full",
+): SiteGalleryItem[] {
+  if (existingItems.length === 0) return projectsToGalleryItems(projects);
+  if (projects.length === 0) return structuredClone([...existingItems]);
+
+  const baseline = galleryItemsToProjects(existingItems, imageFit).projects;
+  const baselineById = new Map<string, { original: SiteGalleryItem; projected: SiteProjectItem }>();
+  for (let i = 0; i < baseline.length; i += 1) {
+    const projected = baseline[i]!;
+    const original = existingItems[i];
+    if (original) {
+      baselineById.set(projected.id, { original, projected });
+    }
+  }
+  const overflowItems = existingItems.slice(SITE_MAX_PROJECTS);
+
+  const usedIds = new Set<string>();
+  const out: SiteGalleryItem[] = [];
+
+  for (const project of projects) {
+    const matched = baselineById.get(project.id);
+    if (matched) {
+      baselineById.delete(project.id);
+      if (!project.image?.url) continue;
+
+      const original = matched.original;
+      const projected = matched.projected;
+      const projectTitle = project.title.trim();
+      const projectCategory = project.category?.trim() || "";
+      const titleChanged = projectTitle !== projected.title.trim();
+      const categoryChanged = projectCategory !== (projected.category?.trim() || "");
+
+      let nextCaption = original.caption;
+      let nextPairLabel = original.pairLabel;
+      if (titleChanged && categoryChanged) {
+        nextCaption = projectTitle || undefined;
+        nextPairLabel = projectCategory || undefined;
+      } else if (titleChanged && !categoryChanged) {
+        nextCaption = projectTitle || undefined;
+        if (!original.caption?.trim() && original.pairLabel?.trim()) {
+          nextPairLabel = undefined;
+        }
+      } else if (!titleChanged && categoryChanged) {
+        if (!original.caption?.trim() && original.pairLabel?.trim() && projectCategory) {
+          nextCaption = original.pairLabel.trim();
+          nextPairLabel = projectCategory;
+        } else {
+          nextPairLabel = projectCategory || undefined;
+        }
+      }
+
+      const merged: SiteGalleryItem = {
+        id: deduplicateItemId(original.id, "gallery", out.length, usedIds),
+        image: structuredClone(project.image),
+        ...(nextCaption ? { caption: nextCaption } : {}),
+        ...(original.beforeLabel ? { beforeLabel: original.beforeLabel } : {}),
+        ...(original.pairAfterImage ? { pairAfterImage: structuredClone(original.pairAfterImage) } : {}),
+        ...(original.afterLabel ? { afterLabel: original.afterLabel } : {}),
+        ...(nextPairLabel ? { pairLabel: nextPairLabel } : {}),
+      };
+      out.push(merged);
+      continue;
+    }
+
+    if (!project.image?.url) continue;
+    const caption = project.title.trim() || project.image.alt?.trim() || "";
+    const pairLabel = project.category?.trim() || "";
+    out.push({
+      id: deduplicateItemId(project.id, "gallery", out.length, usedIds),
+      image: structuredClone(project.image),
+      ...(caption ? { caption } : {}),
+      ...(pairLabel ? { pairLabel } : {}),
+    });
+  }
+
+  for (const item of overflowItems) {
+    const cloned = structuredClone(item);
+    out.push({
+      ...cloned,
+      id: deduplicateItemId(item.id, "gallery", out.length, usedIds),
+    });
+  }
+
+  return out;
+}
+
+/**
+ * Reconciles `items` back into `existingProjects` while preserving project-only metadata
+ * (`year`, `description`, `presentation`, colors, `imageFit`) and imageless projects up to
+ * `SITE_MAX_PROJECTS`.
+ */
+export function mergeGalleryItemsIntoProjects(
+  items: ReadonlyArray<SiteGalleryItem>,
+  existingProjects?: ReadonlyArray<SiteProjectItem>,
+  imageFit?: "crop" | "full",
+): { projects: SiteProjectItem[]; truncatedCount: number } {
+  if (!existingProjects?.length) {
+    return galleryItemsToProjects(items, imageFit);
+  }
+
+  const baselineById = new Map<
+    string,
+    { original: SiteProjectItem; projected: { caption: string; pairLabel: string } }
+  >();
+  const imagelessProjects: SiteProjectItem[] = [];
+  const projectedUsedIds = new Set<string>();
+
+  for (const [idx, project] of existingProjects.entries()) {
+    if (!project.image?.url) {
+      imagelessProjects.push(project);
+      continue;
+    }
+    const projectedId = deduplicateItemId(project.id, "gallery", idx, projectedUsedIds);
+    const caption = project.title.trim() || project.image.alt?.trim() || "";
+    const pairLabel = project.category?.trim() || "";
+    baselineById.set(projectedId, {
+      original: project,
+      projected: { caption, pairLabel },
+    });
+  }
+
+  const usedIds = new Set<string>();
+  const slice = items.slice(0, SITE_MAX_PROJECTS);
+  const projects: SiteProjectItem[] = slice.map((item, idx) => {
+    const caption = item.caption?.trim() || "";
+    const pairLabel = item.pairLabel?.trim() || "";
+    const alt = item.image.alt?.trim() || "";
+    const convertedTitle = caption || pairLabel || alt || `Projeto ${idx + 1}`;
+    const convertedCategory = caption && pairLabel && pairLabel !== caption ? pairLabel : undefined;
+
+    const matched = baselineById.get(item.id);
+    if (matched) {
+      baselineById.delete(item.id);
+      const captionChanged = caption !== matched.projected.caption;
+      const pairLabelChanged = pairLabel !== matched.projected.pairLabel;
+      const merged: SiteProjectItem = {
+        ...structuredClone(matched.original),
+        id: deduplicateItemId(matched.original.id, "proj", idx, usedIds),
+        image: structuredClone(item.image),
+        title: captionChanged || pairLabelChanged ? convertedTitle : matched.original.title,
+      };
+      const nextCategory = captionChanged || pairLabelChanged ? convertedCategory : matched.original.category;
+      if (nextCategory) merged.category = nextCategory;
+      else delete merged.category;
+      return merged;
+    }
+
+    return {
+      id: deduplicateItemId(item.id, "proj", idx, usedIds),
+      title: convertedTitle,
+      ...(convertedCategory ? { category: convertedCategory } : {}),
+      image: structuredClone(item.image),
+      imageFit: imageFit === "crop" ? "cover" : "contain",
+      presentation: "image",
+    };
+  });
+
+  for (const project of imagelessProjects) {
+    if (projects.length >= SITE_MAX_PROJECTS) break;
+    const cloned = structuredClone(project);
+    projects.push({
+      ...cloned,
+      id: deduplicateItemId(project.id, "proj", projects.length, usedIds),
+    });
+  }
+
+  return {
+    projects,
+    truncatedCount: Math.max(0, items.length - SITE_MAX_PROJECTS),
+  };
+}
+
 function normalizeProjectsList(rawProjects: unknown): SiteProjectItem[] | undefined {
   if (!Array.isArray(rawProjects)) return undefined;
   const out: SiteProjectItem[] = [];

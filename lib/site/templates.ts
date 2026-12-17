@@ -517,7 +517,10 @@ export function blocksWithSampleContent(doc: SiteDocumentV2): SiteBlock[] {
   const template = findSiteTemplate(doc.templateId);
   if (!template) return [];
   const sampleDoc = buildSiteTemplateDocument(template, { slug: doc.slug, name: doc.name });
-  const fingerprint = (block: SiteBlock) => JSON.stringify(block.props);
+  const fingerprint = (block: SiteBlock) =>
+    block.type === "gallery" && block.variant === "showcase_rail"
+      ? JSON.stringify({ ...block.props, items: [] })
+      : JSON.stringify(block.props);
   const samples = new Map(sampleDoc.blocks.map(block => [block.id, fingerprint(block)]));
   const flagged = doc.blocks.filter(block => {
     if (block.hidden || block.type === "studio_feed") return false;

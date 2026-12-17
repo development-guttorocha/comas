@@ -1,8 +1,8 @@
 import { plainSiteText, publicPathForPage, type SitePage } from "./model";
 import {
-  galleryItemsToProjects,
+  mergeGalleryItemsIntoProjects,
+  mergeProjectsIntoGalleryItems,
   normalizeSiteDocumentV2,
-  projectsToGalleryItems,
   type SiteBlock,
   type SiteBlockType,
   type SiteDocumentV2,
@@ -33,7 +33,6 @@ function mergeBlockWithTemplate(
   templateBlock: SiteBlock,
   currentDoc: SiteDocumentV2,
   targetTemplate: SiteTemplate,
-  sourceUsesProjects: boolean,
 ): SiteBlock {
   const isHealth = targetTemplate.niche === "health";
   const hidden = sourceBlock.hidden && sourceBlock.type !== "hero" ? true : undefined;
@@ -133,10 +132,13 @@ function mergeBlockWithTemplate(
     if (
       sourceBlock.variant === "showcase_rail" &&
       templateBlock.variant !== "showcase_rail" &&
-      currentDoc.projects?.length &&
-      (sourceUsesProjects || props.items.length === 0)
+      currentDoc.projects?.length
     ) {
-      const converted = projectsToGalleryItems(currentDoc.projects);
+      const converted = mergeProjectsIntoGalleryItems(
+        currentDoc.projects,
+        props.items,
+        props.imageFit,
+      );
       if (converted.length > 0) {
         props.items = converted;
       }
@@ -286,7 +288,7 @@ export function applySiteTemplateToDocument(
           matchedGalleryForProjects = sourceBlock;
         }
         nextBlocks.push(
-          mergeBlockWithTemplate(sourceBlock, templateBlock, currentDoc, targetTemplate, sourceUsesProjects),
+          mergeBlockWithTemplate(sourceBlock, templateBlock, currentDoc, targetTemplate),
         );
       } else {
         const added = structuredClone(templateBlock);
@@ -318,7 +320,11 @@ export function applySiteTemplateToDocument(
       ) ??
       null;
     if (gallerySource) {
-      const converted = galleryItemsToProjects(gallerySource.props.items, gallerySource.props.imageFit);
+      const converted = mergeGalleryItemsIntoProjects(
+        gallerySource.props.items,
+        currentDoc.projects,
+        gallerySource.props.imageFit,
+      );
       nextProjects = converted.projects;
       truncatedProjectsCount = converted.truncatedCount;
     } else if (currentDoc.projects?.length) {
