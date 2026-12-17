@@ -11,7 +11,14 @@ export async function api<T = Record<string, unknown>>(url: string, { method = "
     ...(body === undefined ? {} : form ? { body } : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error((data as { error?: string }).error || "Não foi possível concluir."), { status: response.status });
+  if (!response.ok) {
+    const payload = data as { error?: string; code?: string; issues?: unknown };
+    throw Object.assign(new Error(payload.error || "Não foi possível concluir."), {
+      status: response.status,
+      ...(payload.code ? { code: payload.code } : {}),
+      ...(payload.issues !== undefined ? { issues: payload.issues } : {}),
+    });
+  }
   return data as T;
 }
 

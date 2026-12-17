@@ -7,6 +7,7 @@ type VisibilityContext = {
   recentPosts: ReadonlyArray<SitePostPreview>;
   effectiveWhatsApp: string;
   email?: string;
+  fallbackEmail?: string;
   projects?: ReadonlyArray<SiteProjectItem>;
 };
 
@@ -26,9 +27,17 @@ export function contentBlockHasBody(block: SiteContentBlock): boolean {
 /** Whether visitors see anything from this block. Menu, numbering and rendering all follow this one rule. */
 export function isSiteBlockShown(block: SiteBlock, context: VisibilityContext): boolean {
   if (block.hidden) return false;
-  const { layoutMode, recentPosts, effectiveWhatsApp, email, projects } = context;
+  const { layoutMode, recentPosts, effectiveWhatsApp, email, fallbackEmail, projects } = context;
   const resolves = (href?: string, whatsappMessage?: string) =>
-    Boolean(resolveSiteCtaHref({ href, whatsappMessage, defaultMessage: "Olá!", effectiveWhatsApp }));
+    Boolean(
+      resolveSiteCtaHref({
+        href,
+        whatsappMessage,
+        defaultMessage: "Olá!",
+        effectiveWhatsApp,
+        fallbackEmail,
+      }),
+    );
 
   switch (block.type) {
     case "hero":

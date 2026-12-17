@@ -1,12 +1,13 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import type { SiteDocumentV2 } from "@/lib/site/schema";
+import type { SiteDocumentV2, SitePilotStartMode } from "@/lib/site/schema";
 import { withPreviewBrand } from "@/lib/site/switchTemplate";
 import {
   buildSiteTemplateDocument,
   findSiteTemplate,
   SITE_ARCHETYPE_TEMPLATES,
+  SITE_PILOT_TEMPLATES,
   SITE_TEMPLATES,
   type SiteTemplate,
 } from "@/lib/site/templates";
@@ -38,6 +39,7 @@ export type SiteTemplateGalleryModalProps =
         template: SiteTemplate;
         name: string;
         slug?: string;
+        startMode?: SitePilotStartMode;
       }) => void | Promise<void>;
     })
   | (CommonProps & {
@@ -61,6 +63,12 @@ const GALLERY_SECTIONS: ReadonlyArray<{
   templates: ReadonlyArray<SiteTemplate>;
 }> = [
   {
+    id: "pilot",
+    title: "Piloto · Caso único no celular",
+    subtitle: "Um projeto completo com título, contexto, o que eu fiz, tela final inteira e contato.",
+    templates: SITE_PILOT_TEMPLATES,
+  },
+  {
     id: "archetypes",
     title: "Arquétipos de estúdio",
     subtitle: "Estruturas completas para portfólio de design, estética, clínica ou academia.",
@@ -82,7 +90,7 @@ function defaultSelectedTemplateId(
   if (fromInit) return fromInit.id;
   const fromCurrent = findSiteTemplate(currentTemplateId);
   if (fromCurrent) return fromCurrent.id;
-  return SITE_ARCHETYPE_TEMPLATES[0]?.id ?? SITE_TEMPLATES[0]!.id;
+  return SITE_PILOT_TEMPLATES[0]?.id ?? SITE_ARCHETYPE_TEMPLATES[0]?.id ?? SITE_TEMPLATES[0]!.id;
 }
 
 export default function SiteTemplateGalleryModal(props: SiteTemplateGalleryModalProps) {
@@ -161,23 +169,32 @@ export default function SiteTemplateGalleryModal(props: SiteTemplateGalleryModal
   if (!open) return null;
 
   const selectedTemplate =
-    findSiteTemplate(selectedId) ?? SITE_ARCHETYPE_TEMPLATES[0] ?? SITE_TEMPLATES[0]!;
+    findSiteTemplate(selectedId) ??
+    SITE_PILOT_TEMPLATES[0] ??
+    SITE_ARCHETYPE_TEMPLATES[0] ??
+    SITE_TEMPLATES[0]!;
+
+  async function submitCreate(startMode?: SitePilotStartMode) {
+    if (busy || props.mode !== "create") return;
+    const cleanName = brandInput.trim();
+    if (!cleanName) {
+      setNameError("Informe o nome da sua página ou marca.");
+      brandInputRef.current?.focus();
+      return;
+    }
+    await props.onConfirmCreate({
+      template: selectedTemplate,
+      name: cleanName,
+      slug: slugInput.trim() || undefined,
+      ...(selectedTemplate.pilotFlow ? { startMode: startMode ?? "blank" } : {}),
+    });
+  }
 
   async function handleConfirm(event?: React.FormEvent) {
     event?.preventDefault();
     if (busy) return;
     if (props.mode === "create") {
-      const cleanName = brandInput.trim();
-      if (!cleanName) {
-        setNameError("Informe o nome da sua página ou marca.");
-        brandInputRef.current?.focus();
-        return;
-      }
-      await props.onConfirmCreate({
-        template: selectedTemplate,
-        name: cleanName,
-        slug: slugInput.trim() || undefined,
-      });
+      await submitCreate(selectedTemplate.pilotFlow ? "blank" : undefined);
       return;
     }
 
@@ -436,25 +453,45 @@ export default function SiteTemplateGalleryModal(props: SiteTemplateGalleryModal
                 <span>· Aplica só no rascunho e permite desfazer em 1 clique.</span>
               </div>
             </div>
+          ) : selectedTemplate.pilotFlow ? (
+            <p className="m-0 text-xs text-comas-ink-muted">
+              Escolha começar com os campos vazios (reaproveitando marca e contato) ou editar um exemplo fictício marcado por campo.
+            </p>
           ) : (
             <p className="m-0 text-xs text-comas-ink-muted">
               Nomes, textos e imagens são exemplos. Você troca tudo no rascunho antes de publicar.
             </p>
           )}
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button variant="ghost" onClick={onClose} disabled={busy}>
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" disabled={busy}>
-              {busy
-                ? mode === "switch"
-                  ? "Aplicando…"
-                  : "Criando…"
-                : mode === "switch"
-                  ? `Aplicar ${selectedTemplate.label}`
-                  : `Criar com ${selectedTemplate.label}`}
-            </Button>
+            {mode === "create" && selectedTemplate.pilotFlow ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void submitCreate("sample")}
+                >
+                  {busy ? "Criando…" : "Editar um exemplo"}
+                </Button>
+                <Button type="submit" variant="primary" disabled={busy}>
+                  {busy ? "Criando…" : "Começar com meu projeto"}
+                </Button>
+              </>
+            ) : (
+              <Button type="submit" variant="primary" disabled={busy}>
+                {busy
+                  ? mode === "switch"
+                    ? "Aplicando…"
+                    : "Criando…"
+                  : mode === "switch"
+                    ? `Aplicar ${selectedTemplate.label}`
+                    : `Criar com ${selectedTemplate.label}`}
+              </Button>
+            )}
           </div>
         </div>
       </form>

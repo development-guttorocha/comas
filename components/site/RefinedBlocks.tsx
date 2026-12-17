@@ -21,7 +21,7 @@ import {
   type SiteTrustBadge,
 } from "@/lib/site/schema";
 import { resolveStudioFeedPosts, type SitePostPreview } from "@/lib/site/studioFeed";
-import { buildOfferWhatsAppMessage, resolveSiteCtaHref } from "@/lib/site/whatsapp";
+import { buildOfferWhatsAppMessage, resolvePilotCtaLabel, resolveSiteCtaHref } from "@/lib/site/whatsapp";
 import {
   PortfolioContactPoster,
   PortfolioExhibition,
@@ -75,6 +75,9 @@ type Shared = {
   brand: string;
   effectiveWhatsApp: string;
   isEditorPreview: boolean;
+  isPilot?: boolean;
+  pilotFallbackEmail?: string;
+  pilotContactChannel?: "whatsapp" | "email" | "none";
 };
 
 const bodyText = "m-0 text-[16px] leading-[1.6] text-(--sp-muted)";
@@ -170,18 +173,24 @@ function Button({
     whatsappMessage: cta.whatsappMessage,
     defaultMessage,
     effectiveWhatsApp: shared.effectiveWhatsApp,
+    fallbackEmail: shared.pilotFallbackEmail,
   });
-  if (!href) return shared.isEditorPreview ? <PendingButton label={cta.label} /> : null;
+  const displayLabel = shared.isPilot
+    ? resolvePilotCtaLabel(cta.label, href, shared.pilotContactChannel)
+    : cta.label;
+  if (!href) return shared.isEditorPreview ? <PendingButton label={displayLabel} isPilot={shared.isPilot} /> : null;
   return (
     <a href={href} {...externalLinkProps(href)} className={secondary ? secondaryButton : primaryButton}>
-      {cta.label}
+      {displayLabel}
     </a>
   );
 }
 
-function PendingButton({ label }: { label: string }) {
+function PendingButton({ label, isPilot }: { label: string; isPilot?: boolean }) {
   return (
-    <span className={`${buttonBase} border border-dashed border-current opacity-75`}>{label} (falta o WhatsApp)</span>
+    <span className={`${buttonBase} border border-dashed border-current opacity-75`}>
+      {label} {isPilot ? "(contato pendente)" : "(falta o WhatsApp)"}
+    </span>
   );
 }
 
@@ -286,6 +295,9 @@ function Hero({
         navItems={navItems}
         homeHref={homeHref}
         effectiveWhatsApp={shared.effectiveWhatsApp}
+        fallbackEmail={shared.pilotFallbackEmail}
+        pilotContactChannel={shared.pilotContactChannel}
+        isPilot={shared.isPilot}
         isEditorPreview={shared.isEditorPreview}
       />
     );
@@ -298,20 +310,25 @@ function Hero({
           whatsappMessage: primaryCta.whatsappMessage,
           defaultMessage: "Olá! Vim pelo site e gostaria de mais informações.",
           effectiveWhatsApp: shared.effectiveWhatsApp,
+          fallbackEmail: shared.pilotFallbackEmail,
         })
       : null;
+    const navCtaLabel = shared.isPilot
+      ? resolvePilotCtaLabel(primaryCta.label, navCtaHref, shared.pilotContactChannel)
+      : primaryCta.label;
     const secondaryHref = secondaryCta?.label.trim()
       ? resolveSiteCtaHref({
           href: secondaryCta.href,
           whatsappMessage: secondaryCta.whatsappMessage,
           defaultMessage: "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
           effectiveWhatsApp: shared.effectiveWhatsApp,
+          fallbackEmail: shared.pilotFallbackEmail,
         })
       : null;
     const showFloat = floatingCard?.enabled !== false && Boolean(floatingCard?.title.trim() || floatingCard?.eyebrow.trim());
     const showSteps = showStepBar !== false && Boolean(steps?.length);
-    const displayWord = megaWord?.trim() || brandLabel?.trim();
-    const displayBrand = brandLabel?.trim() || shared.brand;
+    const displayWord = shared.isPilot ? "" : megaWord?.trim() || brandLabel?.trim();
+    const displayBrand = shared.isPilot ? shared.brand : brandLabel?.trim() || shared.brand;
 
     return (
       <section className="relative flex min-h-[540px] flex-col justify-between overflow-hidden bg-[#1D1712] text-white @3xl:min-h-[680px]">
@@ -361,10 +378,10 @@ function Hero({
                 {...externalLinkProps(navCtaHref)}
                 className="inline-flex min-h-10 shrink-0 items-center rounded-[var(--sp-radius-btn)] bg-white px-4 py-2 text-[13px] font-semibold text-[#181412] transition-opacity hover:opacity-90"
               >
-                {primaryCta.label}
+                {navCtaLabel}
               </a>
             ) : shared.isEditorPreview && primaryCta.label.trim() ? (
-              <PendingButton label={primaryCta.label} />
+              <PendingButton label={navCtaLabel} isPilot={shared.isPilot} />
             ) : null}
           </div>
         </header>
@@ -441,6 +458,20 @@ function Hero({
     );
   }
 
+  const hasResolvedButton = (cta?: SiteCtaLink) =>
+    Boolean(
+      cta?.label.trim() &&
+        (shared.isEditorPreview ||
+          resolveSiteCtaHref({
+            href: cta.href,
+            whatsappMessage: cta.whatsappMessage,
+            defaultMessage: "Olá!",
+            effectiveWhatsApp: shared.effectiveWhatsApp,
+            fallbackEmail: shared.pilotFallbackEmail,
+          })),
+    );
+  const showButtonsRow = hasResolvedButton(primaryCta) || hasResolvedButton(secondaryCta);
+
   if (block.variant === "split_warm" || block.variant === "split_card") {
     const isArch = block.variant === "split_warm";
     const showFloat =
@@ -460,16 +491,20 @@ function Hero({
             {credentialParts ? <>{credentialParts[1]}<span className="whitespace-nowrap">{credentialParts[2]}</span>{credentialParts[3]}</> : credential}
           </p>
         ) : null}
-        <h1
-          className={`${displayFont} m-0 max-w-[16ch] text-[clamp(2rem,8cqi,2.5rem)] leading-[1.06] font-normal tracking-[-0.02em] text-balance @3xl:text-[50px] @5xl:text-[58px]`}
-        >
-          <MarkedSiteText text={title} dualVoice />
-        </h1>
+        {title.trim() ? (
+          <h1
+            className={`${displayFont} m-0 max-w-[16ch] text-[clamp(2rem,8cqi,2.5rem)] leading-[1.06] font-normal tracking-[-0.02em] text-balance @3xl:text-[50px] @5xl:text-[58px]`}
+          >
+            <MarkedSiteText text={title} dualVoice />
+          </h1>
+        ) : null}
         {subtitle ? <p className="m-0 max-w-[46ch] text-[17px] leading-[1.6] text-(--sp-muted) @3xl:text-[18px]">{subtitle}</p> : null}
-        <div className="mt-1 flex flex-wrap gap-3">
-          <Button cta={primaryCta} defaultMessage="Olá! Vim pelo site e gostaria de mais informações." shared={shared} />
-          <Button cta={secondaryCta} defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp." shared={shared} secondary />
-        </div>
+        {showButtonsRow ? (
+          <div className="mt-1 flex flex-wrap gap-3">
+            <Button cta={primaryCta} defaultMessage="Olá! Vim pelo site e gostaria de mais informações." shared={shared} />
+            <Button cta={secondaryCta} defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp." shared={shared} secondary />
+          </div>
+        ) : null}
         <TrustBadge badge={trustBadge} />
       </div>
     );
@@ -549,16 +584,20 @@ function Hero({
           {credentialParts ? <>{credentialParts[1]}<span className="whitespace-nowrap">{credentialParts[2]}</span>{credentialParts[3]}</> : credential}
         </p>
       ) : null}
-      <h1
-        className={`${displayFont} m-0 max-w-[16ch] text-[clamp(2rem,10cqi,2.5rem)] leading-[1.06] font-normal tracking-[-0.02em] text-balance @3xl:text-[52px] @5xl:text-[62px]`}
-      >
-        <MarkedSiteText text={title} />
-      </h1>
+      {title.trim() ? (
+        <h1
+          className={`${displayFont} m-0 max-w-[16ch] text-[clamp(2rem,10cqi,2.5rem)] leading-[1.06] font-normal tracking-[-0.02em] text-balance @3xl:text-[52px] @5xl:text-[62px]`}
+        >
+          <MarkedSiteText text={title} />
+        </h1>
+      ) : null}
       {subtitle ? <p className="m-0 max-w-[46ch] text-[18px] leading-[1.5] text-(--sp-muted) @3xl:text-[20px]">{subtitle}</p> : null}
-      <div className={`mt-1 flex flex-wrap gap-3 ${centered ? "justify-center" : ""}`}>
-        <Button cta={primaryCta} defaultMessage="Olá! Vim pelo site e gostaria de mais informações." shared={shared} />
-        <Button cta={secondaryCta} defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp." shared={shared} secondary />
-      </div>
+      {showButtonsRow ? (
+        <div className={`mt-1 flex flex-wrap gap-3 ${centered ? "justify-center" : ""}`}>
+          <Button cta={primaryCta} defaultMessage="Olá! Vim pelo site e gostaria de mais informações." shared={shared} />
+          <Button cta={secondaryCta} defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp." shared={shared} secondary />
+        </div>
+      ) : null}
       <TrustBadge badge={trustBadge} />
     </div>
   );
@@ -715,7 +754,7 @@ function Content({ block, shared }: { block: SiteContentBlock; shared: Shared })
           <Heading title={title} eyebrow={eyebrow} dualVoice />
           {subtitle?.trim() ? (
             <p className="m-0 max-w-[38ch] text-[16px] leading-[1.6] text-(--sp-muted) @3xl:justify-self-end">{subtitle}</p>
-          ) : body.trim() ? (
+          ) : steps.length > 0 && body.trim() ? (
             <p className="m-0 max-w-[38ch] text-[16px] leading-[1.6] text-(--sp-muted) @3xl:justify-self-end">{body}</p>
           ) : null}
         </div>
@@ -1077,7 +1116,14 @@ function Gallery({ block, shared, servicesLink }: { block: SiteGalleryBlock; sha
     const closing = closesGrid(index);
     const after = item.pairAfterImage;
     const name = item.caption || item.pairLabel || "Foto da galeria";
-    const shape = lead ? "aspect-[4/5] @3xl:aspect-auto @3xl:h-full @3xl:min-h-0" : closing ? "aspect-[4/3] @3xl:aspect-[4/5]" : "aspect-[4/5]";
+    const singleFull = items.length === 1 && imageFit === "full" && !after;
+    const shape = singleFull
+      ? "h-auto w-full"
+      : lead
+        ? "aspect-[4/5] @3xl:aspect-auto @3xl:h-full @3xl:min-h-0"
+        : closing
+          ? "aspect-[4/3] @3xl:aspect-[4/5]"
+          : "aspect-[4/5]";
     return (
       <figure
         key={item.id}
@@ -1109,7 +1155,15 @@ function Gallery({ block, shared, servicesLink }: { block: SiteGalleryBlock; sha
     );
   };
 
-  const columns = compact ? "grid-cols-2 @3xl:grid-cols-3" : opening || items.length % 3 === 0 ? "@md:grid-cols-2 @3xl:grid-cols-3" : items.length > 1 ? "@md:grid-cols-2" : "max-w-[34rem]";
+  const columns = compact
+    ? "grid-cols-2 @3xl:grid-cols-3"
+    : opening || items.length % 3 === 0
+      ? "@md:grid-cols-2 @3xl:grid-cols-3"
+      : items.length > 1
+        ? "@md:grid-cols-2"
+        : imageFit === "full"
+          ? "max-w-[56rem]"
+          : "max-w-[34rem]";
   return (
     <section className={`${refinedContainer} grid gap-7 @4xl:gap-10 ${shared.pad}`}>
       {servicesLink ? (
@@ -1247,6 +1301,9 @@ function Contact({
         contact={contact}
         footerNote={contact?.footerNote}
         effectiveWhatsApp={shared.effectiveWhatsApp}
+        fallbackEmail={shared.pilotFallbackEmail}
+        pilotContactChannel={shared.pilotContactChannel}
+        isPilot={shared.isPilot}
         isEditorPreview={shared.isEditorPreview}
         asFooter={asPosterFooter}
       />

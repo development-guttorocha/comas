@@ -3,12 +3,18 @@ import type { CSSProperties, ReactNode } from "react";
 import { isRefinedPage, resolveBlockEffects } from "@/lib/site/effects";
 import { migrateV1PageToV2 } from "@/lib/site/migrate";
 import type { SitePage } from "@/lib/site/model";
+import {
+  auditSitePublishReadiness,
+  isPorDentroPilotDocument,
+  resolvePilotContact,
+} from "@/lib/site/publishReadiness";
 import type { SiteBlock, SiteBlockType, SiteDocumentV2 } from "@/lib/site/schema";
 import type { SitePostPreview } from "@/lib/site/studioFeed";
 import { resolveSiteThemeTokens } from "@/lib/site/theme";
 import {
   buildWhatsAppUrl,
   resolveEffectiveWhatsAppNumber,
+  resolvePilotCtaLabel,
   resolveSiteCtaHref,
 } from "@/lib/site/whatsapp";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
@@ -151,34 +157,65 @@ export default function SitePageView({
   const activeDoc = doc ?? migrateV1PageToV2(page);
   const activeTheme = theme ?? DEFAULT_SOCIAL_THEME;
   const resolvedTheme = resolveSiteThemeTokens(activeDoc.theme, activeTheme);
+  const isPilot = isPorDentroPilotDocument(activeDoc);
+  const pilotContact = isPilot ? resolvePilotContact(activeDoc, activeTheme.whatsappNumber) : null;
+  const pilotReadiness = isPilot && previewBanner && !thumbnail
+    ? auditSitePublishReadiness(activeDoc, {
+        brandName: activeTheme.brandName,
+        brandWhatsApp: activeTheme.whatsappNumber,
+      })
+    : null;
 
-  const handle = activeDoc.contact.instagramHandle || activeTheme.handle || (theme ? "" : "@textoemciclo");
-  const brand = activeTheme.brandName || "Texto em Ciclo";
+  const handle = isPilot
+    ? activeDoc.contact.instagramHandle.trim()
+    : activeDoc.contact.instagramHandle || activeTheme.handle || (theme ? "" : "@textoemciclo");
+  const rawSpaceBrand =
+    theme !== undefined && theme !== null
+      ? (theme.brandName ?? "").trim()
+      : DEFAULT_SOCIAL_THEME.brandName;
+  const resolvedBrand = activeDoc.brandDisplayName?.trim() || rawSpaceBrand;
+  const brand = isPilot
+    ? resolvedBrand || (isEditorPreview ? "Marca pendente" : "")
+    : resolvedBrand || "Texto em Ciclo";
   const isLinks = activeDoc.layoutMode === "links";
   const refined = isRefinedPage(activeDoc);
   const revisedTemplate = activeDoc.templateRevision === 3;
   const revisedBio = revisedTemplate && activeDoc.templateId === "links_bio" && isLinks;
   const container = refined ? refinedContainer : "mx-auto max-w-[1180px] px-5 @3xl:px-10";
-  const effectiveWhatsApp = resolveEffectiveWhatsAppNumber(activeDoc, activeTheme.whatsappNumber);
+  const effectiveWhatsApp = pilotContact
+    ? pilotContact.channel === "whatsapp"
+      ? pilotContact.effectiveWhatsApp
+      : ""
+    : resolveEffectiveWhatsAppNumber(activeDoc, activeTheme.whatsappNumber);
+  const pilotFallbackEmail =
+    pilotContact && pilotContact.channel === "email" ? pilotContact.validEmail : undefined;
+  const footerEmail = isPilot ? (pilotContact?.validEmail || "") : activeDoc.contact.email;
 
   const heroBlock = activeDoc.blocks.filter(b => b.type === "hero").find(b => !b.hidden);
-  const headerCtaLabel = activeDoc.header.ctaLabel?.trim() || heroBlock?.props.primaryCta.label || "";
-  const headerCtaHref = headerCtaLabel
+  const rawHeaderCtaLabel = activeDoc.header.ctaLabel?.trim() || heroBlock?.props.primaryCta.label || "";
+  const headerCtaHref = rawHeaderCtaLabel
     ? resolveSiteCtaHref({
         href: activeDoc.header.ctaHref || heroBlock?.props.primaryCta.href,
         whatsappMessage:
           activeDoc.header.ctaHref ? undefined : heroBlock?.props.primaryCta.whatsappMessage,
         defaultMessage: "Olá! Vim pelo site e gostaria de mais informações.",
         effectiveWhatsApp,
+        fallbackEmail: pilotFallbackEmail,
       })
     : null;
+  const headerCtaLabel = isPilot
+    ? resolvePilotCtaLabel(rawHeaderCtaLabel, headerCtaHref, pilotContact?.channel)
+    : rawHeaderCtaLabel;
 
-  const footerWhatsAppHref = effectiveWhatsApp
-    ? buildWhatsAppUrl(effectiveWhatsApp, "Olá! Vim pelo site e gostaria de falar no WhatsApp.")
-    : null;
+  const footerWhatsAppHref =
+    (!isPilot || pilotContact?.channel === "whatsapp") && effectiveWhatsApp
+      ? buildWhatsAppUrl(effectiveWhatsApp, "Olá! Vim pelo site e gostaria de falar no WhatsApp.")
+      : null;
 
   const floatingWhatsAppHref =
-    activeDoc.floatingWhatsApp.enabled && effectiveWhatsApp
+    (!isPilot || pilotContact?.channel === "whatsapp") &&
+    activeDoc.floatingWhatsApp.enabled &&
+    effectiveWhatsApp
       ? buildWhatsAppUrl(
           effectiveWhatsApp,
           activeDoc.floatingWhatsApp.message?.trim() || "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
@@ -186,11 +223,23 @@ export default function SitePageView({
       : null;
 
   const banner = previewBanner && !thumbnail ? (
-    <div className="sticky top-0 z-40 flex items-center justify-between gap-3 bg-[#190701] px-4 py-2 text-xs text-[#f7f5f3]">
-      <span>
-        {previewHasPublished
-          ? "Pré-visualização do rascunho (existem alterações ainda não publicadas)."
-          : "Pré-visualização do rascunho. Só você vê esta versão."}
+    <div className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 bg-[#190701] px-4 py-2 text-xs text-[#f7f5f3]">
+      <span className="flex flex-wrap items-center gap-2">
+        <span>
+          {previewHasPublished
+            ? "Pré-visualização do rascunho (existem alterações ainda não publicadas)."
+            : "Pré-visualização do rascunho. Só você vê esta versão."}
+        </span>
+        {pilotReadiness?.hasSampleContent ? (
+          <span className="rounded-full border border-amber-300/60 bg-amber-300/20 px-2 py-0.5 text-[11px] font-semibold text-amber-100">
+            Exemplo fictício
+          </span>
+        ) : null}
+        {pilotContact?.channel === "none" ? (
+          <span className="rounded-full border border-rose-300/60 bg-rose-300/20 px-2 py-0.5 text-[11px] font-semibold text-rose-100">
+            Contato pendente
+          </span>
+        ) : null}
       </span>
       <Link
         href={`/admin/site/${encodeURIComponent(activeDoc.slug)}`}
@@ -209,7 +258,8 @@ export default function SitePageView({
       layoutMode: activeDoc.layoutMode,
       recentPosts,
       effectiveWhatsApp,
-      email: activeDoc.contact.email,
+      email: footerEmail,
+      fallbackEmail: pilotFallbackEmail,
       projects: activeDoc.projects,
     }),
   );
@@ -363,11 +413,14 @@ export default function SitePageView({
               effect={effects.get(block.id)}
               brand={brand}
               handle={handle}
-              email={activeDoc.contact.email}
+              email={footerEmail}
               contact={activeDoc.contact}
               asPosterFooter={hasIntegratedPosterFooter && block.id === lastShownBlock?.id}
               recentPosts={recentPosts}
               effectiveWhatsApp={effectiveWhatsApp}
+              isPilot={isPilot}
+              pilotFallbackEmail={pilotFallbackEmail}
+              pilotContactChannel={pilotContact?.channel}
               isEditorPreview={isEditorPreview}
               pad={refinedPadding(block, previous)}
             />
@@ -485,9 +538,9 @@ export default function SitePageView({
               WhatsApp
             </a>
           ) : null}
-          {activeDoc.contact.email ? (
-            <a href={`mailto:${activeDoc.contact.email}`} className="hover:text-(--sp-ink)">
-              {activeDoc.contact.email}
+          {footerEmail ? (
+            <a href={`mailto:${footerEmail}`} className="hover:text-(--sp-ink)">
+              {footerEmail}
             </a>
           ) : null}
           {activeDoc.contact.footerNote ? (
@@ -500,7 +553,7 @@ export default function SitePageView({
         <footer data-site-section="contact" className="border-t border-(--sp-line)">
           <div className={`${container} grid gap-6 py-10 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center`}>
             <div className="grid gap-1">
-              <span className={`${displayFont} text-[22px] leading-none`}>{brand}</span>
+              {brand ? <span className={`${displayFont} text-[22px] leading-none`}>{brand}</span> : null}
               {activeDoc.contact.footerNote ? (
                 <span className="text-[13px] text-(--sp-muted)">{activeDoc.contact.footerNote}</span>
               ) : null}
@@ -523,9 +576,9 @@ export default function SitePageView({
                   WhatsApp
                 </a>
               ) : null}
-              {activeDoc.contact.email ? (
-                <a href={`mailto:${activeDoc.contact.email}`} className="normal-case tracking-normal hover:text-(--sp-accent)">
-                  {activeDoc.contact.email}
+              {footerEmail ? (
+                <a href={`mailto:${footerEmail}`} className="normal-case tracking-normal hover:text-(--sp-accent)">
+                  {footerEmail}
                 </a>
               ) : null}
             </nav>

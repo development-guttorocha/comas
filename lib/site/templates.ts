@@ -7,6 +7,8 @@ import {
   type SiteDocumentV2,
   type SiteLayoutMode,
   type SiteNiche,
+  type SitePilotFlowId,
+  type SitePilotStartMode,
   type SiteProjectItem,
   type SiteThemeConfig,
 } from "./schema";
@@ -24,11 +26,13 @@ export type SiteTemplate = {
   tagline?: string;
   goodFor?: ReadonlyArray<string>;
   isArchetype?: boolean;
+  pilotFlow?: SitePilotFlowId;
   layoutMode: SiteLayoutMode;
   legacyTemplate: SitePageTemplate;
   theme: SiteThemeConfig;
   projects?: ReadonlyArray<SiteProjectItem>;
   blocks: ReadonlyArray<SiteBlock>;
+  blankBlocks?: ReadonlyArray<SiteBlock>;
 };
 
 const SAMPLE_IMAGES = "/site-modelos/";
@@ -473,9 +477,181 @@ export const SITE_TEMPLATES: ReadonlyArray<SiteTemplate> = [
   },
 ];
 
+const POR_DENTRO_CONTACT_MESSAGE = "Olá! Vi seu caso no portfólio e gostaria de conversar.";
+
+const POR_DENTRO_BLANK_BLOCKS: ReadonlyArray<SiteBlock> = [
+  {
+    id: "capa",
+    type: "hero",
+    variant: "split",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "",
+      subtitle: "",
+      primaryCta: { label: "Falar no WhatsApp", href: "", whatsappMessage: POR_DENTRO_CONTACT_MESSAGE },
+      staticOnly: true,
+      decorativeEffect: "none",
+    },
+  },
+  {
+    id: "contexto",
+    type: "content",
+    variant: "reading",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Contexto",
+      body: "",
+      badges: [],
+    },
+  },
+  {
+    id: "contribuicao",
+    type: "content",
+    variant: "reading",
+    surface: "soft",
+    props: {
+      eyebrow: "",
+      title: "O que eu fiz",
+      body: "",
+      badges: [],
+    },
+  },
+  {
+    id: "galeria",
+    type: "gallery",
+    variant: "grid",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Tela final",
+      imageFit: "full",
+      items: [],
+    },
+  },
+  {
+    id: "contato",
+    type: "contact",
+    variant: "card",
+    surface: "contrast",
+    props: {
+      title: "Vamos conversar sobre um projeto?",
+      description: "",
+      cta: { label: "Falar no WhatsApp", href: "", whatsappMessage: POR_DENTRO_CONTACT_MESSAGE },
+      decorativeEffect: "none",
+    },
+  },
+];
+
+const POR_DENTRO_SAMPLE_BLOCKS: ReadonlyArray<SiteBlock> = [
+  {
+    id: "capa",
+    type: "hero",
+    variant: "split",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Via · Agenda com próximo passo visível",
+      subtitle: "Estudo de caso fictício de interface móvel para confirmação de horários.",
+      primaryCta: { label: "Falar no WhatsApp", href: "", whatsappMessage: POR_DENTRO_CONTACT_MESSAGE },
+      staticOnly: true,
+      decorativeEffect: "none",
+    },
+  },
+  {
+    id: "contexto",
+    type: "content",
+    variant: "reading",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Contexto",
+      body: "Pessoas que agendavam pelo celular desistiam na tela de confirmação porque não sabiam quanto tempo a etapa levava nem se o horário já estava reservado.",
+      badges: [],
+    },
+  },
+  {
+    id: "contribuicao",
+    type: "content",
+    variant: "reading",
+    surface: "soft",
+    props: {
+      eyebrow: "",
+      title: "O que eu fiz",
+      body: "Reorganizei a tela em um passo único, deixei a próxima etapa visível no topo e reduzi os campos obrigatórios antes da confirmação.",
+      badges: [],
+      steps: [
+        {
+          id: "etapa-1",
+          title: "Mapeamento do abandono no celular",
+          description: "Identifiquei onde o fluxo de confirmação gerava dúvida e saída.",
+        },
+        {
+          id: "etapa-2",
+          title: "Protótipo de confirmação em um passo",
+          description: "Reuni horário, resumo e ação principal na mesma dobra.",
+        },
+        {
+          id: "etapa-3",
+          title: "Validação com cinco testes no celular",
+          description: "Ajustei rótulos e espaçamento para leitura em telas de 390 px.",
+        },
+      ],
+    },
+  },
+  {
+    id: "galeria",
+    type: "gallery",
+    variant: "grid",
+    surface: "default",
+    props: {
+      eyebrow: "",
+      title: "Tela final",
+      imageFit: "full",
+      items: [
+        {
+          id: "tela-exemplo-1",
+          image: sampleImage("processo-testes", "Protótipo de tela final de estudo de caso (exemplo)"),
+        },
+      ],
+    },
+  },
+  {
+    id: "contato",
+    type: "contact",
+    variant: "card",
+    surface: "contrast",
+    props: {
+      title: "Vamos conversar sobre um projeto?",
+      description: "",
+      cta: { label: "Falar no WhatsApp", href: "", whatsappMessage: POR_DENTRO_CONTACT_MESSAGE },
+      decorativeEffect: "none",
+    },
+  },
+];
+
+export const POR_DENTRO_TEMPLATE: SiteTemplate = {
+  id: "por-dentro-caso",
+  label: "Por Dentro · Caso de projeto",
+  niche: "custom",
+  nicheLabel: "Piloto · Portfólio de caso único",
+  description: "Um caso estático no celular com título, contexto, o que eu fiz, tela final inteira e contato.",
+  goodFor: ["UX & Produto", "Design visual", "Portfólio de caso"],
+  pilotFlow: "por_dentro_v1",
+  layoutMode: "page",
+  legacyTemplate: "landing",
+  theme: themeFrom("espresso_papel", { decorativeEffectsEnabled: false, motionLevel: "off" }),
+  blocks: POR_DENTRO_SAMPLE_BLOCKS,
+  blankBlocks: POR_DENTRO_BLANK_BLOCKS,
+};
+
+export const SITE_PILOT_TEMPLATES: ReadonlyArray<SiteTemplate> = [POR_DENTRO_TEMPLATE];
+
 export { SITE_ARCHETYPE_TEMPLATES };
 
 export const SITE_GALLERY_TEMPLATES: ReadonlyArray<SiteTemplate> = [
+  ...SITE_PILOT_TEMPLATES,
   ...SITE_ARCHETYPE_TEMPLATES,
   SITE_TEMPLATES[3]!,
   ...SITE_TEMPLATES.slice(0, 3),
@@ -483,6 +659,7 @@ export const SITE_GALLERY_TEMPLATES: ReadonlyArray<SiteTemplate> = [
 
 export function findSiteTemplate(id: string | null | undefined): SiteTemplate | undefined {
   return (
+    SITE_PILOT_TEMPLATES.find(template => template.id === id) ??
     SITE_ARCHETYPE_TEMPLATES.find(template => template.id === id) ??
     SITE_TEMPLATES.find(template => template.id === id)
   );
@@ -491,8 +668,15 @@ export function findSiteTemplate(id: string | null | undefined): SiteTemplate | 
 /** A new page from a template, with nothing shared with the catalogue. */
 export function buildSiteTemplateDocument(
   template: SiteTemplate,
-  page: { slug: string; name: string; updatedAt?: string },
+  page: { slug: string; name: string; updatedAt?: string; startMode?: SitePilotStartMode },
 ): SiteDocumentV2 {
+  const effectiveStartMode: SitePilotStartMode | undefined = template.pilotFlow
+    ? page.startMode === "blank"
+      ? "blank"
+      : "sample"
+    : undefined;
+  const sourceBlocks =
+    effectiveStartMode === "blank" && template.blankBlocks ? template.blankBlocks : template.blocks;
   return normalizeSiteDocumentV2(
     structuredClone({
       slug: page.slug,
@@ -500,12 +684,21 @@ export function buildSiteTemplateDocument(
       niche: template.niche,
       templateId: template.id,
       templateRevision: 3,
+      ...(template.pilotFlow && effectiveStartMode
+        ? {
+            pilot: {
+              flow: template.pilotFlow,
+              originTemplateId: template.id,
+              startMode: effectiveStartMode,
+            },
+          }
+        : {}),
       legacyTemplate: template.legacyTemplate,
       layoutMode: template.layoutMode,
       theme: template.theme,
       ...(template.projects ? { projects: [...template.projects] } : {}),
       seo: { title: page.name, description: "" },
-      blocks: [...template.blocks],
+      blocks: [...sourceBlocks],
       updatedAt: page.updatedAt ?? new Date().toISOString(),
     }),
     page.slug,

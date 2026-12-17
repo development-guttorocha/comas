@@ -21,7 +21,8 @@ import type {
 } from "@/lib/site/schema";
 import { isSafeGoogleMapsUrl } from "@/lib/site/schema";
 import { contrastRatio, readableOn } from "@/lib/site/theme";
-import { buildOfferWhatsAppMessage, resolveSiteCtaHref } from "@/lib/site/whatsapp";
+import { validateSiteEmail } from "@/lib/site/publishReadiness";
+import { buildOfferWhatsAppMessage, resolvePilotCtaLabel, resolveSiteCtaHref } from "@/lib/site/whatsapp";
 import { useScrollFrameTask, useSitePortfolio } from "./SitePortfolioRuntime";
 import { MarkedSiteText, externalLinkProps, instagramProfileUrl, mediaImgProps } from "./shared";
 
@@ -100,6 +101,9 @@ export function PortfolioHeroFan({
   navItems = [],
   homeHref = "/",
   effectiveWhatsApp,
+  fallbackEmail,
+  pilotContactChannel,
+  isPilot = false,
   isEditorPreview,
 }: {
   block: SiteHeroBlock;
@@ -107,6 +111,9 @@ export function PortfolioHeroFan({
   navItems?: ReadonlyArray<{ label: string; href: string }>;
   homeHref?: string;
   effectiveWhatsApp: string;
+  fallbackEmail?: string;
+  pilotContactChannel?: "whatsapp" | "email" | "none";
+  isPilot?: boolean;
   isEditorPreview: boolean;
 }) {
   const { projects, currentIndex, selectProject, openProject, effectiveMotion, thumbnail } = useSitePortfolio();
@@ -138,8 +145,12 @@ export function PortfolioHeroFan({
         whatsappMessage: primaryCta.whatsappMessage,
         defaultMessage: "Olá! Vim pelo site e gostaria de falar sobre um projeto.",
         effectiveWhatsApp,
+        fallbackEmail,
       })
     : null;
+  const primaryLabel = isPilot
+    ? resolvePilotCtaLabel(primaryCta.label, primaryHref, pilotContactChannel)
+    : primaryCta.label;
 
   const navLinks = navItems.slice(0, 3);
   const isExpressive = effectiveMotion === "expressive" && !thumbnail && !isEditorPreview;
@@ -302,10 +313,12 @@ export function PortfolioHeroFan({
           ))}
           {primaryHref ? (
             <a href={primaryHref} {...externalLinkProps(primaryHref)} className="pdc-pill">
-              {primaryCta.label}
+              {primaryLabel}
             </a>
           ) : isEditorPreview && primaryCta.label.trim() ? (
-            <span className="pdc-pill opacity-70">{primaryCta.label} · falta WhatsApp</span>
+            <span className="pdc-pill opacity-70">
+              {primaryLabel} · {isPilot ? "contato pendente" : "falta WhatsApp"}
+            </span>
           ) : null}
         </nav>
       </header>
@@ -1190,6 +1203,9 @@ export function PortfolioContactPoster({
   contact,
   footerNote,
   effectiveWhatsApp,
+  fallbackEmail,
+  pilotContactChannel,
+  isPilot = false,
   isEditorPreview,
   asFooter = false,
 }: {
@@ -1199,6 +1215,9 @@ export function PortfolioContactPoster({
   contact?: SitePage["contact"];
   footerNote?: string;
   effectiveWhatsApp: string;
+  fallbackEmail?: string;
+  pilotContactChannel?: "whatsapp" | "email" | "none";
+  isPilot?: boolean;
   isEditorPreview: boolean;
   asFooter?: boolean;
 }) {
@@ -1248,17 +1267,29 @@ export function PortfolioContactPoster({
   );
 
   const primaryCta = block.props.cta;
-  const fallbackMail = contact?.email?.trim() ? `mailto:${contact.email.trim()}` : null;
+  const emailCheck = validateSiteEmail(contact?.email);
+  const validContactEmail = emailCheck.valid ? emailCheck.normalized : "";
+  const fallbackMail = isPilot
+    ? pilotContactChannel === "email" && validContactEmail
+      ? `mailto:${validContactEmail}`
+      : null
+    : contact?.email?.trim()
+      ? `mailto:${contact.email.trim()}`
+      : null;
   const ctaHref = primaryCta?.label?.trim()
     ? resolveSiteCtaHref({
         href: primaryCta.href,
         whatsappMessage: primaryCta.whatsappMessage,
         defaultMessage: "Olá! Vim pelo site e gostaria de conversar sobre um projeto.",
         effectiveWhatsApp,
+        fallbackEmail,
       }) || fallbackMail
     : fallbackMail;
-  const ctaLabel =
-    primaryCta?.label?.trim() || (contact?.email?.trim() ? contact.email.trim() : "");
+  const rawCtaLabel =
+    primaryCta?.label?.trim() || (isPilot ? validContactEmail : contact?.email?.trim() || "");
+  const ctaLabel = isPilot
+    ? resolvePilotCtaLabel(rawCtaLabel, ctaHref, pilotContactChannel)
+    : rawCtaLabel;
 
   const safeMapUrl = isSafeGoogleMapsUrl(block.props.mapUrl) ? block.props.mapUrl!.trim() : "";
 
@@ -1350,9 +1381,9 @@ export function PortfolioContactPoster({
                 Instagram {handle}
               </a>
             ) : null}
-            {contact?.email?.trim() ? (
-              <a href={`mailto:${contact.email.trim()}`} className="underline underline-offset-4">
-                {contact.email.trim()}
+            {contact?.email?.trim() && (!isPilot || validContactEmail) ? (
+              <a href={`mailto:${isPilot ? validContactEmail : contact.email.trim()}`} className="underline underline-offset-4">
+                {isPilot ? validContactEmail : contact.email.trim()}
               </a>
             ) : null}
           </div>

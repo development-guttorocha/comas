@@ -69,6 +69,7 @@ export default function SiteBlocksPanel({
   activeTab,
   selection,
   hasWhatsAppIssue,
+  issueBlockIds,
   onChangeTab,
   onSelectBlock,
   onSelectSettings,
@@ -84,6 +85,7 @@ export default function SiteBlocksPanel({
   activeTab: LeftPanelTab;
   selection: { kind: "block"; blockId: string } | { kind: "settings" };
   hasWhatsAppIssue: boolean;
+  issueBlockIds?: ReadonlySet<string>;
   onChangeTab: (tab: LeftPanelTab) => void;
   onSelectBlock: (blockId: string) => void;
   onSelectSettings: () => void;
@@ -228,6 +230,9 @@ export default function SiteBlocksPanel({
                           <span className={se.blockHiddenIcon} title="Oculto no site">
                             <EyeOffIcon />
                           </span>
+                        ) : null}
+                        {issueBlockIds?.has(block.id) ? (
+                          <i className={se.warnDot} aria-label="pendência" title="Bloco com pendência" />
                         ) : null}
                       </span>
                       <span className={se.blockSummary}>{summary}</span>

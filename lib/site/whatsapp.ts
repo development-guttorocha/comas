@@ -205,11 +205,24 @@ export function unlinkCtaFromWhatsApp(prevHref?: string): { href: string; whatsa
   };
 }
 
+export function resolvePilotCtaLabel(
+  label: string,
+  resolvedHref: string | null,
+  pilotChannel?: "whatsapp" | "email" | "none",
+): string {
+  const trimmed = label.trim();
+  if (pilotChannel === "email" && resolvedHref?.startsWith("mailto:") && /whatsapp/i.test(trimmed)) {
+    return "Enviar e-mail";
+  }
+  return trimmed;
+}
+
 export function resolveSiteCtaHref(input: {
   href?: string;
   whatsappMessage?: string;
   defaultMessage?: string;
   effectiveWhatsApp?: string;
+  fallbackEmail?: string;
 }): string | null {
   const raw = (input.href ?? "").trim();
   const hasExplicitMessage = input.whatsappMessage !== undefined;
@@ -218,7 +231,10 @@ export function resolveSiteCtaHref(input: {
 
   if (isDynamicWhatsAppCta(raw, input.whatsappMessage)) {
     const effective = validateWhatsAppNumber(input.effectiveWhatsApp);
-    if (!effective.valid) return null;
+    if (!effective.valid) {
+      const email = input.fallbackEmail?.trim();
+      return email ? `mailto:${email}` : null;
+    }
     const msg = customMessage || extractWhatsAppMessageFromUrl(raw) || defaultMessage;
     return buildWhatsAppUrl(effective.digits, msg);
   }
