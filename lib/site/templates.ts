@@ -7,6 +7,7 @@ import {
   type SiteDocumentV2,
   type SiteLayoutMode,
   type SiteNiche,
+  type SiteProjectItem,
   type SiteThemeConfig,
 } from "./schema";
 
@@ -26,6 +27,7 @@ export type SiteTemplate = {
   layoutMode: SiteLayoutMode;
   legacyTemplate: SitePageTemplate;
   theme: SiteThemeConfig;
+  projects?: ReadonlyArray<SiteProjectItem>;
   blocks: ReadonlyArray<SiteBlock>;
 };
 
@@ -501,6 +503,7 @@ export function buildSiteTemplateDocument(
       legacyTemplate: template.legacyTemplate,
       layoutMode: template.layoutMode,
       theme: template.theme,
+      ...(template.projects ? { projects: [...template.projects] } : {}),
       seo: { title: page.name, description: "" },
       blocks: [...template.blocks],
       updatedAt: page.updatedAt ?? new Date().toISOString(),
@@ -513,15 +516,33 @@ export function buildSiteTemplateDocument(
 export function blocksWithSampleContent(doc: SiteDocumentV2): SiteBlock[] {
   const template = findSiteTemplate(doc.templateId);
   if (!template) return [];
-  const fingerprint = (block: SiteBlock) => JSON.stringify(block.props);
-  const samples = new Map(
-    buildSiteTemplateDocument(template, { slug: doc.slug, name: doc.name }).blocks.map(block => [block.id, fingerprint(block)]),
-  );
-  return doc.blocks.filter(block => {
+  const sampleDoc = buildSiteTemplateDocument(template, { slug: doc.slug, name: doc.name });
+  const fingerprint = (block: SiteBlock) =>
+    block.type === "gallery" && block.variant === "showcase_rail"
+      ? JSON.stringify({ ...block.props, items: [], syncedProjectsCount: undefined })
+      : JSON.stringify(block.props);
+  const samples = new Map(sampleDoc.blocks.map(block => [block.id, fingerprint(block)]));
+  const flagged = doc.blocks.filter(block => {
     if (block.hidden || block.type === "studio_feed") return false;
     const content = fingerprint(block);
     return content.includes(SAMPLE_IMAGES) || content.includes("(exemplo)") || samples.get(block.id) === content;
   });
+
+  if (doc.projects?.length) {
+    const projectContent = JSON.stringify(doc.projects);
+    const matchesTemplateProjects =
+      sampleDoc.projects?.length && JSON.stringify(sampleDoc.projects) === projectContent;
+    if (projectContent.includes(SAMPLE_IMAGES) || projectContent.includes("(exemplo)") || matchesTemplateProjects) {
+      const targetBlock =
+        doc.blocks.find(b => !b.hidden && b.type === "gallery" && b.variant === "showcase_rail") ??
+        doc.blocks.find(b => !b.hidden && b.type === "hero");
+      if (targetBlock && !flagged.includes(targetBlock)) {
+        flagged.unshift(targetBlock);
+      }
+    }
+  }
+
+  return flagged;
 }
 
 export {

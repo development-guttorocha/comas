@@ -29,6 +29,7 @@ import {
 } from "@/lib/site/registry";
 import {
   normalizeSiteDocumentV2,
+  SITE_MAX_PROJECTS,
   SITE_THEME_PRESETS,
   stableDocumentFingerprint,
   type SiteBlock,
@@ -36,8 +37,11 @@ import {
   type SiteDocumentV2,
   type SiteFloatingCard,
   type SiteMediaRef,
+  type SiteMotionLevel,
   type SiteNiche,
   type SitePageRecord,
+  type SiteProjectItem,
+  type SiteProjectPresentation,
   type SiteSurface,
   type SiteTrustBadge,
 } from "@/lib/site/schema";
@@ -332,6 +336,16 @@ function VariantThumbIcon({ blockType, variantId }: { blockType: SiteBlockType; 
         </svg>
       );
     }
+    if (variantId === "editorial_fan") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="4" y="2" width="22" height="3.5" rx="1" fill={stroke} fillOpacity="0.85" />
+          <rect x="5" y="7" width="7" height="9" rx="1" transform="rotate(-10 8 11)" fill={stroke} fillOpacity="0.28" />
+          <rect x="18" y="7" width="7" height="9" rx="1" transform="rotate(10 21 11)" fill={stroke} fillOpacity="0.28" />
+          <rect x="11.5" y="6.5" width="7" height="9.5" rx="1" fill={stroke} fillOpacity="0.65" />
+        </svg>
+      );
+    }
     return (
       <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
         <rect x="2" y="4" width="12" height="3" rx="1" fill={stroke} fillOpacity="0.8" />
@@ -359,22 +373,72 @@ function VariantThumbIcon({ blockType, variantId }: { blockType: SiteBlockType; 
         </svg>
       );
     }
+    if (variantId === "manifesto") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="2" y="2" width="26" height="14" rx="2" fill={stroke} fillOpacity="0.85" />
+          <rect x="5" y="5" width="11" height="2.5" rx="1" fill="#ffffff" fillOpacity="0.9" />
+          <rect x="18" y="5" width="6" height="2.5" rx="1.25" fill="#ffffff" fillOpacity="0.55" />
+          <rect x="5" y="10" width="19" height="2.5" rx="1" fill="#ffffff" fillOpacity="0.75" />
+        </svg>
+      );
+    }
+    if (variantId === "process_stack") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="3" y="4" width="18" height="11" rx="1.5" transform="rotate(-6 12 9)" fill={stroke} fillOpacity="0.22" />
+          <rect x="7" y="3" width="18" height="11" rx="1.5" fill={stroke} fillOpacity="0.5" />
+          <rect x="9" y="6" width="7" height="5" rx="1" fill="#ffffff" fillOpacity="0.8" />
+        </svg>
+      );
+    }
   }
-  if (blockType === "gallery" && variantId === "compare") {
+  if (blockType === "gallery") {
+    if (variantId === "compare") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="2" y="2" width="26" height="14" rx="2" fill={stroke} fillOpacity="0.2" />
+          <line x1="15" y1="2" x2="15" y2="16" stroke={stroke} strokeWidth="1.5" />
+        </svg>
+      );
+    }
+    if (variantId === "showcase_rail") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="2" y="2" width="26" height="14" rx="2" fill={stroke} fillOpacity="0.85" />
+          <circle cx="17" cy="9" r="4" fill="#ffffff" fillOpacity="0.4" />
+          <rect x="9" y="5" width="7" height="8" rx="1" fill="#ffffff" fillOpacity="0.9" />
+        </svg>
+      );
+    }
+  }
+  if (blockType === "offers") {
+    if (variantId === "showcase") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <rect x="2" y="2" width="7.5" height="10" rx="1" fill={stroke} fillOpacity="0.3" />
+          <rect x="11.25" y="2" width="7.5" height="10" rx="1" fill={stroke} fillOpacity="0.3" />
+          <rect x="20.5" y="2" width="7.5" height="10" rx="1" fill={stroke} fillOpacity="0.3" />
+          <rect x="9" y="14" width="12" height="2" rx="1" fill={stroke} fillOpacity="0.8" />
+        </svg>
+      );
+    }
+    if (variantId === "accordion_list") {
+      return (
+        <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
+          <line x1="3" y1="4" x2="27" y2="4" stroke={stroke} strokeWidth="1.5" strokeOpacity="0.7" />
+          <line x1="3" y1="9" x2="27" y2="9" stroke={stroke} strokeWidth="1.5" strokeOpacity="0.5" />
+          <line x1="3" y1="14" x2="27" y2="14" stroke={stroke} strokeWidth="1.5" strokeOpacity="0.35" />
+        </svg>
+      );
+    }
+  }
+  if (blockType === "contact" && variantId === "poster") {
     return (
       <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
-        <rect x="2" y="2" width="26" height="14" rx="2" fill={stroke} fillOpacity="0.2" />
-        <line x1="15" y1="2" x2="15" y2="16" stroke={stroke} strokeWidth="1.5" />
-      </svg>
-    );
-  }
-  if (blockType === "offers" && variantId === "showcase") {
-    return (
-      <svg viewBox="0 0 30 18" className={se.variantThumb} aria-hidden>
-        <rect x="2" y="2" width="7.5" height="10" rx="1" fill={stroke} fillOpacity="0.3" />
-        <rect x="11.25" y="2" width="7.5" height="10" rx="1" fill={stroke} fillOpacity="0.3" />
-        <rect x="20.5" y="2" width="7.5" height="10" rx="1" fill={stroke} fillOpacity="0.3" />
-        <rect x="9" y="14" width="12" height="2" rx="1" fill={stroke} fillOpacity="0.8" />
+        <rect x="2" y="2" width="26" height="14" rx="2" fill={stroke} fillOpacity="0.32" />
+        <rect x="6" y="6" width="18" height="4" rx="1" fill={stroke} fillOpacity="0.85" />
+        <rect x="10" y="12" width="10" height="2.5" rx="1.25" fill={stroke} fillOpacity="0.65" />
       </svg>
     );
   }
@@ -628,8 +692,225 @@ function BlockTogglesField({
   return null;
 }
 
+function DocProjectsField({
+  label,
+  projects,
+  onChangeProjects,
+}: {
+  label: string;
+  projects: ReadonlyArray<SiteProjectItem>;
+  onChangeProjects: (next: SiteProjectItem[]) => void;
+}) {
+  const pickMedia = useMediaPicker();
+  const atLimit = projects.length >= SITE_MAX_PROJECTS;
+
+  return (
+    <fieldset className={se.group}>
+      <legend className={se.label}>{label}</legend>
+      <p className={se.hint}>
+        Capa e exposição usam a mesma coleção ({projects.length} de {SITE_MAX_PROJECTS} projetos). O primeiro projeto abre a capa; reordenar atualiza as duas vistas.
+      </p>
+      {projects.map((proj, index) => (
+        <div className={se.item} key={proj.id}>
+          <div className={se.itemHead}>
+            <strong className={se.itemTitle}>{proj.title || `Projeto ${index + 1}`}</strong>
+            <ListActions
+              label={proj.title || `Projeto ${index + 1}`}
+              index={index}
+              total={projects.length}
+              onMove={to => onChangeProjects(moveItem([...projects], index, to))}
+              onRemove={() => onChangeProjects(projects.filter(item => item.id !== proj.id))}
+            />
+          </div>
+          <Field label="Nome do projeto">
+            <Text
+              value={proj.title}
+              placeholder="Ex.: Identidade Sonora"
+              onChange={title =>
+                onChangeProjects(projects.map(p => (p.id === proj.id ? { ...p, title } : p)))
+              }
+            />
+          </Field>
+          <div className={se.pair}>
+            <Field label="Categoria">
+              <Text
+                value={proj.category ?? ""}
+                placeholder="Ex.: Identidade visual"
+                onChange={category =>
+                  onChangeProjects(projects.map(p => (p.id === proj.id ? { ...p, category } : p)))
+                }
+              />
+            </Field>
+            <Field label="Ano">
+              <Text
+                value={proj.year ?? ""}
+                placeholder="Ex.: 2026"
+                onChange={year =>
+                  onChangeProjects(projects.map(p => (p.id === proj.id ? { ...p, year } : p)))
+                }
+              />
+            </Field>
+          </div>
+          <Field label="Apresentação na exposição">
+            <select
+              className={styles.input}
+              value={proj.presentation ?? "image"}
+              onChange={e =>
+                onChangeProjects(
+                  projects.map(p =>
+                    p.id === proj.id
+                      ? { ...p, presentation: e.target.value as SiteProjectPresentation }
+                      : p,
+                  ),
+                )
+              }
+            >
+              <option value="image">Imagem padrão</option>
+              <option value="disc">Disco e capa</option>
+              <option value="book">Livro em perspectiva</option>
+              <option value="posters">Tríptico de cartazes</option>
+            </select>
+          </Field>
+          <fieldset className={se.item}>
+            <legend className={se.label}>Imagem do projeto</legend>
+            <div className={se.photoRow}>
+              {proj.image?.url ? (
+                <img className={se.photoThumb} src={proj.image.url} alt="" />
+              ) : (
+                <span className={se.photoEmpty}>
+                  <ImageIcon />
+                </span>
+              )}
+              <div className={se.photoActions}>
+                <button
+                  type="button"
+                  className={styles.button}
+                  onClick={async () => {
+                    const url = await pickMedia(proj.image?.url);
+                    if (url) {
+                      onChangeProjects(
+                        projects.map(p =>
+                          p.id === proj.id
+                            ? {
+                                ...p,
+                                image:
+                                  url === p.image?.url
+                                    ? p.image
+                                    : { ...p.image, url, alt: p.image?.alt ?? "", focalPoint: undefined },
+                              }
+                            : p,
+                        ),
+                      );
+                    }
+                  }}
+                >
+                  {proj.image?.url ? "Trocar imagem" : "Escolher imagem"}
+                </button>
+                {proj.image?.url ? (
+                  <button
+                    type="button"
+                    className={styles.button}
+                    onClick={() =>
+                      onChangeProjects(
+                        projects.map(p => (p.id === proj.id ? { ...p, image: undefined } : p)),
+                      )
+                    }
+                  >
+                    Remover imagem
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            {proj.image?.url ? (
+              <>
+                <FocalPointPicker
+                  media={proj.image}
+                  onChange={nextMedia =>
+                    onChangeProjects(
+                      projects.map(p => (p.id === proj.id ? { ...p, image: nextMedia } : p)),
+                    )
+                  }
+                />
+                <Field label="Enquadramento">
+                  <select
+                    className={styles.input}
+                    value={proj.imageFit ?? "contain"}
+                    onChange={e =>
+                      onChangeProjects(
+                        projects.map(p =>
+                          p.id === proj.id
+                            ? { ...p, imageFit: e.target.value as "contain" | "cover" }
+                            : p,
+                        ),
+                      )
+                    }
+                  >
+                    <option value="contain">Imagem inteira (sem cortar)</option>
+                    <option value="cover">Preencher o quadro</option>
+                  </select>
+                </Field>
+                <Field label="Descrição alternativa da imagem">
+                  <Text
+                    value={proj.image.alt ?? ""}
+                    onChange={alt =>
+                      onChangeProjects(
+                        projects.map(p =>
+                          p.id === proj.id && p.image
+                            ? { ...p, image: { ...p.image, alt } }
+                            : p,
+                        ),
+                      )
+                    }
+                  />
+                </Field>
+              </>
+            ) : null}
+          </fieldset>
+          <Field label="Texto do projeto">
+            <Area
+              value={proj.description ?? ""}
+              placeholder="Conte em poucas linhas a ideia e o resultado do projeto."
+              onChange={description =>
+                onChangeProjects(projects.map(p => (p.id === proj.id ? { ...p, description } : p)))
+              }
+            />
+          </Field>
+        </div>
+      ))}
+      {atLimit ? (
+        <p className={se.fieldWarn} role="status">
+          Limite de {SITE_MAX_PROJECTS} projetos atingido. Remova um projeto para adicionar outro.
+        </p>
+      ) : null}
+      <button
+        type="button"
+        className={se.addBtn}
+        disabled={atLimit}
+        onClick={() => {
+          if (projects.length >= SITE_MAX_PROJECTS) return;
+          const id = generateClientRevision() ?? `proj-${Date.now()}`;
+          onChangeProjects([
+            ...projects,
+            {
+              id,
+              title: `Novo projeto ${projects.length + 1}`,
+              category: "",
+              year: String(new Date().getFullYear()),
+              presentation: "image",
+              imageFit: "contain",
+              description: "",
+            },
+          ]);
+        }}
+      >
+        <PlusIcon /> Adicionar projeto
+      </button>
+    </fieldset>
+  );
+}
+
 function BlockFields({
-  fields, values, posts, effectiveWhatsApp, onChange, prefix = "", blockVariant, docNiche,
+  fields, values, posts, effectiveWhatsApp, onChange, prefix = "", blockVariant, docNiche, projects = [], motionLevel = "expressive", onChangeProjects, onChangeMotionLevel,
 }: {
   fields: readonly BlockFieldDef[];
   values: BlockFieldValues;
@@ -639,11 +920,19 @@ function BlockFields({
   prefix?: string;
   blockVariant?: string;
   docNiche?: SiteNiche;
+  projects?: ReadonlyArray<SiteProjectItem>;
+  motionLevel?: SiteMotionLevel;
+  onChangeProjects?: (next: SiteProjectItem[]) => void;
+  onChangeMotionLevel?: (next: SiteMotionLevel) => void;
 }) {
   const pickMedia = useMediaPicker();
 
   return fields.map(field => {
-    const { path, label, hint, placeholder, kind } = field;
+    const override = blockVariant ? field.variantOverrides?.[blockVariant] : undefined;
+    const { path, kind } = field;
+    const label = override?.label ?? field.label;
+    const hint = override?.hint ?? field.hint;
+    const placeholder = override?.placeholder ?? field.placeholder;
     if (field.visibleWhen && values[field.visibleWhen.path] !== field.visibleWhen.equals) return null;
     const value = values[path];
     const fieldKey = prefix + path;
@@ -669,6 +958,58 @@ function BlockFields({
           </select>
         );
         break;
+      case "project_select":
+        input = (
+          <select
+            className={styles.input}
+            value={typeof value === "string" ? value : ""}
+            onChange={e => onChange({ [path]: e.target.value || undefined }, fieldKey)}
+          >
+            <option value="">Sem vínculo específico</option>
+            {projects.map(p => (
+              <option key={p.id} value={p.id}>
+                {p.title || p.id}
+              </option>
+            ))}
+          </select>
+        );
+        break;
+      case "doc_projects":
+        if (!onChangeProjects) return null;
+        return (
+          <DocProjectsField
+            key={path}
+            label={label}
+            projects={projects}
+            onChangeProjects={onChangeProjects}
+          />
+        );
+      case "motion_level":
+        if (!onChangeMotionLevel) return null;
+        return (
+          <div key={path} className={se.group}>
+            <span className={se.label}>{label}</span>
+            <div className={se.segmentedFull} role="radiogroup" aria-label={label}>
+              {(
+                [
+                  ["expressive", "Expressivo"],
+                  ["subtle", "Sutil"],
+                  ["off", "Desligado"],
+                ] as ReadonlyArray<readonly [SiteMotionLevel, string]>
+              ).map(([level, optLabel]) => (
+                <button
+                  key={level}
+                  type="button"
+                  role="radio"
+                  aria-checked={motionLevel === level}
+                  onClick={() => onChangeMotionLevel(level)}
+                >
+                  {optLabel}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
       case "checkbox": {
         const checked = path === "frameless" && blockVariant === "showcase" ? value !== false : Boolean(value);
         return (
@@ -791,7 +1132,7 @@ function BlockFields({
                   </div>
                   <BlockFields
                     fields={field.itemFields ?? []} values={item} posts={posts} effectiveWhatsApp={effectiveWhatsApp}
-                    blockVariant={blockVariant} docNiche={docNiche}
+                    blockVariant={blockVariant} docNiche={docNiche} projects={projects} motionLevel={motionLevel}
                     prefix={`${fieldKey}.${item.id}.`}
                     onChange={(patch, nestedKey) => onChange({
                       [path]: items.map(entry => entry.id === item.id ? { ...entry, ...patch } : entry),
@@ -1154,6 +1495,7 @@ function SiteEditorInner({
         prevDoc?: SiteDocumentV2;
         templateLabel?: string;
         hiddenExtraCount?: number;
+        truncatedProjectsCount?: number;
         createdAt?: number;
       };
       if (
@@ -1172,7 +1514,11 @@ function SiteEditorInner({
           parsed.hiddenExtraCount && parsed.hiddenExtraCount > 0
             ? ` ${parsed.hiddenExtraCount} ${parsed.hiddenExtraCount === 1 ? "bloco extra guardado como oculto" : "blocos extras guardados como ocultos"}.`
             : "";
-        show(`Modelo alterado para ${label} no rascunho.${extra}`, "good", {
+        const truncatedNote =
+          parsed.truncatedProjectsCount && parsed.truncatedProjectsCount > 0
+            ? ` A coleção exibiu os primeiros ${SITE_MAX_PROJECTS} itens; ${parsed.truncatedProjectsCount} ${parsed.truncatedProjectsCount === 1 ? "item restante continua salvo na galeria oculta" : "itens restantes continuam salvos na galeria oculta"}.`
+            : "";
+        show(`Modelo alterado para ${label} no rascunho.${extra}${truncatedNote}`, "good", {
           action: {
             label: "Desfazer",
             onClick: () => {
@@ -1321,7 +1667,11 @@ function SiteEditorInner({
       result.hiddenExtraCount > 0
         ? ` ${result.hiddenExtraCount} ${result.hiddenExtraCount === 1 ? "bloco extra guardado como oculto" : "blocos extras guardados como ocultos"}.`
         : "";
-    show(`Modelo alterado para ${template.label} no rascunho.${extraNote}`, "good", {
+    const truncatedNote =
+      result.truncatedProjectsCount > 0
+        ? ` A coleção exibiu os primeiros ${SITE_MAX_PROJECTS} itens; ${result.truncatedProjectsCount} ${result.truncatedProjectsCount === 1 ? "item restante continua salvo na galeria oculta" : "itens restantes continuam salvos na galeria oculta"}.`
+        : "";
+    show(`Modelo alterado para ${template.label} no rascunho.${extraNote}${truncatedNote}`, "good", {
       action: {
         label: "Desfazer",
         onClick: () => {
@@ -1519,6 +1869,32 @@ function SiteEditorInner({
                   );
                 })}
                 <div className={se.topPopoverFoot}>
+                  {doc.layoutMode !== "links" && doc.niche !== "health" ? (
+                    <div className={se.group} style={{ marginBottom: 8 }}>
+                      <span className={se.label}>Movimento</span>
+                      <div className={se.segmentedFull} role="radiogroup" aria-label="Movimento da página">
+                        {(
+                          [
+                            ["expressive", "Expressivo"],
+                            ["subtle", "Sutil"],
+                            ["off", "Desligado"],
+                          ] as ReadonlyArray<readonly [SiteMotionLevel, string]>
+                        ).map(([level, label]) => (
+                          <button
+                            key={level}
+                            type="button"
+                            role="radio"
+                            aria-checked={(doc.theme.motionLevel ?? "expressive") === level}
+                            onClick={() =>
+                              updateDoc(prev => ({ ...prev, theme: { ...prev.theme, motionLevel: level } }))
+                            }
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                   <button
                     type="button"
                     className={se.topPopoverBtn}
@@ -1754,10 +2130,14 @@ function SiteEditorInner({
                 if (showAllVariants || blockVariants.length <= 4) return blockVariants;
                 const prioritized =
                   activeBlock.type === "hero"
-                    ? ["cinema", "split_warm", "split_card", "split"]
+                    ? ["editorial_fan", "cinema", "split_warm", "split_card"]
                         .map(id => blockVariants.find(item => item.id === id))
                         .filter((item): item is (typeof blockVariants)[number] => Boolean(item))
-                    : blockVariants.slice(0, 4);
+                    : activeBlock.type === "content"
+                      ? ["manifesto", "process_stack", "collage", "bento"]
+                          .map(id => blockVariants.find(item => item.id === id))
+                          .filter((item): item is (typeof blockVariants)[number] => Boolean(item))
+                      : blockVariants.slice(0, 4);
                 const firstFour = prioritized.length === 4 ? prioritized : blockVariants.slice(0, 4);
                 if (firstFour.some(item => item.id === activeBlock.variant)) return firstFour;
                 const activeVariantDef = blockVariants.find(item => item.id === activeBlock.variant);
@@ -1831,7 +2211,7 @@ function SiteEditorInner({
                           >
                             {showAllVariants
                               ? "Mostrar menos variantes"
-                              : `Ver +${blockVariants.length - 4} variante`}
+                              : `Ver +${blockVariants.length - 4} ${blockVariants.length - 4 === 1 ? "variante" : "variantes"}`}
                           </button>
                         ) : null}
                       </div>
@@ -1872,6 +2252,14 @@ function SiteEditorInner({
                       effectiveWhatsApp={effectiveWhatsApp}
                       blockVariant={activeBlock.variant}
                       docNiche={doc.niche}
+                      projects={doc.projects ?? []}
+                      motionLevel={doc.theme.motionLevel ?? "expressive"}
+                      onChangeProjects={nextProjects =>
+                        updateDoc(prev => ({ ...prev, projects: nextProjects }))
+                      }
+                      onChangeMotionLevel={nextLevel =>
+                        updateDoc(prev => ({ ...prev, theme: { ...prev.theme, motionLevel: nextLevel } }))
+                      }
                       onChange={patchBlockProps}
                     />
                     <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setAiTarget({ blockId: activeBlock.id })}>
@@ -1898,6 +2286,14 @@ function SiteEditorInner({
                           effectiveWhatsApp={effectiveWhatsApp}
                           blockVariant={activeBlock.variant}
                           docNiche={doc.niche}
+                          projects={doc.projects ?? []}
+                          motionLevel={doc.theme.motionLevel ?? "expressive"}
+                          onChangeProjects={nextProjects =>
+                            updateDoc(prev => ({ ...prev, projects: nextProjects }))
+                          }
+                          onChangeMotionLevel={nextLevel =>
+                            updateDoc(prev => ({ ...prev, theme: { ...prev.theme, motionLevel: nextLevel } }))
+                          }
                           onChange={patchBlockProps}
                         />
                       ) : null}

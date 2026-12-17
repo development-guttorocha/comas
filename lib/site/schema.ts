@@ -7,6 +7,22 @@ export type SiteSurface = "default" | "soft" | "contrast";
 export type SiteRadiusScale = "sharp" | "gentle" | "soft" | "pill";
 /** `static` draws the block's ornament; `motion` adds one short entrance on wide screens; `shader` adds an ambient canvas shader on desktop. */
 export type SiteDecorativeEffect = "none" | "static" | "motion" | "shader";
+export type SiteMotionLevel = "expressive" | "subtle" | "off";
+export type SiteProjectPresentation = "image" | "disc" | "book" | "posters";
+
+export type SiteProjectItem = {
+  id: string;
+  title: string;
+  category?: string;
+  year?: string;
+  description?: string;
+  image?: SiteMediaRef;
+  imageFit?: "contain" | "cover";
+  presentation?: SiteProjectPresentation;
+  accentBg?: string;
+  sceneBg?: string;
+  sceneText?: string;
+};
 
 export type SiteThemePalette = {
   background: string;
@@ -24,6 +40,7 @@ export type SiteThemeConfig = {
   fontPairId: string;
   radiusScale: SiteRadiusScale;
   decorativeEffectsEnabled: boolean;
+  motionLevel?: SiteMotionLevel;
   /** Absent on pages created before the refined finish, which keep the look they were published with. */
   finish?: "refined";
 };
@@ -62,7 +79,7 @@ export type SiteCtaLink = {
   whatsappMessage?: string;
 };
 
-export type SiteHeroVariant = "split" | "editorial" | "cinema" | "split_warm" | "split_card";
+export type SiteHeroVariant = "split" | "editorial" | "cinema" | "split_warm" | "split_card" | "editorial_fan";
 
 export type SiteHeroBlock = {
   id: string;
@@ -95,10 +112,11 @@ export type SiteContentStep = {
   tag?: string;
   title: string;
   description: string;
+  image?: SiteMediaRef;
   span?: "wide" | "normal";
 };
 
-export type SiteContentVariant = "reading" | "split" | "collage" | "bento";
+export type SiteContentVariant = "reading" | "split" | "collage" | "bento" | "manifesto" | "process_stack";
 
 export type SiteContentBlock = {
   id: string;
@@ -119,6 +137,7 @@ export type SiteContentBlock = {
     cta?: SiteCtaLink;
     trustBadge?: SiteTrustBadge;
     frameless?: boolean;
+    projectId?: string;
     badges: string[];
     steps?: SiteContentStep[];
   };
@@ -138,7 +157,7 @@ export type SiteOfferBlockItem = {
   featured?: boolean;
 };
 
-export type SiteOffersVariant = "list" | "cards" | "showcase";
+export type SiteOffersVariant = "list" | "cards" | "showcase" | "accordion_list";
 
 export type SiteOffersBlock = {
   id: string;
@@ -190,7 +209,7 @@ export type SiteGalleryItem = {
   pairLabel?: string;
 };
 
-export type SiteGalleryVariant = "grid" | "featured" | "compare";
+export type SiteGalleryVariant = "grid" | "featured" | "compare" | "showcase_rail";
 
 export type SiteGalleryBlock = {
   id: string;
@@ -206,6 +225,8 @@ export type SiteGalleryBlock = {
     frameless?: boolean;
     /** `full` shows each picture whole, for results that a crop would hide. Refined finish only. */
     imageFit?: "crop" | "full";
+    /** When `variant === "showcase_rail"`, how many leading `items` entered `doc.projects` on conversion so return reconciliation never treats edited or removed items as overflow. */
+    syncedProjectsCount?: number;
     items: SiteGalleryItem[];
   };
 };
@@ -249,10 +270,12 @@ export type SiteStudioFeedBlock = {
   };
 };
 
+export type SiteContactVariant = "banner" | "card" | "poster";
+
 export type SiteContactBlock = {
   id: string;
   type: "contact";
-  variant: "banner" | "card";
+  variant: SiteContactVariant;
   surface: SiteSurface;
   anchorId?: string;
   hidden?: boolean;
@@ -303,6 +326,7 @@ export type SiteDocumentV2 = {
   };
   contact: SitePage["contact"];
   seo: SitePage["seo"];
+  projects?: SiteProjectItem[];
   blocks: SiteBlock[];
   updatedAt: string;
 };
@@ -322,6 +346,18 @@ export type SitePageRecord = {
   updatedAt: string;
 };
 
+export type SiteThemeExpressive = {
+  darkBg: string;
+  darkInk: string;
+  darkHighlight: string;
+  stickerBg: string;
+  stickerInk: string;
+  contactBg: string;
+  contactInk: string;
+  decoA: string;
+  decoB: string;
+};
+
 export type SiteThemePreset = {
   id: string;
   label: string;
@@ -330,6 +366,7 @@ export type SiteThemePreset = {
   recommendedFontPairId: string;
   palette: SiteThemePalette;
   radiusScale: SiteRadiusScale;
+  expressive?: SiteThemeExpressive;
 };
 
 export const SITE_THEME_PRESETS: ReadonlyArray<SiteThemePreset> = temasData.themes as ReadonlyArray<SiteThemePreset>;
@@ -375,6 +412,13 @@ export const SITE_FONT_PAIRS: ReadonlyArray<{
     description: "Contraste editorial com detalhes técnicos em monoespaçada.",
     displayVar: "var(--font-studio-serif)",
     bodyVar: "var(--font-studio-mono)",
+  },
+  {
+    id: "grotesk_impact",
+    label: "Editorial Sans (Arial / Neo-Grotesk)",
+    description: "Sem serifa de alto impacto com títulos densos e leitura direta.",
+    displayVar: "var(--font-site-grotesk)",
+    bodyVar: "var(--font-site-grotesk)",
   },
 ];
 
@@ -648,7 +692,8 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         raw.variant === "editorial" ||
         raw.variant === "cinema" ||
         raw.variant === "split_warm" ||
-        raw.variant === "split_card"
+        raw.variant === "split_card" ||
+        raw.variant === "editorial_fan"
           ? raw.variant
           : "split";
       return {
@@ -681,13 +726,17 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
       const p = (raw.props ?? {}) as Partial<SiteContentBlock["props"]>;
       const image = normalizeMediaRef(p.image);
       const steps = Array.isArray(p.steps)
-        ? p.steps.slice(0, 6).map((s, j) => ({
-            id: typeof s?.id === "string" && s.id.trim() ? s.id.trim() : `step-${j + 1}`,
-            ...(typeof s?.tag === "string" && s.tag ? { tag: s.tag } : {}),
-            title: typeof s?.title === "string" ? s.title : "",
-            description: typeof s?.description === "string" ? s.description : "",
-            ...(s?.span === "wide" || s?.span === "normal" ? { span: s.span } : {}),
-          }))
+        ? p.steps.slice(0, 12).map((s, j) => {
+            const stepImage = normalizeMediaRef(s?.image);
+            return {
+              id: typeof s?.id === "string" && s.id.trim() ? s.id.trim() : `step-${j + 1}`,
+              ...(typeof s?.tag === "string" && s.tag ? { tag: s.tag } : {}),
+              title: typeof s?.title === "string" ? s.title : "",
+              description: typeof s?.description === "string" ? s.description : "",
+              ...(stepImage ? { image: stepImage } : {}),
+              ...(s?.span === "wide" || s?.span === "normal" ? { span: s.span } : {}),
+            };
+          })
         : undefined;
       const collageImages: SiteCollageImage[] = [];
       for (const [j, item] of (Array.isArray(p.collageImages) ? p.collageImages : []).slice(0, 4).entries()) {
@@ -705,7 +754,11 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           : undefined;
       const trustBadge = normalizeTrustBadge(p.trustBadge);
       const variant: SiteContentVariant =
-        raw.variant === "split" || raw.variant === "collage" || raw.variant === "bento"
+        raw.variant === "split" ||
+        raw.variant === "collage" ||
+        raw.variant === "bento" ||
+        raw.variant === "manifesto" ||
+        raw.variant === "process_stack"
           ? raw.variant
           : "reading";
       return {
@@ -726,6 +779,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           ...(cta ? { cta } : {}),
           ...(trustBadge ? { trustBadge } : {}),
           ...(typeof p.frameless === "boolean" ? { frameless: p.frameless } : {}),
+          ...(typeof p.projectId === "string" && p.projectId.trim() ? { projectId: p.projectId.trim() } : {}),
           badges: Array.isArray(p.badges) ? p.badges.filter((b): b is string => typeof b === "string" && b.trim().length > 0) : [],
           ...(steps ? { steps } : {}),
         },
@@ -760,7 +814,9 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           ? normalizeCtaLink(p.footerCta)
           : undefined;
       const variant: SiteOffersVariant =
-        raw.variant === "list" || raw.variant === "showcase" ? raw.variant : "cards";
+        raw.variant === "list" || raw.variant === "showcase" || raw.variant === "accordion_list"
+          ? raw.variant
+          : "cards";
       return {
         id,
         type: "offers",
@@ -822,7 +878,17 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         });
       }
       const variant: SiteGalleryVariant =
-        raw.variant === "featured" || raw.variant === "compare" ? raw.variant : "grid";
+        raw.variant === "featured" || raw.variant === "compare" || raw.variant === "showcase_rail"
+          ? raw.variant
+          : "grid";
+      const syncedProjectsCount =
+        variant === "showcase_rail" &&
+        typeof p.syncedProjectsCount === "number" &&
+        Number.isInteger(p.syncedProjectsCount) &&
+        p.syncedProjectsCount >= 0 &&
+        p.syncedProjectsCount <= SITE_MAX_PROJECTS
+          ? p.syncedProjectsCount
+          : undefined;
       return {
         id,
         type: "gallery",
@@ -835,6 +901,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           ...(typeof p.subtitle === "string" && p.subtitle ? { subtitle: p.subtitle } : {}),
           ...(typeof p.frameless === "boolean" ? { frameless: p.frameless } : {}),
           ...(p.imageFit === "full" || p.imageFit === "crop" ? { imageFit: p.imageFit } : {}),
+          ...(syncedProjectsCount !== undefined ? { syncedProjectsCount } : {}),
           items,
         },
       };
@@ -899,10 +966,12 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         (p.secondaryCta.label || p.secondaryCta.href || p.secondaryCta.whatsappMessage !== undefined)
           ? normalizeCtaLink(p.secondaryCta)
           : undefined;
+      const contactVariant: SiteContactVariant =
+        raw.variant === "card" || raw.variant === "poster" ? raw.variant : "banner";
       return {
         id,
         type: "contact",
-        variant: raw.variant === "card" ? "card" : "banner",
+        variant: contactVariant,
         surface: normalizeSurface(raw.surface, "contrast"),
         ...sharedMeta,
         props: {
@@ -958,8 +1027,347 @@ export function normalizeSiteThemeConfig(raw?: Partial<SiteThemeConfig> | null):
         : preset?.radiusScale ?? base.radiusScale,
     decorativeEffectsEnabled:
       typeof raw.decorativeEffectsEnabled === "boolean" ? raw.decorativeEffectsEnabled : base.decorativeEffectsEnabled,
+    ...(raw.motionLevel === "expressive" || raw.motionLevel === "subtle" || raw.motionLevel === "off"
+      ? { motionLevel: raw.motionLevel }
+      : {}),
     ...(raw.finish === "refined" ? { finish: "refined" as const } : {}),
   };
+}
+
+export const SITE_MAX_PROJECTS = 24;
+
+function normalizeProjectPresentation(value: unknown): SiteProjectPresentation | undefined {
+  return value === "image" || value === "disc" || value === "book" || value === "posters"
+    ? value
+    : undefined;
+}
+
+function deduplicateItemId(rawId: string | undefined, fallbackPrefix: string, index: number, used: Set<string>): string {
+  const base = rawId?.trim() || `${fallbackPrefix}-${index + 1}`;
+  let candidate = base;
+  let suffix = 2;
+  while (used.has(candidate)) {
+    candidate = `${base}-${suffix++}`;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
+/** Converts gallery items into shared portfolio projects, capping at `SITE_MAX_PROJECTS`. */
+export function galleryItemsToProjects(
+  items: ReadonlyArray<SiteGalleryItem>,
+  imageFit?: "crop" | "full",
+): { projects: SiteProjectItem[]; truncatedCount: number } {
+  const usedIds = new Set<string>();
+  const slice = items.slice(0, SITE_MAX_PROJECTS);
+  const projects: SiteProjectItem[] = slice.map((item, idx) => {
+    const caption = item.caption?.trim() || "";
+    const pairLabel = item.pairLabel?.trim() || "";
+    const alt = item.image.alt?.trim() || "";
+    const title = caption || pairLabel || alt || `Projeto ${idx + 1}`;
+    const category = caption && pairLabel && pairLabel !== caption ? pairLabel : undefined;
+    return {
+      id: deduplicateItemId(item.id, "proj", idx, usedIds),
+      title,
+      ...(category ? { category } : {}),
+      image: structuredClone(item.image),
+      imageFit: imageFit === "crop" ? "cover" : "contain",
+      presentation: "image",
+    };
+  });
+  return {
+    projects,
+    truncatedCount: Math.max(0, items.length - SITE_MAX_PROJECTS),
+  };
+}
+
+/** Converts shared portfolio projects with images back into standard gallery items. */
+export function projectsToGalleryItems(projects: ReadonlyArray<SiteProjectItem>): SiteGalleryItem[] {
+  const usedIds = new Set<string>();
+  const out: SiteGalleryItem[] = [];
+  for (const [idx, project] of projects.entries()) {
+    if (!project.image?.url) continue;
+    const caption = project.title.trim() || project.image.alt?.trim() || "";
+    const pairLabel = project.category?.trim() || "";
+    out.push({
+      id: deduplicateItemId(project.id, "gallery", idx, usedIds),
+      image: structuredClone(project.image),
+      ...(caption ? { caption } : {}),
+      ...(pairLabel ? { pairLabel } : {}),
+    });
+  }
+  return out;
+}
+
+/**
+ * Reconciles `projects` back into `existingItems` without losing overflow items beyond
+ * `syncedProjectsCount` (or `SITE_MAX_PROJECTS` for legacy drafts) or gallery-only fields (`pairAfterImage`,
+ * `beforeLabel`, `afterLabel`, `pairLabel`) that projects cannot represent. An empty `projects`
+ * array means the collection was intentionally cleared (callers must skip when
+ * `projects === undefined`), so only uneditable overflow items remain.
+ */
+export function mergeProjectsIntoGalleryItems(
+  projects: ReadonlyArray<SiteProjectItem>,
+  existingItems: ReadonlyArray<SiteGalleryItem>,
+  imageFit?: "crop" | "full",
+  syncedProjectsCount?: number,
+): SiteGalleryItem[] {
+  if (existingItems.length === 0) return projectsToGalleryItems(projects);
+
+  const representedLimit =
+    typeof syncedProjectsCount === "number" &&
+    Number.isInteger(syncedProjectsCount) &&
+    syncedProjectsCount >= 0
+      ? Math.min(syncedProjectsCount, existingItems.length)
+      : Math.min(SITE_MAX_PROJECTS, existingItems.length);
+  const representedItems = existingItems.slice(0, representedLimit);
+  const baseline = galleryItemsToProjects(representedItems, imageFit).projects;
+  const baselineById = new Map<string, { original: SiteGalleryItem; projected: SiteProjectItem }>();
+  for (let i = 0; i < baseline.length; i += 1) {
+    const projected = baseline[i]!;
+    const original = representedItems[i];
+    if (original) {
+      baselineById.set(projected.id, { original, projected });
+    }
+  }
+  const overflowItems = existingItems.slice(representedLimit);
+
+  const usedIds = new Set<string>();
+  const out: SiteGalleryItem[] = [];
+
+  for (const project of projects) {
+    const matched = baselineById.get(project.id);
+    if (matched) {
+      baselineById.delete(project.id);
+      if (!project.image?.url) continue;
+
+      const original = matched.original;
+      const projected = matched.projected;
+      const projectTitle = project.title.trim();
+      const projectCategory = project.category?.trim() || "";
+      const titleChanged = projectTitle !== projected.title.trim();
+      const categoryChanged = projectCategory !== (projected.category?.trim() || "");
+
+      let nextCaption = original.caption;
+      let nextPairLabel = original.pairLabel;
+      if (titleChanged && categoryChanged) {
+        nextCaption = projectTitle || undefined;
+        nextPairLabel = projectCategory || undefined;
+      } else if (titleChanged && !categoryChanged) {
+        nextCaption = projectTitle || undefined;
+        if (!original.caption?.trim() && original.pairLabel?.trim()) {
+          nextPairLabel = undefined;
+        }
+      } else if (!titleChanged && categoryChanged) {
+        if (!original.caption?.trim() && original.pairLabel?.trim() && projectCategory) {
+          nextCaption = original.pairLabel.trim();
+          nextPairLabel = projectCategory;
+        } else {
+          nextPairLabel = projectCategory || undefined;
+        }
+      }
+
+      const merged: SiteGalleryItem = {
+        id: deduplicateItemId(original.id, "gallery", out.length, usedIds),
+        image: structuredClone(project.image),
+        ...(nextCaption ? { caption: nextCaption } : {}),
+        ...(original.beforeLabel ? { beforeLabel: original.beforeLabel } : {}),
+        ...(original.pairAfterImage ? { pairAfterImage: structuredClone(original.pairAfterImage) } : {}),
+        ...(original.afterLabel ? { afterLabel: original.afterLabel } : {}),
+        ...(nextPairLabel ? { pairLabel: nextPairLabel } : {}),
+      };
+      out.push(merged);
+      continue;
+    }
+
+    if (!project.image?.url) continue;
+    const caption = project.title.trim() || project.image.alt?.trim() || "";
+    const pairLabel = project.category?.trim() || "";
+    out.push({
+      id: deduplicateItemId(project.id, "gallery", out.length, usedIds),
+      image: structuredClone(project.image),
+      ...(caption ? { caption } : {}),
+      ...(pairLabel ? { pairLabel } : {}),
+    });
+  }
+
+  for (const item of overflowItems) {
+    const cloned = structuredClone(item);
+    out.push({
+      ...cloned,
+      id: deduplicateItemId(item.id, "gallery", out.length, usedIds),
+    });
+  }
+
+  return out;
+}
+
+/**
+ * Reconciles `items` back into `existingProjects` while preserving project-only metadata
+ * (`year`, `description`, `presentation`, colors, `imageFit`) and reserving slots for
+ * imageless projects in their relative order up to `SITE_MAX_PROJECTS`.
+ */
+export function mergeGalleryItemsIntoProjects(
+  items: ReadonlyArray<SiteGalleryItem>,
+  existingProjects?: ReadonlyArray<SiteProjectItem>,
+  imageFit?: "crop" | "full",
+): { projects: SiteProjectItem[]; truncatedCount: number; syncedGalleryCount: number } {
+  if (!existingProjects?.length) {
+    const res = galleryItemsToProjects(items, imageFit);
+    return { ...res, syncedGalleryCount: res.projects.length };
+  }
+
+  type ExistingEntry =
+    | { kind: "imaged"; projectedId: string; project: SiteProjectItem }
+    | { kind: "imageless"; project: SiteProjectItem };
+
+  const baselineById = new Map<
+    string,
+    { original: SiteProjectItem; projected: { caption: string; pairLabel: string } }
+  >();
+  const existingEntries: ExistingEntry[] = [];
+  let imagelessCount = 0;
+  const projectedUsedIds = new Set<string>();
+
+  for (const [idx, project] of existingProjects.entries()) {
+    if (!project.image?.url) {
+      imagelessCount += 1;
+      existingEntries.push({ kind: "imageless", project });
+      continue;
+    }
+    const projectedId = deduplicateItemId(project.id, "gallery", idx, projectedUsedIds);
+    const caption = project.title.trim() || project.image.alt?.trim() || "";
+    const pairLabel = project.category?.trim() || "";
+    baselineById.set(projectedId, {
+      original: project,
+      projected: { caption, pairLabel },
+    });
+    existingEntries.push({ kind: "imaged", projectedId, project });
+  }
+
+  const reservedImageless = Math.min(imagelessCount, SITE_MAX_PROJECTS);
+  const maxImagedSlots = Math.max(0, SITE_MAX_PROJECTS - reservedImageless);
+  const slice = items.slice(0, maxImagedSlots);
+
+  const convertedSlots: Array<{ matchedProjectedId: string | null; project: SiteProjectItem }> = [];
+  const survivingProjectedIds = new Set<string>();
+
+  for (const [idx, item] of slice.entries()) {
+    const caption = item.caption?.trim() || "";
+    const pairLabel = item.pairLabel?.trim() || "";
+    const alt = item.image.alt?.trim() || "";
+    const convertedTitle = caption || pairLabel || alt || `Projeto ${idx + 1}`;
+    const convertedCategory = caption && pairLabel && pairLabel !== caption ? pairLabel : undefined;
+
+    const matched = baselineById.get(item.id);
+    if (matched) {
+      baselineById.delete(item.id);
+      survivingProjectedIds.add(item.id);
+      const captionChanged = caption !== matched.projected.caption;
+      const pairLabelChanged = pairLabel !== matched.projected.pairLabel;
+      const merged: SiteProjectItem = {
+        ...structuredClone(matched.original),
+        id: matched.original.id,
+        image: structuredClone(item.image),
+        title: captionChanged || pairLabelChanged ? convertedTitle : matched.original.title,
+      };
+      const nextCategory = captionChanged || pairLabelChanged ? convertedCategory : matched.original.category;
+      if (nextCategory) merged.category = nextCategory;
+      else delete merged.category;
+      convertedSlots.push({ matchedProjectedId: item.id, project: merged });
+    } else {
+      convertedSlots.push({
+        matchedProjectedId: null,
+        project: {
+          id: item.id,
+          title: convertedTitle,
+          ...(convertedCategory ? { category: convertedCategory } : {}),
+          image: structuredClone(item.image),
+          imageFit: imageFit === "crop" ? "cover" : "contain",
+          presentation: "image",
+        },
+      });
+    }
+  }
+
+  const leadingImageless: SiteProjectItem[] = [];
+  const imagelessAfter = new Map<string, SiteProjectItem[]>();
+  let lastSurvivingProjectedId: string | null = null;
+  let keptImageless = 0;
+
+  for (const entry of existingEntries) {
+    if (entry.kind === "imaged") {
+      if (survivingProjectedIds.has(entry.projectedId)) {
+        lastSurvivingProjectedId = entry.projectedId;
+      }
+      continue;
+    }
+    if (keptImageless >= reservedImageless) continue;
+    keptImageless += 1;
+    if (lastSurvivingProjectedId === null) {
+      leadingImageless.push(entry.project);
+    } else {
+      const bucket = imagelessAfter.get(lastSurvivingProjectedId);
+      if (bucket) bucket.push(entry.project);
+      else imagelessAfter.set(lastSurvivingProjectedId, [entry.project]);
+    }
+  }
+
+  const usedIds = new Set<string>();
+  const projects: SiteProjectItem[] = [];
+  const pushProject = (project: SiteProjectItem) => {
+    const cloned = structuredClone(project);
+    projects.push({
+      ...cloned,
+      id: deduplicateItemId(project.id, "proj", projects.length, usedIds),
+    });
+  };
+
+  for (const project of leadingImageless) pushProject(project);
+  for (const slot of convertedSlots) {
+    pushProject(slot.project);
+    if (slot.matchedProjectedId) {
+      const followers = imagelessAfter.get(slot.matchedProjectedId);
+      if (followers) {
+        for (const project of followers) pushProject(project);
+      }
+    }
+  }
+
+  return {
+    projects,
+    truncatedCount: Math.max(0, items.length - slice.length),
+    syncedGalleryCount: slice.length,
+  };
+}
+
+function normalizeProjectsList(rawProjects: unknown): SiteProjectItem[] | undefined {
+  if (!Array.isArray(rawProjects)) return undefined;
+  const out: SiteProjectItem[] = [];
+  for (const [idx, entry] of rawProjects.slice(0, SITE_MAX_PROJECTS).entries()) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Partial<SiteProjectItem>;
+    const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : `proj-${idx + 1}`;
+    const image = normalizeMediaRef(item.image);
+    const presentation = normalizeProjectPresentation(item.presentation);
+    const accentBg = typeof item.accentBg === "string" && HEX_COLOR_PATTERN.test(item.accentBg.trim()) ? item.accentBg.trim() : undefined;
+    const sceneBg = typeof item.sceneBg === "string" && HEX_COLOR_PATTERN.test(item.sceneBg.trim()) ? item.sceneBg.trim() : undefined;
+    const sceneText = typeof item.sceneText === "string" && HEX_COLOR_PATTERN.test(item.sceneText.trim()) ? item.sceneText.trim() : undefined;
+    out.push({
+      id,
+      title: typeof item.title === "string" ? item.title : "",
+      ...(typeof item.category === "string" && item.category.trim() ? { category: item.category.trim() } : {}),
+      ...(typeof item.year === "string" && item.year.trim() ? { year: item.year.trim() } : {}),
+      ...(typeof item.description === "string" && item.description.trim() ? { description: item.description } : {}),
+      ...(image ? { image } : {}),
+      ...(item.imageFit === "contain" || item.imageFit === "cover" ? { imageFit: item.imageFit } : {}),
+      ...(presentation ? { presentation } : {}),
+      ...(accentBg ? { accentBg } : {}),
+      ...(sceneBg ? { sceneBg } : {}),
+      ...(sceneText ? { sceneText } : {}),
+    });
+  }
+  return out;
 }
 
 export function normalizeSiteDocumentV2(
@@ -974,6 +1382,7 @@ export function normalizeSiteDocumentV2(
   const blocks = Array.isArray(raw?.blocks)
     ? raw.blocks.map((block, index) => normalizeBlock(block, index)).filter((b): b is SiteBlock => b !== null)
     : [];
+  const projects = normalizeProjectsList(raw?.projects);
 
   const ogImageUrl = sanitizeSiteImageUrl(raw?.seo?.ogImageUrl);
 
@@ -1017,6 +1426,7 @@ export function normalizeSiteDocumentV2(
       description: typeof raw?.seo?.description === "string" ? raw.seo.description : "",
       ...(ogImageUrl ? { ogImageUrl } : {}),
     },
+    ...(projects !== undefined ? { projects } : {}),
     blocks,
     updatedAt: typeof raw?.updatedAt === "string" ? raw.updatedAt : new Date().toISOString(),
   };
@@ -1079,6 +1489,9 @@ export function extractSiteDocumentImageUrls(doc: SiteDocumentV2): string[] {
   };
 
   add(doc.seo.ogImageUrl);
+  for (const project of doc.projects ?? []) {
+    addMedia(project.image);
+  }
   for (const block of doc.blocks) {
     switch (block.type) {
       case "hero":
@@ -1089,6 +1502,7 @@ export function extractSiteDocumentImageUrls(doc: SiteDocumentV2): string[] {
       case "content":
         addMedia(block.props.image);
         for (const item of block.props.collageImages ?? []) addMedia(item.image);
+        for (const step of block.props.steps ?? []) addMedia(step.image);
         for (const avatar of block.props.trustBadge?.avatars ?? []) addMedia(avatar);
         break;
       case "offers":

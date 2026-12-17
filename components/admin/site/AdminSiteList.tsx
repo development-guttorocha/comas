@@ -394,7 +394,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
     if (!switchTarget) return;
     setBusyAction(true);
     try {
-      const { doc: nextDoc, hiddenExtraCount } = applySiteTemplateToDocument(
+      const { doc: nextDoc, hiddenExtraCount, truncatedProjectsCount } = applySiteTemplateToDocument(
         switchTarget.draftDoc,
         template,
         options,
@@ -417,6 +417,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
             prevDoc: switchTarget.draftDoc,
             templateLabel: template.label,
             hiddenExtraCount,
+            truncatedProjectsCount,
             createdAt: Date.now(),
           }),
         );

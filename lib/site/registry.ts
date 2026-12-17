@@ -1,5 +1,7 @@
 import { isEffectEligible, isRefinedPage } from "./effects";
 import {
+  mergeGalleryItemsIntoProjects,
+  mergeProjectsIntoGalleryItems,
   type SiteBlock,
   type SiteBlockType,
   type SiteContactBlock,
@@ -45,6 +47,9 @@ export type BlockFieldKind =
   | "map_url"
   | "studio_posts"
   | "block_toggles"
+  | "doc_projects"
+  | "motion_level"
+  | "project_select"
   | "list";
 
 export type BlockFieldDef = {
@@ -62,6 +67,8 @@ export type BlockFieldDef = {
   visibleWhen?: { path: string; equals: string | boolean };
   /** Variants that expose this field in the simplified inspector. Omit to apply to all variants. */
   variants?: ReadonlyArray<string>;
+  /** Per-variant copy overrides so one shared field matches the visual context. */
+  variantOverrides?: Record<string, { label?: string; placeholder?: string; hint?: string }>;
   /** Placed inside "Mais opções" in the simplified editor (Rule 3-0). */
   advanced?: boolean;
   /** Media that the item cannot exist without: picked when the item is created and only replaceable. */
@@ -248,9 +255,24 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         description: "Chamada editorial à esquerda e foto com cartão de destaque ancorado na base.",
         refinedOnly: true,
       },
+      {
+        id: "editorial_fan",
+        label: "Capa editorial com leque",
+        shortLabel: "Leque editorial",
+        description: "Nome monumental no topo com leque interativo dos projetos da coleção.",
+        refinedOnly: true,
+      },
     ],
     fields: [
-      { path: "eyebrow", label: "Selo acima do título", kind: "text", placeholder: "Ex.: Mentoria & cursos" },
+      {
+        path: "eyebrow",
+        label: "Selo acima do título",
+        kind: "text",
+        placeholder: "Ex.: Mentoria & cursos",
+        variantOverrides: {
+          editorial_fan: { label: "Profissão ou área", placeholder: "Ex.: Design gráfico" },
+        },
+      },
       { path: "brandLabel", label: "Nome no topo", kind: "text", placeholder: "Ex.: SOLARA", variants: ["cinema"], refinedOnly: true },
       { path: "megaWord", label: "Palavra monumental na base", kind: "text", placeholder: "Ex.: SOLARA", variants: ["cinema"], refinedOnly: true },
       {
@@ -265,24 +287,34 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         kind: "textarea",
         hint: "Use _palavra_ para destacar em itálico editorial.",
         placeholder: "Título direto para quem chega à página",
+        variantOverrides: {
+          editorial_fan: { label: "Nome em destaque", hint: "Aparece em tamanho grande acima do leque de projetos.", placeholder: "Ex.: Estúdio Forma" },
+        },
       },
       {
         path: "subtitle",
         label: "Texto de apoio",
         kind: "textarea",
         placeholder: "Explique em uma ou duas frases o que você resolve.",
+        variantOverrides: {
+          editorial_fan: { label: "Localização (opcional)", hint: "Mostrada ao lado da profissão no cabeçalho.", placeholder: "Ex.: São Paulo, BR" },
+        },
       },
-      { path: "image", label: "Imagem da capa", kind: "media" },
+      { path: "image", label: "Imagem da capa", kind: "media", variants: ["split", "editorial", "cinema", "split_warm", "split_card"] },
       {
         path: "primaryCta",
         label: "Botão principal",
         kind: "cta",
         defaultMessage: "Olá! Vim pelo site e gostaria de mais informações.",
+        variantOverrides: {
+          editorial_fan: { label: "Botão de contato no topo" },
+        },
       },
       {
         path: "__heroToggles",
         label: "Ligar ou desligar peças",
         kind: "block_toggles",
+        variants: ["split", "editorial", "cinema", "split_warm", "split_card"],
         refinedOnly: true,
       },
       {
@@ -291,7 +323,24 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         kind: "cta",
         defaultMessage: "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
       },
-      EFFECT_FIELD,
+      {
+        path: "__projects",
+        label: "Projetos do portfólio (capa e exposição)",
+        kind: "doc_projects",
+        variants: ["editorial_fan"],
+        refinedOnly: true,
+      },
+      {
+        path: "__motionLevel",
+        label: "Movimento da página",
+        kind: "motion_level",
+        variants: ["editorial_fan"],
+        refinedOnly: true,
+      },
+      {
+        ...EFFECT_FIELD,
+        variants: ["split", "editorial", "cinema", "split_warm", "split_card"],
+      },
     ],
     createDefault: (ctx): SiteHeroBlock => ({
       id: makeId("hero"),
@@ -351,16 +400,41 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         description: "Grade assimétrica de 3 a 4 cartões para método ou passos.",
         refinedOnly: true,
       },
+      {
+        id: "manifesto",
+        label: "Manifesto com foto em linha",
+        shortLabel: "Manifesto",
+        description: "Texto em destaque que revela com a rolagem, palavras em itálico e retrato no meio da frase.",
+        refinedOnly: true,
+      },
+      {
+        id: "process_stack",
+        label: "Pilha de processo",
+        shortLabel: "Pilha processo",
+        description: "Etapas em folhas empilhadas vinculadas a um projeto do portfólio.",
+        refinedOnly: true,
+      },
     ],
     fields: [
       { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Como funciona" },
+      {
+        path: "projectId",
+        label: "Projeto relacionado (opcional)",
+        kind: "project_select",
+        variants: ["process_stack"],
+        refinedOnly: true,
+        hint: "Se o título ficar vazio, exibe automaticamente \"Bastidores de <Projeto>\".",
+      },
       {
         path: "title",
         label: "Título",
         kind: "textarea",
         hint: "Use _palavra_ para itálico.",
         placeholder: "Como o trabalho acontece na prática",
-        variants: ["reading", "split", "bento"],
+        variants: ["reading", "split", "bento", "process_stack"],
+        variantOverrides: {
+          process_stack: { label: "Título da seção (opcional)", placeholder: "Automático pelo projeto escolhido" },
+        },
       },
       {
         path: "subtitle",
@@ -375,14 +449,25 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         label: "Texto principal",
         kind: "textarea",
         placeholder: "Conte a abordagem, o método ou sua história.",
-        variants: ["reading", "split", "collage"],
+        variants: ["reading", "split", "collage", "manifesto"],
+        variantOverrides: {
+          manifesto: {
+            hint: "Use _palavra_ para destacar em rosa/itálico. Opcional: digite [foto] onde o retrato deve aparecer.",
+          },
+        },
       },
       {
         path: "image",
         label: "Imagem de apoio (opcional)",
         kind: "media",
         hint: "Aparece na variante Texto e imagem lado a lado.",
-        variants: ["split"],
+        variants: ["split", "manifesto"],
+        variantOverrides: {
+          manifesto: {
+            label: "Retrato em linha (opcional)",
+            hint: "Aparece no meio da frase do manifesto.",
+          },
+        },
       },
       {
         path: "collageImages",
@@ -418,7 +503,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         label: "Selos e destaques",
         kind: "tags",
         hint: "Um por linha. Ex.: Atendimento presencial.",
-        variants: ["reading", "split"],
+        variants: ["reading", "split", "manifesto"],
       },
       {
         path: "steps",
@@ -427,12 +512,13 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         itemLabel: "Cartão",
         itemTitlePath: "title",
         addLabel: "Adicionar item",
-        variants: ["reading", "split", "bento"],
+        variants: ["reading", "split", "bento", "process_stack"],
         newItem: { tag: "", title: "", description: "" },
         itemFields: [
           { path: "tag", label: "Etiqueta (opcional)", kind: "text", placeholder: "Ex.: 01 · Primeira conversa", variants: ["bento"], refinedOnly: true },
           { path: "title", label: "Título", kind: "text", placeholder: "Ex.: Acolhimento inicial" },
           { path: "description", label: "Explicação curta", kind: "textarea", placeholder: "O que acontece nesta etapa" },
+          { path: "image", label: "Imagem da etapa (opcional)", kind: "media", variants: ["process_stack"], refinedOnly: true },
           {
             path: "span",
             label: "Tamanho no mosaico",
@@ -501,11 +587,18 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         description: "Grade fotográfica sem caixote nem botões repetidos, com 1 chamada única.",
         refinedOnly: true,
       },
+      {
+        id: "accordion_list",
+        label: "Lista expansível com prévia",
+        shortLabel: "Lista expansível",
+        description: "Linhas numeradas que abrem descrição e imagem no clique, com prévia no computador.",
+        refinedOnly: true,
+      },
     ],
     fields: [
       { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Serviços e turmas" },
       { path: "title", label: "Título da seção", kind: "text", placeholder: "Como podemos trabalhar juntos" },
-      { path: "subtitle", label: "Subtítulo da seção", kind: "textarea", placeholder: "Texto curto de apoio", variants: ["showcase"], refinedOnly: true },
+      { path: "subtitle", label: "Subtítulo da seção", kind: "textarea", placeholder: "Texto curto de apoio", variants: ["showcase", "accordion_list"], refinedOnly: true },
       {
         path: "items",
         label: "Itens da lista",
@@ -523,17 +616,17 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
             kind: "tags",
             hint: "Um por linha. Ex.: Online.",
             refinedOnly: true,
-            variants: ["cards", "list"],
+            variants: ["cards", "list", "accordion_list"],
           },
           { path: "badge", label: "Selo (opcional)", kind: "text", placeholder: "Ex.: Mais procurado" },
-          { path: "price", label: "Valor (opcional)", kind: "text", placeholder: "Ex.: R$ 280 / mês", variants: ["cards", "list"] },
-          { path: "image", label: "Imagem (opcional)", kind: "media", hint: "Aparece em Cartões em grade e Vitrine limpa.", variants: ["cards", "showcase"] },
+          { path: "price", label: "Valor (opcional)", kind: "text", placeholder: "Ex.: R$ 280 / mês", variants: ["cards", "list", "accordion_list"] },
+          { path: "image", label: "Imagem (opcional)", kind: "media", hint: "Aparece em Cartões em grade, Vitrine limpa e Lista expansível.", variants: ["cards", "showcase", "accordion_list"] },
           {
             path: "cta",
             label: "Botão da oferta",
             kind: "cta",
             flatCta: true,
-            variants: ["cards", "list"],
+            variants: ["cards", "list", "accordion_list"],
             defaultMessage: "Olá! Gostaria de saber mais sobre este atendimento.",
           },
           { path: "featured", label: "Destacar este item", kind: "checkbox", variants: ["cards", "list"] },
@@ -670,11 +763,25 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         description: "Comparador interativo com divisor arrastável por toque, mouse e teclado.",
         refinedOnly: true,
       },
+      {
+        id: "showcase_rail",
+        label: "Exposição em trilho",
+        shortLabel: "Exposição",
+        description: "Mostra os projetos da coleção com disco, livro, tríptico ou imagem e ficha completa.",
+        refinedOnly: true,
+      },
     ],
     fields: [
       { path: "eyebrow", label: "Selo da seção", kind: "text", placeholder: "Ex.: Portfólio" },
       { path: "title", label: "Título da galeria", kind: "text", placeholder: "Resultados e ambiente" },
       { path: "subtitle", label: "Subtítulo da galeria", kind: "textarea", placeholder: "Explique como comparar as imagens", variants: ["compare"], refinedOnly: true },
+      {
+        path: "__projects",
+        label: "Projetos do portfólio (capa e exposição)",
+        kind: "doc_projects",
+        variants: ["showcase_rail"],
+        refinedOnly: true,
+      },
       {
         path: "imageFit",
         label: "Enquadramento das fotos",
@@ -693,6 +800,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         itemLabel: "Imagem",
         itemTitlePath: "caption",
         addLabel: "Adicionar imagem da Biblioteca",
+        variants: ["grid", "featured", "compare"],
         itemFields: [
           { path: "image", label: "Imagem principal (ou Antes)", kind: "media", required: true },
           { path: "beforeLabel", label: "Etiqueta Antes", kind: "text", placeholder: "Ex.: Antes", variants: ["compare"], refinedOnly: true },
@@ -702,7 +810,7 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
           { path: "pairLabel", label: "Rótulo do par (opcional)", kind: "text", placeholder: "Ex.: Antes e depois · 30 dias", variants: ["grid", "featured"] },
         ],
       },
-      { path: "frameless", label: "Moldura limpa (sem borda)", kind: "checkbox", refinedOnly: true },
+      { path: "frameless", label: "Moldura limpa (sem borda)", kind: "checkbox", variants: ["grid", "featured", "compare"], refinedOnly: true },
     ],
     createDefault: (): SiteGalleryBlock => ({
       id: makeId("gallery"),
@@ -878,6 +986,13 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         shortLabel: "Cartão",
         description: "Reúne botão, endereço, horários e link de mapa em duas colunas.",
       },
+      {
+        id: "poster",
+        label: "Cartaz tipográfico",
+        shortLabel: "Cartaz",
+        description: "Chamada grande em destaque com link magnético e acesso direto ao topo.",
+        refinedOnly: true,
+      },
     ],
     fields: [
       { path: "eyebrow", label: "Selo (opcional)", kind: "text", placeholder: "Ex.: Agendamento" },
@@ -904,7 +1019,10 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         placeholder: "https://maps.app.goo.gl/...",
         hint: "Aceita apenas links oficiais do Google Maps (https://).",
       },
-      EFFECT_FIELD,
+      {
+        ...EFFECT_FIELD,
+        variants: ["banner", "card"],
+      },
     ],
     createDefault: (): SiteContactBlock => ({
       id: makeId("contact"),
@@ -964,7 +1082,12 @@ function cloneWithFreshIds(block: SiteBlock): SiteBlock {
   } else if (base.type === "proof") {
     base.props.items = base.props.items.map(item => ({ ...item, id: makeId("proof-item") }));
   } else if (base.type === "gallery") {
-    base.props.items = base.props.items.map(item => ({ ...item, id: makeId("gallery-item") }));
+    if (base.variant === "showcase_rail") {
+      base.props.items = [];
+      delete base.props.syncedProjectsCount;
+    } else {
+      base.props.items = base.props.items.map(item => ({ ...item, id: makeId("gallery-item") }));
+    }
   } else if (base.type === "faq") {
     base.props.items = base.props.items.map(item => ({ ...item, id: makeId("faq-item") }));
   }
@@ -1104,14 +1227,59 @@ export function setBlockVariant(
   blockId: string,
   variant: string,
 ): SiteDocumentV2 {
+  let nextProjects = doc.projects;
+  const nextBlocks = doc.blocks.map(block => {
+    if (block.id !== blockId) return block;
+    const def = BLOCK_REGISTRY[block.type];
+    if (!def.variants.some(v => v.id === variant)) return block;
+    if (block.variant === variant) return block;
+
+    if (block.type === "gallery") {
+      if (variant === "showcase_rail" && (block.props.items.length > 0 || Array.isArray(doc.projects))) {
+        const converted = mergeGalleryItemsIntoProjects(
+          block.props.items,
+          doc.projects,
+          block.props.imageFit,
+        );
+        nextProjects = converted.projects;
+        const nextProps = {
+          ...block.props,
+          syncedProjectsCount: converted.syncedGalleryCount,
+        };
+        return {
+          ...block,
+          variant,
+          props: nextProps,
+        } as SiteBlock;
+      } else if (
+        block.variant === "showcase_rail" &&
+        variant !== "showcase_rail"
+      ) {
+        const nextProps = { ...block.props };
+        delete nextProps.syncedProjectsCount;
+        if (Array.isArray(doc.projects)) {
+          nextProps.items = mergeProjectsIntoGalleryItems(
+            doc.projects,
+            block.props.items,
+            block.props.imageFit,
+            block.props.syncedProjectsCount,
+          );
+        }
+        return {
+          ...block,
+          variant,
+          props: nextProps,
+        } as SiteBlock;
+      }
+    }
+
+    return { ...block, variant } as SiteBlock;
+  });
+
   return {
     ...doc,
-    blocks: doc.blocks.map(block => {
-      if (block.id !== blockId) return block;
-      const def = BLOCK_REGISTRY[block.type];
-      if (!def.variants.some(v => v.id === variant)) return block;
-      return { ...block, variant } as SiteBlock;
-    }),
+    ...(nextProjects !== undefined ? { projects: nextProjects } : {}),
+    blocks: nextBlocks,
   };
 }
 

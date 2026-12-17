@@ -4,14 +4,22 @@ import {
   normalizeSiteDocumentV2,
   type SiteBlock,
   type SiteContactBlock,
+  type SiteContactVariant,
   type SiteContentBlock,
+  type SiteContentVariant,
   type SiteDecorativeEffect,
   type SiteGalleryBlock,
+  type SiteGalleryVariant,
   type SiteHeroBlock,
+  type SiteHeroVariant,
   type SiteLayoutMode,
   type SiteMediaRef,
+  type SiteMotionLevel,
   type SiteNiche,
   type SiteOffersBlock,
+  type SiteOffersVariant,
+  type SiteProjectItem,
+  type SiteProjectPresentation,
   type SiteSurface,
   type SiteThemeConfig,
 } from "./schema";
@@ -29,7 +37,7 @@ type RawMedia = {
 type RawHeroRecipeBlock = {
   id?: string;
   type: "hero";
-  variant?: "split" | "editorial" | "cinema" | "split_warm" | "split_card";
+  variant?: SiteHeroVariant;
   surface?: string;
   toggles?: {
     floatingCard?: boolean;
@@ -62,7 +70,7 @@ type RawHeroRecipeBlock = {
 type RawContentRecipeBlock = {
   id?: string;
   type: "content";
-  variant?: "reading" | "split" | "collage" | "bento";
+  variant?: SiteContentVariant;
   surface?: string;
   toggles?: {
     watermark?: boolean;
@@ -73,6 +81,7 @@ type RawContentRecipeBlock = {
     eyebrow?: string;
     title?: string;
     subtitle?: string;
+    projectId?: string;
     watermark?: string;
     body?: string;
     cta?: string;
@@ -88,6 +97,7 @@ type RawContentRecipeBlock = {
       tag?: string;
       title: string;
       body: string;
+      image?: RawMedia;
       span?: "wide" | "normal";
     }>;
   };
@@ -96,7 +106,7 @@ type RawContentRecipeBlock = {
 type RawOffersRecipeBlock = {
   id?: string;
   type: "offers";
-  variant?: "list" | "cards" | "showcase";
+  variant?: SiteOffersVariant;
   surface?: string;
   toggles?: { frameless?: boolean };
   data: {
@@ -125,7 +135,7 @@ type RawOffersRecipeBlock = {
 type RawGalleryRecipeBlock = {
   id?: string;
   type: "gallery";
-  variant?: "grid" | "featured" | "compare";
+  variant?: SiteGalleryVariant;
   surface?: string;
   toggles?: { frameless?: boolean };
   data: {
@@ -151,7 +161,7 @@ type RawGalleryRecipeBlock = {
 type RawContactRecipeBlock = {
   id?: string;
   type: "contact";
-  variant?: "banner" | "card" | "band";
+  variant?: SiteContactVariant;
   surface?: string;
   data: {
     eyebrow?: string;
@@ -175,6 +185,20 @@ export type ArchetypeRecipeBlock =
   | RawGalleryRecipeBlock
   | RawContactRecipeBlock;
 
+type RawProjectRecipeItem = {
+  id?: string;
+  title: string;
+  category?: string;
+  year?: string;
+  description?: string;
+  image?: RawMedia;
+  imageFit?: "contain" | "cover";
+  presentation?: SiteProjectPresentation;
+  accentBg?: string;
+  sceneBg?: string;
+  sceneText?: string;
+};
+
 export type ArchetypeRecipe = {
   id: string;
   name: string;
@@ -182,8 +206,10 @@ export type ArchetypeRecipe = {
   nicheLabel?: string;
   tagline: string;
   recommendedTheme: string;
+  motionLevel?: SiteMotionLevel;
   goodFor: ReadonlyArray<string>;
   layoutMode?: SiteLayoutMode;
+  projects?: ReadonlyArray<RawProjectRecipeItem>;
   blocks: ReadonlyArray<ArchetypeRecipeBlock>;
 };
 
@@ -205,7 +231,7 @@ function toMediaRef(raw?: RawMedia): SiteMediaRef | undefined {
   };
 }
 
-function themeForRecipe(presetId: string, niche: SiteNiche): SiteThemeConfig {
+function themeForRecipe(presetId: string, niche: SiteNiche, motionLevel?: SiteMotionLevel): SiteThemeConfig {
   const preset = SITE_THEME_PRESETS.find(item => item.id === presetId) ?? SITE_THEME_PRESETS[0]!;
   return {
     presetId: preset.id,
@@ -214,6 +240,7 @@ function themeForRecipe(presetId: string, niche: SiteNiche): SiteThemeConfig {
     fontPairId: preset.recommendedFontPairId,
     radiusScale: preset.radiusScale,
     decorativeEffectsEnabled: niche !== "health",
+    ...(motionLevel ? { motionLevel: niche === "health" ? "off" : motionLevel } : {}),
     finish: "refined",
   };
 }
@@ -303,13 +330,17 @@ function compileBlock(block: ArchetypeRecipeBlock, index: number, niche: SiteNic
             })
             .filter((item): item is NonNullable<typeof item> => item !== null)
         : undefined;
-      const steps = d.cards?.map((card, idx) => ({
-        id: card.id ?? `step-${idx + 1}`,
-        ...(card.tag ? { tag: card.tag } : {}),
-        title: card.title,
-        description: card.body,
-        ...(card.span ? { span: card.span } : {}),
-      }));
+      const steps = d.cards?.map((card, idx) => {
+        const cardImg = toMediaRef(card.image);
+        return {
+          id: card.id ?? `step-${idx + 1}`,
+          ...(card.tag ? { tag: card.tag } : {}),
+          title: card.title,
+          description: card.body,
+          ...(cardImg ? { image: cardImg } : {}),
+          ...(card.span ? { span: card.span } : {}),
+        };
+      });
       const result: SiteContentBlock = {
         id,
         type: "content",
@@ -319,6 +350,7 @@ function compileBlock(block: ArchetypeRecipeBlock, index: number, niche: SiteNic
           eyebrow: d.eyebrow ?? "",
           title: d.title ?? "",
           ...(d.subtitle ? { subtitle: d.subtitle } : {}),
+          ...(d.projectId ? { projectId: d.projectId } : {}),
           body: d.body ?? "",
           ...(image ? { image } : {}),
           ...(d.watermark ? { watermark: d.watermark, showWatermark: t.watermark !== false } : {}),
@@ -434,10 +466,12 @@ function compileBlock(block: ArchetypeRecipeBlock, index: number, niche: SiteNic
     case "contact": {
       const d = block.data;
       const isHealth = niche === "health";
+      const contactVariant: SiteContactVariant =
+        block.variant === "card" || block.variant === "poster" ? block.variant : "banner";
       const result: SiteContactBlock = {
         id,
         type: "contact",
-        variant: block.variant === "card" ? "card" : "banner",
+        variant: contactVariant,
         surface: mapSurface(block.surface, "contrast"),
         props: {
           ...(d.eyebrow ? { eyebrow: d.eyebrow } : {}),
@@ -463,12 +497,33 @@ function compileBlock(block: ArchetypeRecipeBlock, index: number, niche: SiteNic
   }
 }
 
+function compileProjects(rawProjects?: ReadonlyArray<RawProjectRecipeItem>): SiteProjectItem[] | undefined {
+  if (!rawProjects) return undefined;
+  return rawProjects.map((item, idx) => {
+    const img = toMediaRef(item.image);
+    return {
+      id: item.id ?? `proj-${idx + 1}`,
+      title: item.title,
+      ...(item.category ? { category: item.category } : {}),
+      ...(item.year ? { year: item.year } : {}),
+      ...(item.description ? { description: item.description } : {}),
+      ...(img ? { image: img } : {}),
+      ...(item.imageFit ? { imageFit: item.imageFit } : {}),
+      ...(item.presentation ? { presentation: item.presentation } : {}),
+      ...(item.accentBg ? { accentBg: item.accentBg } : {}),
+      ...(item.sceneBg ? { sceneBg: item.sceneBg } : {}),
+      ...(item.sceneText ? { sceneText: item.sceneText } : {}),
+    };
+  });
+}
+
 /** Compiles any declarative JSON archetype recipe into a modular SiteTemplate without custom React code. */
 export function compileArchetypeRecipe(recipe: ArchetypeRecipe): SiteTemplate {
   const niche: SiteNiche = recipe.niche ?? "custom";
   const layoutMode: SiteLayoutMode = recipe.layoutMode ?? "page";
   const blocks = recipe.blocks.map((block, idx) => compileBlock(block, idx, niche));
-  const theme = themeForRecipe(recipe.recommendedTheme, niche);
+  const projects = compileProjects(recipe.projects);
+  const theme = themeForRecipe(recipe.recommendedTheme, niche, recipe.motionLevel);
 
   // Validate compiled structure through the shared normalizer so any JSON recipe is guaranteed safe.
   const normalized = normalizeSiteDocumentV2(
@@ -481,6 +536,7 @@ export function compileArchetypeRecipe(recipe: ArchetypeRecipe): SiteTemplate {
       legacyTemplate: "landing",
       layoutMode,
       theme,
+      ...(projects ? { projects } : {}),
       blocks,
     },
     recipe.id,
@@ -498,6 +554,7 @@ export function compileArchetypeRecipe(recipe: ArchetypeRecipe): SiteTemplate {
     layoutMode,
     legacyTemplate: "landing",
     theme: normalized.theme,
+    ...(normalized.projects ? { projects: normalized.projects } : {}),
     blocks: normalized.blocks,
   };
 }

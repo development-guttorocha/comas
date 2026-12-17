@@ -41,9 +41,10 @@ function render(doc: SiteDocumentV2, whatsappNumber = "5511999998888"): string {
   );
 }
 
-test("temas.json exposes all 9 presets (including azul_tinta) with WCAG >= 4.5:1 across text, muted, accent and bands", () => {
-  assert.equal(SITE_THEME_PRESETS.length, 9);
+test("temas.json exposes all 10 presets (including azul_tinta and prova_de_cor) with WCAG >= 4.5:1 across text, muted, accent and bands", () => {
+  assert.equal(SITE_THEME_PRESETS.length, 10);
   assert.ok(SITE_THEME_PRESETS.some(preset => preset.id === "azul_tinta"));
+  assert.ok(SITE_THEME_PRESETS.some(preset => preset.id === "prova_de_cor"));
 
   for (const preset of SITE_THEME_PRESETS) {
     const resolved = resolveSiteThemeTokens({
@@ -65,13 +66,25 @@ test("temas.json exposes all 9 presets (including azul_tinta) with WCAG >= 4.5:1
       contrastRatio(resolved.cssVars["--sp-band"]!, resolved.cssVars["--sp-on-band"]!) >= 4.5,
       `${preset.id} band contrast`,
     );
+    assert.ok(
+      contrastRatio(resolved.cssVars["--sp-stage-on-dark"]!, resolved.cssVars["--sp-stage-dark"]!) >= 4.5,
+      `${preset.id} dark stage contrast`,
+    );
+    assert.ok(
+      contrastRatio(resolved.cssVars["--sp-highlight-dark"]!, resolved.cssVars["--sp-stage-dark"]!) >= 4.5,
+      `${preset.id} dark highlight contrast`,
+    );
+    assert.ok(
+      contrastRatio(resolved.cssVars["--sp-on-poster-cta"]!, resolved.cssVars["--sp-poster-cta"]!) >= 4.5,
+      `${preset.id} poster CTA contrast`,
+    );
   }
 });
 
-test("declarative JSON archetype recipes compile to 3 distinct pilots and support adding a 4th recipe without React code", () => {
+test("declarative JSON archetype recipes compile to 4 distinct pilots and support adding a 5th recipe without React code", () => {
   assert.deepEqual(
     SITE_ARCHETYPE_TEMPLATES.map(t => t.id),
-    ["atelier-full-bleed", "clinica-serena", "academia-moderna"],
+    ["atelier-full-bleed", "clinica-serena", "academia-moderna", "prova-de-cor-02"],
   );
 
   for (const template of SITE_ARCHETYPE_TEMPLATES) {

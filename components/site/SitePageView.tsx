@@ -16,6 +16,7 @@ import type { SocialTheme } from "@/lib/social/types";
 import { contentBlockHasBody, isSiteBlockShown } from "@/lib/site/visibility";
 import { RefinedBlock, refinedContainer, refinedPadding, refinedSurfaceStyle } from "./RefinedBlocks";
 import { CtaButton, SiteBlockRenderer, surfaceStyleFor } from "./SiteBlockRenderer";
+import { SitePortfolioProvider } from "./SitePortfolioRuntime";
 import { displayFont, externalLinkProps, instagramProfileUrl, monoFont } from "./shared";
 
 export type { SitePostPreview };
@@ -106,14 +107,22 @@ function defaultNavLabelFor(block: SiteBlock, doc: SiteDocumentV2): { href: stri
   const customHref = block.anchorId ? `#${block.anchorId}` : undefined;
   switch (block.type) {
     case "content":
+      if (block.variant === "manifesto") return { href: customHref ?? "#metodo", label: "Sobre" };
+      if (block.variant === "process_stack") return { href: customHref ?? "#metodo", label: "Processo" };
       return {
         href: customHref ?? "#metodo",
         label: isRefinedPage(doc) && doc.niche === "health" ? "Como funciona" : "Método",
       };
     case "offers":
-      return { href: customHref ?? "#ofertas", label: offersNavLabel(doc) };
+      return {
+        href: customHref ?? "#ofertas",
+        label: block.variant === "accordion_list" ? "Serviços" : offersNavLabel(doc),
+      };
     case "gallery":
-      return { href: customHref ?? "#galeria", label: "Galeria" };
+      return {
+        href: customHref ?? "#galeria",
+        label: block.variant === "showcase_rail" ? "Projetos" : "Galeria",
+      };
     case "proof":
       return { href: customHref ?? "#depoimentos", label: "Depoimentos" };
     case "faq":
@@ -201,6 +210,7 @@ export default function SitePageView({
       recentPosts,
       effectiveWhatsApp,
       email: activeDoc.contact.email,
+      projects: activeDoc.projects,
     }),
   );
   for (const block of shownBlocks) {
@@ -229,7 +239,39 @@ export default function SitePageView({
     ? "#ofertas"
     : undefined;
   const hasFullBleedHero =
-    refined && !isLinks && shownBlocks[0]?.type === "hero" && shownBlocks[0].variant === "cinema";
+    refined &&
+    !isLinks &&
+    shownBlocks[0]?.type === "hero" &&
+    (shownBlocks[0].variant === "cinema" || shownBlocks[0].variant === "editorial_fan");
+  const usesPortfolioRuntime =
+    refined &&
+    !isLinks &&
+    (activeDoc.theme.motionLevel !== undefined ||
+      activeDoc.blocks.some(
+        block =>
+          (block.type === "hero" && block.variant === "editorial_fan") ||
+          (block.type === "gallery" && block.variant === "showcase_rail") ||
+          (block.type === "content" && (block.variant === "manifesto" || block.variant === "process_stack")) ||
+          (block.type === "offers" && block.variant === "accordion_list") ||
+          (block.type === "contact" && block.variant === "poster"),
+      ));
+  const lastShownBlock = shownBlocks.at(-1);
+  const hasIntegratedPosterFooter =
+    !thumbnail &&
+    !isLinks &&
+    refined &&
+    lastShownBlock?.type === "contact" &&
+    lastShownBlock.variant === "poster";
+  const hasStickyPortfolioSection =
+    usesPortfolioRuntime &&
+    !thumbnail &&
+    !isEditorPreview &&
+    (activeDoc.theme.motionLevel ?? "expressive") === "expressive" &&
+    shownBlocks.some(
+      block =>
+        (block.type === "gallery" && block.variant === "showcase_rail") ||
+        (block.type === "content" && block.variant === "process_stack"),
+    );
   const seenAnchors = new Set<SiteBlockType>();
   const usedAnchorIds = new Set<string>();
   let counter = 0;
@@ -264,7 +306,10 @@ export default function SitePageView({
     if (isFirstOfType) seenAnchors.add(block.type);
     const customAnchor = isShown ? block.anchorId?.trim() : undefined;
     let anchorId: string | undefined;
-    if (customAnchor && !usedAnchorIds.has(customAnchor)) {
+    if (block.type === "hero" && block.variant === "editorial_fan" && !usedAnchorIds.has("inicio")) {
+      usedAnchorIds.add("inicio");
+      anchorId = "inicio";
+    } else if (customAnchor && !usedAnchorIds.has(customAnchor)) {
       usedAnchorIds.add(customAnchor);
       anchorId = customAnchor;
     } else if (isFirstOfType) {
@@ -319,6 +364,8 @@ export default function SitePageView({
               brand={brand}
               handle={handle}
               email={activeDoc.contact.email}
+              contact={activeDoc.contact}
+              asPosterFooter={hasIntegratedPosterFooter && block.id === lastShownBlock?.id}
               recentPosts={recentPosts}
               effectiveWhatsApp={effectiveWhatsApp}
               isEditorPreview={isEditorPreview}
@@ -367,15 +414,8 @@ export default function SitePageView({
     );
   });
 
-  return (
-    <div
-      className={
-        thumbnail
-          ? "comas-site-root @container relative w-full [color-scheme:light]"
-          : "comas-site-root @container relative min-h-dvh w-full [color-scheme:light]"
-      }
-      style={resolvedTheme.cssVars as CSSProperties}
-    >
+  const rootInner = (
+    <>
       {banner}
 
       {!isLinks && !hasFullBleedHero ? (
@@ -430,7 +470,7 @@ export default function SitePageView({
       <main>{blocksMarkup}</main>
 
       {/* Rodapé fixo institucional */}
-      {thumbnail ? null : isLinks ? (
+      {thumbnail || hasIntegratedPosterFooter ? null : isLinks ? (
         <footer
           data-site-section="contact"
           className={`${monoFont} flex flex-wrap justify-center gap-x-5 gap-y-2 px-5 pb-10 text-[11px] tracking-[0.08em] uppercase text-(--sp-muted)`}
@@ -514,6 +554,39 @@ export default function SitePageView({
           </span>
         ) : null
       ) : null}
+    </>
+  );
+
+  const motionAttr = usesPortfolioRuntime
+    ? thumbnail
+      ? "off"
+      : activeDoc.theme.motionLevel ?? "expressive"
+    : undefined;
+
+  return (
+    <div
+      data-site-thumbnail={thumbnail ? "true" : undefined}
+      data-editor-preview={isEditorPreview && usesPortfolioRuntime ? "true" : undefined}
+      data-motion-level={motionAttr}
+      className={
+        thumbnail
+          ? "comas-site-root @container relative w-full [color-scheme:light]"
+          : `comas-site-root @container relative min-h-dvh w-full [color-scheme:light]${hasStickyPortfolioSection ? " pdc-sticky-host" : ""}`
+      }
+      style={resolvedTheme.cssVars as CSSProperties}
+    >
+      {usesPortfolioRuntime ? (
+        <SitePortfolioProvider
+          projects={activeDoc.projects}
+          configuredMotion={activeDoc.theme.motionLevel ?? "expressive"}
+          isEditorPreview={isEditorPreview}
+          thumbnail={thumbnail}
+        >
+          {rootInner}
+        </SitePortfolioProvider>
+      ) : (
+        rootInner
+      )}
     </div>
   );
 }

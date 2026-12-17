@@ -131,6 +131,27 @@ export function resolveSiteThemeTokens(
   const band = contrastRatio(accent, background) >= 7 ? accent : primary;
   const onBand = band === primary ? onInk : background;
 
+  const matchedPreset = !normalized.useBrandPalette
+    ? SITE_THEME_PRESETS.find(item => item.id === normalized.presetId)
+    : undefined;
+  const expressive = matchedPreset?.expressive;
+
+  const stageDark = expressive?.darkBg ?? (luminance(primary) < 0.12 ? primary : "#16151B");
+  const stageOnDark = readableOn(stageDark, expressive?.darkInk ?? "#FFFFFF", background);
+  const candidateHighlight = expressive?.darkHighlight;
+  const highlightDark =
+    candidateHighlight && contrastRatio(candidateHighlight, stageDark) >= 4.5
+      ? candidateHighlight
+      : contrastRatio(accentSoft, stageDark) >= 4.5
+        ? accentSoft
+        : "#FFB6DA";
+  const stickerBg = expressive?.stickerBg ?? accentSoft;
+  const stickerInk = readableOn(stickerBg, expressive?.stickerInk ?? primary, "#181622");
+  const posterCta = expressive?.contactBg ?? accentSoft;
+  const onPosterCta = readableOn(posterCta, expressive?.contactInk ?? primary, "#FFFFFF");
+  const posterDecoA = expressive?.decoA ?? accentSoft;
+  const posterDecoB = expressive?.decoB ?? surface;
+
   const cssVars: Record<string, string> = {
     "--sp-bg": background,
     "--sp-surface": surface,
@@ -143,6 +164,15 @@ export function resolveSiteThemeTokens(
     "--sp-soft": accentSoft,
     "--sp-muted": muted,
     "--sp-line": `color-mix(in srgb, ${primary} 16%, transparent)`,
+    "--sp-stage-dark": stageDark,
+    "--sp-stage-on-dark": stageOnDark,
+    "--sp-highlight-dark": highlightDark,
+    "--sp-sticker-bg": stickerBg,
+    "--sp-sticker-ink": stickerInk,
+    "--sp-poster-cta": posterCta,
+    "--sp-on-poster-cta": onPosterCta,
+    "--sp-poster-deco-a": posterDecoA,
+    "--sp-poster-deco-b": posterDecoB,
     "--sp-font-display": fontPair.displayVar,
     "--sp-font-body": fontPair.bodyVar,
     "--sp-font-mono": "var(--font-studio-mono)",

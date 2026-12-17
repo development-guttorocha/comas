@@ -63,7 +63,7 @@ const GALLERY_SECTIONS: ReadonlyArray<{
   {
     id: "archetypes",
     title: "Arquétipos de estúdio",
-    subtitle: "Estruturas completas com estética editorial, clínica ou academia.",
+    subtitle: "Estruturas completas para portfólio de design, estética, clínica ou academia.",
     templates: SITE_ARCHETYPE_TEMPLATES,
   },
   {
