@@ -918,3 +918,231 @@ test("clearing all projects respects deletion on round-trip back to gallery and 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("preserves imageless projects and relative order when adding gallery photos up to SITE_MAX_PROJECTS", async () => {
+  const prevOverride = process.env.COMAS_SITE_STORE_PATH;
+  const dir = mkdtempSync(path.join(os.tmpdir(), "comas-pdc-imageless-"));
+  process.env.COMAS_SITE_STORE_PATH = path.join(dir, "site-pages.json");
+  try {
+    const esteticaTemplate = findSiteTemplate("estetica_portfolio")!;
+    const provaTemplate = findSiteTemplate("prova-de-cor-02")!;
+
+    // 1. Exact QA Caio flow: 24 projects (1st imageless with description, 23 imaged) -> Estética -> add 1 photo -> Prova de Cor
+    const initialProjects: SiteProjectItem[] = [
+      {
+        id: "proj-1",
+        title: "Identidade Sem Foto",
+        category: "Direção criativa",
+        year: "2026",
+        description: "Descrição exclusiva do primeiro projeto sem imagem.",
+        presentation: "book",
+      },
+      ...Array.from({ length: 23 }, (_, idx) => ({
+        id: `proj-${idx + 2}`,
+        title: `Projeto ${idx + 2}`,
+        category: "Design",
+        year: "2026",
+        presentation: "image" as const,
+        image: { url: "/site-modelos/portfolio-som.svg", alt: `Projeto ${idx + 2}` },
+      })),
+    ];
+
+    const created = await createSitePageRecord("default", {
+      name: "Portfólio Sem Foto Primeiro",
+      slug: "portfolio-sem-foto-primeiro",
+      template: "landing",
+      templateId: provaTemplate.id,
+    });
+    const savedInitial = await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: { ...created.draftDoc, projects: initialProjects },
+      baseRevision: created.draftRevision,
+      nextRevision: randomUUID(),
+    });
+
+    const toEstetica = applySiteTemplateToDocument(savedInitial.draftDoc, esteticaTemplate, {
+      preserveContent: true,
+    }).doc;
+    const savedEstetica = await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: toEstetica,
+      baseRevision: savedInitial.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const reopenedEstetica = await getSitePageRecord("default", created.slug);
+    assert.ok(reopenedEstetica);
+    const esteticaGallery = reopenedEstetica.draftDoc.blocks.find(b => b.type === "gallery");
+    assert.ok(esteticaGallery && esteticaGallery.type === "gallery");
+    assert.equal(esteticaGallery.props.items.length, 23);
+
+    // Control without adding photo: imageless project stays at index 0 with original description
+    const controlBack = applySiteTemplateToDocument(reopenedEstetica.draftDoc, provaTemplate, {
+      preserveContent: true,
+    });
+    assert.equal(controlBack.truncatedProjectsCount, 0);
+    assert.equal(controlBack.doc.projects?.length, 24);
+    assert.equal(controlBack.doc.projects?.[0]?.id, "proj-1");
+    assert.equal(
+      controlBack.doc.projects?.[0]?.description,
+      "Descrição exclusiva do primeiro projeto sem imagem.",
+    );
+
+    // Now add a 24th photo in Estética, save, and switch back to Prova de Cor
+    const esteticaWithNewPhoto: SiteDocumentV2 = {
+      ...reopenedEstetica.draftDoc,
+      blocks: reopenedEstetica.draftDoc.blocks.map(b =>
+        b.type === "gallery"
+          ? {
+              ...b,
+              props: {
+                ...b.props,
+                items: [
+                  ...b.props.items,
+                  {
+                    id: "foto-nova",
+                    image: { url: "/site-modelos/portfolio-cartaz.svg", alt: "Foto nova" },
+                    caption: "Foto adicionada na galeria",
+                  },
+                ],
+              },
+            }
+          : b,
+      ),
+    };
+    const savedEsteticaAdded = await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: esteticaWithNewPhoto,
+      baseRevision: savedEstetica.draftRevision,
+      nextRevision: randomUUID(),
+    });
+
+    const backToProvaWith24Photos = applySiteTemplateToDocument(savedEsteticaAdded.draftDoc, provaTemplate, {
+      preserveContent: true,
+    });
+    assert.equal(backToProvaWith24Photos.truncatedProjectsCount, 1);
+    assert.equal(backToProvaWith24Photos.doc.projects?.length, SITE_MAX_PROJECTS);
+    assert.equal(backToProvaWith24Photos.doc.projects?.[0]?.id, "proj-1");
+    assert.equal(
+      backToProvaWith24Photos.doc.projects?.[0]?.description,
+      "Descrição exclusiva do primeiro projeto sem imagem.",
+    );
+
+    const savedBackProva = await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: backToProvaWith24Photos.doc,
+      baseRevision: savedEsteticaAdded.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const reopenedBackProva = await getSitePageRecord("default", created.slug);
+    assert.ok(reopenedBackProva);
+    assert.equal(reopenedBackProva.draftDoc.projects?.length, SITE_MAX_PROJECTS);
+    assert.equal(reopenedBackProva.draftDoc.projects?.[0]?.id, "proj-1");
+    assert.equal(
+      reopenedBackProva.draftDoc.projects?.[0]?.description,
+      "Descrição exclusiva do primeiro projeto sem imagem.",
+    );
+    const provaGallery = reopenedBackProva.draftDoc.blocks.find(b => b.type === "gallery");
+    assert.ok(provaGallery && provaGallery.type === "gallery");
+    assert.equal(provaGallery.props.syncedProjectsCount, 23);
+    assert.equal(provaGallery.props.items.length, 24);
+    assert.equal(provaGallery.props.items[23]?.id, "foto-nova");
+
+    // Returning to Estética preserves all 24 photos (including foto-nova) and clears syncedProjectsCount
+    const backEsteticaAgain = applySiteTemplateToDocument(reopenedBackProva.draftDoc, esteticaTemplate, {
+      preserveContent: true,
+    }).doc;
+    const esteticaAgainGallery = backEsteticaAgain.blocks.find(b => b.type === "gallery");
+    assert.ok(esteticaAgainGallery && esteticaAgainGallery.type === "gallery");
+    assert.equal(esteticaAgainGallery.props.syncedProjectsCount, undefined);
+    assert.equal(esteticaAgainGallery.props.items.length, 24);
+    assert.equal(esteticaAgainGallery.props.items[23]?.id, "foto-nova");
+
+    // Branch: deleting proj-1 in Prova de Cor still preserves foto-nova when returning to Estética
+    const withoutImageless = {
+      ...reopenedBackProva.draftDoc,
+      projects: reopenedBackProva.draftDoc.projects?.filter(p => p.id !== "proj-1"),
+    };
+    const backEsteticaAfterDelete = applySiteTemplateToDocument(withoutImageless, esteticaTemplate, {
+      preserveContent: true,
+    }).doc;
+    const esteticaAfterDeleteGallery = backEsteticaAfterDelete.blocks.find(b => b.type === "gallery");
+    assert.ok(esteticaAfterDeleteGallery && esteticaAfterDeleteGallery.type === "gallery");
+    assert.equal(esteticaAfterDeleteGallery.props.items.length, 24);
+    assert.equal(esteticaAfterDeleteGallery.props.items[23]?.id, "foto-nova");
+
+    // Save/reopen symmetry check on the draft revision
+    assert.ok(savedBackProva.draftRevision);
+
+    // 2. Imageless project at the end survives when a new photo is prepended in Estética
+    const tailImagelessProjects: SiteProjectItem[] = [
+      ...Array.from({ length: 23 }, (_, idx) => ({
+        id: `imaged-${idx + 1}`,
+        title: `Com foto ${idx + 1}`,
+        presentation: "image" as const,
+        image: { url: "/site-modelos/portfolio-som.svg", alt: `Com foto ${idx + 1}` },
+      })),
+      {
+        id: "tail-sem-foto",
+        title: "Último Sem Foto",
+        description: "Texto do último projeto.",
+        presentation: "book",
+      },
+    ];
+    const tailDoc = buildProvaDoc(tailImagelessProjects);
+    const tailInEstetica = applySiteTemplateToDocument(tailDoc, esteticaTemplate, { preserveContent: true }).doc;
+    const tailWithPrepended: SiteDocumentV2 = {
+      ...tailInEstetica,
+      blocks: tailInEstetica.blocks.map(b =>
+        b.type === "gallery"
+          ? {
+              ...b,
+              props: {
+                ...b.props,
+                items: [
+                  {
+                    id: "foto-inicio",
+                    image: { url: "/site-modelos/portfolio-cartaz.svg", alt: "No início" },
+                    caption: "Nova no início",
+                  },
+                  ...b.props.items,
+                ],
+              },
+            }
+          : b,
+      ),
+    };
+    const tailBack = applySiteTemplateToDocument(tailWithPrepended, provaTemplate, { preserveContent: true });
+    assert.equal(tailBack.truncatedProjectsCount, 1);
+    assert.equal(tailBack.doc.projects?.length, SITE_MAX_PROJECTS);
+    assert.ok(
+      tailBack.doc.projects?.some(
+        p => p.id === "tail-sem-foto" && p.description === "Texto do último projeto.",
+      ),
+    );
+    const tailGallery = tailBack.doc.blocks.find(b => b.type === "gallery");
+    assert.ok(tailGallery && tailGallery.type === "gallery");
+    assert.equal(tailGallery.props.syncedProjectsCount, 23);
+
+    // 3. Relative order preserved for mixed [imageless, imaged, imageless]
+    const mixedOrderDoc = buildProvaDoc([
+      { id: "sem-1", title: "Sem 1", presentation: "book" },
+      {
+        id: "com-2",
+        title: "Com 2",
+        presentation: "image",
+        image: { url: "/site-modelos/portfolio-som.svg", alt: "Com 2" },
+      },
+      { id: "sem-3", title: "Sem 3", presentation: "book" },
+    ]);
+    const mixedEstetica = applySiteTemplateToDocument(mixedOrderDoc, esteticaTemplate, { preserveContent: true }).doc;
+    const mixedBack = applySiteTemplateToDocument(mixedEstetica, provaTemplate, { preserveContent: true }).doc;
+    assert.deepEqual(
+      mixedBack.projects?.map(p => p.id),
+      ["sem-1", "com-2", "sem-3"],
+    );
+  } finally {
+    if (prevOverride === undefined) delete process.env.COMAS_SITE_STORE_PATH;
+    else process.env.COMAS_SITE_STORE_PATH = prevOverride;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

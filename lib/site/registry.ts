@@ -1231,27 +1231,41 @@ export function setBlockVariant(
 
     if (block.type === "gallery") {
       if (variant === "showcase_rail" && block.props.items.length > 0) {
-        nextProjects = mergeGalleryItemsIntoProjects(
+        const converted = mergeGalleryItemsIntoProjects(
           block.props.items,
           doc.projects,
           block.props.imageFit,
-        ).projects;
-      } else if (
-        block.variant === "showcase_rail" &&
-        variant !== "showcase_rail" &&
-        Array.isArray(doc.projects)
-      ) {
+        );
+        nextProjects = converted.projects;
+        const nextProps = { ...block.props };
+        if (converted.truncatedCount > 0) {
+          nextProps.syncedProjectsCount = converted.syncedGalleryCount;
+        } else {
+          delete nextProps.syncedProjectsCount;
+        }
         return {
           ...block,
           variant,
-          props: {
-            ...block.props,
-            items: mergeProjectsIntoGalleryItems(
-              doc.projects,
-              block.props.items,
-              block.props.imageFit,
-            ),
-          },
+          props: nextProps,
+        } as SiteBlock;
+      } else if (
+        block.variant === "showcase_rail" &&
+        variant !== "showcase_rail"
+      ) {
+        const nextProps = { ...block.props };
+        delete nextProps.syncedProjectsCount;
+        if (Array.isArray(doc.projects)) {
+          nextProps.items = mergeProjectsIntoGalleryItems(
+            doc.projects,
+            block.props.items,
+            block.props.imageFit,
+            block.props.syncedProjectsCount,
+          );
+        }
+        return {
+          ...block,
+          variant,
+          props: nextProps,
         } as SiteBlock;
       }
     }

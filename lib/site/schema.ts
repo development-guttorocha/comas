@@ -225,6 +225,8 @@ export type SiteGalleryBlock = {
     frameless?: boolean;
     /** `full` shows each picture whole, for results that a crop would hide. Refined finish only. */
     imageFit?: "crop" | "full";
+    /** When `variant === "showcase_rail"` and items overflowed available project slots, how many leading `items` entered `doc.projects`. */
+    syncedProjectsCount?: number;
     items: SiteGalleryItem[];
   };
 };
@@ -879,6 +881,14 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
         raw.variant === "featured" || raw.variant === "compare" || raw.variant === "showcase_rail"
           ? raw.variant
           : "grid";
+      const syncedProjectsCount =
+        variant === "showcase_rail" &&
+        typeof p.syncedProjectsCount === "number" &&
+        Number.isInteger(p.syncedProjectsCount) &&
+        p.syncedProjectsCount >= 0 &&
+        p.syncedProjectsCount <= SITE_MAX_PROJECTS
+          ? p.syncedProjectsCount
+          : undefined;
       return {
         id,
         type: "gallery",
@@ -891,6 +901,7 @@ function normalizeBlock(raw: Partial<SiteBlock> & { type?: string }, index: numb
           ...(typeof p.subtitle === "string" && p.subtitle ? { subtitle: p.subtitle } : {}),
           ...(typeof p.frameless === "boolean" ? { frameless: p.frameless } : {}),
           ...(p.imageFit === "full" || p.imageFit === "crop" ? { imageFit: p.imageFit } : {}),
+          ...(syncedProjectsCount !== undefined ? { syncedProjectsCount } : {}),
           items,
         },
       };
@@ -1090,28 +1101,37 @@ export function projectsToGalleryItems(projects: ReadonlyArray<SiteProjectItem>)
 
 /**
  * Reconciles `projects` back into `existingItems` without losing overflow items beyond
- * `SITE_MAX_PROJECTS` or gallery-only fields (`pairAfterImage`, `beforeLabel`, `afterLabel`,
- * `pairLabel`) that projects cannot represent. An empty `projects` array means the collection
- * was intentionally cleared (callers must skip when `projects === undefined`), so only
- * uneditable overflow items beyond `SITE_MAX_PROJECTS` remain.
+ * `syncedProjectsCount` (or available project slots) or gallery-only fields (`pairAfterImage`,
+ * `beforeLabel`, `afterLabel`, `pairLabel`) that projects cannot represent. An empty `projects`
+ * array means the collection was intentionally cleared (callers must skip when
+ * `projects === undefined`), so only uneditable overflow items remain.
  */
 export function mergeProjectsIntoGalleryItems(
   projects: ReadonlyArray<SiteProjectItem>,
   existingItems: ReadonlyArray<SiteGalleryItem>,
   imageFit?: "crop" | "full",
+  syncedProjectsCount?: number,
 ): SiteGalleryItem[] {
   if (existingItems.length === 0) return projectsToGalleryItems(projects);
 
-  const baseline = galleryItemsToProjects(existingItems, imageFit).projects;
+  const imagelessCount = projects.filter(p => !p.image?.url).length;
+  const representedLimit =
+    typeof syncedProjectsCount === "number" &&
+    Number.isInteger(syncedProjectsCount) &&
+    syncedProjectsCount >= 0
+      ? Math.min(syncedProjectsCount, existingItems.length)
+      : Math.min(Math.max(0, SITE_MAX_PROJECTS - imagelessCount), existingItems.length);
+  const representedItems = existingItems.slice(0, representedLimit);
+  const baseline = galleryItemsToProjects(representedItems, imageFit).projects;
   const baselineById = new Map<string, { original: SiteGalleryItem; projected: SiteProjectItem }>();
   for (let i = 0; i < baseline.length; i += 1) {
     const projected = baseline[i]!;
-    const original = existingItems[i];
+    const original = representedItems[i];
     if (original) {
       baselineById.set(projected.id, { original, projected });
     }
   }
-  const overflowItems = existingItems.slice(SITE_MAX_PROJECTS);
+  const overflowItems = existingItems.slice(representedLimit);
 
   const usedIds = new Set<string>();
   const out: SiteGalleryItem[] = [];
@@ -1185,28 +1205,35 @@ export function mergeProjectsIntoGalleryItems(
 
 /**
  * Reconciles `items` back into `existingProjects` while preserving project-only metadata
- * (`year`, `description`, `presentation`, colors, `imageFit`) and imageless projects up to
- * `SITE_MAX_PROJECTS`.
+ * (`year`, `description`, `presentation`, colors, `imageFit`) and reserving slots for
+ * imageless projects in their relative order up to `SITE_MAX_PROJECTS`.
  */
 export function mergeGalleryItemsIntoProjects(
   items: ReadonlyArray<SiteGalleryItem>,
   existingProjects?: ReadonlyArray<SiteProjectItem>,
   imageFit?: "crop" | "full",
-): { projects: SiteProjectItem[]; truncatedCount: number } {
+): { projects: SiteProjectItem[]; truncatedCount: number; syncedGalleryCount: number } {
   if (!existingProjects?.length) {
-    return galleryItemsToProjects(items, imageFit);
+    const res = galleryItemsToProjects(items, imageFit);
+    return { ...res, syncedGalleryCount: res.projects.length };
   }
+
+  type ExistingEntry =
+    | { kind: "imaged"; projectedId: string; project: SiteProjectItem }
+    | { kind: "imageless"; project: SiteProjectItem };
 
   const baselineById = new Map<
     string,
     { original: SiteProjectItem; projected: { caption: string; pairLabel: string } }
   >();
-  const imagelessProjects: SiteProjectItem[] = [];
+  const existingEntries: ExistingEntry[] = [];
+  let imagelessCount = 0;
   const projectedUsedIds = new Set<string>();
 
   for (const [idx, project] of existingProjects.entries()) {
     if (!project.image?.url) {
-      imagelessProjects.push(project);
+      imagelessCount += 1;
+      existingEntries.push({ kind: "imageless", project });
       continue;
     }
     const projectedId = deduplicateItemId(project.id, "gallery", idx, projectedUsedIds);
@@ -1216,11 +1243,17 @@ export function mergeGalleryItemsIntoProjects(
       original: project,
       projected: { caption, pairLabel },
     });
+    existingEntries.push({ kind: "imaged", projectedId, project });
   }
 
-  const usedIds = new Set<string>();
-  const slice = items.slice(0, SITE_MAX_PROJECTS);
-  const projects: SiteProjectItem[] = slice.map((item, idx) => {
+  const reservedImageless = Math.min(imagelessCount, SITE_MAX_PROJECTS);
+  const maxImagedSlots = Math.max(0, SITE_MAX_PROJECTS - reservedImageless);
+  const slice = items.slice(0, maxImagedSlots);
+
+  const convertedSlots: Array<{ matchedProjectedId: string | null; project: SiteProjectItem }> = [];
+  const survivingProjectedIds = new Set<string>();
+
+  for (const [idx, item] of slice.entries()) {
     const caption = item.caption?.trim() || "";
     const pairLabel = item.pairLabel?.trim() || "";
     const alt = item.image.alt?.trim() || "";
@@ -1230,42 +1263,82 @@ export function mergeGalleryItemsIntoProjects(
     const matched = baselineById.get(item.id);
     if (matched) {
       baselineById.delete(item.id);
+      survivingProjectedIds.add(item.id);
       const captionChanged = caption !== matched.projected.caption;
       const pairLabelChanged = pairLabel !== matched.projected.pairLabel;
       const merged: SiteProjectItem = {
         ...structuredClone(matched.original),
-        id: deduplicateItemId(matched.original.id, "proj", idx, usedIds),
+        id: matched.original.id,
         image: structuredClone(item.image),
         title: captionChanged || pairLabelChanged ? convertedTitle : matched.original.title,
       };
       const nextCategory = captionChanged || pairLabelChanged ? convertedCategory : matched.original.category;
       if (nextCategory) merged.category = nextCategory;
       else delete merged.category;
-      return merged;
+      convertedSlots.push({ matchedProjectedId: item.id, project: merged });
+    } else {
+      convertedSlots.push({
+        matchedProjectedId: null,
+        project: {
+          id: item.id,
+          title: convertedTitle,
+          ...(convertedCategory ? { category: convertedCategory } : {}),
+          image: structuredClone(item.image),
+          imageFit: imageFit === "crop" ? "cover" : "contain",
+          presentation: "image",
+        },
+      });
     }
+  }
 
-    return {
-      id: deduplicateItemId(item.id, "proj", idx, usedIds),
-      title: convertedTitle,
-      ...(convertedCategory ? { category: convertedCategory } : {}),
-      image: structuredClone(item.image),
-      imageFit: imageFit === "crop" ? "cover" : "contain",
-      presentation: "image",
-    };
-  });
+  const leadingImageless: SiteProjectItem[] = [];
+  const imagelessAfter = new Map<string, SiteProjectItem[]>();
+  let lastSurvivingProjectedId: string | null = null;
+  let keptImageless = 0;
 
-  for (const project of imagelessProjects) {
-    if (projects.length >= SITE_MAX_PROJECTS) break;
+  for (const entry of existingEntries) {
+    if (entry.kind === "imaged") {
+      if (survivingProjectedIds.has(entry.projectedId)) {
+        lastSurvivingProjectedId = entry.projectedId;
+      }
+      continue;
+    }
+    if (keptImageless >= reservedImageless) continue;
+    keptImageless += 1;
+    if (lastSurvivingProjectedId === null) {
+      leadingImageless.push(entry.project);
+    } else {
+      const bucket = imagelessAfter.get(lastSurvivingProjectedId);
+      if (bucket) bucket.push(entry.project);
+      else imagelessAfter.set(lastSurvivingProjectedId, [entry.project]);
+    }
+  }
+
+  const usedIds = new Set<string>();
+  const projects: SiteProjectItem[] = [];
+  const pushProject = (project: SiteProjectItem) => {
     const cloned = structuredClone(project);
     projects.push({
       ...cloned,
       id: deduplicateItemId(project.id, "proj", projects.length, usedIds),
     });
+  };
+
+  for (const project of leadingImageless) pushProject(project);
+  for (const slot of convertedSlots) {
+    pushProject(slot.project);
+    if (slot.matchedProjectedId) {
+      const followers = imagelessAfter.get(slot.matchedProjectedId);
+      if (followers) {
+        for (const project of followers) pushProject(project);
+      }
+    }
   }
 
   return {
     projects,
-    truncatedCount: Math.max(0, items.length - SITE_MAX_PROJECTS),
+    truncatedCount: Math.max(0, items.length - slice.length),
+    syncedGalleryCount: slice.length,
   };
 }
 
