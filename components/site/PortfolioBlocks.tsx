@@ -21,7 +21,7 @@ import type {
 } from "@/lib/site/schema";
 import { isSafeGoogleMapsUrl } from "@/lib/site/schema";
 import { contrastRatio, readableOn } from "@/lib/site/theme";
-import { validateSiteEmail } from "@/lib/site/publishReadiness";
+import { isSampleEmailValue, validateSiteEmail } from "@/lib/site/publishReadiness";
 import { buildOfferWhatsAppMessage, resolvePilotCtaLabel, resolveSiteCtaHref } from "@/lib/site/whatsapp";
 import { useScrollFrameTask, useSitePortfolio } from "./SitePortfolioRuntime";
 import { MarkedSiteText, externalLinkProps, instagramProfileUrl, mediaImgProps } from "./shared";
@@ -131,7 +131,7 @@ export function PortfolioHeroFan({
 
   const count = projects.length;
   const activeProject = count > 0 ? projects[currentIndex % count] : undefined;
-  const displayName = (block.props.title || brand || "Estúdio").trim();
+  const displayName = (block.props.title || brand || (isPilot ? "" : "Estúdio")).trim();
   const plainDisplayName = plainSiteText(displayName);
   const nameLen = Math.max(4, plainDisplayName.length);
 
@@ -292,13 +292,27 @@ export function PortfolioHeroFan({
         <a href={homeHref} className="pdc-mark">
           <LogoMark />
           <span>
-            {block.props.eyebrow ? (
+            {isPilot ? (
               <>
-                {block.props.eyebrow}
-                {block.props.subtitle ? <br /> : null}
+                {brand}
+                {block.props.subtitle ? (
+                  <>
+                    {brand ? <br /> : null}
+                    {block.props.subtitle}
+                  </>
+                ) : null}
               </>
-            ) : null}
-            {block.props.subtitle || (!block.props.eyebrow ? brand : "")}
+            ) : (
+              <>
+                {block.props.eyebrow ? (
+                  <>
+                    {block.props.eyebrow}
+                    {block.props.subtitle ? <br /> : null}
+                  </>
+                ) : null}
+                {block.props.subtitle || (!block.props.eyebrow ? brand : "")}
+              </>
+            )}
           </span>
         </a>
         <nav className="pdc-nav" aria-label="Navegação principal">
@@ -1047,14 +1061,52 @@ export function PortfolioProcessStack({ block }: { block: SiteContentBlock }) {
   const [overflowForcedVertical, setOverflowForcedVertical] = useState(false);
 
   const steps = useMemo(() => block.props.steps ?? [], [block.props.steps]);
-  const count = steps.length;
+  const bodyText = block.props.body.trim();
+  const titleText = block.props.title.trim();
+  const eyebrowText = block.props.eyebrow.trim();
   const linkedProject = block.props.projectId
     ? projects.find(p => p.id === block.props.projectId)
     : undefined;
 
   const headingTitle =
-    block.props.title.trim() ||
-    (linkedProject?.title ? `Bastidores de ${linkedProject.title}` : block.props.eyebrow.trim() || "Processo");
+    titleText ||
+    (linkedProject?.title ? `Bastidores de ${linkedProject.title}` : eyebrowText || "Processo");
+
+  const sheets = useMemo(() => {
+    const items: Array<{
+      id: string;
+      eyebrow?: string;
+      title: string;
+      description?: string;
+      image?: SiteMediaRef;
+      isBodyIntro?: boolean;
+    }> = [];
+    if (bodyText) {
+      items.push({
+        id: "__body__",
+        eyebrow: eyebrowText || (steps.length > 0 ? "Resumo" : undefined),
+        title: titleText || headingTitle,
+        description: bodyText,
+        isBodyIntro: true,
+      });
+    }
+    for (const step of steps) {
+      items.push({
+        id: step.id,
+        eyebrow: step.tag,
+        title: step.title,
+        description: step.description,
+        image: step.image,
+      });
+    }
+    return items;
+  }, [bodyText, eyebrowText, titleText, headingTitle, steps]);
+
+  const count = sheets.length;
+  const capTitle =
+    steps.length === 0 && bodyText && titleText
+      ? eyebrowText || (linkedProject?.title ? `Bastidores de ${linkedProject.title}` : "Processo")
+      : headingTitle;
 
   // Detect small height or overflowing copy inside any sheet and safely fall back to vertical flow without clipping.
   useEffect(() => {
@@ -1097,7 +1149,7 @@ export function PortfolioProcessStack({ block }: { block: SiteContentBlock }) {
       ro.disconnect();
       window.removeEventListener("resize", checkOverflow);
     };
-  }, [effectiveMotion, thumbnail, isEditorPreview, count, steps]);
+  }, [effectiveMotion, thumbnail, isEditorPreview, count, sheets]);
 
   const stickyActive =
     effectiveMotion === "expressive" && !thumbnail && !isEditorPreview && !overflowForcedVertical && count > 1;
@@ -1163,7 +1215,7 @@ export function PortfolioProcessStack({ block }: { block: SiteContentBlock }) {
     >
       <div ref={pinRef} className="pdc-pin">
         <div className="pdc-cap">
-          <span>{headingTitle}</span>
+          <span>{capTitle}</span>
           {stickyActive ? (
             <span ref={stepTextRef} className="pdc-step-counter">
               01 / {totalLabel}
@@ -1172,29 +1224,45 @@ export function PortfolioProcessStack({ block }: { block: SiteContentBlock }) {
         </div>
 
         <div ref={stackRef} className="pdc-stack">
-          {steps.map((step, i) => {
+          {sheets.map((sheet, i) => {
             const bg = DEFAULT_STAGE_BACKGROUNDS[i % DEFAULT_STAGE_BACKGROUNDS.length]!;
+            const showCounter = !(count === 1 && sheet.isBodyIntro);
             return (
               <article
-                key={step.id}
+                key={sheet.id}
                 ref={el => {
                   sheetRefs.current[i] = el;
                 }}
                 className="pdc-sheet"
-                style={{ backgroundColor: bg, zIndex: count - i }}
+                style={{
+                  backgroundColor: bg,
+                  zIndex: count - i,
+                  ...(!sheet.image?.url ? { gridTemplateColumns: "1fr" } : {}),
+                }}
               >
                 <div>
-                  <span className="font-mono text-[14px]">
-                    {String(i + 1).padStart(2, "0")} / {totalLabel}
-                  </span>
-                  <h3>{step.title}</h3>
-                  {step.description ? <p>{step.description}</p> : null}
+                  {showCounter ? (
+                    <span className="font-mono text-[14px]">
+                      {String(i + 1).padStart(2, "0")} / {totalLabel}
+                    </span>
+                  ) : sheet.eyebrow ? (
+                    <span className="font-mono text-[14px]">{sheet.eyebrow}</span>
+                  ) : null}
+                  <h3>{sheet.title}</h3>
+                  {sheet.description ? (
+                    <p
+                      className="whitespace-pre-line"
+                      style={sheet.isBodyIntro ? { maxWidth: "56ch" } : undefined}
+                    >
+                      {sheet.description}
+                    </p>
+                  ) : null}
                 </div>
-                {step.image?.url ? (
+                {sheet.image?.url ? (
                   <div className="pdc-sheet-img">
                     <img
-                      {...mediaImgProps(step.image)}
-                      alt={step.image.decorative ? "" : step.image.alt || step.title}
+                      {...mediaImgProps(sheet.image)}
+                      alt={sheet.image.decorative ? "" : sheet.image.alt || sheet.title}
                       className="object-cover"
                     />
                   </div>
@@ -1396,7 +1464,8 @@ export function PortfolioContactPoster({
                 Instagram {handle}
               </a>
             ) : null}
-            {contact?.email?.trim() && (!isPilot || validContactEmail) ? (
+            {contact?.email?.trim() &&
+            (!isPilot || (pilotContactChannel !== "none" && validContactEmail && !isSampleEmailValue(validContactEmail))) ? (
               <a href={`mailto:${isPilot ? validContactEmail : contact.email.trim()}`} className="underline underline-offset-4">
                 {isPilot ? validContactEmail : contact.email.trim()}
               </a>

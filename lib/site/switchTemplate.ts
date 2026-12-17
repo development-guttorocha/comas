@@ -364,7 +364,7 @@ export function applySiteTemplateToDocument(
       });
     } else if (Array.isArray(currentDoc.projects)) {
       nextProjects = structuredClone(currentDoc.projects);
-    } else if (targetTemplate.projects?.length) {
+    } else if (!isPilot && targetTemplate.projects?.length) {
       nextProjects = structuredClone([...targetTemplate.projects]);
     }
   } else if (Array.isArray(currentDoc.projects)) {

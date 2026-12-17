@@ -145,20 +145,43 @@ const NEUTRAL_STRUCTURAL_TEXTS = new Set(
   ].map(item => normalizeTextForMatch(item)),
 );
 
-const NUMBER_WORDS_PT: Record<string, string> = {
-  um: "1",
-  uma: "1",
-  dois: "2",
-  duas: "2",
-  tres: "3",
-  quatro: "4",
-  cinco: "5",
-  seis: "6",
-  sete: "7",
-  oito: "8",
-  nove: "9",
-  dez: "10",
-};
+const NUMBER_WORDS_PT = new Set([
+  "zero",
+  "um",
+  "uma",
+  "dois",
+  "duas",
+  "tres",
+  "quatro",
+  "cinco",
+  "seis",
+  "sete",
+  "oito",
+  "nove",
+  "dez",
+  "onze",
+  "doze",
+  "treze",
+  "quatorze",
+  "catorze",
+  "quinze",
+  "dezesseis",
+  "dezessete",
+  "dezoito",
+  "dezenove",
+  "vinte",
+  "trinta",
+  "quarenta",
+  "cinquenta",
+  "sessenta",
+  "setenta",
+  "oitenta",
+  "noventa",
+  "cem",
+  "cento",
+  "duzia",
+  "meia",
+]);
 
 const PT_STOP_WORDS = new Set([
   "com",
@@ -190,7 +213,7 @@ function normalizeNumbersForMatch(raw: string | undefined | null): string {
   if (!norm) return "";
   return norm
     .split(" ")
-    .map(token => NUMBER_WORDS_PT[token] ?? token)
+    .map(token => (NUMBER_WORDS_PT.has(token) || /^\d+$/.test(token) ? "#" : token))
     .join(" ");
 }
 
@@ -198,7 +221,7 @@ function extractContentTokens(norm: string): Set<string> {
   const out = new Set<string>();
   for (const token of norm.split(" ")) {
     if (!token || PT_STOP_WORDS.has(token)) continue;
-    if (token.length >= 3 || /\d/.test(token)) {
+    if (token === "#" || token.length >= 3 || /\d/.test(token)) {
       out.add(token);
     }
   }

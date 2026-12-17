@@ -5,7 +5,7 @@ import type { SocialPost, SocialTheme } from "@/lib/social/types";
 import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { projectV2ToV1Page } from "./migrate";
 import { plainSiteText, publicPathForPage, type SitePage } from "./model";
-import { isPlaceholderBrandName, isPorDentroPilotDocument } from "./publishReadiness";
+import { isPorDentroPilotDocument, resolvePilotBrand } from "./publishReadiness";
 import { type SiteDocumentV2, type SitePageRecord, type SiteStudioFeedBlock } from "./schema";
 import { getSitePageRecord } from "./store";
 import { resolveStudioFeedPosts, type SitePostPreview } from "./studioFeed";
@@ -171,12 +171,13 @@ function effectiveMetadataBrand(
   theme?: SocialTheme | null,
   doc?: SiteDocumentV2 | null,
 ): string {
+  if (isPorDentroPilotDocument(doc) && doc) {
+    const resolved = resolvePilotBrand(doc, theme?.brandName);
+    return resolved.value && !resolved.isSample ? resolved.value : "";
+  }
   const pageBrand = doc?.brandDisplayName?.trim() || "";
   if (pageBrand) return pageBrand;
-  const rawThemeBrand = theme?.brandName?.trim() || "";
-  if (!rawThemeBrand) return "";
-  if (isPorDentroPilotDocument(doc) && isPlaceholderBrandName(rawThemeBrand)) return "";
-  return rawThemeBrand;
+  return theme?.brandName?.trim() || "";
 }
 
 export function resolveAppleWebAppTitle(
