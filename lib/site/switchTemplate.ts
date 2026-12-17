@@ -132,16 +132,13 @@ function mergeBlockWithTemplate(
     if (
       sourceBlock.variant === "showcase_rail" &&
       templateBlock.variant !== "showcase_rail" &&
-      currentDoc.projects?.length
+      Array.isArray(currentDoc.projects)
     ) {
-      const converted = mergeProjectsIntoGalleryItems(
+      props.items = mergeProjectsIntoGalleryItems(
         currentDoc.projects,
         props.items,
         props.imageFit,
       );
-      if (converted.length > 0) {
-        props.items = converted;
-      }
     }
     if (typeof templateBlock.props.frameless === "boolean") {
       props.frameless = templateBlock.props.frameless;
@@ -280,7 +277,8 @@ export function applySiteTemplateToDocument(
         if (
           sourceBlock.type === "gallery" &&
           !sourceBlock.hidden &&
-          sourceBlock.props.items.length > 0 &&
+          sourceBlock.variant !== "showcase_rail" &&
+          (sourceBlock.props.items.length > 0 || Array.isArray(currentDoc.projects)) &&
           templateBlock.type === "gallery" &&
           templateBlock.variant === "showcase_rail" &&
           !matchedGalleryForProjects
@@ -310,13 +308,17 @@ export function applySiteTemplateToDocument(
 
   if (!preserveContent) {
     nextProjects = targetTemplate.projects ? structuredClone([...targetTemplate.projects]) : undefined;
-  } else if (sourceUsesProjects && currentDoc.projects?.length) {
+  } else if (sourceUsesProjects && Array.isArray(currentDoc.projects)) {
     nextProjects = structuredClone(currentDoc.projects);
   } else if (targetUsesProjects) {
     const gallerySource =
       matchedGalleryForProjects ??
       currentDoc.blocks.find(
-        (b): b is SiteGalleryBlock => b.type === "gallery" && !b.hidden && b.props.items.length > 0,
+        (b): b is SiteGalleryBlock =>
+          b.type === "gallery" &&
+          !b.hidden &&
+          b.variant !== "showcase_rail" &&
+          (b.props.items.length > 0 || Array.isArray(currentDoc.projects)),
       ) ??
       null;
     if (gallerySource) {
@@ -327,12 +329,12 @@ export function applySiteTemplateToDocument(
       );
       nextProjects = converted.projects;
       truncatedProjectsCount = converted.truncatedCount;
-    } else if (currentDoc.projects?.length) {
+    } else if (Array.isArray(currentDoc.projects)) {
       nextProjects = structuredClone(currentDoc.projects);
     } else if (targetTemplate.projects?.length) {
       nextProjects = structuredClone([...targetTemplate.projects]);
     }
-  } else if (currentDoc.projects?.length) {
+  } else if (Array.isArray(currentDoc.projects)) {
     nextProjects = structuredClone(currentDoc.projects);
   }
 

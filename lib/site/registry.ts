@@ -1227,6 +1227,7 @@ export function setBlockVariant(
     if (block.id !== blockId) return block;
     const def = BLOCK_REGISTRY[block.type];
     if (!def.variants.some(v => v.id === variant)) return block;
+    if (block.variant === variant) return block;
 
     if (block.type === "gallery") {
       if (variant === "showcase_rail" && block.props.items.length > 0) {
@@ -1238,23 +1239,20 @@ export function setBlockVariant(
       } else if (
         block.variant === "showcase_rail" &&
         variant !== "showcase_rail" &&
-        doc.projects?.length
+        Array.isArray(doc.projects)
       ) {
-        const converted = mergeProjectsIntoGalleryItems(
-          doc.projects,
-          block.props.items,
-          block.props.imageFit,
-        );
-        if (converted.length > 0) {
-          return {
-            ...block,
-            variant,
-            props: {
-              ...block.props,
-              items: converted,
-            },
-          } as SiteBlock;
-        }
+        return {
+          ...block,
+          variant,
+          props: {
+            ...block.props,
+            items: mergeProjectsIntoGalleryItems(
+              doc.projects,
+              block.props.items,
+              block.props.imageFit,
+            ),
+          },
+        } as SiteBlock;
       }
     }
 

@@ -1091,7 +1091,9 @@ export function projectsToGalleryItems(projects: ReadonlyArray<SiteProjectItem>)
 /**
  * Reconciles `projects` back into `existingItems` without losing overflow items beyond
  * `SITE_MAX_PROJECTS` or gallery-only fields (`pairAfterImage`, `beforeLabel`, `afterLabel`,
- * `pairLabel`) that projects cannot represent.
+ * `pairLabel`) that projects cannot represent. An empty `projects` array means the collection
+ * was intentionally cleared (callers must skip when `projects === undefined`), so only
+ * uneditable overflow items beyond `SITE_MAX_PROJECTS` remain.
  */
 export function mergeProjectsIntoGalleryItems(
   projects: ReadonlyArray<SiteProjectItem>,
@@ -1099,7 +1101,6 @@ export function mergeProjectsIntoGalleryItems(
   imageFit?: "crop" | "full",
 ): SiteGalleryItem[] {
   if (existingItems.length === 0) return projectsToGalleryItems(projects);
-  if (projects.length === 0) return structuredClone([...existingItems]);
 
   const baseline = galleryItemsToProjects(existingItems, imageFit).projects;
   const baselineById = new Map<string, { original: SiteGalleryItem; projected: SiteProjectItem }>();

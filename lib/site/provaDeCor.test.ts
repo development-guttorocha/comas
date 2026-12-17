@@ -747,3 +747,174 @@ test("manual setBlockVariant round-trip and blocksWithSampleContent ignore hidde
   const flagged = blocksWithSampleContent(customizedProjectsDoc);
   assert.ok(!flagged.some(b => b.type === "gallery"));
 });
+
+test("clearing all projects respects deletion on round-trip back to gallery and distinguishes [] from undefined", async () => {
+  const prevOverride = process.env.COMAS_SITE_STORE_PATH;
+  const dir = mkdtempSync(path.join(os.tmpdir(), "comas-pdc-clear-"));
+  process.env.COMAS_SITE_STORE_PATH = path.join(dir, "site-pages.json");
+  try {
+    const esteticaTemplate = findSiteTemplate("estetica_portfolio")!;
+    const provaTemplate = findSiteTemplate("prova-de-cor-02")!;
+
+    // 1. Exact QA Caio flow: Estética 6 fotos -> Prova de Cor -> remover todos os 6 -> Estética -> voltar para Prova
+    const created = await createSitePageRecord("default", {
+      name: "Ateliê Zero Projetos",
+      slug: "atelie-zero-projetos",
+      template: "landing",
+      templateId: esteticaTemplate.id,
+    });
+    const doc6: SiteDocumentV2 = {
+      ...created.draftDoc,
+      blocks: created.draftDoc.blocks.map(b =>
+        b.type === "gallery"
+          ? {
+              ...b,
+              props: {
+                ...b.props,
+                items: b.props.items.map((it, idx) =>
+                  idx === 0
+                    ? {
+                        ...it,
+                        beforeLabel: "Antes",
+                        pairAfterImage: { url: "/site-modelos/comparar-depois.svg", alt: "Depois" },
+                        afterLabel: "Depois",
+                      }
+                    : it,
+                ),
+              },
+            }
+          : b,
+      ),
+    };
+    const savedInitial = await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: doc6,
+      baseRevision: created.draftRevision,
+      nextRevision: randomUUID(),
+    });
+
+    const toProva = applySiteTemplateToDocument(savedInitial.draftDoc, provaTemplate, { preserveContent: true }).doc;
+    const savedProva = await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: toProva,
+      baseRevision: savedInitial.draftRevision,
+      nextRevision: randomUUID(),
+    });
+
+    const clearedDoc: SiteDocumentV2 = { ...savedProva.draftDoc, projects: [] };
+    const savedCleared = await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: clearedDoc,
+      baseRevision: savedProva.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const reopenedCleared = await getSitePageRecord("default", created.slug);
+    assert.ok(reopenedCleared);
+    assert.deepEqual(reopenedCleared.draftDoc.projects, []);
+
+    const backToEstetica = applySiteTemplateToDocument(reopenedCleared.draftDoc, esteticaTemplate, {
+      preserveContent: true,
+    }).doc;
+    await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: backToEstetica,
+      baseRevision: savedCleared.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const reopenedEstetica = await getSitePageRecord("default", created.slug);
+    assert.ok(reopenedEstetica);
+    const esteticaGallery = reopenedEstetica.draftDoc.blocks.find(b => b.type === "gallery");
+    assert.ok(esteticaGallery && esteticaGallery.type === "gallery");
+    assert.equal(esteticaGallery.props.items.length, 0);
+    assert.deepEqual(reopenedEstetica.draftDoc.projects, []);
+
+    // Going back to Prova de Cor 02 after emptying does not resurrect example projects
+    const backToProvaAgain = applySiteTemplateToDocument(reopenedEstetica.draftDoc, provaTemplate, {
+      preserveContent: true,
+    }).doc;
+    assert.deepEqual(backToProvaAgain.projects, []);
+
+    // 2. Clearing all 24 editable projects when there are 26 original items preserves ONLY overflow items (25 & 26)
+    const source26 = buildSiteTemplateDocument(esteticaTemplate, { slug: "clear-26", name: "Clear 26" });
+    const g26 = source26.blocks.find(b => b.type === "gallery")!;
+    assert.equal(g26.type, "gallery");
+    g26.props.items = Array.from({ length: 26 }, (_, i) => ({
+      id: `foto-${i + 1}`,
+      image: { url: "/site-modelos/comparar-antes.svg", alt: `Foto ${i + 1}` },
+      caption: `Foto ${i + 1}`,
+      ...(i === 0 || i === 24
+        ? { pairAfterImage: { url: "/site-modelos/comparar-depois.svg", alt: `Depois ${i + 1}` } }
+        : {}),
+    }));
+    const inProva26 = applySiteTemplateToDocument(source26, provaTemplate, { preserveContent: true }).doc;
+    const backFromCleared26 = applySiteTemplateToDocument({ ...inProva26, projects: [] }, esteticaTemplate, {
+      preserveContent: true,
+    }).doc;
+    const galleryAfterClear26 = backFromCleared26.blocks.find(b => b.type === "gallery");
+    assert.ok(galleryAfterClear26 && galleryAfterClear26.type === "gallery");
+    assert.equal(galleryAfterClear26.props.items.length, 2);
+    assert.equal(galleryAfterClear26.props.items[0]?.id, "foto-25");
+    assert.equal(galleryAfterClear26.props.items[0]?.pairAfterImage?.url, "/site-modelos/comparar-depois.svg");
+    assert.equal(galleryAfterClear26.props.items[1]?.id, "foto-26");
+
+    // 3. Missing collection (projects === undefined) leaves gallery items intact vs empty ([])
+    const withUndefinedProjects: SiteDocumentV2 = {
+      ...inProva26,
+      projects: undefined,
+    };
+    const backUndefined = applySiteTemplateToDocument(withUndefinedProjects, esteticaTemplate, {
+      preserveContent: true,
+    }).doc;
+    const galleryUndefined = backUndefined.blocks.find(b => b.type === "gallery");
+    assert.ok(galleryUndefined && galleryUndefined.type === "gallery");
+    assert.equal(galleryUndefined.props.items.length, 26);
+
+    const railWithUndefinedProjects = setBlockVariant(withUndefinedProjects, g26.id, "showcase_rail");
+    assert.equal(railWithUndefinedProjects.projects, undefined);
+    const backVariantUndefined = setBlockVariant(railWithUndefinedProjects, g26.id, "featured");
+    const featuredUndefined = backVariantUndefined.blocks.find(b => b.id === g26.id);
+    assert.ok(featuredUndefined && featuredUndefined.type === "gallery");
+    assert.equal(featuredUndefined.props.items.length, 26);
+
+    // No-op setBlockVariant to showcase_rail when already showcase_rail with [] does not restore deleted projects
+    const clearedRail: SiteDocumentV2 = { ...inProva26, projects: [] };
+    const noopRail = setBlockVariant(clearedRail, g26.id, "showcase_rail");
+    assert.deepEqual(noopRail.projects, []);
+    const clearedToFeatured = setBlockVariant(noopRail, g26.id, "featured");
+    const featuredAfterCleared = clearedToFeatured.blocks.find(b => b.id === g26.id);
+    assert.ok(featuredAfterCleared && featuredAfterCleared.type === "gallery");
+    assert.equal(featuredAfterCleared.props.items.length, 2);
+    assert.equal(featuredAfterCleared.props.items[0]?.id, "foto-25");
+
+    // 4. Reverse direction: Prova de Cor -> Estética -> delete all gallery items -> Prova de Cor keeps only imageless projects
+    const provaMixed = buildProvaDoc([
+      {
+        id: "com-foto",
+        title: "Projeto com foto",
+        presentation: "image",
+        image: { url: "/site-modelos/portfolio-som.svg", alt: "Com foto" },
+      },
+      {
+        id: "sem-foto",
+        title: "Projeto sem foto",
+        presentation: "book",
+      },
+    ]);
+    const inEsteticaMixed = applySiteTemplateToDocument(provaMixed, esteticaTemplate, { preserveContent: true }).doc;
+    const emptiedEsteticaMixed: SiteDocumentV2 = {
+      ...inEsteticaMixed,
+      blocks: inEsteticaMixed.blocks.map(b =>
+        b.type === "gallery" ? { ...b, props: { ...b.props, items: [] } } : b,
+      ),
+    };
+    const backProvaMixed = applySiteTemplateToDocument(emptiedEsteticaMixed, provaTemplate, {
+      preserveContent: true,
+    }).doc;
+    assert.equal(backProvaMixed.projects?.length, 1);
+    assert.equal(backProvaMixed.projects?.[0]?.id, "sem-foto");
+  } finally {
+    if (prevOverride === undefined) delete process.env.COMAS_SITE_STORE_PATH;
+    else process.env.COMAS_SITE_STORE_PATH = prevOverride;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
