@@ -10,7 +10,7 @@ type Params = Promise<{ espaco: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { espaco } = await params;
   const data = await workspacePathMetadataData(espaco, "home");
-  return metadataForSitePage(data?.page ?? null, data?.theme);
+  return metadataForSitePage(data?.page ?? null, data?.theme, data?.doc);
 }
 
 /** Home of a workspace's site under the platform domain: /texto-em-ciclo, /teste-gutto. */

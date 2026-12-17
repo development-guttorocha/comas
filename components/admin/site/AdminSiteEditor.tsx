@@ -10,6 +10,7 @@ import { reconcileServerMutationState, type SiteMutationAction } from "@/lib/sit
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, undoHistory } from "@/lib/site/history";
 import {
   auditSitePublishReadiness,
+  isPlaceholderBrandName,
   isPorDentroPilotDocument,
   validateSiteEmail,
   type SitePublishIssue,
@@ -1069,10 +1070,14 @@ function BlockFields({
       case "cta": {
         const cta = readCtaField(field, values);
         return (
-          <fieldset key={path} className={se.item}>
+          <fieldset key={path} className={se.item} data-field-path={fullFieldPath}>
             <legend className={se.label}>{label}</legend>
-            <Field label="Texto do botão"><Text value={cta.label} onChange={label => onChange(ctaFieldPatch(field, { ...cta, label }), fieldKey + ".label")} /></Field>
-            <Field label="Endereço do botão"><Text value={cta.href} onChange={href => onChange(ctaFieldPatch(field, { ...cta, ...updateCtaHrefValue(cta, href) }), fieldKey + ".href")} /></Field>
+            <Field label="Texto do botão" fieldPath={`${fullFieldPath}.label`}>
+              <Text value={cta.label} onChange={label => onChange(ctaFieldPatch(field, { ...cta, label }), fieldKey + ".label")} />
+            </Field>
+            <Field label="Endereço do botão" fieldPath={`${fullFieldPath}.href`}>
+              <Text value={cta.href} onChange={href => onChange(ctaFieldPatch(field, { ...cta, ...updateCtaHrefValue(cta, href) }), fieldKey + ".href")} />
+            </Field>
             <WhatsAppCtaControls
               href={cta.href}
               whatsappMessage={cta.whatsappMessage}
@@ -1559,13 +1564,25 @@ function SiteEditorInner({
     if (!container) return;
     const timer = window.setTimeout(() => {
       const candidates = [...container.querySelectorAll<HTMLElement>("[data-field-path]")];
-      const match = candidates.find(el => {
-        const fp = el.dataset.fieldPath ?? "";
-        return fp === pendingFocusField || pendingFocusField.startsWith(`${fp}.`);
-      });
+      const exactMatch = candidates.find(el => (el.dataset.fieldPath ?? "") === pendingFocusField);
+      const match =
+        exactMatch ??
+        candidates
+          .filter(el => {
+            const fp = el.dataset.fieldPath ?? "";
+            return Boolean(fp) && pendingFocusField.startsWith(`${fp}.`);
+          })
+          .sort((a, b) => (b.dataset.fieldPath?.length ?? 0) - (a.dataset.fieldPath?.length ?? 0))[0];
       if (match) {
         match.scrollIntoView({ behavior: "smooth", block: "center" });
-        const focusable = match.querySelector<HTMLElement>("input, textarea, select, button");
+        const focusable =
+          match.tagName === "LABEL"
+            ? match.querySelector<HTMLElement>(
+                "input:not([disabled]), textarea:not([disabled]), select:not([disabled])",
+              )
+            : match.querySelector<HTMLElement>(
+                "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled])",
+              );
         focusable?.focus();
       }
       setPendingFocusField(null);
@@ -1901,7 +1918,8 @@ function SiteEditorInner({
   }
 
   function renderSettings() {
-    const spaceBrandName = (theme.brandName ?? "").trim();
+    const rawSpaceBrand = (theme.brandName ?? "").trim();
+    const spaceBrandName = isPilot && isPlaceholderBrandName(rawSpaceBrand) ? "" : rawSpaceBrand;
     const pageBrandName = doc.brandDisplayName ?? "";
     const activeBrandSourceLabel = pageBrandName.trim()
       ? "Apenas neste site"
@@ -1909,8 +1927,10 @@ function SiteEditorInner({
         ? `Da marca ${spaceBrandName}`
         : "Não configurado";
     const activeContactSourceLabel =
-      publishReadiness.contact.source === "brand" && spaceBrandName
-        ? `Da marca ${spaceBrandName}`
+      publishReadiness.contact.source === "brand"
+        ? spaceBrandName
+          ? `Da marca ${spaceBrandName}`
+          : "Da marca"
         : publishReadiness.contact.source === "page"
           ? "Apenas neste site"
           : "Pendente";
@@ -2086,7 +2106,7 @@ function SiteEditorInner({
       <Field label="Texto do botão no cabeçalho">
         <Text value={doc.header.ctaLabel ?? ""} onChange={v => patch("header", { ctaLabel: v }, "label")} />
       </Field>
-      <Field label="Link do botão no cabeçalho">
+      <Field label="Link do botão no cabeçalho" fieldPath="header.ctaHref">
         <Text value={doc.header.ctaHref ?? ""} onChange={v => patch("header", { ctaHref: v }, "link")} />
       </Field>
       <label className={se.check}>
@@ -2714,28 +2734,38 @@ function SiteEditorInner({
           {isPilot ? (
             <div className={se.pilotSummaryBar} data-pilot-preview-summary="true">
               <div className={se.pilotSummaryItems}>
-                <span className={se.pilotSummaryItem}>
-                  <span>Marca:</span>
-                  <strong>{publishReadiness.brand.value || "Pendente"}</strong>
-                  <span className={se.pilotOriginTag}>
-                    {publishReadiness.brand.source === "page"
-                      ? "Apenas neste site"
-                      : publishReadiness.brand.source === "brand"
-                        ? `Da marca ${theme.brandName}`
-                        : "Pendente"}
-                  </span>
-                </span>
-                <span className={se.pilotSummaryItem}>
-                  <span>Destino do contato:</span>
-                  <strong>{publishReadiness.contact.displayDestination}</strong>
-                  <span className={se.pilotOriginTag}>
-                    {publishReadiness.contact.source === "page"
-                      ? "Apenas neste site"
-                      : publishReadiness.contact.source === "brand"
-                        ? `Da marca ${theme.brandName}`
-                        : "Pendente"}
-                  </span>
-                </span>
+                {(() => {
+                  const rawSpaceBrand = (theme.brandName ?? "").trim();
+                  const effectiveSpaceBrand = isPlaceholderBrandName(rawSpaceBrand) ? "" : rawSpaceBrand;
+                  return (
+                    <>
+                      <span className={se.pilotSummaryItem}>
+                        <span>Marca:</span>
+                        <strong>{publishReadiness.brand.value || "Pendente"}</strong>
+                        <span className={se.pilotOriginTag}>
+                          {publishReadiness.brand.source === "page"
+                            ? "Apenas neste site"
+                            : publishReadiness.brand.source === "brand" && effectiveSpaceBrand
+                              ? `Da marca ${effectiveSpaceBrand}`
+                              : "Pendente"}
+                        </span>
+                      </span>
+                      <span className={se.pilotSummaryItem}>
+                        <span>Destino do contato:</span>
+                        <strong>{publishReadiness.contact.displayDestination}</strong>
+                        <span className={se.pilotOriginTag}>
+                          {publishReadiness.contact.source === "page"
+                            ? "Apenas neste site"
+                            : publishReadiness.contact.source === "brand"
+                              ? effectiveSpaceBrand
+                                ? `Da marca ${effectiveSpaceBrand}`
+                                : "Da marca"
+                              : "Pendente"}
+                        </span>
+                      </span>
+                    </>
+                  );
+                })()}
                 {publishReadiness.hasSampleContent ? (
                   <span className={se.sampleBadge}>Exemplo fictício</span>
                 ) : null}

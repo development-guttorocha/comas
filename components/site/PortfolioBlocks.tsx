@@ -146,6 +146,7 @@ export function PortfolioHeroFan({
         defaultMessage: "Olá! Vim pelo site e gostaria de falar sobre um projeto.",
         effectiveWhatsApp,
         fallbackEmail,
+        pilotContactChannel,
       })
     : null;
   const primaryLabel = isPilot
@@ -873,11 +874,17 @@ export function PortfolioServices({
   block,
   brand,
   effectiveWhatsApp,
+  fallbackEmail,
+  pilotContactChannel,
+  isPilot = false,
   isEditorPreview,
 }: {
   block: SiteOffersBlock;
   brand: string;
   effectiveWhatsApp: string;
+  fallbackEmail?: string;
+  pilotContactChannel?: "whatsapp" | "email" | "none";
+  isPilot?: boolean;
   isEditorPreview: boolean;
 }) {
   const { effectiveMotion, thumbnail } = useSitePortfolio();
@@ -940,8 +947,13 @@ export function PortfolioServices({
                 whatsappMessage: item.whatsappMessage,
                 defaultMessage: buildOfferWhatsAppMessage(item.title, brand),
                 effectiveWhatsApp,
+                fallbackEmail,
+                pilotContactChannel,
               })
             : null;
+          const ctaLabel = isPilot
+            ? resolvePilotCtaLabel(item.ctaLabel || "Saber mais", ctaHref, pilotContactChannel)
+            : item.ctaLabel || "Saber mais";
 
           return (
             <div key={item.id}>
@@ -1004,7 +1016,7 @@ export function PortfolioServices({
                   ) : null}
                   {ctaHref ? (
                     <a href={ctaHref} {...externalLinkProps(ctaHref)} className="pdc-pill w-fit text-[15px]">
-                      {item.ctaLabel || "Saber mais"}
+                      {ctaLabel}
                     </a>
                   ) : null}
                 </div>
@@ -1283,6 +1295,7 @@ export function PortfolioContactPoster({
         defaultMessage: "Olá! Vim pelo site e gostaria de conversar sobre um projeto.",
         effectiveWhatsApp,
         fallbackEmail,
+        pilotContactChannel,
       }) || fallbackMail
     : fallbackMail;
   const rawCtaLabel =
@@ -1361,7 +1374,9 @@ export function PortfolioContactPoster({
             </a>
           </div>
         ) : isEditorPreview && ctaLabel ? (
-          <span className="pdc-pill pdc-magnet-pill opacity-75">{ctaLabel} · falta WhatsApp</span>
+          <span className="pdc-pill pdc-magnet-pill opacity-75">
+            {ctaLabel} · {isPilot ? "contato pendente" : "falta WhatsApp"}
+          </span>
         ) : null}
       </div>
 

@@ -311,6 +311,7 @@ export type SitePilotConfig = {
   flow: SitePilotFlowId;
   originTemplateId: string;
   startMode: SitePilotStartMode;
+  createdAt?: string;
   /** Opcional: força canal no piloto mesmo quando o espaço tem WhatsApp configurado. */
   contactChannel?: SitePilotContactChannel;
   /** IDs de blocos antes visíveis que ficaram ocultos na última troca de modelo (persiste na recarga e some ao restaurar visibilidade ou publicar). */
@@ -1400,6 +1401,10 @@ function normalizeSitePilotConfig(
       ? candidate.originTemplateId.trim().slice(0, 64)
       : "por-dentro-caso";
   const startMode: SitePilotStartMode = candidate.startMode === "sample" ? "sample" : "blank";
+  const createdAt =
+    typeof candidate.createdAt === "string" && candidate.createdAt.trim()
+      ? candidate.createdAt.trim().slice(0, 64)
+      : undefined;
   const contactChannel: SitePilotContactChannel | undefined =
     candidate.contactChannel === "whatsapp" || candidate.contactChannel === "email"
       ? candidate.contactChannel
@@ -1429,6 +1434,7 @@ function normalizeSitePilotConfig(
     flow: "por_dentro_v1",
     originTemplateId,
     startMode,
+    ...(createdAt ? { createdAt } : {}),
     ...(contactChannel ? { contactChannel } : {}),
     ...(lastSwitchHiddenBlockIds.length > 0 ? { lastSwitchHiddenBlockIds } : {}),
     ...(lastSwitchTemplateLabel ? { lastSwitchTemplateLabel } : {}),

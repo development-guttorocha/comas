@@ -428,9 +428,11 @@ function persistedPilotForRecord(current: SitePageRecord): SitePilotConfig | und
 function retainPilotConfig(
   doc: SiteDocumentV2,
   persistedPilot: SitePilotConfig | undefined,
+  fallbackCreatedAt?: string,
 ): SiteDocumentV2 {
   if (persistedPilot) {
     const incomingPilot = doc.pilot;
+    const createdAt = persistedPilot.createdAt || incomingPilot?.createdAt || fallbackCreatedAt;
     const nextContactChannel = incomingPilot
       ? incomingPilot.contactChannel
       : persistedPilot.contactChannel;
@@ -444,6 +446,7 @@ function retainPilotConfig(
       flow: persistedPilot.flow,
       originTemplateId: persistedPilot.originTemplateId,
       startMode: persistedPilot.startMode,
+      ...(createdAt ? { createdAt } : {}),
       ...(nextContactChannel ? { contactChannel: nextContactChannel } : {}),
       ...(nextHiddenIds?.length
         ? {
@@ -461,6 +464,13 @@ function retainPilotConfig(
       const stripped = { ...doc };
       delete stripped.pilot;
       return normalizeSiteDocumentV2(stripped, doc.slug);
+    }
+    const createdAt = doc.pilot.createdAt || fallbackCreatedAt;
+    if (createdAt && doc.pilot.createdAt !== createdAt) {
+      return normalizeSiteDocumentV2(
+        { ...doc, pilot: { ...doc.pilot, createdAt } },
+        doc.slug,
+      );
     }
   }
   return doc;
@@ -501,7 +511,7 @@ function buildDraftDocFromInput(
   } else {
     candidate = { ...current.draftDoc, updatedAt: now };
   }
-  return retainPilotConfig(candidate, persistedPilot);
+  return retainPilotConfig(candidate, persistedPilot, current.createdAt);
 }
 
 function assertExpectedRevision(
@@ -926,6 +936,9 @@ export async function publishSitePage(ws: string, input: PublishSiteInput): Prom
         flow: candidateDraft.pilot!.flow,
         originTemplateId: candidateDraft.pilot!.originTemplateId,
         startMode: candidateDraft.pilot!.startMode,
+        ...(candidateDraft.pilot!.createdAt
+          ? { createdAt: candidateDraft.pilot!.createdAt }
+          : {}),
         ...(candidateDraft.pilot!.contactChannel
           ? { contactChannel: candidateDraft.pilot!.contactChannel }
           : {}),
@@ -1039,7 +1052,7 @@ export async function discardSitePageDraft(ws: string, input: SiteRevisionMutati
             templateId: current.templateId,
             updatedAt: now,
           };
-    const restoredDraft = retainPilotConfig(baseRestored, persistedPilot);
+    const restoredDraft = retainPilotConfig(baseRestored, persistedPilot, current.createdAt);
     const nextNiche = restoredDraft.niche;
     const nextTemplateId = restoredDraft.templateId.slice(0, 64);
     const hasUnpublishedChanges = computeHasUnpublishedChanges(restoredDraft, current.publishedDoc);
@@ -1075,6 +1088,7 @@ export async function rollbackSitePagePublication(ws: string, input: SiteRevisio
     const nextPublished: SiteDocumentV2 = retainPilotConfig(
       { ...current.previousPublishedDoc, updatedAt: now },
       persistedPilot,
+      current.createdAt,
     );
     const previousPublished = current.publishedDoc;
     const nextNiche = nextPublished.niche;

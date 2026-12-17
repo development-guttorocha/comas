@@ -677,6 +677,7 @@ export function buildSiteTemplateDocument(
     : undefined;
   const sourceBlocks =
     effectiveStartMode === "blank" && template.blankBlocks ? template.blankBlocks : template.blocks;
+  const docUpdatedAt = page.updatedAt ?? new Date().toISOString();
   return normalizeSiteDocumentV2(
     structuredClone({
       slug: page.slug,
@@ -690,6 +691,7 @@ export function buildSiteTemplateDocument(
               flow: template.pilotFlow,
               originTemplateId: template.id,
               startMode: effectiveStartMode,
+              createdAt: docUpdatedAt,
             },
           }
         : {}),
@@ -699,7 +701,7 @@ export function buildSiteTemplateDocument(
       ...(template.projects ? { projects: [...template.projects] } : {}),
       seo: { title: page.name, description: "" },
       blocks: [...sourceBlocks],
-      updatedAt: page.updatedAt ?? new Date().toISOString(),
+      updatedAt: docUpdatedAt,
     }),
     page.slug,
   );

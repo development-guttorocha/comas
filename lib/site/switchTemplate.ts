@@ -388,12 +388,14 @@ export function applySiteTemplateToDocument(
     });
   }
 
+  const now = new Date().toISOString();
   const finalBlocks = ensureUniqueBlockIds(nextBlocks);
   const nextPilot: SitePilotConfig | undefined = currentDoc.pilot
     ? {
         flow: currentDoc.pilot.flow,
         originTemplateId: currentDoc.pilot.originTemplateId,
         startMode: currentDoc.pilot.startMode,
+        ...(currentDoc.pilot.createdAt ? { createdAt: currentDoc.pilot.createdAt } : {}),
         ...(currentDoc.pilot.contactChannel ? { contactChannel: currentDoc.pilot.contactChannel } : {}),
         ...(hiddenExtraBlockIds.length > 0
           ? {
@@ -407,6 +409,7 @@ export function applySiteTemplateToDocument(
           flow: targetTemplate.pilotFlow,
           originTemplateId: targetTemplate.id,
           startMode: preserveContent ? "blank" : "sample",
+          createdAt: now,
         }
       : undefined;
 
@@ -428,7 +431,7 @@ export function applySiteTemplateToDocument(
       seo: structuredClone(currentDoc.seo),
       ...(nextProjects !== undefined ? { projects: nextProjects } : {}),
       blocks: finalBlocks,
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     },
     currentDoc.slug,
   );

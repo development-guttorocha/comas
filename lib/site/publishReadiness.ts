@@ -1,3 +1,4 @@
+import { plainSiteText } from "./model";
 import { BLOCK_REGISTRY } from "./registry";
 import type {
   SiteBlockType,
@@ -14,11 +15,11 @@ import type {
   SiteProofBlock,
 } from "./schema";
 import {
+  POR_DENTRO_TEMPLATE,
   SITE_ARCHETYPE_TEMPLATES,
-  SITE_PILOT_TEMPLATES,
   SITE_TEMPLATES,
 } from "./templates";
-import { validateWhatsAppNumber } from "./whatsapp";
+import { isWhatsAppUrl, validateWhatsAppNumber } from "./whatsapp";
 
 export type SitePublishIssueReason =
   | "sample"
@@ -82,6 +83,11 @@ const SAMPLE_EXPLICIT_PATTERNS: ReadonlyArray<RegExp> = [
   /troque por uma foto sua/i,
   /escreva aqui um relato/i,
   /rua,\s*n[uú]mero e bairro/i,
+  /endere[cç]o de exemplo/i,
+  /\best[uú]dio forma\b/i,
+  /\bnome da cliente\b/i,
+  /\bnome de quem participou\b/i,
+  /\bnome de quem deu o relato\b/i,
   /\bcrp\s*00\/00000\b/i,
   /\bcrp\s*06\/000000\b/i,
   /\bsolara\b/i,
@@ -93,36 +99,7 @@ const SAMPLE_EXPLICIT_PATTERNS: ReadonlyArray<RegExp> = [
 const SAMPLE_EMAIL_PATTERN =
   /^(?:exemplo@exemplo\.com|teste@exemplo\.com|contato@solara(?:\.[a-z]+)?|.*\(exemplo\).*)$/i;
 
-const NEUTRAL_STRUCTURAL_TEXTS = new Set([
-  "contexto",
-  "o que eu fiz",
-  "tela final",
-  "galeria",
-  "servicos",
-  "ofertas",
-  "contato",
-  "vamos conversar sobre um projeto?",
-  "vamos conversar?",
-  "vamos criar?",
-  "como funciona",
-  "trabalhos recentes",
-  "duvidas comuns",
-  "duvidas",
-  "depoimentos",
-  "quem ja passou por aqui",
-  "links",
-  "sobre",
-  "processo",
-  "projetos",
-  "apresentacao",
-  "falar no whatsapp",
-  "enviar e-mail",
-  "entrar em contato",
-  "saber mais",
-  "conversar no whatsapp",
-  "agendar atendimento",
-  "consultar horarios",
-]);
+const PLACEHOLDER_BRAND_NAMES = new Set(["sua marca", "nome da marca"]);
 
 function normalizeTextForMatch(raw: string | undefined | null): string {
   return (raw ?? "")
@@ -130,62 +107,241 @@ function normalizeTextForMatch(raw: string | undefined | null): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-let cachedSampleCorpus: Set<string> | null = null;
+const NEUTRAL_STRUCTURAL_TEXTS = new Set(
+  [
+    "contexto",
+    "o que eu fiz",
+    "tela final",
+    "galeria",
+    "servicos",
+    "ofertas",
+    "contato",
+    "vamos conversar sobre um projeto?",
+    "vamos conversar?",
+    "vamos criar?",
+    "como funciona",
+    "trabalhos recentes",
+    "duvidas comuns",
+    "duvidas",
+    "depoimentos",
+    "quem ja passou por aqui",
+    "links",
+    "sobre",
+    "processo",
+    "projetos",
+    "apresentacao",
+    "falar no whatsapp",
+    "enviar e-mail",
+    "entrar em contato",
+    "saber mais",
+    "conversar no whatsapp",
+    "agendar atendimento",
+    "consultar horarios",
+  ].map(item => normalizeTextForMatch(item)),
+);
 
-function collectStrings(value: unknown, out: Set<string>) {
+const NUMBER_WORDS_PT: Record<string, string> = {
+  um: "1",
+  uma: "1",
+  dois: "2",
+  duas: "2",
+  tres: "3",
+  quatro: "4",
+  cinco: "5",
+  seis: "6",
+  sete: "7",
+  oito: "8",
+  nove: "9",
+  dez: "10",
+};
+
+const PT_STOP_WORDS = new Set([
+  "com",
+  "por",
+  "sem",
+  "que",
+  "para",
+  "uma",
+  "uns",
+  "umas",
+  "dos",
+  "das",
+  "nos",
+  "nas",
+  "pelo",
+  "pela",
+  "pelos",
+  "pelas",
+  "nem",
+  "mas",
+  "seu",
+  "sua",
+  "seus",
+  "suas",
+]);
+
+function normalizeNumbersForMatch(raw: string | undefined | null): string {
+  const norm = normalizeTextForMatch(raw);
+  if (!norm) return "";
+  return norm
+    .split(" ")
+    .map(token => NUMBER_WORDS_PT[token] ?? token)
+    .join(" ");
+}
+
+function extractContentTokens(norm: string): Set<string> {
+  const out = new Set<string>();
+  for (const token of norm.split(" ")) {
+    if (!token || PT_STOP_WORDS.has(token)) continue;
+    if (token.length >= 3 || /\d/.test(token)) {
+      out.add(token);
+    }
+  }
+  return out;
+}
+
+const SKIPPED_CORPUS_KEYS = new Set([
+  "id",
+  "type",
+  "variant",
+  "surface",
+  "anchorId",
+  "imageFit",
+  "presentation",
+  "accentBg",
+  "sceneBg",
+  "sceneText",
+  "span",
+  "decorativeEffect",
+  "whatsappMessage",
+  "ctaHref",
+  "href",
+  "ctaLabel",
+  "label",
+  "url",
+  "year",
+  "projectId",
+  "mode",
+  "pinnedPostIds",
+]);
+
+type SampleBucket = {
+  longSamples: Set<string>;
+  shortSamples: Set<string>;
+};
+
+type PorDentroSamplePhrase = {
+  text: string;
+  tokens: Set<string>;
+};
+
+export type SampleCheckContext = {
+  blockType?: SiteBlockType | "projects";
+  field?: string;
+  corroboratedSample?: boolean;
+};
+
+let cachedPorDentroPhrases: PorDentroSamplePhrase[] | null = null;
+let cachedScopedCorpus: Map<string, SampleBucket> | null = null;
+
+function collectPorDentroStrings(value: unknown, out: string[]) {
   if (typeof value === "string") {
     const norm = normalizeTextForMatch(value);
     if (norm.length >= 4 && !NEUTRAL_STRUCTURAL_TEXTS.has(norm)) {
-      out.add(norm);
+      out.push(value);
     }
     return;
   }
   if (Array.isArray(value)) {
-    for (const item of value) collectStrings(item, out);
+    for (const item of value) collectPorDentroStrings(item, out);
     return;
   }
   if (value && typeof value === "object") {
     for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
-      if (
-        key === "id" ||
-        key === "type" ||
-        key === "variant" ||
-        key === "surface" ||
-        key === "anchorId" ||
-        key === "imageFit" ||
-        key === "presentation" ||
-        key === "accentBg" ||
-        key === "sceneBg" ||
-        key === "sceneText" ||
-        key === "span" ||
-        key === "decorativeEffect" ||
-        key === "whatsappMessage" ||
-        key === "ctaHref" ||
-        key === "href" ||
-        key === "ctaLabel" ||
-        key === "label"
-      ) {
-        continue;
-      }
-      collectStrings(val, out);
+      if (SKIPPED_CORPUS_KEYS.has(key)) continue;
+      collectPorDentroStrings(val, out);
     }
   }
 }
 
-function getSampleCorpus(): Set<string> {
-  if (cachedSampleCorpus) return cachedSampleCorpus;
-  const corpus = new Set<string>();
-  for (const template of [
-    ...SITE_PILOT_TEMPLATES,
-    ...SITE_ARCHETYPE_TEMPLATES,
-    ...SITE_TEMPLATES,
-  ]) {
-    collectStrings(template.blocks, corpus);
-    if (template.projects) collectStrings(template.projects, corpus);
+function getPorDentroSamplePhrases(): PorDentroSamplePhrase[] {
+  if (cachedPorDentroPhrases) return cachedPorDentroPhrases;
+  const rawStrings: string[] = [];
+  for (const block of POR_DENTRO_TEMPLATE.blocks) {
+    collectPorDentroStrings(block.props, rawStrings);
+  }
+  const seen = new Set<string>();
+  const out: PorDentroSamplePhrase[] = [];
+  for (const str of rawStrings) {
+    const numNorm = normalizeNumbersForMatch(str);
+    if (!numNorm || seen.has(numNorm)) continue;
+    seen.add(numNorm);
+    out.push({ text: numNorm, tokens: extractContentTokens(numNorm) });
+  }
+  cachedPorDentroPhrases = out;
+  return out;
+}
+
+function addScopedSample(
+  corpus: Map<string, SampleBucket>,
+  blockType: SiteBlockType | "projects",
+  fieldKey: string,
+  rawValue: string,
+) {
+  const norm = normalizeTextForMatch(rawValue);
+  if (norm.length < 4 || NEUTRAL_STRUCTURAL_TEXTS.has(norm)) return;
+  const scopeKey = `${blockType}.${fieldKey}`;
+  let bucket = corpus.get(scopeKey);
+  if (!bucket) {
+    bucket = { longSamples: new Set(), shortSamples: new Set() };
+    corpus.set(scopeKey, bucket);
+  }
+  const wordCount = norm.split(" ").filter(Boolean).length;
+  if (wordCount >= 4) {
+    bucket.longSamples.add(norm);
+  } else {
+    bucket.shortSamples.add(norm);
+  }
+}
+
+function collectScopedStrings(
+  value: unknown,
+  blockType: SiteBlockType | "projects",
+  fieldPath: string,
+  corpus: Map<string, SampleBucket>,
+) {
+  if (typeof value === "string") {
+    if (fieldPath) addScopedSample(corpus, blockType, fieldPath, value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectScopedStrings(item, blockType, fieldPath, corpus);
+    return;
+  }
+  if (value && typeof value === "object") {
+    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+      if (SKIPPED_CORPUS_KEYS.has(key)) continue;
+      const nextPath = fieldPath ? `${fieldPath}.${key}` : key;
+      collectScopedStrings(val, blockType, nextPath, corpus);
+    }
+  }
+}
+
+function getScopedSampleCorpus(): Map<string, SampleBucket> {
+  if (cachedScopedCorpus) return cachedScopedCorpus;
+  const corpus = new Map<string, SampleBucket>();
+  for (const template of [...SITE_ARCHETYPE_TEMPLATES, ...SITE_TEMPLATES]) {
+    for (const block of template.blocks) {
+      collectScopedStrings(block.props, block.type, "", corpus);
+    }
+    if (template.projects) {
+      collectScopedStrings(template.projects, "projects", "", corpus);
+    }
   }
   for (const type of Object.keys(BLOCK_REGISTRY) as SiteBlockType[]) {
     const sample = BLOCK_REGISTRY[type].createDefault({
@@ -193,13 +349,40 @@ function getSampleCorpus(): Set<string> {
       layoutMode: "page",
       niche: "custom",
     });
-    collectStrings(sample.props, corpus);
+    collectScopedStrings(sample.props, type, "", corpus);
   }
-  cachedSampleCorpus = corpus;
+  cachedScopedCorpus = corpus;
   return corpus;
 }
 
-export function isSampleTextValue(raw?: string | null): boolean {
+function matchesPorDentroSamplePhrase(raw: string): boolean {
+  const normalized = normalizeTextForMatch(raw);
+  const numNorm = normalizeNumbersForMatch(raw);
+  if (!numNorm || NEUTRAL_STRUCTURAL_TEXTS.has(normalized)) return false;
+
+  const userTokens = extractContentTokens(numNorm);
+  for (const { text: sample, tokens: sampleTokens } of getPorDentroSamplePhrases()) {
+    if (numNorm === sample) return true;
+    if (` ${numNorm} `.includes(` ${sample} `)) return true;
+
+    if (sampleTokens.size >= 3 && userTokens.size >= 3) {
+      let inter = 0;
+      for (const token of sampleTokens) {
+        if (userTokens.has(token)) inter += 1;
+      }
+      const union = sampleTokens.size + userTokens.size - inter;
+      if (sampleTokens.size >= 4 && union > 0 && inter / union >= 0.75) {
+        return true;
+      }
+      if (sampleTokens.size === 3 && inter === 3 && union <= 4) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function isSampleTextValue(raw?: string | null, context?: SampleCheckContext): boolean {
   const trimmed = (raw ?? "").trim();
   if (!trimmed) return false;
   if (SAMPLE_EXPLICIT_PATTERNS.some(pattern => pattern.test(trimmed))) {
@@ -207,14 +390,46 @@ export function isSampleTextValue(raw?: string | null): boolean {
   }
   const normalized = normalizeTextForMatch(trimmed);
   if (!normalized || NEUTRAL_STRUCTURAL_TEXTS.has(normalized)) return false;
-  return getSampleCorpus().has(normalized);
+  if (matchesPorDentroSamplePhrase(trimmed)) return true;
+
+  if (context?.blockType && context.field) {
+    const bucket = getScopedSampleCorpus().get(`${context.blockType}.${context.field}`);
+    if (bucket) {
+      if (bucket.longSamples.has(normalized)) return true;
+      for (const phrase of bucket.longSamples) {
+        if (phrase.split(" ").length >= 5 && ` ${normalized} `.includes(` ${phrase} `)) {
+          return true;
+        }
+      }
+      if (context.corroboratedSample && bucket.shortSamples.has(normalized)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
 }
 
-export function isSampleMediaRef(media?: SiteMediaRef | null): boolean {
+export function isSampleMediaRef(
+  media?: SiteMediaRef | null,
+  context?: { blockType?: SiteBlockType | "projects"; field?: string },
+): boolean {
   const url = (media?.url ?? "").trim();
   if (!url) return false;
   if (url.startsWith(SAMPLE_IMAGE_PREFIX)) return true;
-  return Boolean(media?.alt?.trim() && isSampleTextValue(media.alt));
+  return Boolean(
+    media?.alt?.trim() &&
+      isSampleTextValue(media.alt, {
+        blockType: context?.blockType,
+        field: context?.field ?? "image.alt",
+        corroboratedSample: url.startsWith(SAMPLE_IMAGE_PREFIX),
+      }),
+  );
+}
+
+export function isPlaceholderBrandName(raw?: string | null): boolean {
+  const normalized = normalizeTextForMatch(raw);
+  return Boolean(normalized && PLACEHOLDER_BRAND_NAMES.has(normalized));
 }
 
 export function isPorDentroPilotDocument(doc?: Partial<SiteDocumentV2> | null): boolean {
@@ -260,12 +475,17 @@ export function resolvePilotBrand(
 ): ResolvedPilotBrand {
   const pageBrand = doc.brandDisplayName?.trim() || "";
   const spaceBrand = (brandName ?? "").trim();
-  const value = pageBrand || spaceBrand;
-  const source: ResolvedPilotBrand["source"] = pageBrand ? "page" : spaceBrand ? "brand" : "none";
-  const isSample = Boolean(
-    value && SAMPLE_EXPLICIT_PATTERNS.some(pattern => pattern.test(value)),
-  );
-  return { value, source, isSample };
+  if (pageBrand) {
+    const isSample =
+      SAMPLE_EXPLICIT_PATTERNS.some(pattern => pattern.test(pageBrand)) ||
+      isPlaceholderBrandName(pageBrand);
+    return { value: pageBrand, source: "page", isSample };
+  }
+  if (spaceBrand && !isPlaceholderBrandName(spaceBrand)) {
+    const isSample = SAMPLE_EXPLICIT_PATTERNS.some(pattern => pattern.test(spaceBrand));
+    return { value: spaceBrand, source: "brand", isSample };
+  }
+  return { value: "", source: "none", isSample: false };
 }
 
 export function resolvePilotContact(
@@ -411,63 +631,138 @@ export function resolvePilotContact(
 }
 
 function collectHeroSamples(block: SiteHeroBlock, issues: SitePublishIssue[]) {
-  const pushText = (fieldPath: string, label: string, value?: string) => {
-    if (isSampleTextValue(value)) {
+  const p = block.props;
+  const blockCorroborated =
+    isSampleTextValue(p.title, { blockType: "hero", field: "title" }) ||
+    isSampleTextValue(p.subtitle, { blockType: "hero", field: "subtitle" }) ||
+    isSampleTextValue(p.credential, { blockType: "hero", field: "credential" }) ||
+    isSampleMediaRef(p.image, { blockType: "hero", field: "image.alt" });
+  const pushText = (fieldPath: string, field: string, label: string, value?: string) => {
+    if (isSampleTextValue(value, { blockType: "hero", field, corroboratedSample: blockCorroborated })) {
       issues.push({ blockId: block.id, blockType: "hero", fieldPath, label, reason: "sample" });
     }
   };
-  const p = block.props;
-  pushText("eyebrow", "Selo da capa com exemplo", p.eyebrow);
-  pushText("brandLabel", "Nome da capa com exemplo", p.brandLabel);
-  pushText("megaWord", "Palavra de destaque com exemplo", p.megaWord);
-  pushText("credential", "Credencial da capa com exemplo", p.credential);
-  pushText("title", "Título do caso com exemplo fictício", p.title);
-  pushText("subtitle", "Subtítulo da capa com exemplo fictício", p.subtitle);
-  if (isSampleMediaRef(p.image)) {
+  pushText("eyebrow", "eyebrow", "Selo da capa com exemplo", p.eyebrow);
+  pushText("brandLabel", "brandLabel", "Nome da capa com exemplo", p.brandLabel);
+  pushText("megaWord", "megaWord", "Palavra de destaque com exemplo", p.megaWord);
+  pushText("credential", "credential", "Credencial da capa com exemplo", p.credential);
+  pushText("title", "title", "Título do caso com exemplo fictício", p.title);
+  pushText("subtitle", "subtitle", "Subtítulo da capa com exemplo fictício", p.subtitle);
+  if (isSampleMediaRef(p.image, { blockType: "hero", field: "image.alt" })) {
     issues.push({ blockId: block.id, blockType: "hero", fieldPath: "image", label: "Imagem de exemplo na capa", reason: "sample" });
   }
   if (p.floatingCard && p.floatingCard.enabled !== false) {
-    if (isSampleTextValue(p.floatingCard.eyebrow) || isSampleTextValue(p.floatingCard.title) || isSampleMediaRef(p.floatingCard.image)) {
+    const fcCorroborated =
+      blockCorroborated ||
+      isSampleMediaRef(p.floatingCard.image, { blockType: "hero", field: "floatingCard.image.alt" }) ||
+      isSampleTextValue(p.floatingCard.title, { blockType: "hero", field: "floatingCard.title" });
+    if (
+      isSampleTextValue(p.floatingCard.eyebrow, {
+        blockType: "hero",
+        field: "floatingCard.eyebrow",
+        corroboratedSample: fcCorroborated,
+      }) ||
+      isSampleTextValue(p.floatingCard.title, {
+        blockType: "hero",
+        field: "floatingCard.title",
+        corroboratedSample: fcCorroborated,
+      }) ||
+      isSampleMediaRef(p.floatingCard.image, { blockType: "hero", field: "floatingCard.image.alt" })
+    ) {
       issues.push({ blockId: block.id, blockType: "hero", fieldPath: "__heroToggles.floatingCard", label: "Cartão flutuante com exemplo", reason: "sample" });
     }
   }
-  if (p.showStepBar !== false && p.steps?.some(step => isSampleTextValue(step))) {
+  if (
+    p.showStepBar !== false &&
+    p.steps?.some(step =>
+      isSampleTextValue(step, { blockType: "hero", field: "steps", corroboratedSample: blockCorroborated }),
+    )
+  ) {
     issues.push({ blockId: block.id, blockType: "hero", fieldPath: "__heroToggles.steps", label: "Barra de passos com exemplo", reason: "sample" });
   }
   if (p.trustBadge && p.trustBadge.enabled !== false) {
-    if (isSampleTextValue(p.trustBadge.metric) || isSampleTextValue(p.trustBadge.label)) {
+    const tbCorroborated =
+      blockCorroborated ||
+      isSampleTextValue(p.trustBadge.label, { blockType: "hero", field: "trustBadge.label" }) ||
+      isSampleTextValue(p.trustBadge.metric, { blockType: "hero", field: "trustBadge.metric" });
+    if (
+      isSampleTextValue(p.trustBadge.metric, {
+        blockType: "hero",
+        field: "trustBadge.metric",
+        corroboratedSample: tbCorroborated,
+      }) ||
+      isSampleTextValue(p.trustBadge.label, {
+        blockType: "hero",
+        field: "trustBadge.label",
+        corroboratedSample: tbCorroborated,
+      })
+    ) {
       issues.push({ blockId: block.id, blockType: "hero", fieldPath: "__heroToggles.trustBadge", label: "Selo de confiança com exemplo", reason: "sample" });
     }
   }
 }
 
 function collectContentSamples(block: SiteContentBlock, sectionLabel: string, issues: SitePublishIssue[]) {
-  const pushText = (fieldPath: string, label: string, value?: string) => {
-    if (isSampleTextValue(value)) {
+  const p = block.props;
+  const blockCorroborated =
+    isSampleTextValue(p.title, { blockType: "content", field: "title" }) ||
+    isSampleTextValue(p.subtitle, { blockType: "content", field: "subtitle" }) ||
+    isSampleTextValue(p.body, { blockType: "content", field: "body" }) ||
+    isSampleMediaRef(p.image, { blockType: "content", field: "image.alt" });
+  const pushText = (fieldPath: string, field: string, label: string, value?: string) => {
+    if (isSampleTextValue(value, { blockType: "content", field, corroboratedSample: blockCorroborated })) {
       issues.push({ blockId: block.id, blockType: "content", fieldPath, label, reason: "sample" });
     }
   };
-  const p = block.props;
-  pushText("eyebrow", `${sectionLabel}: selo com exemplo`, p.eyebrow);
-  pushText("title", `${sectionLabel}: título com exemplo`, p.title);
-  pushText("subtitle", `${sectionLabel}: subtítulo com exemplo`, p.subtitle);
-  pushText("body", `${sectionLabel}: texto de exemplo fictício`, p.body);
+  pushText("eyebrow", "eyebrow", `${sectionLabel}: selo com exemplo`, p.eyebrow);
+  pushText("title", "title", `${sectionLabel}: título com exemplo`, p.title);
+  pushText("subtitle", "subtitle", `${sectionLabel}: subtítulo com exemplo`, p.subtitle);
+  pushText("body", "body", `${sectionLabel}: texto de exemplo fictício`, p.body);
   if (p.showWatermark !== false) {
-    pushText("watermark", `${sectionLabel}: marca d'água de exemplo`, p.watermark);
+    pushText("watermark", "watermark", `${sectionLabel}: marca d'água de exemplo`, p.watermark);
   }
-  if (isSampleMediaRef(p.image)) {
+  if (isSampleMediaRef(p.image, { blockType: "content", field: "image.alt" })) {
     issues.push({ blockId: block.id, blockType: "content", fieldPath: "image", label: `${sectionLabel}: imagem de exemplo`, reason: "sample" });
   }
-  if (p.badges.some(badge => isSampleTextValue(badge))) {
+  if (
+    p.badges.some(badge =>
+      isSampleTextValue(badge, { blockType: "content", field: "badges", corroboratedSample: blockCorroborated }),
+    )
+  ) {
     issues.push({ blockId: block.id, blockType: "content", fieldPath: "badges", label: `${sectionLabel}: selo de exemplo`, reason: "sample" });
   }
   if (p.trustBadge && p.trustBadge.enabled !== false) {
-    if (isSampleTextValue(p.trustBadge.metric) || isSampleTextValue(p.trustBadge.label)) {
+    const tbCorroborated =
+      blockCorroborated ||
+      isSampleTextValue(p.trustBadge.label, { blockType: "content", field: "trustBadge.label" }) ||
+      isSampleTextValue(p.trustBadge.metric, { blockType: "content", field: "trustBadge.metric" });
+    if (
+      isSampleTextValue(p.trustBadge.metric, {
+        blockType: "content",
+        field: "trustBadge.metric",
+        corroboratedSample: tbCorroborated,
+      }) ||
+      isSampleTextValue(p.trustBadge.label, {
+        blockType: "content",
+        field: "trustBadge.label",
+        corroboratedSample: tbCorroborated,
+      })
+    ) {
       issues.push({ blockId: block.id, blockType: "content", fieldPath: "__contentToggles.trustBadge", label: `${sectionLabel}: selo numérico com exemplo`, reason: "sample" });
     }
   }
   for (const [idx, item] of (p.collageImages ?? []).entries()) {
-    if (isSampleMediaRef(item.image) || isSampleTextValue(item.caption)) {
+    const itemCorroborated =
+      blockCorroborated ||
+      isSampleMediaRef(item.image, { blockType: "content", field: "collageImages.image.alt" });
+    if (
+      isSampleMediaRef(item.image, { blockType: "content", field: "collageImages.image.alt" }) ||
+      isSampleTextValue(item.caption, {
+        blockType: "content",
+        field: "collageImages.caption",
+        corroboratedSample: itemCorroborated,
+      })
+    ) {
       issues.push({
         blockId: block.id,
         blockType: "content",
@@ -479,16 +774,20 @@ function collectContentSamples(block: SiteContentBlock, sectionLabel: string, is
   }
   for (const [idx, step] of (p.steps ?? []).entries()) {
     const stepName = step.title.trim() || `Etapa ${idx + 1}`;
-    if (isSampleTextValue(step.tag)) {
+    const stepCorroborated =
+      isSampleTextValue(step.title, { blockType: "content", field: "steps.title" }) ||
+      isSampleTextValue(step.description, { blockType: "content", field: "steps.description" }) ||
+      isSampleMediaRef(step.image, { blockType: "content", field: "steps.image.alt" });
+    if (isSampleTextValue(step.tag, { blockType: "content", field: "steps.tag", corroboratedSample: stepCorroborated })) {
       issues.push({ blockId: block.id, blockType: "content", fieldPath: `steps.${step.id}.tag`, label: `${sectionLabel} · "${stepName}": etiqueta com exemplo`, reason: "sample" });
     }
-    if (isSampleTextValue(step.title)) {
+    if (isSampleTextValue(step.title, { blockType: "content", field: "steps.title", corroboratedSample: stepCorroborated })) {
       issues.push({ blockId: block.id, blockType: "content", fieldPath: `steps.${step.id}.title`, label: `${sectionLabel} · "${stepName}": título com exemplo`, reason: "sample" });
     }
-    if (isSampleTextValue(step.description)) {
+    if (isSampleTextValue(step.description, { blockType: "content", field: "steps.description", corroboratedSample: stepCorroborated })) {
       issues.push({ blockId: block.id, blockType: "content", fieldPath: `steps.${step.id}.description`, label: `${sectionLabel} · "${stepName}": descrição com exemplo`, reason: "sample" });
     }
-    if (isSampleMediaRef(step.image)) {
+    if (isSampleMediaRef(step.image, { blockType: "content", field: "steps.image.alt" })) {
       issues.push({ blockId: block.id, blockType: "content", fieldPath: `steps.${step.id}.image`, label: `${sectionLabel} · "${stepName}": imagem com exemplo`, reason: "sample" });
     }
   }
@@ -496,130 +795,285 @@ function collectContentSamples(block: SiteContentBlock, sectionLabel: string, is
 
 function collectOffersSamples(block: SiteOffersBlock, issues: SitePublishIssue[]) {
   const p = block.props;
-  if (isSampleTextValue(p.eyebrow)) {
+  const blockCorroborated =
+    isSampleTextValue(p.subtitle, { blockType: "offers", field: "subtitle" }) ||
+    isSampleTextValue(p.title, { blockType: "offers", field: "title" });
+  if (isSampleTextValue(p.eyebrow, { blockType: "offers", field: "eyebrow", corroboratedSample: blockCorroborated })) {
     issues.push({ blockId: block.id, blockType: "offers", fieldPath: "eyebrow", label: "Serviços: selo com exemplo", reason: "sample" });
   }
-  if (isSampleTextValue(p.title)) {
+  if (isSampleTextValue(p.title, { blockType: "offers", field: "title", corroboratedSample: blockCorroborated })) {
     issues.push({ blockId: block.id, blockType: "offers", fieldPath: "title", label: "Serviços: título com exemplo", reason: "sample" });
   }
-  if (isSampleTextValue(p.subtitle)) {
+  if (isSampleTextValue(p.subtitle, { blockType: "offers", field: "subtitle", corroboratedSample: blockCorroborated })) {
     issues.push({ blockId: block.id, blockType: "offers", fieldPath: "subtitle", label: "Serviços: subtítulo com exemplo", reason: "sample" });
   }
   for (const [idx, item] of p.items.entries()) {
     const itemName = item.title.trim() || `Item ${idx + 1}`;
-    if (isSampleTextValue(item.title)) {
+    const itemCorroborated =
+      isSampleTextValue(item.title, { blockType: "offers", field: "items.title" }) ||
+      isSampleTextValue(item.description, { blockType: "offers", field: "items.description" }) ||
+      isSampleMediaRef(item.image, { blockType: "offers", field: "items.image.alt" });
+    if (isSampleTextValue(item.title, { blockType: "offers", field: "items.title", corroboratedSample: itemCorroborated })) {
       issues.push({ blockId: block.id, blockType: "offers", fieldPath: `items.${item.id}.title`, label: `Serviços · "${itemName}": título de exemplo`, reason: "sample" });
     }
-    if (isSampleTextValue(item.badge)) {
+    if (isSampleTextValue(item.badge, { blockType: "offers", field: "items.badge", corroboratedSample: itemCorroborated })) {
       issues.push({ blockId: block.id, blockType: "offers", fieldPath: `items.${item.id}.badge`, label: `Serviços · "${itemName}": selo de exemplo`, reason: "sample" });
     }
-    if (isSampleTextValue(item.description)) {
+    if (isSampleTextValue(item.description, { blockType: "offers", field: "items.description", corroboratedSample: itemCorroborated })) {
       issues.push({ blockId: block.id, blockType: "offers", fieldPath: `items.${item.id}.description`, label: `Serviços · "${itemName}": descrição de exemplo`, reason: "sample" });
     }
-    if (isSampleTextValue(item.price)) {
+    if (isSampleTextValue(item.price, { blockType: "offers", field: "items.price", corroboratedSample: itemCorroborated })) {
       issues.push({ blockId: block.id, blockType: "offers", fieldPath: `items.${item.id}.price`, label: `Serviços · "${itemName}": valor de exemplo`, reason: "sample" });
     }
-    if (item.tags?.some(tag => isSampleTextValue(tag))) {
+    if (item.tags?.some(tag => isSampleTextValue(tag, { blockType: "offers", field: "items.tags", corroboratedSample: itemCorroborated }))) {
       issues.push({ blockId: block.id, blockType: "offers", fieldPath: `items.${item.id}.tags`, label: `Serviços · "${itemName}": etiqueta de exemplo`, reason: "sample" });
     }
-    if (isSampleMediaRef(item.image)) {
+    if (isSampleMediaRef(item.image, { blockType: "offers", field: "items.image.alt" })) {
       issues.push({ blockId: block.id, blockType: "offers", fieldPath: `items.${item.id}.image`, label: `Serviços · "${itemName}": imagem de exemplo`, reason: "sample" });
     }
   }
 }
 
 function collectProofSamples(block: SiteProofBlock, issues: SitePublishIssue[]) {
-  if (isSampleTextValue(block.props.eyebrow)) {
+  if (isSampleTextValue(block.props.eyebrow, { blockType: "proof", field: "eyebrow" })) {
     issues.push({ blockId: block.id, blockType: "proof", fieldPath: "eyebrow", label: "Depoimentos: selo com exemplo", reason: "sample" });
   }
-  if (isSampleTextValue(block.props.title)) {
+  if (isSampleTextValue(block.props.title, { blockType: "proof", field: "title" })) {
     issues.push({ blockId: block.id, blockType: "proof", fieldPath: "title", label: "Depoimentos: título com exemplo", reason: "sample" });
   }
   for (const [idx, item] of block.props.items.entries()) {
     const labelPrefix = `Depoimento ${idx + 1}`;
-    if (isSampleTextValue(item.quote)) {
+    const itemCorroborated =
+      isSampleTextValue(item.quote, { blockType: "proof", field: "items.quote" }) ||
+      isSampleTextValue(item.author, { blockType: "proof", field: "items.author" });
+    if (isSampleTextValue(item.quote, { blockType: "proof", field: "items.quote", corroboratedSample: itemCorroborated })) {
       issues.push({ blockId: block.id, blockType: "proof", fieldPath: `items.${item.id}.quote`, label: `${labelPrefix}: texto de exemplo`, reason: "sample" });
     }
-    if (isSampleTextValue(item.author)) {
+    if (isSampleTextValue(item.author, { blockType: "proof", field: "items.author", corroboratedSample: itemCorroborated })) {
       issues.push({ blockId: block.id, blockType: "proof", fieldPath: `items.${item.id}.author`, label: `${labelPrefix}: autor de exemplo`, reason: "sample" });
     }
-    if (isSampleTextValue(item.credential)) {
+    if (isSampleTextValue(item.credential, { blockType: "proof", field: "items.credential", corroboratedSample: itemCorroborated })) {
       issues.push({ blockId: block.id, blockType: "proof", fieldPath: `items.${item.id}.credential`, label: `${labelPrefix}: detalhe de exemplo`, reason: "sample" });
     }
   }
 }
 
 function collectGallerySamples(block: SiteGalleryBlock, issues: SitePublishIssue[]) {
-  if (isSampleTextValue(block.props.eyebrow)) {
+  const blockCorroborated =
+    isSampleTextValue(block.props.subtitle, { blockType: "gallery", field: "subtitle" }) ||
+    block.props.items.some(
+      item =>
+        isSampleMediaRef(item.image, { blockType: "gallery", field: "items.image.alt" }) ||
+        isSampleMediaRef(item.pairAfterImage, { blockType: "gallery", field: "items.pairAfterImage.alt" }),
+    );
+  if (isSampleTextValue(block.props.eyebrow, { blockType: "gallery", field: "eyebrow", corroboratedSample: blockCorroborated })) {
     issues.push({ blockId: block.id, blockType: "gallery", fieldPath: "eyebrow", label: "Tela final: selo com exemplo", reason: "sample" });
   }
-  if (isSampleTextValue(block.props.title)) {
+  if (isSampleTextValue(block.props.title, { blockType: "gallery", field: "title", corroboratedSample: blockCorroborated })) {
     issues.push({ blockId: block.id, blockType: "gallery", fieldPath: "title", label: "Tela final: título com exemplo", reason: "sample" });
   }
-  if (isSampleTextValue(block.props.subtitle)) {
+  if (isSampleTextValue(block.props.subtitle, { blockType: "gallery", field: "subtitle", corroboratedSample: blockCorroborated })) {
     issues.push({ blockId: block.id, blockType: "gallery", fieldPath: "subtitle", label: "Tela final: subtítulo com exemplo", reason: "sample" });
   }
   if (block.variant === "showcase_rail") return;
   for (const [idx, item] of block.props.items.entries()) {
     const prefix = block.props.items.length === 1 ? "Tela final" : `Imagem ${idx + 1}`;
-    if (isSampleMediaRef(item.image)) {
+    const itemCorroborated =
+      isSampleMediaRef(item.image, { blockType: "gallery", field: "items.image.alt" }) ||
+      isSampleMediaRef(item.pairAfterImage, { blockType: "gallery", field: "items.pairAfterImage.alt" }) ||
+      isSampleTextValue(item.caption, { blockType: "gallery", field: "items.caption" });
+    if (isSampleMediaRef(item.image, { blockType: "gallery", field: "items.image.alt" })) {
       issues.push({ blockId: block.id, blockType: "gallery", fieldPath: `items.${item.id}.image`, label: `${prefix}: imagem de exemplo do modelo`, reason: "sample" });
     }
-    if (isSampleMediaRef(item.pairAfterImage)) {
+    if (isSampleMediaRef(item.pairAfterImage, { blockType: "gallery", field: "items.pairAfterImage.alt" })) {
       issues.push({ blockId: block.id, blockType: "gallery", fieldPath: `items.${item.id}.pairAfterImage`, label: `${prefix}: segunda imagem de exemplo`, reason: "sample" });
     }
-    if (isSampleTextValue(item.caption)) {
+    if (isSampleTextValue(item.caption, { blockType: "gallery", field: "items.caption", corroboratedSample: itemCorroborated })) {
       issues.push({ blockId: block.id, blockType: "gallery", fieldPath: `items.${item.id}.caption`, label: `${prefix}: legenda de exemplo`, reason: "sample" });
     }
-    if (isSampleTextValue(item.beforeLabel) || isSampleTextValue(item.afterLabel) || isSampleTextValue(item.pairLabel)) {
+    if (
+      isSampleTextValue(item.beforeLabel, { blockType: "gallery", field: "items.beforeLabel", corroboratedSample: itemCorroborated }) ||
+      isSampleTextValue(item.afterLabel, { blockType: "gallery", field: "items.afterLabel", corroboratedSample: itemCorroborated }) ||
+      isSampleTextValue(item.pairLabel, { blockType: "gallery", field: "items.pairLabel", corroboratedSample: itemCorroborated })
+    ) {
       issues.push({ blockId: block.id, blockType: "gallery", fieldPath: `items.${item.id}.pairLabel`, label: `${prefix}: rótulo de exemplo`, reason: "sample" });
     }
   }
 }
 
 function collectFaqSamples(block: SiteFaqBlock, issues: SitePublishIssue[]) {
-  if (isSampleTextValue(block.props.eyebrow)) {
+  if (isSampleTextValue(block.props.eyebrow, { blockType: "faq", field: "eyebrow" })) {
     issues.push({ blockId: block.id, blockType: "faq", fieldPath: "eyebrow", label: "Dúvidas: selo com exemplo", reason: "sample" });
   }
-  if (isSampleTextValue(block.props.title)) {
+  if (isSampleTextValue(block.props.title, { blockType: "faq", field: "title" })) {
     issues.push({ blockId: block.id, blockType: "faq", fieldPath: "title", label: "Dúvidas: título com exemplo", reason: "sample" });
   }
-  if (isSampleTextValue(block.props.intro)) {
+  if (isSampleTextValue(block.props.intro, { blockType: "faq", field: "intro" })) {
     issues.push({ blockId: block.id, blockType: "faq", fieldPath: "intro", label: "Dúvidas: introdução com exemplo", reason: "sample" });
   }
   for (const [idx, item] of block.props.items.entries()) {
-    if (isSampleTextValue(item.question)) {
+    const itemCorroborated =
+      isSampleTextValue(item.question, { blockType: "faq", field: "items.question" }) ||
+      isSampleTextValue(item.answer, { blockType: "faq", field: "items.answer" });
+    if (isSampleTextValue(item.question, { blockType: "faq", field: "items.question", corroboratedSample: itemCorroborated })) {
       issues.push({ blockId: block.id, blockType: "faq", fieldPath: `items.${item.id}.question`, label: `Pergunta ${idx + 1}: texto de exemplo`, reason: "sample" });
     }
-    if (isSampleTextValue(item.answer)) {
+    if (isSampleTextValue(item.answer, { blockType: "faq", field: "items.answer", corroboratedSample: itemCorroborated })) {
       issues.push({ blockId: block.id, blockType: "faq", fieldPath: `items.${item.id}.answer`, label: `Resposta ${idx + 1}: texto de exemplo`, reason: "sample" });
     }
   }
 }
 
 function collectContactSamples(block: SiteContactBlock, issues: SitePublishIssue[]) {
-  if (isSampleTextValue(block.props.eyebrow)) {
+  const blockCorroborated =
+    isSampleTextValue(block.props.title, { blockType: "contact", field: "title" }) ||
+    isSampleTextValue(block.props.description, { blockType: "contact", field: "description" }) ||
+    isSampleTextValue(block.props.address, { blockType: "contact", field: "address" }) ||
+    isSampleTextValue(block.props.hours, { blockType: "contact", field: "hours" });
+  if (isSampleTextValue(block.props.eyebrow, { blockType: "contact", field: "eyebrow", corroboratedSample: blockCorroborated })) {
     issues.push({ blockId: block.id, blockType: "contact", fieldPath: "eyebrow", label: "Contato: selo com exemplo", reason: "sample" });
   }
-  if (isSampleTextValue(block.props.title)) {
+  if (isSampleTextValue(block.props.title, { blockType: "contact", field: "title", corroboratedSample: blockCorroborated })) {
     issues.push({ blockId: block.id, blockType: "contact", fieldPath: "title", label: "Contato: título com exemplo", reason: "sample" });
   }
-  if (isSampleTextValue(block.props.description)) {
+  if (isSampleTextValue(block.props.description, { blockType: "contact", field: "description", corroboratedSample: blockCorroborated })) {
     issues.push({ blockId: block.id, blockType: "contact", fieldPath: "description", label: "Contato: descrição com exemplo", reason: "sample" });
   }
-  if (isSampleTextValue(block.props.address)) {
+  if (isSampleTextValue(block.props.address, { blockType: "contact", field: "address", corroboratedSample: blockCorroborated })) {
     issues.push({ blockId: block.id, blockType: "contact", fieldPath: "address", label: "Contato: endereço de exemplo", reason: "sample" });
   }
-  if (isSampleTextValue(block.props.hours)) {
+  if (isSampleTextValue(block.props.hours, { blockType: "contact", field: "hours", corroboratedSample: blockCorroborated })) {
     issues.push({ blockId: block.id, blockType: "contact", fieldPath: "hours", label: "Contato: horário de exemplo", reason: "sample" });
   }
 }
 
 function contentBlockHasFilledContent(block: SiteContentBlock): boolean {
-  if (block.props.body.trim()) return true;
-  if (block.props.steps?.some(step => step.title.trim() || step.description.trim())) return true;
-  if (block.props.collageImages?.some(item => item.image.url)) return true;
-  return false;
+  return Boolean(plainSiteText(block.props.body).trim());
+}
+
+function collectPilotCtaLinkIssues(
+  doc: SiteDocumentV2,
+  contact: ResolvedPilotContact,
+  issues: SitePublishIssue[],
+) {
+  const checkLink = (
+    href: string | undefined,
+    target: {
+      blockId: string | null;
+      blockType?: SiteBlockType;
+      fieldPath: string;
+      location: string;
+    },
+  ) => {
+    const raw = (href ?? "").trim();
+    if (!raw) return;
+
+    if (isWhatsAppUrl(raw) && contact.channel !== "whatsapp") {
+      issues.push({
+        blockId: target.blockId,
+        ...(target.blockType ? { blockType: target.blockType } : {}),
+        fieldPath: target.fieldPath,
+        label: `${target.location}: o botão aponta para WhatsApp direto, mas o canal ativo é ${contact.channel === "email" ? "E-mail" : "outro"}. Remova o link direto ou troque o canal.`,
+        reason: "invalid_contact",
+      });
+      return;
+    }
+
+    if (/^mailto:/i.test(raw)) {
+      const addr = raw.replace(/^mailto:/i, "").split("?")[0]?.trim() ?? "";
+      const emailCheck = validateSiteEmail(addr);
+      if (!emailCheck.valid) {
+        issues.push({
+          blockId: target.blockId,
+          ...(target.blockType ? { blockType: target.blockType } : {}),
+          fieldPath: target.fieldPath,
+          label: `${target.location}: ${INVALID_EMAIL_ERROR}`,
+          reason: "invalid_contact",
+        });
+      } else if (isSampleEmailValue(addr)) {
+        issues.push({
+          blockId: target.blockId,
+          ...(target.blockType ? { blockType: target.blockType } : {}),
+          fieldPath: target.fieldPath,
+          label: `${target.location}: substitua o e-mail de demonstração por um canal real.`,
+          reason: "sample",
+        });
+      }
+    }
+  };
+
+  checkLink(doc.header.ctaHref, {
+    blockId: null,
+    fieldPath: "header.ctaHref",
+    location: "Cabeçalho",
+  });
+  for (const anchor of doc.header.navAnchors ?? []) {
+    checkLink(anchor.href, {
+      blockId: null,
+      fieldPath: "header.ctaHref",
+      location: "Menu do cabeçalho",
+    });
+  }
+
+  for (const block of doc.blocks) {
+    if (block.hidden) continue;
+    if (block.type === "hero") {
+      checkLink(block.props.primaryCta.href, {
+        blockId: block.id,
+        blockType: "hero",
+        fieldPath: "primaryCta.href",
+        location: "Capa",
+      });
+      checkLink(block.props.secondaryCta?.href, {
+        blockId: block.id,
+        blockType: "hero",
+        fieldPath: "secondaryCta.href",
+        location: "Capa (botão secundário)",
+      });
+    } else if (block.type === "content") {
+      checkLink(block.props.cta?.href, {
+        blockId: block.id,
+        blockType: "content",
+        fieldPath: "cta.href",
+        location: "Conteúdo",
+      });
+    } else if (block.type === "offers") {
+      checkLink(block.props.footerCta?.href, {
+        blockId: block.id,
+        blockType: "offers",
+        fieldPath: "footerCta.href",
+        location: "Serviços",
+      });
+      for (const item of block.props.items) {
+        checkLink(item.ctaHref, {
+          blockId: block.id,
+          blockType: "offers",
+          fieldPath: `items.${item.id}.ctaHref`,
+          location: "Serviços",
+        });
+      }
+    } else if (block.type === "contact") {
+      checkLink(block.props.cta?.href, {
+        blockId: block.id,
+        blockType: "contact",
+        fieldPath: "cta.href",
+        location: "Contato",
+      });
+      checkLink(block.props.secondaryCta?.href, {
+        blockId: block.id,
+        blockType: "contact",
+        fieldPath: "secondaryCta.href",
+        location: "Contato (segundo botão)",
+      });
+    } else if (block.type === "studio_feed") {
+      checkLink(block.props.linkHref, {
+        blockId: block.id,
+        blockType: "studio_feed",
+        fieldPath: "linkHref",
+        location: "Feed do Estúdio",
+      });
+    }
+  }
 }
 
 export function auditSitePublishReadiness(
@@ -692,6 +1146,7 @@ export function auditSitePublishReadiness(
       reason: "missing_contact",
     });
   }
+  collectPilotCtaLinkIssues(doc, contact, issues);
 
   const heroes = doc.blocks.filter((b): b is SiteHeroBlock => b.type === "hero");
   const visibleHero = heroes.find(b => !b.hidden);
@@ -715,7 +1170,7 @@ export function auditSitePublishReadiness(
         reason: "missing_required",
       });
     }
-  } else if (!visibleHero.props.title.trim()) {
+  } else if (!plainSiteText(visibleHero.props.title).trim()) {
     issues.push({
       blockId: visibleHero.id,
       blockType: "hero",
@@ -872,7 +1327,11 @@ export function auditSitePublishReadiness(
     const targetBlockType: SiteBlockType | undefined = targetBlock?.type;
     for (const [idx, project] of doc.projects.entries()) {
       const projName = project.title.trim() || `Projeto ${idx + 1}`;
-      if (isSampleTextValue(project.title)) {
+      const projCorroborated =
+        isSampleTextValue(project.title, { blockType: "projects", field: "title" }) ||
+        isSampleTextValue(project.description, { blockType: "projects", field: "description" }) ||
+        isSampleMediaRef(project.image, { blockType: "projects", field: "image.alt" });
+      if (isSampleTextValue(project.title, { blockType: "projects", field: "title", corroboratedSample: projCorroborated })) {
         issues.push({
           blockId: targetBlockId,
           blockType: targetBlockType,
@@ -881,7 +1340,7 @@ export function auditSitePublishReadiness(
           reason: "sample",
         });
       }
-      if (isSampleTextValue(project.category)) {
+      if (isSampleTextValue(project.category, { blockType: "projects", field: "category", corroboratedSample: projCorroborated })) {
         issues.push({
           blockId: targetBlockId,
           blockType: targetBlockType,
@@ -890,7 +1349,7 @@ export function auditSitePublishReadiness(
           reason: "sample",
         });
       }
-      if (isSampleTextValue(project.description)) {
+      if (isSampleTextValue(project.description, { blockType: "projects", field: "description", corroboratedSample: projCorroborated })) {
         issues.push({
           blockId: targetBlockId,
           blockType: targetBlockType,
@@ -899,7 +1358,7 @@ export function auditSitePublishReadiness(
           reason: "sample",
         });
       }
-      if (isSampleMediaRef(project.image)) {
+      if (isSampleMediaRef(project.image, { blockType: "projects", field: "image.alt" })) {
         issues.push({
           blockId: targetBlockId,
           blockType: targetBlockType,

@@ -16,8 +16,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const ws = await workspaceForRequestHeaders(await headers());
-  const { page, theme } = await loadPublicSitePageData(slug, ws);
-  return metadataForSitePage(page, theme);
+  const { page, theme, doc } = await loadPublicSitePageData(slug, ws);
+  return metadataForSitePage(page, theme, doc);
 }
 
 export default async function CustomPublicSitePage({

@@ -223,11 +223,23 @@ export function resolveSiteCtaHref(input: {
   defaultMessage?: string;
   effectiveWhatsApp?: string;
   fallbackEmail?: string;
+  pilotContactChannel?: "whatsapp" | "email" | "none";
 }): string | null {
   const raw = (input.href ?? "").trim();
   const hasExplicitMessage = input.whatsappMessage !== undefined;
   const customMessage = input.whatsappMessage?.trim() ?? "";
   const defaultMessage = input.defaultMessage?.trim() ?? "";
+
+  if (
+    (input.pilotContactChannel === "email" || input.pilotContactChannel === "none") &&
+    (isDynamicWhatsAppCta(raw, input.whatsappMessage) || isWhatsAppUrl(raw))
+  ) {
+    if (input.pilotContactChannel === "email") {
+      const email = input.fallbackEmail?.trim();
+      return email ? `mailto:${email}` : null;
+    }
+    return null;
+  }
 
   if (isDynamicWhatsAppCta(raw, input.whatsappMessage)) {
     const effective = validateWhatsAppNumber(input.effectiveWhatsApp);

@@ -6,6 +6,7 @@ import type { SitePage } from "@/lib/site/model";
 import {
   auditSitePublishReadiness,
   isPorDentroPilotDocument,
+  resolvePilotBrand,
   resolvePilotContact,
 } from "@/lib/site/publishReadiness";
 import type { SiteBlock, SiteBlockType, SiteDocumentV2 } from "@/lib/site/schema";
@@ -158,11 +159,12 @@ export default function SitePageView({
   const activeTheme = theme ?? DEFAULT_SOCIAL_THEME;
   const resolvedTheme = resolveSiteThemeTokens(activeDoc.theme, activeTheme);
   const isPilot = isPorDentroPilotDocument(activeDoc);
-  const pilotContact = isPilot ? resolvePilotContact(activeDoc, activeTheme.whatsappNumber) : null;
+  const pilotContact = isPilot ? resolvePilotContact(activeDoc, theme?.whatsappNumber) : null;
+  const pilotBrand = isPilot ? resolvePilotBrand(activeDoc, theme?.brandName) : null;
   const pilotReadiness = isPilot && previewBanner && !thumbnail
     ? auditSitePublishReadiness(activeDoc, {
-        brandName: activeTheme.brandName,
-        brandWhatsApp: activeTheme.whatsappNumber,
+        brandName: theme?.brandName,
+        brandWhatsApp: theme?.whatsappNumber,
       })
     : null;
 
@@ -175,7 +177,7 @@ export default function SitePageView({
       : DEFAULT_SOCIAL_THEME.brandName;
   const resolvedBrand = activeDoc.brandDisplayName?.trim() || rawSpaceBrand;
   const brand = isPilot
-    ? resolvedBrand || (isEditorPreview ? "Marca pendente" : "")
+    ? (pilotBrand && !pilotBrand.isSample ? pilotBrand.value : "") || (isEditorPreview ? "Marca pendente" : "")
     : resolvedBrand || "Texto em Ciclo";
   const isLinks = activeDoc.layoutMode === "links";
   const refined = isRefinedPage(activeDoc);
@@ -189,7 +191,11 @@ export default function SitePageView({
     : resolveEffectiveWhatsAppNumber(activeDoc, activeTheme.whatsappNumber);
   const pilotFallbackEmail =
     pilotContact && pilotContact.channel === "email" ? pilotContact.validEmail : undefined;
-  const footerEmail = isPilot ? (pilotContact?.validEmail || "") : activeDoc.contact.email;
+  const footerEmail = isPilot
+    ? pilotContact && pilotContact.channel !== "none"
+      ? pilotContact.validEmail
+      : ""
+    : activeDoc.contact.email;
 
   const heroBlock = activeDoc.blocks.filter(b => b.type === "hero").find(b => !b.hidden);
   const rawHeaderCtaLabel = activeDoc.header.ctaLabel?.trim() || heroBlock?.props.primaryCta.label || "";
@@ -201,6 +207,7 @@ export default function SitePageView({
         defaultMessage: "Olá! Vim pelo site e gostaria de mais informações.",
         effectiveWhatsApp,
         fallbackEmail: pilotFallbackEmail,
+        pilotContactChannel: pilotContact?.channel,
       })
     : null;
   const headerCtaLabel = isPilot
@@ -260,6 +267,7 @@ export default function SitePageView({
       effectiveWhatsApp,
       email: footerEmail,
       fallbackEmail: pilotFallbackEmail,
+      pilotContactChannel: pilotContact?.channel,
       projects: activeDoc.projects,
     }),
   );
@@ -340,6 +348,8 @@ export default function SitePageView({
           whatsappMessage: cta.whatsappMessage,
           defaultMessage: "Olá!",
           effectiveWhatsApp,
+          fallbackEmail: pilotFallbackEmail,
+          pilotContactChannel: pilotContact?.channel,
         })),
   );
   const buttonsAfterId = isLinks && heroBlock && hasCoverButton
@@ -431,10 +441,13 @@ export default function SitePageView({
               number={sectionNumber}
               brand={brand}
               handle={handle}
-              email={activeDoc.contact.email}
+              email={footerEmail}
               layoutMode={activeDoc.layoutMode}
               recentPosts={recentPosts}
               effectiveWhatsApp={effectiveWhatsApp}
+              isPilot={isPilot}
+              pilotFallbackEmail={pilotFallbackEmail}
+              pilotContactChannel={pilotContact?.channel}
               isEditorPreview={isEditorPreview}
               decorative={activeDoc.theme.decorativeEffectsEnabled}
               pad={blockPadding(block, previous, next ?? (block.id === buttonsAfterId ? block : undefined), isLinks)}
@@ -451,12 +464,18 @@ export default function SitePageView({
               cta={heroBlock.props.primaryCta}
               defaultMessage="Olá! Vim pelo site e gostaria de mais informações."
               effectiveWhatsApp={effectiveWhatsApp}
+              isPilot={isPilot}
+              pilotFallbackEmail={pilotFallbackEmail}
+              pilotContactChannel={pilotContact?.channel}
               isEditorPreview={isEditorPreview}
             />
             <CtaButton
               cta={heroBlock.props.secondaryCta}
               defaultMessage="Olá! Vim pelo site e gostaria de falar no WhatsApp."
               effectiveWhatsApp={effectiveWhatsApp}
+              isPilot={isPilot}
+              pilotFallbackEmail={pilotFallbackEmail}
+              pilotContactChannel={pilotContact?.channel}
               isEditorPreview={isEditorPreview}
               variant="secondary"
             />
@@ -481,16 +500,18 @@ export default function SitePageView({
           }
         >
           <div className={`${container} flex items-center justify-between gap-4 ${refined ? "py-2" : "py-3.5"}`}>
-            <Link href={homeHref} className={`flex min-w-0 gap-2.5 text-(--sp-ink) ${refined ? "min-h-11 items-center" : "items-baseline"}`}>
-              <span className={`${displayFont} truncate text-[21px] leading-none tracking-[-0.01em]`}>
-                {brand}
-              </span>
-              {handle && !refined ? (
-                <span className={`${monoFont} hidden text-[10px] tracking-[0.12em] uppercase text-(--sp-muted) @xl:inline`}>
-                  {handle}
+            {brand ? (
+              <Link href={homeHref} className={`flex min-w-0 gap-2.5 text-(--sp-ink) ${refined ? "min-h-11 items-center" : "items-baseline"}`}>
+                <span className={`${displayFont} truncate text-[21px] leading-none tracking-[-0.01em]`}>
+                  {brand}
                 </span>
-              ) : null}
-            </Link>
+                {handle && !refined ? (
+                  <span className={`${monoFont} hidden text-[10px] tracking-[0.12em] uppercase text-(--sp-muted) @xl:inline`}>
+                    {handle}
+                  </span>
+                ) : null}
+              </Link>
+            ) : <span />}
             <nav className="flex items-center gap-1 text-[13.5px] font-medium">
               {navItems.slice(0, 4).map(item => (
                 <a

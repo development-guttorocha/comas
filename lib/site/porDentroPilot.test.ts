@@ -6,9 +6,10 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import SitePageView from "@/components/site/SitePageView";
-import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
+import { DEFAULT_SOCIAL_THEME, NEUTRAL_SOCIAL_THEME } from "@/lib/social/presets";
 import type { SocialTheme } from "@/lib/social/types";
 import { projectV2ToV1Page } from "./migrate";
+import { metadataForSitePage } from "./renderData";
 import {
   auditSitePublishReadiness,
   isPorDentroPilotDocument,
@@ -94,6 +95,7 @@ test("PD-01: clean pilot creation, persistence across reload, publication and fu
 
     assert.equal(isPorDentroPilotDocument(created.draftDoc), true);
     assert.equal(created.draftDoc.pilot?.startMode, "blank");
+    assert.ok(created.draftDoc.pilot?.createdAt);
     assert.equal(created.draftDoc.brandDisplayName, undefined);
 
     const initialAudit = auditSitePublishReadiness(created.draftDoc, {
@@ -192,6 +194,107 @@ test("PD-01: clean pilot creation, persistence across reload, publication and fu
     assert.match(html, /h-auto w-full/);
     assert.doesNotMatch(html, /aspect-\[4\/5\][^"]*mapa-leitura/);
     assert.doesNotMatch(html, /Texto em Ciclo|SOLARA|@estudiohorizonte|Horários|Onde/);
+
+    // Clearing contribuicao.body while leaving a step filled must still block publication (PD-01).
+    const emptyBodyWithStep: SiteDocumentV2 = {
+      ...published.draftDoc,
+      blocks: published.draftDoc.blocks.map(block =>
+        block.id === "contribuicao" && block.type === "content"
+          ? {
+              ...block,
+              props: {
+                ...block.props,
+                body: "",
+                steps: [{ id: "etapa-propria", title: "Pesquisa", description: "Entrevistas com 6 clientes." }],
+              },
+            }
+          : block,
+      ),
+    };
+    const emptyBodyAudit = auditSitePublishReadiness(emptyBodyWithStep, {
+      brandName: HORIZONTE_THEME.brandName,
+      brandWhatsApp: HORIZONTE_THEME.whatsappNumber,
+    });
+    assert.equal(emptyBodyAudit.ready, false);
+    assert.ok(
+      emptyBodyAudit.issues.some(
+        i => i.blockId === "contribuicao" && i.fieldPath === "body" && i.reason === "missing_required",
+      ),
+    );
+    await assert.rejects(
+      () =>
+        publishSitePage("default", {
+          slug: created.slug,
+          doc: emptyBodyWithStep,
+          baseRevision: published.draftRevision,
+          brandName: HORIZONTE_THEME.brandName,
+          brandWhatsApp: HORIZONTE_THEME.whatsappNumber,
+        }),
+      (err: unknown) =>
+        err instanceof SitePageValidationError &&
+        err.code === "publish_blocked" &&
+        Boolean(err.issues?.some(i => i.blockId === "contribuicao" && i.fieldPath === "body")),
+    );
+  });
+});
+
+test("PD-02: blank pilot allows legitimate short terms like Identidade visual while catching sample phrases with altered punctuation or numerals", async () => {
+  await withTempStore(async () => {
+    const created = await createSitePageRecord("default", {
+      name: "Identidade visual",
+      slug: "identidade-visual",
+      template: "landing",
+      templateId: "por-dentro-caso",
+      startMode: "blank",
+    });
+
+    const ownIdentityCase: SiteDocumentV2 = {
+      ...created.draftDoc,
+      blocks: created.draftDoc.blocks.map(block => {
+        if (block.id === "capa" && block.type === "hero") {
+          return { ...block, props: { ...block.props, title: "Identidade visual", subtitle: "Marca própria do estúdio" } };
+        }
+        if (block.id === "contexto" && block.type === "content") {
+          return { ...block, props: { ...block.props, body: "Cliente precisava organizar sua identidade visual." } };
+        }
+        if (block.id === "contribuicao" && block.type === "content") {
+          return {
+            ...block,
+            props: {
+              ...block.props,
+              body: "Desenhei sistema gráfico completo.",
+              steps: [
+                { id: "p-1", title: "Pesquisa", description: "Entrevistas com a equipe comercial." },
+                { id: "p-2", title: "Entrega", description: "Manual tipográfico e peças impressas." },
+              ],
+            },
+          };
+        }
+        if (block.id === "galeria" && block.type === "gallery") {
+          return {
+            ...block,
+            props: { ...block.props, items: [{ id: "g-1", image: { url: "/social-media/id.webp", alt: "Manual pronto" } }] },
+          };
+        }
+        return block;
+      }),
+    };
+
+    const ownAudit = auditSitePublishReadiness(ownIdentityCase, {
+      brandName: HORIZONTE_THEME.brandName,
+      brandWhatsApp: HORIZONTE_THEME.whatsappNumber,
+    });
+    assert.equal(ownAudit.ready, true);
+    assert.equal(ownAudit.issues.length, 0);
+
+    const published = await publishSitePage("default", {
+      slug: created.slug,
+      doc: ownIdentityCase,
+      baseRevision: created.draftRevision,
+      brandName: HORIZONTE_THEME.brandName,
+      brandWhatsApp: HORIZONTE_THEME.whatsappNumber,
+    });
+    assert.ok(published.publishedDoc);
   });
 });
 
@@ -284,6 +387,41 @@ test("PD-02: sample pilot blocks partially edited items and only publishes after
     assert.ok(!partialReadiness.issues.some(i => i.fieldPath === "steps.etapa-1.title"));
     assert.ok(partialReadiness.issues.some(i => i.fieldPath === "steps.etapa-2.title"));
     assert.ok(partialReadiness.issues.some(i => i.fieldPath === "steps.etapa-3.description"));
+
+    // Punctuation or numeral tweaks on sample phrase must still be blocked (PD-02).
+    for (const alteredStepTitle of [
+      "Validação com cinco testes no celular.",
+      "Validação com 5 testes no celular",
+      "3. Validação com cinco testes no celular!",
+    ]) {
+      const alteredDoc: SiteDocumentV2 = {
+        ...partialDoc,
+        blocks: partialDoc.blocks.map(block => {
+          if (block.id === "contribuicao" && block.type === "content") {
+            return {
+              ...block,
+              props: {
+                ...block.props,
+                steps: [
+                  { id: "etapa-1", title: "Entrevistas iniciais", description: "Ouvi seis leitores reais." },
+                  { id: "etapa-3", title: alteredStepTitle, description: "Descrição própria desta etapa." },
+                ],
+              },
+            };
+          }
+          return block;
+        }),
+      };
+      const alteredAudit = auditSitePublishReadiness(alteredDoc, {
+        brandName: HORIZONTE_THEME.brandName,
+        brandWhatsApp: HORIZONTE_THEME.whatsappNumber,
+      });
+      assert.equal(alteredAudit.ready, false, `expected ${alteredStepTitle} to be blocked`);
+      assert.ok(
+        alteredAudit.issues.some(i => i.fieldPath === "steps.etapa-3.title" && i.reason === "sample"),
+        `expected steps.etapa-3.title sample issue for ${alteredStepTitle}`,
+      );
+    }
 
     // Also test a multi-item offers block with only the 1st item replaced.
     const aestheticsTemplate = findSiteTemplate("estetica_portfolio")!;
@@ -426,6 +564,20 @@ test("PD-03: template swap persists pilot identity and hidden required blocks ac
     const reloadedAfterSwap = await getSitePageRecord("default", created.slug);
     assert.equal(reloadedAfterSwap?.draftDoc.pilot?.flow, "por_dentro_v1");
     assert.equal(reloadedAfterSwap?.draftDoc.templateId, "clinica-serena");
+    assert.equal(reloadedAfterSwap?.draftDoc.pilot?.createdAt, created.draftDoc.pilot?.createdAt);
+
+    // Swapping to Atelier Full-Bleed (gallery variant compare) + restoring contribuicao keeps full uncropped image (PD-03).
+    const atelierTemplate = findSiteTemplate("atelier-full-bleed")!;
+    const swappedAtelier = applySiteTemplateToDocument(initialPublished.draftDoc, atelierTemplate, {
+      preserveContent: true,
+    });
+    const atelierRestoredDoc: SiteDocumentV2 = {
+      ...swappedAtelier.doc,
+      blocks: swappedAtelier.doc.blocks.map(b => (b.id === "contribuicao" ? { ...b, hidden: false } : b)),
+    };
+    const atelierHtml = renderPage(atelierRestoredDoc);
+    assert.match(atelierHtml, /h-auto w-full object-contain/);
+    assert.doesNotMatch(atelierHtml, /aspect-\[16\/10\]/);
 
     // Helper to attempt publish and confirm failure + preserved publishedDoc.
     const expectPublishBlocked = async (doc: SiteDocumentV2, baseRevision: string, expectedHiddenIds: string[]) => {
@@ -566,6 +718,29 @@ test("PD-04: classic templateRevision 3 pages preserve byte-identical fingerprin
     const html = renderPage(secondPublish.publishedDoc);
     assert.match(html, /https:\/\/wa\.me\/5511977776666/);
     assert.match(html, /Beleza para os seus dias de festa\./);
+
+    // Classic Estética/Portfólio with 1 photo in grid gallery + imageFit "full" keeps 4:5 frame and max-w-[34rem] (PD-04).
+    const classicGridSingle: SiteDocumentV2 = {
+      ...secondPublish.publishedDoc!,
+      blocks: secondPublish.publishedDoc!.blocks.map(block => {
+        if (block.type === "gallery") {
+          return {
+            ...block,
+            variant: "grid",
+            props: {
+              ...block.props,
+              imageFit: "full",
+              items: [block.props.items[0]!],
+            },
+          };
+        }
+        return block;
+      }),
+    };
+    const classicGridHtml = renderPage(classicGridSingle);
+    assert.match(classicGridHtml, /max-w-\[34rem\]/);
+    assert.match(classicGridHtml, /aspect-\[4\/5\]/);
+    assert.doesNotMatch(classicGridHtml, /max-w-\[56rem\]|h-auto w-full/);
   });
 });
 
@@ -650,6 +825,28 @@ test("PD-05: inherited vs page-specific brand identity and contact stay synchron
     const htmlSecond = renderPage(complete(second.draftDoc));
     assert.equal(htmlSecond.match(/Estúdio Horizonte/g)?.length, 2);
     assert.match(htmlSecond, /https:\/\/wa\.me\/5511900000000/);
+
+    // Metadata for overridden brand uses brandDisplayName in openGraph.siteName (PD-05).
+    const metaOverridden = metadataForSitePage(
+      projectV2ToV1Page(pubOverridden.publishedDoc!, true),
+      HORIZONTE_THEME,
+      pubOverridden.publishedDoc!,
+    );
+    assert.equal(metaOverridden.openGraph?.siteName, "Ateliê Próprio");
+
+    // Neutral space theme ("Sua marca") and null theme must block publication and never render Texto em Ciclo / Sua marca (PD-05).
+    const neutralAudit = auditSitePublishReadiness(complete(second.draftDoc), {
+      brandName: NEUTRAL_SOCIAL_THEME.brandName,
+      brandWhatsApp: "+55 11 90000-0000",
+    });
+    assert.equal(neutralAudit.ready, false);
+    assert.ok(neutralAudit.issues.some(i => i.reason === "missing_identity" && i.fieldPath === "brandDisplayName"));
+
+    const htmlNeutral = renderPage(complete(second.draftDoc), NEUTRAL_SOCIAL_THEME);
+    assert.doesNotMatch(htmlNeutral, /Sua marca|Texto em Ciclo/);
+
+    const htmlNullTheme = renderPage(complete(second.draftDoc), null);
+    assert.doesNotMatch(htmlNullTheme, /Texto em Ciclo|Sua marca/);
   });
 });
 
@@ -795,5 +992,52 @@ test("PD-06: email as sole channel syncs mailto across cover, contact and footer
 
     const afterFailures = await getSitePageRecord("default", created.slug);
     assert.equal(afterFailures?.publishedDoc?.contact.email, "oi@horizonte.test");
+
+    // Direct wa.me URL in cover or header CTA while active channel is email must block publication and never render wa.me (PD-06).
+    const directWaInHeroDoc: SiteDocumentV2 = {
+      ...published.draftDoc,
+      pilot: { ...published.draftDoc.pilot!, contactChannel: "email" },
+      blocks: published.draftDoc.blocks.map(block =>
+        block.id === "capa" && block.type === "hero"
+          ? {
+              ...block,
+              props: {
+                ...block.props,
+                primaryCta: { label: "Falar no WhatsApp", href: "https://wa.me/5511988889999" },
+              },
+            }
+          : block,
+      ),
+    };
+    const directWaAudit = auditSitePublishReadiness(directWaInHeroDoc, {
+      brandName: emailOnlyTheme.brandName,
+      brandWhatsApp: emailOnlyTheme.whatsappNumber,
+    });
+    assert.equal(directWaAudit.ready, false);
+    assert.ok(
+      directWaAudit.issues.some(
+        i => i.blockId === "capa" && i.fieldPath === "primaryCta.href" && i.reason === "invalid_contact",
+      ),
+    );
+    await assert.rejects(
+      () =>
+        publishSitePage("default", {
+          slug: created.slug,
+          doc: directWaInHeroDoc,
+          baseRevision: backToAuto.draftRevision,
+          brandName: emailOnlyTheme.brandName,
+          brandWhatsApp: emailOnlyTheme.whatsappNumber,
+        }),
+      (err: unknown) =>
+        err instanceof SitePageValidationError &&
+        err.code === "publish_blocked" &&
+        Boolean(err.issues?.some(i => i.fieldPath === "primaryCta.href" && i.reason === "invalid_contact")),
+    );
+    const previewDirectWaHtml = renderPage(directWaInHeroDoc, emailOnlyTheme, {
+      previewBanner: true,
+      isEditorPreview: true,
+    });
+    assert.doesNotMatch(previewDirectWaHtml, /wa\.me\/5511988889999/);
+    assert.ok((previewDirectWaHtml.match(/href="mailto:oi@horizonte\.test"/g) ?? []).length >= 3);
   });
 });
