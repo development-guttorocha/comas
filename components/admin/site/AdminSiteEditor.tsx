@@ -29,6 +29,7 @@ import {
 } from "@/lib/site/registry";
 import {
   normalizeSiteDocumentV2,
+  SITE_MAX_PROJECTS,
   SITE_THEME_PRESETS,
   stableDocumentFingerprint,
   type SiteBlock,
@@ -701,12 +702,13 @@ function DocProjectsField({
   onChangeProjects: (next: SiteProjectItem[]) => void;
 }) {
   const pickMedia = useMediaPicker();
+  const atLimit = projects.length >= SITE_MAX_PROJECTS;
 
   return (
     <fieldset className={se.group}>
       <legend className={se.label}>{label}</legend>
       <p className={se.hint}>
-        Capa e exposição usam a mesma coleção. O primeiro projeto abre a capa; reordenar atualiza as duas vistas.
+        Capa e exposição usam a mesma coleção ({projects.length} de {SITE_MAX_PROJECTS} projetos). O primeiro projeto abre a capa; reordenar atualiza as duas vistas.
       </p>
       {projects.map((proj, index) => (
         <div className={se.item} key={proj.id}>
@@ -875,10 +877,17 @@ function DocProjectsField({
           </Field>
         </div>
       ))}
+      {atLimit ? (
+        <p className={se.fieldWarn} role="status">
+          Limite de {SITE_MAX_PROJECTS} projetos atingido. Remova um projeto para adicionar outro.
+        </p>
+      ) : null}
       <button
         type="button"
         className={se.addBtn}
+        disabled={atLimit}
         onClick={() => {
+          if (projects.length >= SITE_MAX_PROJECTS) return;
           const id = generateClientRevision() ?? `proj-${Date.now()}`;
           onChangeProjects([
             ...projects,
@@ -1486,6 +1495,7 @@ function SiteEditorInner({
         prevDoc?: SiteDocumentV2;
         templateLabel?: string;
         hiddenExtraCount?: number;
+        truncatedProjectsCount?: number;
         createdAt?: number;
       };
       if (
@@ -1504,7 +1514,11 @@ function SiteEditorInner({
           parsed.hiddenExtraCount && parsed.hiddenExtraCount > 0
             ? ` ${parsed.hiddenExtraCount} ${parsed.hiddenExtraCount === 1 ? "bloco extra guardado como oculto" : "blocos extras guardados como ocultos"}.`
             : "";
-        show(`Modelo alterado para ${label} no rascunho.${extra}`, "good", {
+        const truncatedNote =
+          parsed.truncatedProjectsCount && parsed.truncatedProjectsCount > 0
+            ? ` A coleção exibiu os primeiros ${SITE_MAX_PROJECTS} itens; ${parsed.truncatedProjectsCount} ${parsed.truncatedProjectsCount === 1 ? "item restante continua salvo na galeria oculta" : "itens restantes continuam salvos na galeria oculta"}.`
+            : "";
+        show(`Modelo alterado para ${label} no rascunho.${extra}${truncatedNote}`, "good", {
           action: {
             label: "Desfazer",
             onClick: () => {
@@ -1653,7 +1667,11 @@ function SiteEditorInner({
       result.hiddenExtraCount > 0
         ? ` ${result.hiddenExtraCount} ${result.hiddenExtraCount === 1 ? "bloco extra guardado como oculto" : "blocos extras guardados como ocultos"}.`
         : "";
-    show(`Modelo alterado para ${template.label} no rascunho.${extraNote}`, "good", {
+    const truncatedNote =
+      result.truncatedProjectsCount > 0
+        ? ` A coleção exibiu os primeiros ${SITE_MAX_PROJECTS} itens; ${result.truncatedProjectsCount} ${result.truncatedProjectsCount === 1 ? "item restante continua salvo na galeria oculta" : "itens restantes continuam salvos na galeria oculta"}.`
+        : "";
+    show(`Modelo alterado para ${template.label} no rascunho.${extraNote}${truncatedNote}`, "good", {
       action: {
         label: "Desfazer",
         onClick: () => {

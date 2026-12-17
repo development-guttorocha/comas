@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createElement } from "react";
@@ -8,14 +10,22 @@ import SitePageView from "@/components/site/SitePageView";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { applyAiText, blockTextForAi } from "./aiText";
 import { projectV2ToV1Page } from "./migrate";
+import { setBlockVariant } from "./registry";
 import {
   extractSiteDocumentImageUrls,
   normalizeSiteDocumentV2,
+  SITE_MAX_PROJECTS,
   SITE_THEME_PRESETS,
   stableDocumentFingerprint,
   type SiteDocumentV2,
   type SiteProjectItem,
 } from "./schema";
+import {
+  createSitePageRecord,
+  publishSitePage,
+  saveSitePageDraft,
+  SitePageValidationError,
+} from "./store";
 import { applySiteTemplateToDocument } from "./switchTemplate";
 import { blocksWithSampleContent, buildSiteTemplateDocument, findSiteTemplate } from "./templates";
 import { applyThemePresetToConfig } from "./theme";
@@ -249,4 +259,151 @@ test("template switching, sample warning detection, and AI rewrite keep shared p
     updatedProcess?.type === "content" && updatedProcess.props.steps?.[0]?.image?.url,
     "/site-modelos/processo-escuta.svg",
   );
+});
+
+test("store persists 24 projects and rejects saving or publishing more than SITE_MAX_PROJECTS", async () => {
+  const prevOverride = process.env.COMAS_SITE_STORE_PATH;
+  const dir = mkdtempSync(path.join(os.tmpdir(), "comas-pdc-limit-"));
+  process.env.COMAS_SITE_STORE_PATH = path.join(dir, "site-pages.json");
+  try {
+    const created = await createSitePageRecord("default", {
+      name: "Portfólio Limite",
+      slug: "portfolio-limite",
+      template: "landing",
+      templateId: "prova-de-cor-02",
+    });
+
+    const projects24: SiteProjectItem[] = Array.from({ length: SITE_MAX_PROJECTS }, (_, idx) => ({
+      id: `proj-${idx + 1}`,
+      title: `Projeto ${idx + 1}`,
+      category: "Identidade",
+      year: "2026",
+      presentation: "image",
+      image: { url: "/site-modelos/portfolio-som.svg", alt: `Alt ${idx + 1}` },
+    }));
+
+    const rev24 = randomUUID();
+    const saved24 = await saveSitePageDraft("default", {
+      slug: created.slug,
+      doc: { ...created.draftDoc, projects: projects24 },
+      baseRevision: created.draftRevision,
+      nextRevision: rev24,
+    });
+    assert.equal(saved24.draftDoc.projects?.length, SITE_MAX_PROJECTS);
+    assert.equal(saved24.draftDoc.projects?.[SITE_MAX_PROJECTS - 1]?.title, `Projeto ${SITE_MAX_PROJECTS}`);
+
+    const projects25: SiteProjectItem[] = [
+      ...projects24,
+      {
+        id: "proj-25",
+        title: "Projeto 25",
+        category: "Extra",
+        year: "2026",
+        presentation: "image",
+      },
+    ];
+
+    await assert.rejects(
+      () =>
+        saveSitePageDraft("default", {
+          slug: created.slug,
+          doc: { ...saved24.draftDoc, projects: projects25 },
+          baseRevision: saved24.draftRevision,
+          nextRevision: randomUUID(),
+        }),
+      err => err instanceof SitePageValidationError,
+    );
+
+    await assert.rejects(
+      () =>
+        publishSitePage("default", {
+          slug: created.slug,
+          doc: { ...saved24.draftDoc, projects: projects25 },
+          baseRevision: saved24.draftRevision,
+          nextRevision: randomUUID(),
+          brandWhatsApp: "5511999998888",
+        }),
+      err => err instanceof SitePageValidationError,
+    );
+  } finally {
+    if (prevOverride === undefined) delete process.env.COMAS_SITE_STORE_PATH;
+    else process.env.COMAS_SITE_STORE_PATH = prevOverride;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("switching estetica_portfolio -> prova-de-cor-02 preserves user gallery items and converts cleanly", () => {
+  const esteticaTemplate = findSiteTemplate("estetica_portfolio")!;
+  const provaTemplate = findSiteTemplate("prova-de-cor-02")!;
+  const source = buildSiteTemplateDocument(esteticaTemplate, {
+    slug: "beleza-real",
+    name: "Ateliê Serena",
+  });
+  const galleryBlock = source.blocks.find(b => b.type === "gallery")!;
+  assert.equal(galleryBlock.type, "gallery");
+  galleryBlock.props.items[0]!.caption = "Minha foto real";
+
+  const switched = applySiteTemplateToDocument(source, provaTemplate, {
+    preserveContent: true,
+    keepCurrentTheme: false,
+  });
+  assert.equal(switched.truncatedProjectsCount, 0);
+  assert.equal(switched.doc.projects?.length, 6);
+  assert.equal(switched.doc.projects?.[0]?.title, "Minha foto real");
+
+  const processBlock = switched.doc.blocks.find(b => b.type === "content" && b.variant === "process_stack");
+  assert.ok(processBlock && processBlock.type === "content");
+  if (processBlock.props.projectId) {
+    assert.ok(switched.doc.projects?.some(p => p.id === processBlock.props.projectId));
+  }
+
+  const html = render(switched.doc);
+  assert.match(html, /Minha foto real/);
+  assert.doesNotMatch(html, /Projeto 01 · Som/);
+
+  // Reversing prova-de-cor-02 -> estetica_beleza brings converted projects back to standard gallery
+  const reversed = applySiteTemplateToDocument(switched.doc, esteticaTemplate, {
+    preserveContent: true,
+    keepCurrentTheme: false,
+  });
+  const reversedGallery = reversed.doc.blocks.find(b => b.type === "gallery");
+  assert.ok(reversedGallery && reversedGallery.type === "gallery");
+  assert.equal(reversedGallery.props.items[0]?.caption, "Minha foto real");
+
+  // Large gallery (>24 items) truncates projects cleanly and reports truncatedProjectsCount
+  const manyGallerySource = structuredClone(source);
+  const bigGallery = manyGallerySource.blocks.find(b => b.type === "gallery")!;
+  if (bigGallery.type === "gallery") {
+    bigGallery.props.items = Array.from({ length: 26 }, (_, i) => ({
+      id: `foto-${i + 1}`,
+      image: { url: "/site-modelos/portfolio-som.svg", alt: `Foto ${i + 1}` },
+      caption: `Foto real ${i + 1}`,
+    }));
+  }
+  const switchedMany = applySiteTemplateToDocument(manyGallerySource, provaTemplate, { preserveContent: true });
+  assert.equal(switchedMany.doc.projects?.length, SITE_MAX_PROJECTS);
+  assert.equal(switchedMany.truncatedProjectsCount, 2);
+
+  // Manual variant change from featured gallery -> showcase_rail populates projects when missing
+  const variantSwitched = setBlockVariant(source, galleryBlock.id, "showcase_rail");
+  assert.equal(variantSwitched.projects?.length, 6);
+  assert.equal(variantSwitched.projects?.[0]?.title, "Minha foto real");
+});
+
+test("services accordion omits image container when item has no image, even if projects have images", () => {
+  const doc = buildProvaDoc();
+  const offers = doc.blocks.find(b => b.type === "offers")!;
+  assert.equal(offers.type, "offers");
+  delete offers.props.items[0]!.image;
+
+  const html = render(doc);
+  const match = html.match(/<div id="pdc-srv-[^"]+"[^>]*class="pdc-detail">[\s\S]*?<div class="grid gap-3">/);
+  assert.ok(match, "expected first service detail panel in rendered HTML");
+  assert.doesNotMatch(match[0], /pdc-detail-img|<img\b/);
+});
+
+test("site-surface.css keeps lateral fan poster transforms intact in off and reduced-motion hover rules", () => {
+  const css = readFileSync(path.join("app", "site-surface.css"), "utf8");
+  assert.doesNotMatch(css, /\.pdc-paper:hover[^{]*\{[^}]*transform:\s*none/);
+  assert.match(css, /\[data-motion-level="off"\]\s+\.pdc-paper:hover\s*\{\s*translate:\s*none;\s*\}/);
 });

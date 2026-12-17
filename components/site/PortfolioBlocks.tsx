@@ -112,6 +112,7 @@ export function PortfolioHeroFan({
   const { projects, currentIndex, selectProject, openProject, effectiveMotion, thumbnail } = useSitePortfolio();
   const stageRef = useRef<HTMLDivElement>(null);
   const paperRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const viewBtnRef = useRef<HTMLButtonElement>(null);
   const dragRef = useRef<{
     el: HTMLButtonElement;
     x0: number;
@@ -260,6 +261,10 @@ export function PortfolioHeroFan({
 
   const totalLabel = String(count).padStart(2, "0");
   const currentLabel = String(currentIndex + 1).padStart(2, "0");
+  const coverFallbackFocus = () =>
+    stageRef.current?.querySelector<HTMLButtonElement>('.pdc-paper[data-active="true"]') ??
+    stageRef.current?.querySelector<HTMLButtonElement>(".pdc-paper") ??
+    viewBtnRef.current;
 
   return (
     <section
@@ -350,6 +355,7 @@ export function PortfolioHeroFan({
                   }}
                   type="button"
                   className="pdc-paper"
+                  data-active={p === 0 ? "true" : undefined}
                   style={
                     {
                       "--p": p,
@@ -357,10 +363,13 @@ export function PortfolioHeroFan({
                     } as CSSProperties
                   }
                   aria-label={`${p === 0 ? "Abrir" : "Selecionar"} ${proj.title || `projeto ${idx + 1}`}`}
-                  onClick={() => {
+                  onClick={e => {
                     if (Date.now() < suppressClickUntilRef.current) return;
                     if (idx === currentIndex) {
-                      openProject(idx, paperRefs.current[idx]);
+                      openProject(idx, paperRefs.current[idx], {
+                        triggerEl: e.currentTarget,
+                        fallbackFocus: coverFallbackFocus,
+                      });
                     } else {
                       selectProject(idx);
                     }
@@ -411,9 +420,15 @@ export function PortfolioHeroFan({
             ) : null}
 
             <button
+              ref={viewBtnRef}
               type="button"
               className="pdc-pill"
-              onClick={() => openProject(currentIndex, paperRefs.current[currentIndex])}
+              onClick={e =>
+                openProject(currentIndex, paperRefs.current[currentIndex], {
+                  triggerEl: e.currentTarget,
+                  fallbackFocus: coverFallbackFocus,
+                })
+              }
             >
               Ver projeto ↗
             </button>
@@ -460,6 +475,7 @@ export function PortfolioExhibition({
   const meterRef = useRef<HTMLDivElement>(null);
   const progressTextRef = useRef<HTMLSpanElement>(null);
   const sceneRefs = useRef<Array<HTMLElement | null>>([]);
+  const sceneBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const wordRefs = useRef<Array<HTMLElement | null>>([]);
   const mockRefs = useRef<Array<HTMLDivElement | null>>([]);
   const discRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -625,9 +641,17 @@ export function PortfolioExhibition({
                 </div>
 
                 <button
+                  ref={el => {
+                    sceneBtnRefs.current[idx] = el;
+                  }}
                   type="button"
                   className="pdc-pill pdc-scene-btn"
-                  onClick={() => openProject(idx, mockRefs.current[idx])}
+                  onClick={e =>
+                    openProject(idx, mockRefs.current[idx], {
+                      triggerEl: e.currentTarget,
+                      fallbackFocus: () => sceneBtnRefs.current[idx] ?? sceneBtnRefs.current.find(Boolean) ?? null,
+                    })
+                  }
                   onFocus={e => {
                     if (stickyActive && e.currentTarget.matches(":focus-visible") && sectionRef.current && pinRef.current && count > 1) {
                       const sec = sectionRef.current;
@@ -843,18 +867,13 @@ export function PortfolioServices({
   effectiveWhatsApp: string;
   isEditorPreview: boolean;
 }) {
-  const { projects, effectiveMotion, thumbnail } = useSitePortfolio();
+  const { effectiveMotion, thumbnail } = useSitePortfolio();
   const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
   const [hoveredImage, setHoveredImage] = useState<SiteMediaRef | null>(null);
   const flyRef = useRef<HTMLDivElement>(null);
   const detailRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const canFloat = effectiveMotion === "expressive" && !thumbnail && !isEditorPreview;
-
-  const getItemImage = (item: SiteOffersBlock["props"]["items"][number], idx: number): SiteMediaRef | undefined => {
-    if (item.image?.url) return item.image;
-    return projects[idx % Math.max(1, projects.length)]?.image;
-  };
 
   const toggleItem = (id: string, img?: SiteMediaRef) => {
     setExpandedMap(prev => {
@@ -901,7 +920,7 @@ export function PortfolioServices({
         {block.props.items.map((item, idx) => {
           const isOpen = Boolean(expandedMap[item.id]);
           const panelId = `pdc-srv-${block.id}-${item.id}`;
-          const itemImg = getItemImage(item, idx);
+          const itemImg = item.image?.url ? item.image : undefined;
           const ctaHref = item.ctaLabel?.trim()
             ? resolveSiteCtaHref({
                 href: item.ctaHref,
@@ -922,6 +941,9 @@ export function PortfolioServices({
                 onPointerEnter={() => {
                   if (canFloat && !isOpen && itemImg?.url) {
                     setHoveredImage(itemImg);
+                  } else {
+                    if (flyRef.current) flyRef.current.style.opacity = "0";
+                    setHoveredImage(null);
                   }
                 }}
                 onPointerMove={e => onRowPointerMove(e, isOpen, itemImg)}

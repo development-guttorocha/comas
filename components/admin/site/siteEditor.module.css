@@ -339,7 +339,8 @@
   font-size: 13px;
   font-weight: 600;
 }
-.addBtn:hover { background: var(--panel-hover); border-color: var(--ink); }
+.addBtn:hover:not(:disabled) { background: var(--panel-hover); border-color: var(--ink); }
+.addBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 .addBtn svg { width: 16px; height: 16px; }
 
 /* ---------- Diálogo de IA e estados ---------- */

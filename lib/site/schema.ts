@@ -1023,16 +1023,75 @@ export function normalizeSiteThemeConfig(raw?: Partial<SiteThemeConfig> | null):
   };
 }
 
+export const SITE_MAX_PROJECTS = 24;
+
 function normalizeProjectPresentation(value: unknown): SiteProjectPresentation | undefined {
   return value === "image" || value === "disc" || value === "book" || value === "posters"
     ? value
     : undefined;
 }
 
+function deduplicateItemId(rawId: string | undefined, fallbackPrefix: string, index: number, used: Set<string>): string {
+  const base = rawId?.trim() || `${fallbackPrefix}-${index + 1}`;
+  let candidate = base;
+  let suffix = 2;
+  while (used.has(candidate)) {
+    candidate = `${base}-${suffix++}`;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
+/** Converts gallery items into shared portfolio projects, capping at `SITE_MAX_PROJECTS`. */
+export function galleryItemsToProjects(
+  items: ReadonlyArray<SiteGalleryItem>,
+  imageFit?: "crop" | "full",
+): { projects: SiteProjectItem[]; truncatedCount: number } {
+  const usedIds = new Set<string>();
+  const slice = items.slice(0, SITE_MAX_PROJECTS);
+  const projects: SiteProjectItem[] = slice.map((item, idx) => {
+    const caption = item.caption?.trim() || "";
+    const pairLabel = item.pairLabel?.trim() || "";
+    const alt = item.image.alt?.trim() || "";
+    const title = caption || pairLabel || alt || `Projeto ${idx + 1}`;
+    const category = caption && pairLabel && pairLabel !== caption ? pairLabel : undefined;
+    return {
+      id: deduplicateItemId(item.id, "proj", idx, usedIds),
+      title,
+      ...(category ? { category } : {}),
+      image: structuredClone(item.image),
+      imageFit: imageFit === "crop" ? "cover" : "contain",
+      presentation: "image",
+    };
+  });
+  return {
+    projects,
+    truncatedCount: Math.max(0, items.length - SITE_MAX_PROJECTS),
+  };
+}
+
+/** Converts shared portfolio projects with images back into standard gallery items. */
+export function projectsToGalleryItems(projects: ReadonlyArray<SiteProjectItem>): SiteGalleryItem[] {
+  const usedIds = new Set<string>();
+  const out: SiteGalleryItem[] = [];
+  for (const [idx, project] of projects.entries()) {
+    if (!project.image?.url) continue;
+    const caption = project.title.trim() || project.image.alt?.trim() || "";
+    const pairLabel = project.category?.trim() || "";
+    out.push({
+      id: deduplicateItemId(project.id, "gallery", idx, usedIds),
+      image: structuredClone(project.image),
+      ...(caption ? { caption } : {}),
+      ...(pairLabel ? { pairLabel } : {}),
+    });
+  }
+  return out;
+}
+
 function normalizeProjectsList(rawProjects: unknown): SiteProjectItem[] | undefined {
   if (!Array.isArray(rawProjects)) return undefined;
   const out: SiteProjectItem[] = [];
-  for (const [idx, entry] of rawProjects.slice(0, 24).entries()) {
+  for (const [idx, entry] of rawProjects.slice(0, SITE_MAX_PROJECTS).entries()) {
     if (!entry || typeof entry !== "object") continue;
     const item = entry as Partial<SiteProjectItem>;
     const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : `proj-${idx + 1}`;

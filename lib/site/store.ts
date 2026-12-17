@@ -28,6 +28,7 @@ import {
   isSiteDocumentV2,
   normalizeSiteDocumentV2,
   normalizeSiteNiche,
+  SITE_MAX_PROJECTS,
   type SiteDocumentV2,
   type SiteNiche,
   type SitePageRecord,
@@ -409,6 +410,11 @@ function buildDraftDocFromInput(
   input: { doc?: Partial<SiteDocumentV2>; page?: Partial<SitePage> },
   now: string,
 ): SiteDocumentV2 {
+  if (Array.isArray(input.doc?.projects) && input.doc.projects.length > SITE_MAX_PROJECTS) {
+    throw new SitePageValidationError(
+      `A coleção aceita no máximo ${SITE_MAX_PROJECTS} projetos. Remova um item antes de salvar.`,
+    );
+  }
   if (input.doc && isSiteDocumentV2(input.doc)) {
     return normalizeSiteDocumentV2(
       { ...input.doc, slug: current.slug, updatedAt: now },

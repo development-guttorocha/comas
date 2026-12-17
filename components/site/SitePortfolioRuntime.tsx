@@ -21,11 +21,16 @@ export type ScrollFrameTask = {
   write: (data: unknown) => void;
 };
 
+export type OpenProjectOptions = {
+  triggerEl?: HTMLElement | null;
+  fallbackFocus?: () => HTMLElement | null;
+};
+
 type SitePortfolioContextValue = {
   projects: ReadonlyArray<SiteProjectItem>;
   currentIndex: number;
   selectProject: (index: number) => void;
-  openProject: (index: number, originEl?: HTMLElement | null) => void;
+  openProject: (index: number, originEl?: HTMLElement | null, options?: OpenProjectOptions) => void;
   effectiveMotion: SiteMotionLevel;
   configuredMotion: SiteMotionLevel;
   isEditorPreview: boolean;
@@ -283,7 +288,9 @@ export function SitePortfolioProvider({
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const returnFocusFallbackRef = useRef<(() => HTMLElement | null) | null>(null);
   const returnScrollYRef = useRef<number | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -311,12 +318,19 @@ export function SitePortfolioProvider({
   );
 
   const openProject = useCallback(
-    (index: number, originEl?: HTMLElement | null) => {
+    (index: number, originEl?: HTMLElement | null, options?: OpenProjectOptions) => {
       if (thumbnail || isEditorPreview || projects.length === 0) return;
       const normalized = ((index % projects.length) + projects.length) % projects.length;
-      returnFocusRef.current =
-        (document.activeElement instanceof HTMLElement ? document.activeElement : null) ?? originEl ?? null;
+      const activeEl =
+        typeof document !== "undefined" &&
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement !== document.body
+          ? document.activeElement
+          : null;
+      returnFocusRef.current = options?.triggerEl ?? activeEl ?? originEl ?? null;
+      returnFocusFallbackRef.current = options?.fallbackFocus ?? null;
       returnScrollYRef.current = typeof window !== "undefined" ? window.scrollY : null;
+      wasOpenRef.current = true;
       setOriginRect(originEl ? originEl.getBoundingClientRect() : null);
       setCurrentIndex(normalized);
       setOpenIndex(normalized);
@@ -325,21 +339,43 @@ export function SitePortfolioProvider({
   );
 
   const closeProject = useCallback(() => {
-    setOpenIndex(prev => {
-      if (prev === null) return null;
-      const target = returnFocusRef.current;
-      const savedY = returnScrollYRef.current;
-      requestAnimationFrame(() => {
-        if (savedY !== null && typeof window !== "undefined") {
-          window.scrollTo({ top: savedY, behavior: "instant" as ScrollBehavior });
-        }
-        if (target && target.isConnected) {
-          target.focus({ preventScroll: true });
-        }
-      });
-      return null;
-    });
+    setOpenIndex(null);
   }, []);
+
+  useEffect(() => {
+    if (openIndex !== null) {
+      wasOpenRef.current = true;
+      return;
+    }
+    if (!wasOpenRef.current) return;
+    wasOpenRef.current = false;
+
+    const target = returnFocusRef.current;
+    const fallback = returnFocusFallbackRef.current;
+    const savedY = returnScrollYRef.current;
+    returnFocusRef.current = null;
+    returnFocusFallbackRef.current = null;
+    returnScrollYRef.current = null;
+
+    if (typeof window === "undefined") return;
+    const rafId = window.requestAnimationFrame(() => {
+      if (savedY !== null) {
+        window.scrollTo({ top: savedY, behavior: "instant" as ScrollBehavior });
+      }
+      const isFocusable = (el: HTMLElement | null | undefined): el is HTMLElement =>
+        Boolean(el && el.isConnected && el !== document.body && !el.hasAttribute("disabled"));
+      const candidates: Array<HTMLElement | null | undefined> = [
+        target,
+        fallback?.(),
+        typeof document !== "undefined"
+          ? document.querySelector<HTMLElement>('.pdc-paper[data-active="true"], .pdc-controls .pdc-pill, .pdc-scene-btn')
+          : null,
+      ];
+      const focusTarget = candidates.find(isFocusable);
+      focusTarget?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [openIndex]);
 
   // Centralized single-rAF scheduler with read/write phase separation and IntersectionObserver visibility tracking.
   const tasksRef = useRef<Set<ScrollFrameTask>>(new Set());

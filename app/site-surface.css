@@ -1251,10 +1251,12 @@ body:has(.pdc-dialog[open]) {
   transition: none !important;
 }
 
-.comas-site-root[data-motion-level="off"] .pdc-paper:hover,
-.comas-site-root[data-motion-level="off"] .pdc-inline-photo:hover {
+.comas-site-root[data-motion-level="off"] .pdc-paper:hover {
   translate: none;
-  transform: none;
+}
+
+.comas-site-root[data-motion-level="off"] .pdc-inline-photo:hover {
+  transform: rotate(-6deg);
 }
 
 .comas-site-root[data-motion-level="subtle"] .pdc-exhibition,
@@ -1390,10 +1392,11 @@ body:has(.pdc-dialog[open]) {
     animation: none !important;
     transition: none !important;
   }
-  .pdc-paper:hover,
-  .pdc-inline-photo:hover {
+  .pdc-paper:hover {
     translate: none !important;
-    transform: none !important;
+  }
+  .pdc-inline-photo:hover {
+    transform: rotate(-6deg) !important;
   }
   .pdc-exhibition,
   .pdc-process {

@@ -1,5 +1,7 @@
 import { isEffectEligible, isRefinedPage } from "./effects";
 import {
+  galleryItemsToProjects,
+  projectsToGalleryItems,
   type SiteBlock,
   type SiteBlockType,
   type SiteContactBlock,
@@ -1220,14 +1222,42 @@ export function setBlockVariant(
   blockId: string,
   variant: string,
 ): SiteDocumentV2 {
+  let nextProjects = doc.projects;
+  const nextBlocks = doc.blocks.map(block => {
+    if (block.id !== blockId) return block;
+    const def = BLOCK_REGISTRY[block.type];
+    if (!def.variants.some(v => v.id === variant)) return block;
+
+    if (block.type === "gallery") {
+      if (variant === "showcase_rail" && !doc.projects?.length && block.props.items.length > 0) {
+        nextProjects = galleryItemsToProjects(block.props.items, block.props.imageFit).projects;
+      } else if (
+        block.variant === "showcase_rail" &&
+        variant !== "showcase_rail" &&
+        block.props.items.length === 0 &&
+        doc.projects?.length
+      ) {
+        const converted = projectsToGalleryItems(doc.projects);
+        if (converted.length > 0) {
+          return {
+            ...block,
+            variant,
+            props: {
+              ...block.props,
+              items: converted,
+            },
+          } as SiteBlock;
+        }
+      }
+    }
+
+    return { ...block, variant } as SiteBlock;
+  });
+
   return {
     ...doc,
-    blocks: doc.blocks.map(block => {
-      if (block.id !== blockId) return block;
-      const def = BLOCK_REGISTRY[block.type];
-      if (!def.variants.some(v => v.id === variant)) return block;
-      return { ...block, variant } as SiteBlock;
-    }),
+    ...(nextProjects !== undefined ? { projects: nextProjects } : {}),
+    blocks: nextBlocks,
   };
 }
 

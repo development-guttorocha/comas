@@ -1,9 +1,13 @@
 import { plainSiteText, publicPathForPage, type SitePage } from "./model";
 import {
+  galleryItemsToProjects,
   normalizeSiteDocumentV2,
+  projectsToGalleryItems,
   type SiteBlock,
   type SiteBlockType,
   type SiteDocumentV2,
+  type SiteGalleryBlock,
+  type SiteProjectItem,
 } from "./schema";
 import {
   findSiteTemplate,
@@ -21,6 +25,7 @@ export type ApplySiteTemplateResult = {
   preservedCount: number;
   hiddenExtraCount: number;
   addedSampleCount: number;
+  truncatedProjectsCount: number;
 };
 
 function mergeBlockWithTemplate(
@@ -28,6 +33,7 @@ function mergeBlockWithTemplate(
   templateBlock: SiteBlock,
   currentDoc: SiteDocumentV2,
   targetTemplate: SiteTemplate,
+  sourceUsesProjects: boolean,
 ): SiteBlock {
   const isHealth = targetTemplate.niche === "health";
   const hidden = sourceBlock.hidden && sourceBlock.type !== "hero" ? true : undefined;
@@ -124,6 +130,17 @@ function mergeBlockWithTemplate(
 
   if (sourceBlock.type === "gallery" && templateBlock.type === "gallery") {
     const props = structuredClone(sourceBlock.props);
+    if (
+      sourceBlock.variant === "showcase_rail" &&
+      templateBlock.variant !== "showcase_rail" &&
+      currentDoc.projects?.length &&
+      (sourceUsesProjects || props.items.length === 0)
+    ) {
+      const converted = projectsToGalleryItems(currentDoc.projects);
+      if (converted.length > 0) {
+        props.items = converted;
+      }
+    }
     if (typeof templateBlock.props.frameless === "boolean") {
       props.frameless = templateBlock.props.frameless;
     } else {
@@ -230,20 +247,20 @@ export function applySiteTemplateToDocument(
       }
     : structuredClone(targetTemplate.theme);
 
-  const nextProjects = preserveContent
-    ? currentDoc.projects?.length
-      ? structuredClone(currentDoc.projects)
-      : targetTemplate.projects
-        ? structuredClone([...targetTemplate.projects])
-        : undefined
-    : targetTemplate.projects
-      ? structuredClone([...targetTemplate.projects])
-      : undefined;
+  const sourceUsesProjects = currentDoc.blocks.some(
+    b => !b.hidden && ((b.type === "hero" && b.variant === "editorial_fan") || (b.type === "gallery" && b.variant === "showcase_rail")),
+  );
+  const targetUsesProjects =
+    Boolean(targetTemplate.projects?.length) ||
+    targetTemplate.blocks.some(
+      b => (b.type === "hero" && b.variant === "editorial_fan") || (b.type === "gallery" && b.variant === "showcase_rail"),
+    );
 
   let nextBlocks: SiteBlock[] = [];
   let preservedCount = 0;
   let hiddenExtraCount = 0;
   let addedSampleCount = 0;
+  let matchedGalleryForProjects: SiteGalleryBlock | null = null;
 
   if (!preserveContent) {
     nextBlocks = structuredClone([...targetTemplate.blocks]);
@@ -257,7 +274,20 @@ export function applySiteTemplateToDocument(
       if (matchIdx >= 0) {
         consumed.add(matchIdx);
         preservedCount += 1;
-        nextBlocks.push(mergeBlockWithTemplate(pool[matchIdx]!, templateBlock, currentDoc, targetTemplate));
+        const sourceBlock = pool[matchIdx]!;
+        if (
+          sourceBlock.type === "gallery" &&
+          !sourceBlock.hidden &&
+          sourceBlock.props.items.length > 0 &&
+          templateBlock.type === "gallery" &&
+          templateBlock.variant === "showcase_rail" &&
+          !matchedGalleryForProjects
+        ) {
+          matchedGalleryForProjects = sourceBlock;
+        }
+        nextBlocks.push(
+          mergeBlockWithTemplate(sourceBlock, templateBlock, currentDoc, targetTemplate, sourceUsesProjects),
+        );
       } else {
         const added = structuredClone(templateBlock);
         nextBlocks.push(added);
@@ -271,6 +301,50 @@ export function applySiteTemplateToDocument(
       hiddenExtraCount += 1;
       nextBlocks.push({ ...extra, hidden: true });
     }
+  }
+
+  let nextProjects: SiteProjectItem[] | undefined;
+  let truncatedProjectsCount = 0;
+
+  if (!preserveContent) {
+    nextProjects = targetTemplate.projects ? structuredClone([...targetTemplate.projects]) : undefined;
+  } else if (sourceUsesProjects && currentDoc.projects?.length) {
+    nextProjects = structuredClone(currentDoc.projects);
+  } else if (targetUsesProjects) {
+    const gallerySource =
+      matchedGalleryForProjects ??
+      currentDoc.blocks.find(
+        (b): b is SiteGalleryBlock => b.type === "gallery" && !b.hidden && b.props.items.length > 0,
+      ) ??
+      null;
+    if (gallerySource) {
+      const converted = galleryItemsToProjects(gallerySource.props.items, gallerySource.props.imageFit);
+      nextProjects = converted.projects;
+      truncatedProjectsCount = converted.truncatedCount;
+    } else if (currentDoc.projects?.length) {
+      nextProjects = structuredClone(currentDoc.projects);
+    } else if (targetTemplate.projects?.length) {
+      nextProjects = structuredClone([...targetTemplate.projects]);
+    }
+  } else if (currentDoc.projects?.length) {
+    nextProjects = structuredClone(currentDoc.projects);
+  }
+
+  if (nextProjects) {
+    const validProjectIds = new Set(nextProjects.map(p => p.id));
+    nextBlocks = nextBlocks.map(block => {
+      if (
+        block.type === "content" &&
+        block.variant === "process_stack" &&
+        block.props.projectId &&
+        !validProjectIds.has(block.props.projectId)
+      ) {
+        const restProps = { ...block.props };
+        delete restProps.projectId;
+        return { ...block, props: restProps };
+      }
+      return block;
+    });
   }
 
   const normalized = normalizeSiteDocumentV2(
@@ -299,6 +373,7 @@ export function applySiteTemplateToDocument(
     preservedCount,
     hiddenExtraCount,
     addedSampleCount,
+    truncatedProjectsCount,
   };
 }
 
