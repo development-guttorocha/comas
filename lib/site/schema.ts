@@ -225,7 +225,7 @@ export type SiteGalleryBlock = {
     frameless?: boolean;
     /** `full` shows each picture whole, for results that a crop would hide. Refined finish only. */
     imageFit?: "crop" | "full";
-    /** When `variant === "showcase_rail"` and items overflowed available project slots, how many leading `items` entered `doc.projects`. */
+    /** When `variant === "showcase_rail"`, how many leading `items` entered `doc.projects` on conversion so return reconciliation never treats edited or removed items as overflow. */
     syncedProjectsCount?: number;
     items: SiteGalleryItem[];
   };
@@ -1101,7 +1101,7 @@ export function projectsToGalleryItems(projects: ReadonlyArray<SiteProjectItem>)
 
 /**
  * Reconciles `projects` back into `existingItems` without losing overflow items beyond
- * `syncedProjectsCount` (or available project slots) or gallery-only fields (`pairAfterImage`,
+ * `syncedProjectsCount` (or `SITE_MAX_PROJECTS` for legacy drafts) or gallery-only fields (`pairAfterImage`,
  * `beforeLabel`, `afterLabel`, `pairLabel`) that projects cannot represent. An empty `projects`
  * array means the collection was intentionally cleared (callers must skip when
  * `projects === undefined`), so only uneditable overflow items remain.
@@ -1114,13 +1114,12 @@ export function mergeProjectsIntoGalleryItems(
 ): SiteGalleryItem[] {
   if (existingItems.length === 0) return projectsToGalleryItems(projects);
 
-  const imagelessCount = projects.filter(p => !p.image?.url).length;
   const representedLimit =
     typeof syncedProjectsCount === "number" &&
     Number.isInteger(syncedProjectsCount) &&
     syncedProjectsCount >= 0
       ? Math.min(syncedProjectsCount, existingItems.length)
-      : Math.min(Math.max(0, SITE_MAX_PROJECTS - imagelessCount), existingItems.length);
+      : Math.min(SITE_MAX_PROJECTS, existingItems.length);
   const representedItems = existingItems.slice(0, representedLimit);
   const baseline = galleryItemsToProjects(representedItems, imageFit).projects;
   const baselineById = new Map<string, { original: SiteGalleryItem; projected: SiteProjectItem }>();

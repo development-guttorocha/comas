@@ -1146,3 +1146,378 @@ test("preserves imageless projects and relative order when adding gallery photos
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("editing imageless projects or clearing galleries never resurrects or duplicates photos on template or variant round-trips", async () => {
+  const prevOverride = process.env.COMAS_SITE_STORE_PATH;
+  const dir = mkdtempSync(path.join(os.tmpdir(), "comas-pdc-sync-boundary-"));
+  process.env.COMAS_SITE_STORE_PATH = path.join(dir, "site-pages.json");
+  try {
+    const esteticaTemplate = findSiteTemplate("estetica_portfolio")!;
+    const provaTemplate = findSiteTemplate("prova-de-cor-02")!;
+    const linksTemplate = findSiteTemplate("links_bio")!;
+
+    const makeDistinctItems = (count: number) =>
+      Array.from({ length: count }, (_, idx) => ({
+        id: `foto-${idx + 1}`,
+        image: { url: `https://cdn.example.com/foto-${idx + 1}.jpg`, alt: `Alt ${idx + 1}` },
+        caption: `Foto distinta ${idx + 1}`,
+      }));
+
+    // 1. Exact QA Caio blocker & control: 24 distinct photos -> Prova de Cor -> drop image 1 (+ delete 24) -> Estética
+    const created24 = await createSitePageRecord("default", {
+      name: "Ateliê 24 Fotos",
+      slug: "atelie-24-fotos",
+      template: "landing",
+      templateId: esteticaTemplate.id,
+    });
+    const doc24: SiteDocumentV2 = {
+      ...created24.draftDoc,
+      blocks: created24.draftDoc.blocks.map(b =>
+        b.type === "gallery" ? { ...b, props: { ...b.props, items: makeDistinctItems(24) } } : b,
+      ),
+    };
+    const saved24 = await saveSitePageDraft("default", {
+      slug: created24.slug,
+      doc: doc24,
+      baseRevision: created24.draftRevision,
+      nextRevision: randomUUID(),
+    });
+
+    const toProva24 = applySiteTemplateToDocument(saved24.draftDoc, provaTemplate, { preserveContent: true });
+    assert.equal(toProva24.truncatedProjectsCount, 0);
+    assert.equal(toProva24.doc.projects?.length, 24);
+    const savedProva24 = await saveSitePageDraft("default", {
+      slug: created24.slug,
+      doc: toProva24.doc,
+      baseRevision: saved24.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const reopenedProva24 = await getSitePageRecord("default", created24.slug);
+    assert.ok(reopenedProva24);
+    const provaGallery24 = reopenedProva24.draftDoc.blocks.find(b => b.type === "gallery");
+    assert.ok(provaGallery24 && provaGallery24.type === "gallery");
+    assert.equal(provaGallery24.props.syncedProjectsCount, 24);
+
+    // 1a. Remove only image from project 1 (keeping title/description) and remove project 24 -> expect 22 photos
+    const edited22Projects: SiteProjectItem[] = (reopenedProva24.draftDoc.projects ?? [])
+      .filter(p => p.id !== "foto-24")
+      .map(p => {
+        if (p.id !== "foto-1") return p;
+        const withoutImage = { ...p, description: "Descrição preservada sem imagem." };
+        delete withoutImage.image;
+        return withoutImage;
+      });
+    const savedEdited22 = await saveSitePageDraft("default", {
+      slug: created24.slug,
+      doc: { ...reopenedProva24.draftDoc, projects: edited22Projects },
+      baseRevision: savedProva24.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const reopenedEdited22 = await getSitePageRecord("default", created24.slug);
+    assert.ok(reopenedEdited22);
+    const backEstetica22 = applySiteTemplateToDocument(reopenedEdited22.draftDoc, esteticaTemplate, {
+      preserveContent: true,
+    }).doc;
+    const savedBackEstetica22 = await saveSitePageDraft("default", {
+      slug: created24.slug,
+      doc: backEstetica22,
+      baseRevision: savedEdited22.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const reopenedEstetica22 = await getSitePageRecord("default", created24.slug);
+    assert.ok(reopenedEstetica22);
+    const gallery22 = reopenedEstetica22.draftDoc.blocks.find(b => b.type === "gallery");
+    assert.ok(gallery22 && gallery22.type === "gallery");
+    assert.equal(gallery22.props.syncedProjectsCount, undefined);
+    assert.deepEqual(
+      gallery22.props.items.map(it => it.id),
+      Array.from({ length: 22 }, (_, i) => `foto-${i + 2}`),
+    );
+    assert.ok(!gallery22.props.items.some(it => it.id === "foto-24"));
+
+    // 2. Control: keep project 24, remove only image from project 1 -> expect 23 photos without duplicate foto-24
+    const control23Projects: SiteProjectItem[] = (reopenedProva24.draftDoc.projects ?? []).map(p => {
+      if (p.id !== "foto-1") return p;
+      const withoutImage = { ...p, description: "Sem foto no controle." };
+      delete withoutImage.image;
+      return withoutImage;
+    });
+    const controlSlug = "atelie-24-controle";
+    const createdControl = await createSitePageRecord("default", {
+      name: "Ateliê 24 Controle",
+      slug: controlSlug,
+      template: "landing",
+      templateId: esteticaTemplate.id,
+    });
+    const savedControlInit = await saveSitePageDraft("default", {
+      slug: controlSlug,
+      doc: { ...reopenedProva24.draftDoc, slug: controlSlug, name: "Ateliê 24 Controle", projects: control23Projects },
+      baseRevision: createdControl.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const reopenedControl = await getSitePageRecord("default", controlSlug);
+    assert.ok(reopenedControl);
+    const backControlEstetica = applySiteTemplateToDocument(reopenedControl.draftDoc, esteticaTemplate, {
+      preserveContent: true,
+    }).doc;
+    await saveSitePageDraft("default", {
+      slug: controlSlug,
+      doc: backControlEstetica,
+      baseRevision: savedControlInit.draftRevision,
+      nextRevision: randomUUID(),
+    });
+    const reopenedControlEstetica = await getSitePageRecord("default", controlSlug);
+    assert.ok(reopenedControlEstetica);
+    const gallery23 = reopenedControlEstetica.draftDoc.blocks.find(b => b.type === "gallery");
+    assert.ok(gallery23 && gallery23.type === "gallery");
+    assert.deepEqual(
+      gallery23.props.items.map(it => it.id),
+      Array.from({ length: 23 }, (_, i) => `foto-${i + 2}`),
+    );
+    assert.equal(new Set(gallery23.props.items.map(it => it.image.url)).size, 23);
+
+    // 3. Legacy draft fallback (syncedProjectsCount === undefined) does not infer limit from imageless count
+    const stripSyncedCount = (doc: SiteDocumentV2): SiteDocumentV2 => ({
+      ...doc,
+      blocks: doc.blocks.map(b => {
+        if (b.type !== "gallery") return b;
+        const props = { ...b.props };
+        delete props.syncedProjectsCount;
+        return { ...b, props };
+      }),
+    });
+    const legacy22 = applySiteTemplateToDocument(
+      stripSyncedCount({ ...reopenedProva24.draftDoc, projects: edited22Projects }),
+      esteticaTemplate,
+      { preserveContent: true },
+    ).doc;
+    const legacyGallery22 = legacy22.blocks.find(b => b.type === "gallery");
+    assert.ok(legacyGallery22 && legacyGallery22.type === "gallery");
+    assert.deepEqual(
+      legacyGallery22.props.items.map(it => it.id),
+      Array.from({ length: 22 }, (_, i) => `foto-${i + 2}`),
+    );
+    const legacy23 = applySiteTemplateToDocument(
+      stripSyncedCount({ ...reopenedProva24.draftDoc, projects: control23Projects }),
+      esteticaTemplate,
+      { preserveContent: true },
+    ).doc;
+    const legacyGallery23 = legacy23.blocks.find(b => b.type === "gallery");
+    assert.ok(legacyGallery23 && legacyGallery23.type === "gallery");
+    assert.deepEqual(
+      legacyGallery23.props.items.map(it => it.id),
+      Array.from({ length: 23 }, (_, i) => `foto-${i + 2}`),
+    );
+    assert.equal(new Set(legacyGallery23.props.items.map(it => it.image.url)).size, 23);
+
+    // 4. 26-photo overflow + imageless edit preserves foto-25 and foto-26 once without resurrecting foto-24
+    const base26 = buildSiteTemplateDocument(esteticaTemplate, { slug: "overflow-26", name: "Overflow 26" });
+    const doc26: SiteDocumentV2 = {
+      ...base26,
+      blocks: base26.blocks.map(b =>
+        b.type === "gallery" ? { ...b, props: { ...b.props, items: makeDistinctItems(26) } } : b,
+      ),
+    };
+    const prova26 = applySiteTemplateToDocument(doc26, provaTemplate, { preserveContent: true });
+    assert.equal(prova26.truncatedProjectsCount, 2);
+    const prova26Gallery = prova26.doc.blocks.find(b => b.type === "gallery");
+    assert.ok(prova26Gallery && prova26Gallery.type === "gallery");
+    assert.equal(prova26Gallery.props.syncedProjectsCount, 24);
+
+    const edited26Without24: SiteProjectItem[] = (prova26.doc.projects ?? [])
+      .filter(p => p.id !== "foto-24")
+      .map(p => {
+        if (p.id !== "foto-1") return p;
+        const copy = { ...p };
+        delete copy.image;
+        return copy;
+      });
+    const back26Without24 = applySiteTemplateToDocument(
+      { ...prova26.doc, projects: edited26Without24 },
+      esteticaTemplate,
+      { preserveContent: true },
+    ).doc;
+    const back26Without24Gallery = back26Without24.blocks.find(b => b.type === "gallery");
+    assert.ok(back26Without24Gallery && back26Without24Gallery.type === "gallery");
+    assert.deepEqual(
+      back26Without24Gallery.props.items.map(it => it.id),
+      [...Array.from({ length: 22 }, (_, i) => `foto-${i + 2}`), "foto-25", "foto-26"],
+    );
+
+    const edited26Keeping24: SiteProjectItem[] = (prova26.doc.projects ?? []).map(p => {
+      if (p.id !== "foto-1") return p;
+      const copy = { ...p };
+      delete copy.image;
+      return copy;
+    });
+    const back26Keeping24 = applySiteTemplateToDocument(
+      { ...prova26.doc, projects: edited26Keeping24 },
+      esteticaTemplate,
+      { preserveContent: true },
+    ).doc;
+    const back26Keeping24Gallery = back26Keeping24.blocks.find(b => b.type === "gallery");
+    assert.ok(back26Keeping24Gallery && back26Keeping24Gallery.type === "gallery");
+    assert.deepEqual(
+      back26Keeping24Gallery.props.items.map(it => it.id),
+      [...Array.from({ length: 23 }, (_, i) => `foto-${i + 2}`), "foto-25", "foto-26"],
+    );
+    assert.equal(new Set(back26Keeping24Gallery.props.items.map(it => it.image.url)).size, 25);
+
+    // 5a. Follow-up round-trip from step 1's returned Estética (22 photos + hidden imageless foto-1)
+    const backToProvaAgain = applySiteTemplateToDocument(reopenedEstetica22.draftDoc, provaTemplate, {
+      preserveContent: true,
+    });
+    assert.equal(backToProvaAgain.truncatedProjectsCount, 0);
+    assert.equal(backToProvaAgain.doc.projects?.length, 23);
+    assert.equal(backToProvaAgain.doc.projects?.[0]?.id, "foto-1");
+    assert.equal(backToProvaAgain.doc.projects?.[0]?.image, undefined);
+    assert.equal(backToProvaAgain.doc.projects?.[0]?.description, "Descrição preservada sem imagem.");
+    const backToProvaAgainGallery = backToProvaAgain.doc.blocks.find(b => b.type === "gallery");
+    assert.ok(backToProvaAgainGallery && backToProvaAgainGallery.type === "gallery");
+    assert.equal(backToProvaAgainGallery.props.syncedProjectsCount, 22);
+
+    const edited20Projects: SiteProjectItem[] = (backToProvaAgain.doc.projects ?? [])
+      .filter(p => p.id !== "foto-23")
+      .map(p => {
+        if (p.id !== "foto-2") return p;
+        const copy = { ...p };
+        delete copy.image;
+        return copy;
+      });
+    const backEstetica20 = applySiteTemplateToDocument(
+      { ...backToProvaAgain.doc, projects: edited20Projects },
+      esteticaTemplate,
+      { preserveContent: true },
+    ).doc;
+    const gallery20 = backEstetica20.blocks.find(b => b.type === "gallery");
+    assert.ok(gallery20 && gallery20.type === "gallery");
+    assert.deepEqual(
+      gallery20.props.items.map(it => it.id),
+      Array.from({ length: 20 }, (_, i) => `foto-${i + 3}`),
+    );
+    assert.ok(savedBackEstetica22.draftRevision);
+
+    // 5b. Estética (6 photos) -> Prova de Cor -> delete 2 imaged and add 20 imageless (24 total) -> Estética yields 4
+    const base6 = buildSiteTemplateDocument(esteticaTemplate, { slug: "six-plus-20", name: "Seis + Vinte" });
+    const doc6: SiteDocumentV2 = {
+      ...base6,
+      blocks: base6.blocks.map(b =>
+        b.type === "gallery" ? { ...b, props: { ...b.props, items: makeDistinctItems(6) } } : b,
+      ),
+    };
+    const prova6 = applySiteTemplateToDocument(doc6, provaTemplate, { preserveContent: true }).doc;
+    const mixed24: SiteProjectItem[] = [
+      ...(prova6.projects ?? []).slice(0, 4),
+      ...Array.from({ length: 20 }, (_, idx) => ({
+        id: `sem-foto-extra-${idx + 1}`,
+        title: `Extra sem foto ${idx + 1}`,
+        presentation: "book" as const,
+      })),
+    ];
+    assert.equal(mixed24.length, SITE_MAX_PROJECTS);
+    const estetica4 = applySiteTemplateToDocument({ ...prova6, projects: mixed24 }, esteticaTemplate, {
+      preserveContent: true,
+    }).doc;
+    const gallery4 = estetica4.blocks.find(b => b.type === "gallery");
+    assert.ok(gallery4 && gallery4.type === "gallery");
+    assert.deepEqual(
+      gallery4.props.items.map(it => it.id),
+      ["foto-1", "foto-2", "foto-3", "foto-4"],
+    );
+
+    // 6. setBlockVariant parity: 24-photo round-trip + empty gallery -> showcase_rail
+    const g24Block = doc24.blocks.find(b => b.type === "gallery")!;
+    const variantRail24 = setBlockVariant(doc24, g24Block.id, "showcase_rail");
+    const variantRailGallery = variantRail24.blocks.find(b => b.id === g24Block.id);
+    assert.ok(variantRailGallery && variantRailGallery.type === "gallery");
+    assert.equal(variantRailGallery.props.syncedProjectsCount, 24);
+
+    const variantEdited22: SiteProjectItem[] = (variantRail24.projects ?? [])
+      .filter(p => p.id !== "foto-24")
+      .map(p => {
+        if (p.id !== "foto-1") return p;
+        const copy = { ...p };
+        delete copy.image;
+        return copy;
+      });
+    const variantBack22 = setBlockVariant({ ...variantRail24, projects: variantEdited22 }, g24Block.id, "featured");
+    const variantBack22Gallery = variantBack22.blocks.find(b => b.id === g24Block.id);
+    assert.ok(variantBack22Gallery && variantBack22Gallery.type === "gallery");
+    assert.deepEqual(
+      variantBack22Gallery.props.items.map(it => it.id),
+      Array.from({ length: 22 }, (_, i) => `foto-${i + 2}`),
+    );
+
+    const variantControl23Projects: SiteProjectItem[] = (variantRail24.projects ?? []).map(p => {
+      if (p.id !== "foto-1") return p;
+      const copy = { ...p };
+      delete copy.image;
+      return copy;
+    });
+    const variantBack23 = setBlockVariant(
+      { ...variantRail24, projects: variantControl23Projects },
+      g24Block.id,
+      "featured",
+    );
+    const variantBack23Gallery = variantBack23.blocks.find(b => b.id === g24Block.id);
+    assert.ok(variantBack23Gallery && variantBack23Gallery.type === "gallery");
+    assert.deepEqual(
+      variantBack23Gallery.props.items.map(it => it.id),
+      Array.from({ length: 23 }, (_, i) => `foto-${i + 2}`),
+    );
+
+    // Clearing gallery items to [] when doc.projects has [com-foto, sem-foto] and toggling to showcase_rail
+    const docMixedWithClearedGallery: SiteDocumentV2 = {
+      ...doc6,
+      projects: [
+        {
+          id: "com-foto",
+          title: "Com foto",
+          presentation: "image",
+          image: { url: "https://cdn.example.com/com-foto.jpg", alt: "Com foto" },
+        },
+        {
+          id: "sem-foto",
+          title: "Sem foto",
+          presentation: "book",
+        },
+      ],
+      blocks: doc6.blocks.map(b =>
+        b.type === "gallery" ? { ...b, variant: "featured", props: { ...b.props, items: [] } } : b,
+      ),
+    };
+    const clearedGBlock = docMixedWithClearedGallery.blocks.find(b => b.type === "gallery")!;
+    const backRailCleared = setBlockVariant(docMixedWithClearedGallery, clearedGBlock.id, "showcase_rail");
+    assert.deepEqual(
+      backRailCleared.projects?.map(p => p.id),
+      ["sem-foto"],
+    );
+    const backRailClearedBlock = backRailCleared.blocks.find(b => b.id === clearedGBlock.id);
+    assert.ok(backRailClearedBlock && backRailClearedBlock.type === "gallery");
+    assert.equal(backRailClearedBlock.props.syncedProjectsCount, 0);
+
+    // 7. Estética (6 user photos) -> Links da Bio -> Prova de Cor -> Estética preserves user photos
+    const inLinks = applySiteTemplateToDocument(doc6, linksTemplate, { preserveContent: true }).doc;
+    const linksToProva = applySiteTemplateToDocument(inLinks, provaTemplate, { preserveContent: true }).doc;
+    assert.deepEqual(
+      linksToProva.projects?.map(p => p.id),
+      ["foto-1", "foto-2", "foto-3", "foto-4", "foto-5", "foto-6"],
+    );
+    const linksProvaGallery = linksToProva.blocks.find(b => b.type === "gallery");
+    assert.ok(linksProvaGallery && linksProvaGallery.type === "gallery");
+    assert.equal(linksProvaGallery.props.syncedProjectsCount, 6);
+    const backFromLinksProva = applySiteTemplateToDocument(linksToProva, esteticaTemplate, {
+      preserveContent: true,
+    }).doc;
+    const backFromLinksGallery = backFromLinksProva.blocks.find(b => b.type === "gallery");
+    assert.ok(backFromLinksGallery && backFromLinksGallery.type === "gallery");
+    assert.deepEqual(
+      backFromLinksGallery.props.items.map(it => it.id),
+      ["foto-1", "foto-2", "foto-3", "foto-4", "foto-5", "foto-6"],
+    );
+  } finally {
+    if (prevOverride === undefined) delete process.env.COMAS_SITE_STORE_PATH;
+    else process.env.COMAS_SITE_STORE_PATH = prevOverride;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

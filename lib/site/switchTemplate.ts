@@ -280,7 +280,6 @@ export function applySiteTemplateToDocument(
         const sourceBlock = pool[matchIdx]!;
         if (
           sourceBlock.type === "gallery" &&
-          !sourceBlock.hidden &&
           sourceBlock.variant !== "showcase_rail" &&
           (sourceBlock.props.items.length > 0 || Array.isArray(currentDoc.projects)) &&
           templateBlock.type === "gallery" &&
@@ -337,13 +336,13 @@ export function applySiteTemplateToDocument(
         if (block.id !== gallerySource.id || block.type !== "gallery" || block.variant !== "showcase_rail") {
           return block;
         }
-        const nextProps = { ...block.props };
-        if (converted.truncatedCount > 0) {
-          nextProps.syncedProjectsCount = converted.syncedGalleryCount;
-        } else {
-          delete nextProps.syncedProjectsCount;
-        }
-        return { ...block, props: nextProps };
+        return {
+          ...block,
+          props: {
+            ...block.props,
+            syncedProjectsCount: converted.syncedGalleryCount,
+          },
+        };
       });
     } else if (Array.isArray(currentDoc.projects)) {
       nextProjects = structuredClone(currentDoc.projects);

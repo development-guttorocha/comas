@@ -1082,7 +1082,12 @@ function cloneWithFreshIds(block: SiteBlock): SiteBlock {
   } else if (base.type === "proof") {
     base.props.items = base.props.items.map(item => ({ ...item, id: makeId("proof-item") }));
   } else if (base.type === "gallery") {
-    base.props.items = base.props.items.map(item => ({ ...item, id: makeId("gallery-item") }));
+    if (base.variant === "showcase_rail") {
+      base.props.items = [];
+      delete base.props.syncedProjectsCount;
+    } else {
+      base.props.items = base.props.items.map(item => ({ ...item, id: makeId("gallery-item") }));
+    }
   } else if (base.type === "faq") {
     base.props.items = base.props.items.map(item => ({ ...item, id: makeId("faq-item") }));
   }
@@ -1230,19 +1235,17 @@ export function setBlockVariant(
     if (block.variant === variant) return block;
 
     if (block.type === "gallery") {
-      if (variant === "showcase_rail" && block.props.items.length > 0) {
+      if (variant === "showcase_rail" && (block.props.items.length > 0 || Array.isArray(doc.projects))) {
         const converted = mergeGalleryItemsIntoProjects(
           block.props.items,
           doc.projects,
           block.props.imageFit,
         );
         nextProjects = converted.projects;
-        const nextProps = { ...block.props };
-        if (converted.truncatedCount > 0) {
-          nextProps.syncedProjectsCount = converted.syncedGalleryCount;
-        } else {
-          delete nextProps.syncedProjectsCount;
-        }
+        const nextProps = {
+          ...block.props,
+          syncedProjectsCount: converted.syncedGalleryCount,
+        };
         return {
           ...block,
           variant,
