@@ -9,6 +9,7 @@ import SitePageView from "@/components/site/SitePageView";
 import { DEFAULT_SOCIAL_THEME, NEUTRAL_SOCIAL_THEME } from "@/lib/social/presets";
 import type { SocialTheme } from "@/lib/social/types";
 import { projectV2ToV1Page } from "./migrate";
+import type { SitePostPreview } from "./renderData";
 import { metadataForSitePage } from "./renderData";
 import {
   auditSitePublishReadiness,
@@ -42,14 +43,14 @@ const HORIZONTE_THEME: SocialTheme = {
 function renderPage(
   doc: SiteDocumentV2,
   theme: SocialTheme | null = HORIZONTE_THEME,
-  options: { previewBanner?: boolean; isEditorPreview?: boolean } = {},
+  options: { previewBanner?: boolean; isEditorPreview?: boolean; recentPosts?: SitePostPreview[] } = {},
 ): string {
   return renderToStaticMarkup(
     createElement(SitePageView, {
       page: projectV2ToV1Page(doc, true),
       doc,
       theme,
-      recentPosts: [],
+      recentPosts: options.recentPosts ?? [],
       ...(options.previewBanner ? { previewBanner: true } : {}),
       ...(options.isEditorPreview ? { isEditorPreview: true } : {}),
     }),
@@ -1039,5 +1040,225 @@ test("PD-06: email as sole channel syncs mailto across cover, contact and footer
     });
     assert.doesNotMatch(previewDirectWaHtml, /wa\.me\/5511988889999/);
     assert.ok((previewDirectWaHtml.match(/href="mailto:oi@horizonte\.test"/g) ?? []).length >= 3);
+  });
+});
+
+test("QA rodada 2: PD-02 numeral swap, PD-03 Prova de Cor contribuicao, PD-05 metadata Solara, PD-06 navAnchors and studio_feed preview", async () => {
+  await withTempStore(async () => {
+    // 1. PD-02: changing only "cinco" -> "seis" in sample step title must still be blocked.
+    const sampleDoc = buildSiteTemplateDocument(findSiteTemplate("por-dentro-caso")!, {
+      slug: "caso-numeral",
+      name: "Caso numeral",
+      startMode: "sample",
+    });
+    const editedNumeralDoc: SiteDocumentV2 = {
+      ...sampleDoc,
+      brandDisplayName: "Atelier Mapa",
+      contact: { ...sampleDoc.contact, whatsappNumber: "+55 11 98888-7777" },
+      blocks: sampleDoc.blocks.map(block => {
+        if (block.id === "capa" && block.type === "hero") {
+          return {
+            ...block,
+            props: {
+              ...block.props,
+              eyebrow: "Caso 2026",
+              title: "Reorganização do fluxo de matrícula",
+              subtitle: "Simplifiquei o cadastro em três passos no celular.",
+            },
+          };
+        }
+        if (block.id === "contexto" && block.type === "content") {
+          return {
+            ...block,
+            props: {
+              ...block.props,
+              body: "O formulário antigo pedia dados repetidos e gerava abandono antes do pagamento.",
+            },
+          };
+        }
+        if (block.id === "contribuicao" && block.type === "content") {
+          return {
+            ...block,
+            props: {
+              ...block.props,
+              body: "Redesenhei o fluxo de inscrição e escrevi os textos de ajuda em cada campo.",
+              steps: (block.props.steps ?? []).map((step, idx) =>
+                idx === 2
+                  ? {
+                      ...step,
+                      title: "Validação com seis testes no celular",
+                      description: "Ajustei os rótulos depois de observar onde os alunos hesitavam.",
+                    }
+                  : {
+                      ...step,
+                      title: `Etapa própria ${idx + 1}`,
+                      description: `Descrição autoral da etapa ${idx + 1}.`,
+                    },
+              ),
+            },
+          };
+        }
+        if (block.id === "tela_final" && block.type === "gallery") {
+          return {
+            ...block,
+            props: {
+              ...block.props,
+              caption: "Tela final de matrícula no celular",
+              items: [
+                {
+                  id: "img-1",
+                  image: {
+                    url: "/uploads/site/matricula-final.png",
+                    alt: "Tela final de matrícula",
+                    width: 1200,
+                    height: 675,
+                  },
+                  caption: "Tela final de matrícula",
+                },
+              ],
+            },
+          };
+        }
+        return block;
+      }),
+    };
+    const numeralAudit = auditSitePublishReadiness(editedNumeralDoc, {
+      brandName: "Atelier Mapa",
+      brandWhatsApp: "+55 11 98888-7777",
+    });
+    assert.equal(numeralAudit.ready, false);
+    assert.ok(
+      numeralAudit.issues.some(
+        i => i.blockId === "contribuicao" && i.fieldPath === "steps.etapa-3.title" && i.reason === "sample",
+      ),
+    );
+
+    // 2. PD-03: switching blank Por Dentro to Prova de Cor must render saved contribuicao.props.body and not inject sample projects.
+    const blankCase = buildSiteTemplateDocument(findSiteTemplate("por-dentro-caso")!, {
+      slug: "caso-prova-de-cor",
+      name: "Fluxo de consulta",
+      startMode: "blank",
+    });
+    const filledBlank: SiteDocumentV2 = {
+      ...blankCase,
+      brandDisplayName: "Atelier Mapa",
+      contact: { ...blankCase.contact, whatsappNumber: "+55 11 98888-7777" },
+      blocks: blankCase.blocks.map(block => {
+        if (block.id === "capa" && block.type === "hero") {
+          return {
+            ...block,
+            props: { ...block.props, title: "Fluxo de consulta", subtitle: "Menos toques no agendamento." },
+          };
+        }
+        if (block.id === "contexto" && block.type === "content") {
+          return {
+            ...block,
+            props: { ...block.props, body: "Pacientes precisavam confirmar o horário em duas telas separadas." },
+          };
+        }
+        if (block.id === "contribuicao" && block.type === "content") {
+          return {
+            ...block,
+            props: {
+              ...block.props,
+              body: "Criei a arquitetura de informação e prototipei o seletor de horários em uma única tela.",
+            },
+          };
+        }
+        if (block.id === "tela_final" && block.type === "gallery") {
+          return {
+            ...block,
+            props: {
+              ...block.props,
+              items: [
+                {
+                  id: "img-1",
+                  image: {
+                    url: "/uploads/site/consulta-final.png",
+                    alt: "Tela final do seletor de horários",
+                    width: 1200,
+                    height: 675,
+                  },
+                  caption: "Seletor de horários",
+                },
+              ],
+            },
+          };
+        }
+        return block;
+      }),
+    };
+    const provaDeCorTemplate = findSiteTemplate("prova-de-cor-02")!;
+    const switchedToProvaDeCor = applySiteTemplateToDocument(filledBlank, provaDeCorTemplate, {
+      preserveContent: true,
+    }).doc;
+    const provaHtml = renderPage(switchedToProvaDeCor, {
+      ...HORIZONTE_THEME,
+      brandName: "Atelier Mapa",
+    });
+    assert.match(provaHtml, /Criei a arquitetura de informação e prototipei o seletor de horários em uma única tela\./);
+    assert.doesNotMatch(provaHtml, /Pulso|Lume|Kora/);
+
+    // 3. PD-05: metadataForSitePage must omit sample theme brand ("Solara") when pilot page has no own brand.
+    const noBrandDoc: SiteDocumentV2 = { ...filledBlank, brandDisplayName: "" };
+    const solaraTheme: SocialTheme = { ...HORIZONTE_THEME, brandName: "Solara" };
+    const meta = metadataForSitePage(projectV2ToV1Page(noBrandDoc, true), solaraTheme, noBrandDoc);
+    assert.notEqual(meta.openGraph?.siteName, "Solara");
+    assert.notEqual(
+      typeof meta.appleWebApp === "object" && meta.appleWebApp ? meta.appleWebApp.title : "",
+      "Solara",
+    );
+
+    // 4. PD-06: preview must never render direct wa.me links in header navAnchors or studio_feed when channel is email.
+    const emailTheme: SocialTheme = { ...HORIZONTE_THEME, brandName: "Atelier Mapa", whatsappNumber: "" };
+    const directWaNavAndFeedDoc: SiteDocumentV2 = {
+      ...filledBlank,
+      pilot: { ...filledBlank.pilot!, contactChannel: "email" },
+      contact: { ...filledBlank.contact, whatsappNumber: "", whatsappUrl: "", email: "oi@horizonte.test" },
+      header: {
+        ...filledBlank.header,
+        navAnchors: [
+          { label: "Contexto", href: "#contexto" },
+          { label: "Conversar", href: "https://wa.me/5511988889999" },
+        ],
+      },
+      blocks: [
+        ...filledBlank.blocks,
+        {
+          id: "posts-teste",
+          type: "studio_feed",
+          variant: "cards",
+          surface: "default",
+          props: {
+            eyebrow: "Publicações",
+            title: "Posts recentes",
+            mode: "auto",
+            limit: 3,
+            pinnedPostIds: [],
+            linkLabel: "Falar no WhatsApp",
+            linkHref: "https://wa.me/5511988889999",
+          },
+        },
+      ],
+    };
+    const navFeedAudit = auditSitePublishReadiness(directWaNavAndFeedDoc, {
+      brandName: emailTheme.brandName,
+      brandWhatsApp: emailTheme.whatsappNumber,
+    });
+    assert.equal(navFeedAudit.ready, false);
+    const previewNavFeedHtml = renderPage(directWaNavAndFeedDoc, emailTheme, {
+      previewBanner: true,
+      isEditorPreview: true,
+      recentPosts: [
+        {
+          id: "post-1",
+          title: "Estudo de tipografia",
+          caption: "Notas do processo",
+          updatedAt: "2026-12-17T10:00:00.000Z",
+        },
+      ],
+    });
+    assert.doesNotMatch(previewNavFeedHtml, /wa\.me\/5511988889999/);
+    assert.match(previewNavFeedHtml, /href="mailto:oi@horizonte\.test"/);
   });
 });

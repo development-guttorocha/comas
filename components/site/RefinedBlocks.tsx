@@ -402,7 +402,9 @@ function Hero({
                   {...externalLinkProps(secondaryHref)}
                   className="inline-flex min-h-11 items-center gap-2 rounded-[var(--sp-radius-btn)] border border-white/40 bg-black/35 px-5 py-2.5 text-[14px] font-semibold text-white backdrop-blur-sm transition-opacity hover:opacity-90"
                 >
-                  {secondaryCta.label}
+                  {shared.isPilot
+                    ? resolvePilotCtaLabel(secondaryCta.label, secondaryHref, shared.pilotContactChannel)
+                    : secondaryCta.label}
                 </a>
               ) : null}
             </div>
@@ -764,6 +766,9 @@ function Content({ block, shared }: { block: SiteContentBlock; shared: Shared })
             <p className="m-0 max-w-[38ch] text-[16px] leading-[1.6] text-(--sp-muted) @3xl:justify-self-end">{body}</p>
           ) : null}
         </div>
+        {steps.length > 0 && subtitle?.trim() && body.trim() ? (
+          <p className="m-0 max-w-[65ch] text-[17px] leading-[1.65] whitespace-pre-line text-(--sp-muted)">{body}</p>
+        ) : null}
         {steps.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
             {steps.map((step, idx) => {
@@ -1243,7 +1248,19 @@ function Posts({ block, shared, handle, recentPosts }: {
       </EmptyBlock>
     );
   }
-  const href = linkHref || (handle ? instagramProfileUrl(handle) : "");
+  const rawHref = linkHref || (handle ? instagramProfileUrl(handle) : "");
+  const href = shared.isPilot
+    ? resolveSiteCtaHref({
+        href: rawHref,
+        defaultMessage: "Olá! Vim pelo site e gostaria de mais informações.",
+        effectiveWhatsApp: shared.effectiveWhatsApp,
+        fallbackEmail: shared.pilotFallbackEmail,
+        pilotContactChannel: shared.pilotContactChannel,
+      }) || ""
+    : rawHref;
+  const resolvedLinkLabel = shared.isPilot
+    ? resolvePilotCtaLabel(linkLabel || "Ver no Instagram", href || null, shared.pilotContactChannel)
+    : linkLabel || "Ver no Instagram";
   const isList = block.variant === "list";
 
   const cover = (post: SitePostPreview, className: string) =>
@@ -1273,7 +1290,7 @@ function Posts({ block, shared, handle, recentPosts }: {
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
         <Heading title={title} eyebrow={eyebrow} />
         {href ? (
-          <a href={href} {...externalLinkProps(href)} className={textLink}>{linkLabel || "Ver no Instagram"}</a>
+          <a href={href} {...externalLinkProps(href)} className={textLink}>{resolvedLinkLabel}</a>
         ) : null}
       </div>
       <ul

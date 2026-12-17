@@ -45,7 +45,9 @@ export function isSiteBlockShown(block: SiteBlock, context: VisibilityContext): 
     case "hero":
       return true;
     case "content":
-      if (block.variant === "process_stack") return (block.props.steps?.length ?? 0) > 0;
+      if (block.variant === "process_stack") {
+        return (block.props.steps?.length ?? 0) > 0 || Boolean(block.props.body.trim());
+      }
       return contentBlockHasBody(block) || (layoutMode === "page" && block.props.badges.length > 0);
     case "offers":
       if (layoutMode === "page") return block.props.items.length > 0;

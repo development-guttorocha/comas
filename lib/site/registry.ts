@@ -449,8 +449,14 @@ export const BLOCK_REGISTRY: { [K in SiteBlockType]: BlockDefinition<Extract<Sit
         label: "Texto principal",
         kind: "textarea",
         placeholder: "Conte a abordagem, o método ou sua história.",
-        variants: ["reading", "split", "collage", "manifesto"],
+        variants: ["reading", "split", "collage", "bento", "manifesto", "process_stack"],
         variantOverrides: {
+          bento: {
+            label: "Texto principal (opcional)",
+          },
+          process_stack: {
+            label: "Texto principal (opcional)",
+          },
           manifesto: {
             hint: "Use _palavra_ para destacar em rosa/itálico. Opcional: digite [foto] onde o retrato deve aparecer.",
           },
