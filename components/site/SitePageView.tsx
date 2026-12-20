@@ -279,10 +279,23 @@ export default function SitePageView({
       autoNavItems.push(item);
     }
   }
-  const navItems =
+  const rawNavItems =
     activeDoc.header.navAnchors && activeDoc.header.navAnchors.length > 0
       ? activeDoc.header.navAnchors
       : autoNavItems;
+  const navItems = isPilot
+    ? rawNavItems.flatMap(item => {
+        const href = resolveSiteCtaHref({
+          href: item.href,
+          defaultMessage: "Olá! Vim pelo site e gostaria de mais informações.",
+          effectiveWhatsApp,
+          fallbackEmail: pilotFallbackEmail,
+          pilotContactChannel: pilotContact?.channel,
+        });
+        if (!href) return [];
+        return [{ ...item, href, label: resolvePilotCtaLabel(item.label, href, pilotContact?.channel) }];
+      })
+    : rawNavItems;
 
   const rawEffects = resolveBlockEffects(activeDoc, shownBlocks);
   const effects = thumbnail

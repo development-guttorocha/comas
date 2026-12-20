@@ -950,6 +950,10 @@ function StudioFeedBlockView({
   handle,
   recentPosts,
   layoutMode,
+  effectiveWhatsApp,
+  isPilot = false,
+  pilotFallbackEmail,
+  pilotContactChannel,
   isEditorPreview,
   pad,
 }: {
@@ -959,6 +963,10 @@ function StudioFeedBlockView({
   handle: string;
   recentPosts: SitePostPreview[];
   layoutMode: SiteLayoutMode;
+  effectiveWhatsApp: string;
+  isPilot?: boolean;
+  pilotFallbackEmail?: string;
+  pilotContactChannel?: "whatsapp" | "email" | "none";
   isEditorPreview: boolean;
   pad: string;
 }) {
@@ -983,7 +991,32 @@ function StudioFeedBlockView({
     );
   }
 
-  const feedHref = block.props.linkHref || (handle ? instagramProfileUrl(handle) : "");
+  const rawFeedHref = block.props.linkHref || (handle ? instagramProfileUrl(handle) : "");
+  const feedHref = isPilot
+    ? resolveSiteCtaHref({
+        href: rawFeedHref,
+        defaultMessage: "Olá! Vim pelo site e gostaria de mais informações.",
+        effectiveWhatsApp,
+        fallbackEmail: pilotFallbackEmail,
+        pilotContactChannel,
+      }) || ""
+    : rawFeedHref;
+  const resolvedBioLinkHref =
+    block.props.linkHref && isPilot
+      ? resolveSiteCtaHref({
+          href: block.props.linkHref,
+          defaultMessage: "Olá! Vim pelo site e gostaria de mais informações.",
+          effectiveWhatsApp,
+          fallbackEmail: pilotFallbackEmail,
+          pilotContactChannel,
+        }) || ""
+      : block.props.linkHref;
+  const resolvedFeedLabel = isPilot
+    ? resolvePilotCtaLabel(block.props.linkLabel || "Ver no Instagram →", feedHref || null, pilotContactChannel)
+    : block.props.linkLabel || "Ver no Instagram →";
+  const resolvedBioLinkLabel = isPilot
+    ? resolvePilotCtaLabel(block.props.linkLabel || "Abrir link do feed", resolvedBioLinkHref || null, pilotContactChannel)
+    : block.props.linkLabel || "Abrir link do feed";
   const isList = block.variant === "list";
   const profileHref = revisedBio && handle ? instagramProfileUrl(handle) : "";
   const postHref = (post: SitePostPreview) => revisedBio ? instagramPostUrl(post.instagramPermalink) : feedHref;
@@ -1012,7 +1045,7 @@ function StudioFeedBlockView({
                 {...externalLinkProps(feedHref)}
                 className="text-sm font-semibold underline decoration-(--sp-accent) decoration-2 underline-offset-4"
               >
-                {block.props.linkLabel || "Ver no Instagram →"}
+                {resolvedFeedLabel}
               </a>
             ) : null
           }
@@ -1113,9 +1146,9 @@ function StudioFeedBlockView({
           Ver perfil no Instagram
         </a>
       ) : null}
-      {revisedBio && block.props.linkHref && block.props.linkHref !== profileHref ? (
-        <a href={block.props.linkHref} {...externalLinkProps(block.props.linkHref)} className="inline-flex min-h-11 w-fit items-center text-sm font-semibold underline underline-offset-4">
-          {block.props.linkLabel || "Abrir link do feed"}
+      {revisedBio && resolvedBioLinkHref && resolvedBioLinkHref !== profileHref ? (
+        <a href={resolvedBioLinkHref} {...externalLinkProps(resolvedBioLinkHref)} className="inline-flex min-h-11 w-fit items-center text-sm font-semibold underline underline-offset-4">
+          {resolvedBioLinkLabel}
         </a>
       ) : null}
     </section>
@@ -1321,6 +1354,10 @@ export function SiteBlockRenderer({
           handle={handle}
           recentPosts={recentPosts}
           layoutMode={layoutMode}
+          effectiveWhatsApp={effectiveWhatsApp}
+          isPilot={isPilot}
+          pilotFallbackEmail={pilotFallbackEmail}
+          pilotContactChannel={pilotContactChannel}
           isEditorPreview={isEditorPreview}
         />
       );
