@@ -44,7 +44,7 @@ const BASE_ENV = {
 type Row = { workspace_id: string; email: string; role: "owner" | "editor" };
 
 /** A tiny PostgREST stand-in for the two workspace tables. */
-function fakeSupabase(members: Row[], workspaces: Array<{ id: string; name: string }>, opts?: { missing?: boolean }) {
+function fakeSupabase(members: Row[], workspaces: Array<{ id: string; name: string }>, opts?: { missing?: boolean; noForeignKey?: boolean }) {
   const prev = globalThis.fetch;
   const calls: string[] = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -59,7 +59,10 @@ function fakeSupabase(members: Row[], workspaces: Array<{ id: string; name: stri
         if (i >= 0) members.splice(i, 1);
         return new Response(null, { status: 204 });
       }
-      return Response.json(members.filter(m => (!email || m.email === email) && (!ws || m.workspace_id === ws)));
+      const rows = members.filter(m => (!email || m.email === email) && (!ws || m.workspace_id === ws));
+      if (!url.searchParams.get("select")?.includes("comas_workspaces(")) return Response.json(rows);
+      if (opts?.noForeignKey) return Response.json({ code: "PGRST200" }, { status: 400 });
+      return Response.json(rows.map(m => ({ ...m, workspace: workspaces.find(w => w.id === m.workspace_id) ?? null })));
     }
     if (url.pathname.endsWith("/comas_workspaces")) {
       const ids = (url.searchParams.get("id") ?? "").replace(/^in\.\(|\)$/g, "").split(",");
@@ -199,6 +202,27 @@ test("a database-only member can log in with the e-mail code and lands in their 
       assert.deepEqual(await completeLogin(challengeToken, code), { email: "ana@cliente.com", workspaceId: "cliente-a" });
     } finally {
       db.restore();
+    }
+  });
+});
+
+test("memberships take one trip to the database, with a fallback when it cannot join the tables", async () => {
+  await withEnv(BASE_ENV, async () => {
+    for (const [noForeignKey, trips] of [[false, 1], [true, 3]] as const) {
+      clearMembershipCache();
+      const db = fakeSupabase(
+        [{ workspace_id: "cliente-a", email: "ana@cliente.com", role: "editor" }],
+        [{ id: "cliente-a", name: "Cliente A" }],
+        { noForeignKey },
+      );
+      try {
+        assert.deepEqual(await listMembershipsFor("ana@cliente.com"), [
+          { workspace: { id: "cliente-a", name: "Cliente A" }, role: "editor", source: "database" },
+        ]);
+        assert.equal(db.calls.length, trips);
+      } finally {
+        db.restore();
+      }
     }
   });
 });

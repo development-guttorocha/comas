@@ -53,7 +53,7 @@ export default function BrandStart() {
   const title = useDeferredValue(idea.trim());
 
   useEffect(() => {
-    api<{ theme?: SocialTheme; aiProvider: string | null }>("/api/social/posts")
+    api<{ theme?: SocialTheme; aiProvider: string | null }>("/api/social/posts?view=theme")
       .then(data => {
         setAi(Boolean(data.aiProvider));
         if (!data.theme) return;

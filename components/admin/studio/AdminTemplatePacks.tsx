@@ -45,7 +45,7 @@ export default function AdminTemplatePacks() {
   const previewTitle = useDeferredValue(title.trim());
 
   useEffect(() => {
-    api<{ theme?: SocialTheme }>("/api/social/posts")
+    api<{ theme?: SocialTheme }>("/api/social/posts?view=theme")
       .then(data => { if (data.theme) { setTheme(data.theme); setBrandReady(data.theme.useInPosts === true); } })
       .catch(() => {});
   }, []);

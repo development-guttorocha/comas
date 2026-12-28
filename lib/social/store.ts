@@ -453,7 +453,8 @@ export async function setSocialPostTrashed(ws: string, id: string, trashed: bool
   return rows.length > 0;
 }
 
-export async function getSocialTheme(ws: string): Promise<SocialTheme> {
+/** The brand of a workspace. `strict` reports a storage failure: a screen that saves the brand must never start from the default one by mistake. */
+export async function getSocialTheme(ws: string, { strict = false }: { strict?: boolean } = {}): Promise<SocialTheme> {
   const sb = getSupabaseConfig();
   if (!sb) return readLocalTheme(ws);
 
@@ -463,10 +464,16 @@ export async function getSocialTheme(ws: string): Promise<SocialTheme> {
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!res.ok) return defaultThemeFor(ws);
+    if (!res.ok) {
+      if (strict && !isMissingTableResponse(res.status, await res.text().catch(() => ""))) {
+        throw new Error(`Supabase indisponível (${res.status}).`);
+      }
+      return defaultThemeFor(ws);
+    }
     const rows = (await res.json()) as Array<{ theme?: Partial<SocialTheme> }>;
     return parseSupabaseTheme(ws, rows);
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return defaultThemeFor(ws);
   }
 }
