@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { CanvasImageEl, CanvasShadow } from "@/lib/social/canvas";
+import { imageMayBeTransparent } from "@/components/social/CanvasImageArt";
 import { readFocus, ZOOM_MAX, ZOOM_MIN } from "@/lib/social/imageFrame";
 import { phoneGeometry, PHOTO_MASKS, photoMaskPath, readPhotoMask, type PhotoMask } from "@/lib/social/photoMask";
 import type { SocialPalette } from "@/lib/social/types";
@@ -176,6 +177,12 @@ export function ImageStyleInspector({ el, palette, patch }: ImageInspectorProps)
         />
         {border > 0 || phone ? (
           <ColorField label={phone ? "Cor do aparelho" : "Cor do contorno"} value={el.borderColor ?? (phone ? "black" : "white")} palette={palette} onChange={v => patch({ borderColor: v })} />
+        ) : null}
+        {!mask && imageMayBeTransparent(el) ? (
+          <>
+            <Slider label="Contorno do recorte" value={el.cutline ?? 0} min={0} max={40} suffix=" px" onChange={v => patch({ cutline: v > 0 ? v : undefined, ...(v > 0 ? { borderWidth: undefined } : {}) })} />
+            {el.cutline && !border ? <ColorField label="Cor do recorte" value={el.borderColor ?? "white"} palette={palette} onChange={v => patch({ borderColor: v })} /> : null}
+          </>
         ) : null}
         {mask ? null : (
           <div className={st.pillGrid}>
