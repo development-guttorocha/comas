@@ -5,12 +5,14 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { MediaFile } from "@/lib/admin/caseStore";
 import type { CanvasElement } from "@/lib/social/canvas";
 import { normalizeSearch, searchElements, type SearchHit } from "@/lib/social/elementSearch";
+import type { LibraryObject } from "@/lib/social/objectLibrary";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { SocialPalette } from "@/lib/social/types";
 import type { VectorAsset } from "@/lib/social/vectorCatalog";
 import styles from "../admin.module.css";
 import { CloseIcon, SearchIcon } from "../icons";
 import { ElementPresetThumb } from "./ElementPresetThumb";
+import { ObjectPreview } from "./ObjectPreview";
 import { VectorPreview } from "./StudioResourceLibrary";
 import lib from "./studioResources.module.css";
 import st from "./addPanel.module.css";
@@ -22,7 +24,7 @@ export const ADD_SEARCH_ID = "studio-add-search";
 
 const TABS: Array<{ id: AddTab; label: string }> = [
   { id: "elementos", label: "Elementos" },
-  { id: "recursos", label: "Ícones e fotos grátis" },
+  { id: "recursos", label: "Objetos, ícones e fotos" },
   { id: "fotos", label: "Suas fotos" },
 ];
 
@@ -37,6 +39,7 @@ export default function AddPanel({
   onPreset,
   onVector,
   onResource,
+  onObject,
   onPhoto,
   onStockPhoto,
   children,
@@ -50,6 +53,7 @@ export default function AddPanel({
   onPreset: (id: string) => void;
   onVector: (asset: VectorAsset) => void;
   onResource: (asset: StudioResource) => void;
+  onObject: (object: LibraryObject) => void;
   onPhoto: (url: string) => void;
   onStockPhoto: (url: string, label: string) => void;
   children: ReactNode;
@@ -71,6 +75,7 @@ export default function AddPanel({
   function insert(hit: SearchHit) {
     if (hit.kind === "preset") onPreset(hit.presetId);
     else if (hit.kind === "vector") onVector(hit.asset);
+    else if (hit.kind === "object") onObject(hit.object);
     else onResource(hit.asset);
   }
 
@@ -91,7 +96,7 @@ export default function AddPanel({
             type="text"
             autoComplete="off"
             enterKeyHint="search"
-            aria-label="Buscar textos, formas, ícones, ilustrações e fotos"
+            aria-label="Buscar textos, formas, objetos, ícones, ilustrações e fotos"
             placeholder="Buscar seta, balão, café…"
             value={query}
             onChange={event => change(event.target.value)}
@@ -162,6 +167,7 @@ export default function AddPanel({
                     >
                       {hit.kind === "vector" ? <VectorPreview asset={hit.asset} /> : null}
                       {hit.kind === "resource" ? <img src={studioResourceUrl(hit.asset)} alt="" loading="lazy" decoding="async" /> : null}
+                      {hit.kind === "object" ? <ObjectPreview object={hit.object} palette={palette} slideBg={slideBg} /> : null}
                       {hit.kind === "preset" && samples.has(hit.presetId) ? (
                         <span className={st.presetArt} style={{ background: slideBg }}>
                           <ElementPresetThumb el={samples.get(hit.presetId)!.el} palette={palette} slideBg={slideBg} />

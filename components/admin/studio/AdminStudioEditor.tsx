@@ -67,6 +67,7 @@ import {
 } from "@/lib/social/composition";
 import { CompositionBar } from "./CompositionBar";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
+import { placePiece, type LibraryObject } from "@/lib/social/objectLibrary";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { VectorAsset } from "@/lib/social/vectorCatalog";
 import {
@@ -1084,8 +1085,10 @@ function StudioInner({
 
   function addPresetElement(presetId: string) {
     const preset = ELEMENT_PRESETS.find(p => p.id === presetId);
-    if (!preset) return;
-    const made = preset.make(aspect);
+    if (preset) addMadeElement(preset.make(aspect));
+  }
+
+  function addMadeElement(made: CanvasElement) {
     if (made.type === "image" && !made.src) {
       // Foto pronta (imagem, círculo, arco, celular…): escolhe a foto antes de colocar na página.
       void (async () => {
@@ -1168,6 +1171,16 @@ function StudioInner({
     setEditingElementId(null);
     closeCompactPanel();
     show(`${asset.label} · adicionado à arte.`, "good");
+  }
+
+  function insertObject(object: LibraryObject) {
+    if (object.kind === "image") {
+      insertResource(object.asset);
+      return;
+    }
+    addMadeElement(placePiece(object.el, aspect));
+    // Peça de foto ainda vai pedir a imagem.
+    if (object.el.type !== "image") show(`${object.label} · adicionado à arte.`, "good");
   }
 
   function insertVector(asset: VectorAsset) {
@@ -2810,6 +2823,7 @@ function StudioInner({
                     onPreset={addPresetElement}
                     onVector={insertVector}
                     onResource={insertResource}
+                    onObject={insertObject}
                     onPhoto={insertImageOnSlide}
                     onStockPhoto={insertStockPhoto}
                   >
@@ -3023,6 +3037,9 @@ function StudioInner({
                 {addTab === "recursos" ? (
                   <StudioResourceLibrary
                     onInsert={insertResource}
+                    onInsertObject={insertObject}
+                    palette={palette}
+                    slideBg={elementThumbBg}
                     onInsertVector={insertVector}
                     onInsertStockUrl={insertStockPhoto}
                   />
