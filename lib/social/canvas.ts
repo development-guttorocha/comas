@@ -4,6 +4,7 @@ import { mesaLayouts } from "./mesaLayouts";
 import { nicheObjectById, objectAsIllustration, objectsFor } from "./nicheObjects";
 import { ensaioLayouts } from "./ensaioLayouts";
 import { cenaLayouts } from "./cenaLayouts";
+import { respiroLayouts } from "./respiroLayouts";
 import { revistaLayouts } from "./revistaLayouts";
 import { sceneUrls } from "./scenePhotos";
 import { tiragemLayouts } from "./tiragemLayouts";
@@ -25,7 +26,7 @@ import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -33,6 +34,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "respiro",
+    label: "Respiro",
+    shortLabel: "Respiro",
+    description: "Margens largas, um só destaque por página e muito espaço entre os blocos. Foto dentro da margem, cartão sobre foto, objeto único, lista e frase. Tom calmo e adulto, com títulos de até seis palavras e textos curtos.",
+  },
   {
     id: "cena",
     label: "Cena",
@@ -5907,6 +5914,7 @@ export const LAYOUTS: LayoutDef[] = [
       return { background: "background", texture: "paper", elements: [...els, ...chrome(ctx, "contrast")] };
     },
   },
+  ...respiroLayouts(),
   ...cenaLayouts(),
   ...revistaLayouts(),
   ...tiragemLayouts(),
@@ -5933,7 +5941,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede

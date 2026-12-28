@@ -4,7 +4,7 @@ import type { StarterTemplate, TemplateCategory, TemplateFormatKind } from "./st
 import type { StudioBlockJson } from "./studioTypes";
 
 /**
- * Modelos da Cena, da Revista, da Tiragem, do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
+ * Modelos do Respiro, da Cena, da Revista, da Tiragem, do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
  * fontes e os objetos vêm do nicho com que ele aparece na biblioteca (e de qualquer outro escolhido).
  */
 
@@ -52,6 +52,40 @@ const STORIES: Spec[] = [
   ["story-mesa-mural", "Story mural", "Foto do dia com polaroides.", "pet", "bastidores", [["image", "mesa-polaroides"]]],
   ["story-mesa-agenda", "Story agenda", "Lista do dia na agenda.", "fitness", "checklist", [["list", "mesa-agenda"]]],
 ];
+
+/** Respiro: margens largas e um destaque por página. As páginas alternam foto, objeto, papel e só texto. */
+const RESPIRO: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["res-calma-guia", "Guia com calma", "Um objeto na capa, páginas de texto e convite no centro.", "estetica", "metodo", [["cover", "res-objeto"], ["step", "res-texto"], ["step", "res-folha"], ["quote", "res-frase"], ["cta", "res-convite"]]],
+    ["res-cartao-conversa", "Conversa no cartão", "Cartão de papel sobre a foto e lista com folga.", "contabilidade", "checklist", [["cover", "res-cartao"], ["step", "res-texto"], ["compare", "res-lados"], ["list", "res-lista"], ["cta", "res-moldura"]]],
+    ["res-arco-retrato", "Retrato em arco", "Foto em arco na capa, frase e folha com clipe.", "psicologia", "engajamento", [["cover", "res-arco"], ["quote", "res-frase"], ["step", "res-folha"], ["step", "res-texto"], ["cta", "res-cartao"]]],
+    ["res-galeria-obra", "Galeria de projeto", "Fotos dentro da margem, como em portfólio.", "arquitetura", "bastidores", [["image", "res-janela"], ["step", "res-texto"], ["image", "res-foto"], ["compare", "res-lados"], ["cta", "res-convite"]]],
+    ["res-trio-essencial", "Três essenciais", "Três quadros na capa e um item por página.", "moda", "repertorio", [["cover", "res-trio"], ["step", "res-folha"], ["image", "res-arco"], ["list", "res-lista"], ["cta", "res-objeto"]]],
+    ["res-passe-partout", "Passe-partout", "Moldura de cor, papel e um objeto pequeno.", "advocacia", "correcao", [["cover", "res-moldura"], ["compare", "res-lados"], ["step", "res-texto"], ["list", "res-folha"], ["cta", "res-frase"]]],
+    ["res-mesa-leve", "Mesa leve", "Foto limpa na capa, lista e comparação.", "nutricao", "checklist", [["cover", "res-foto"], ["list", "res-lista"], ["step", "res-texto"], ["compare", "res-lados"], ["cta", "res-arco"]]],
+    ["res-receita-curta", "Receita curta", "Foto e título, passos em folha e convite.", "confeitaria", "metodo", [["cover", "res-janela"], ["step", "res-folha"], ["step", "res-texto"], ["quote", "res-moldura"], ["cta", "res-convite"]]],
+    ["res-treino-direto", "Treino direto", "Frase na capa e passos sem distração.", "fitness", "metodo", [["cover", "res-frase"], ["step", "res-texto"], ["step", "res-trio"], ["list", "res-lista"], ["cta", "res-objeto"]]],
+    ["res-diario-criador", "Diário de criação", "Folha com clipe na capa, foto e lista.", "creator", "bastidores", [["cover", "res-folha"], ["image", "res-janela"], ["step", "res-texto"], ["list", "res-lista"], ["cta", "res-cartao"]]],
+    ["res-aula-leve", "Aula leve", "Objeto na capa, comparação e frase para salvar.", "idiomas", "correcao", [["cover", "res-objeto"], ["compare", "res-lados"], ["step", "res-folha"], ["quote", "res-frase"], ["cta", "res-convite"]]],
+    ["res-cuidado-pet", "Cuidado do dia", "Foto em arco, lista e texto com folga.", "pet", "checklist", [["cover", "res-arco"], ["step", "res-texto"], ["list", "res-lista"], ["image", "res-foto"], ["cta", "res-moldura"]]],
+  ],
+  single: [
+    ["res-frase-so", "Só a frase", "Uma frase numa página de cor.", "psicologia", "engajamento", [["quote", "res-frase"]]],
+    ["res-frase-cartao", "Frase no cartão", "Uma frase em cartão sobre a foto.", "moda", "engajamento", [["quote", "res-cartao"]]],
+    ["res-foto-margem", "Foto com margem", "Foto e legenda como em portfólio.", "arquitetura", "bastidores", [["image", "res-janela"]]],
+    ["res-lista-limpa", "Lista limpa", "Checklist curto com fios finos.", "nutricao", "checklist", [["list", "res-lista"]]],
+    ["res-dois-cartoes", "Dois cartões", "Comparação em dois cartões.", "contabilidade", "correcao", [["compare", "res-lados"]]],
+    ["res-convite-redondo", "Convite com retrato", "Retrato redondo, chamada e botão.", "estetica", "engajamento", [["cta", "res-convite"]]],
+  ],
+  story: [
+    ["story-res-objeto", "Story objeto", "Título e um objeto, com espaço em volta.", "confeitaria", "engajamento", [["cover", "res-objeto"]]],
+    ["story-res-cartao", "Story cartão", "Frase em cartão sobre a foto.", "creator", "engajamento", [["quote", "res-cartao"]]],
+    ["story-res-arco", "Story retrato", "Foto em arco com título embaixo.", "pet", "bastidores", [["image", "res-arco"]]],
+    ["story-res-lista", "Story lista limpa", "Lista curta com folga.", "fitness", "checklist", [["list", "res-lista"]]],
+    ["story-res-frase", "Story só a frase", "Uma frase numa página de cor.", "advocacia", "engajamento", [["quote", "res-frase"]]],
+    ["story-res-convite", "Story convite com retrato", "Retrato redondo, chamada e botão.", "idiomas", "metodo", [["cta", "res-convite"]]],
+  ],
+};
 
 /** Cena: foto do nicho na página inteira, uma por página. */
 const CENA: Record<TemplateFormatKind, Spec[]> = {
@@ -224,7 +258,7 @@ const SETENTA: Record<TemplateFormatKind, PackSpec[]> = {
   ],
 };
 
-/** Na Revista e na Cena toda página leva o nome da seção, e a capa do carrossel tem a chamada para passar. */
+/** Na Revista, na Cena e no Respiro toda página leva o nome da seção, e a capa do carrossel tem a chamada para passar. */
 const magazine = (b: StudioBlockJson, format: TemplateFormatKind): StudioBlockJson =>
   ({ ...b, props: { ...b.props, eyebrow: "…", ...(b.type === "socialCover" && format === "carousel" ? { cta: "…" } : {}) } });
 
@@ -237,7 +271,7 @@ const build = (format: TemplateFormatKind, family: StyleFamily = "mesa") => ([id
       family,
       paletteId: palette ?? "mesa_creator",
       layouts: pages.map(([, layout]) => layout),
-      blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)).map(b => (family === "revista" || family === "cena" ? magazine(b, format) : b)),
+      blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)).map(b => (family === "revista" || family === "cena" ? magazine(b, format) : family === "respiro" ? magazine(b, "single") : b)),
     },
     nicheById(niche)!,
   );
@@ -248,6 +282,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...pack("respiro", RESPIRO),
     ...pack("cena", CENA),
     ...pack("revista", REVISTA),
     ...pack("tiragem", TIRAGEM),

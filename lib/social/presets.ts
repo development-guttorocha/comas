@@ -825,6 +825,78 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
     description: "Areia com capa petróleo e âmbar.",
     palette: { background: "#F4E9D3", surface: "#FFFAEC", primary: "#2C2014", accent: "#1F6670", accentSoft: "#F2B24C", muted: "#5F523E", wrong: "#A32A20", right: "#17573F" },
   },
+  {
+    id: "res_creator",
+    label: "Linho, Grafite & Oliva (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#EFEAE0", surface: "#FBF8F1", primary: "#24231F", accent: "#55603A", accentSoft: "#D5D3B4", muted: "#5E5A50", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "res_contabil",
+    label: "Névoa, Pinho & Menta (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#E6EAE4", surface: "#F8F9F5", primary: "#17302A", accent: "#235447", accentSoft: "#BFD3C5", muted: "#4F5F58", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "res_idiomas",
+    label: "Gelo, Azul & Pêssego (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#E4E9EE", surface: "#F8FAFB", primary: "#182742", accent: "#2C4A7C", accentSoft: "#F0C6A8", muted: "#4F5B6E", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "res_estetica",
+    label: "Nude, Ameixa & Rosé (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#F0E3DC", surface: "#FCF7F3", primary: "#3C1B24", accent: "#7D2F42", accentSoft: "#E3BDB6", muted: "#6E4F53", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "res_psico",
+    label: "Pedra, Lavanda & Vinho (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#E5E1E6", surface: "#F9F7F9", primary: "#2E2338", accent: "#5B4470", accentSoft: "#CDBEDA", muted: "#5E5566", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "res_nutri",
+    label: "Aveia, Folha & Damasco (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#EBE8D8", surface: "#FAF9F0", primary: "#22331F", accent: "#46602F", accentSoft: "#EDBF93", muted: "#545C48", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "res_arquitetura",
+    label: "Cal, Terra & Areia (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#E8E1D7", surface: "#FAF7F2", primary: "#33271F", accent: "#7A4A2E", accentSoft: "#D6BFA3", muted: "#655648", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "res_direito",
+    label: "Marfim, Marinho & Latão (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#E9E5DB", surface: "#FAF8F2", primary: "#171F30", accent: "#25324E", accentSoft: "#D3BC8B", muted: "#575A63", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "res_fitness",
+    label: "Concreto, Carvão & Lima (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#E2E3DD", surface: "#F7F8F3", primary: "#1A1C19", accent: "#2F3A2C", accentSoft: "#CDE07A", muted: "#565950", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "res_doce",
+    label: "Creme, Cereja & Chantili (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#F5E7DB", surface: "#FDF8F2", primary: "#42161A", accent: "#8A2433", accentSoft: "#EFC4B6", muted: "#704A47", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "res_moda",
+    label: "Off-white, Noir & Malva (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#ECE8E6", surface: "#FBF9F8", primary: "#221E21", accent: "#5A3B4C", accentSoft: "#D9BFC8", muted: "#5E565A", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "res_pet",
+    label: "Céu, Caramelo & Mel (Respiro)",
+    description: "Fundo claro e quieto, com uma cor fechada de apoio.",
+    palette: { background: "#DDE5E6", surface: "#F7F9F8", primary: "#2A221C", accent: "#7B4722", accentSoft: "#E9C389", muted: "#535856", wrong: "#A32A20", right: "#17573F" },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {

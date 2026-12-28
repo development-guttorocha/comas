@@ -221,19 +221,36 @@ const CENA_TYPE: Record<string, string> = {
   mesa_arquitetura: "clinica", mesa_direito: "cartorio", mesa_fitness: "tabloide", mesa_doce: "vitrine", mesa_moda: "linotipo", mesa_pet: "passeio",
 };
 
+/** Respiro: fundo claro e quieto em todos os nichos; a personalidade fica nas fontes e em uma cor fechada. */
+const RESPIRO_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "res_creator", typeSet: "diario" },
+  mesa_contabil: { paletteId: "res_contabil", typeSet: "gestao" },
+  mesa_idiomas: { paletteId: "res_idiomas", typeSet: "passeio" },
+  mesa_estetica: { paletteId: "res_estetica", typeSet: "clinica" },
+  mesa_psico: { paletteId: "res_psico", typeSet: "resenha" },
+  mesa_nutri: { paletteId: "res_nutri", typeSet: "feira" },
+  mesa_arquitetura: { paletteId: "res_arquitetura", typeSet: "maquete" },
+  mesa_direito: { paletteId: "res_direito", typeSet: "cartorio" },
+  mesa_fitness: { paletteId: "res_fitness", typeSet: "sanfona" },
+  mesa_doce: { paletteId: "res_doce", typeSet: "vitrine" },
+  mesa_moda: { paletteId: "res_moda", typeSet: "romance" },
+  mesa_pet: { paletteId: "res_pet", typeSet: "almanaque" },
+};
+
 /** Paleta e fontes que o nicho usa nos pacotes que mudam de cara com ele; null nos que têm cara própria. */
 export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; typeSet: string } | null {
   if (family === "mesa") return { paletteId: kit.paletteId, typeSet: kit.typeSet };
   if (family === "ensaio") return ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!;
+  if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
   if (family === "tiragem") return TIRAGEM_LOOK[kit.paletteId] ?? TIRAGEM_LOOK.mesa_creator!;
   return null;
 }
 
-/** Objetos, fontes e (na Cena) fotos do nicho para o canvas. As fontes só entram no pacote que foi desenhado para trocá-las. */
+/** Objetos, fontes e (no Respiro e na Cena) fotos do nicho para o canvas. As fontes só entram no pacote que foi desenhado para trocá-las. */
 export function nicheLook(kit: NicheKit | null | undefined, family: string): SlideLook {
-  const photos = family === "cena" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
+  const photos = family === "cena" || family === "respiro" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
   if (!kit) return photos ? { photos } : {};
   const style = nicheStyle(kit, family);
   return { art: kit.objects.join(","), ...(style ? { typeSet: style.typeSet } : {}), ...(photos ? { photos } : {}) };
@@ -242,8 +259,8 @@ export function nicheLook(kit: NicheKit | null | undefined, family: string): Sli
 const hashOf = (s: string) => [...s].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 /**
- * O mesmo modelo com os textos, os objetos e (na Cena, na Revista, na Tiragem, no Ensaio e na Mesa Criativa) a paleta e as fontes do nicho.
- * Número de páginas, composição e campos vazios de propósito ficam iguais. Na Cena, cada modelo começa por uma foto diferente do nicho.
+ * O mesmo modelo com os textos, os objetos e (no Respiro, na Cena, na Revista, na Tiragem, no Ensaio e na Mesa Criativa) a paleta e as fontes do nicho.
+ * Número de páginas, composição e campos vazios de propósito ficam iguais. No Respiro e na Cena, cada modelo começa por uma foto diferente do nicho.
  */
 export function templateForNiche(template: StarterTemplate, kit: NicheKit | null | undefined): StarterTemplate {
   if (!kit) return template;

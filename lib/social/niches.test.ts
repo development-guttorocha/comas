@@ -40,7 +40,7 @@ test("qualquer modelo, de qualquer pacote, é refeito para qualquer nicho sem so
   }
 });
 
-test("só a Cena, a Revista, a Tiragem, o Ensaio e a Mesa Criativa trocam de paleta e fontes com o nicho; sem nicho nada muda", () => {
+test("só o Respiro, a Cena, a Revista, a Tiragem, o Ensaio e a Mesa Criativa trocam de paleta e fontes com o nicho; sem nicho nada muda", () => {
   const kit = nicheById("nutricao")!;
   const mesa = STARTER_TEMPLATES.find(t => t.family === "mesa")!;
   const rosa = STARTER_TEMPLATES.find(t => t.family === "rosa")!;
@@ -125,9 +125,9 @@ test("Tiragem e Revista: cada nicho tem a sua paleta e uma combinação de fonte
   }
 });
 
-test("Cena, Revista, Tiragem e Ensaio: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
+test("Respiro, Cena, Revista, Tiragem e Ensaio: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
   for (const kit of KITS) {
-    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena"].includes(t.family))) {
+    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena", "respiro"].includes(t.family))) {
       for (const slide of canvasOf(templateForNiche(base, kit)).slides) {
         const lines = slide.elements.filter((e): e is CanvasTextEl => e.type === "text" && Boolean(e.measured));
         assert.ok(lines.length, `${base.id} ${slide.layoutId}`);
