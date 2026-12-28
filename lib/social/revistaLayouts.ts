@@ -104,7 +104,7 @@ const page = (background: CanvasColor, els: CanvasElement[], ctx: LayoutCtx) => 
 export function revistaLayouts(): LayoutDef[] {
   return [
     {
-      id: "rev-banca", family: "revista", label: "Capa de banca", hint: "Nome da revista no alto, objeto do nicho por cima, manchete e código de barras", kinds: ["cover", "cta", "image"],
+      id: "rev-banca", family: "revista", label: "Capa de banca", hint: "Nome da revista no alto, objeto do nicho por cima, manchete e código de barras", kinds: ["cover", "cta"],
       build: (c, ctx) => {
         const { W } = ctx;
         const a = area(ctx);
@@ -198,7 +198,7 @@ export function revistaLayouts(): LayoutDef[] {
       },
     },
     {
-      id: "rev-abertura", family: "revista", label: "Abertura", hint: "Meia página de cor com número grande e objeto, texto embaixo", kinds: ["step", "image", "free"],
+      id: "rev-abertura", family: "revista", label: "Abertura", hint: "Meia página de cor com número grande e objeto, texto embaixo", kinds: ["step", "free"],
       build: (c, ctx) => {
         const { W } = ctx;
         const a = area(ctx);
@@ -372,15 +372,11 @@ export function revistaLayouts(): LayoutDef[] {
         const sup = under(c);
         const bottom = a.y + a.h;
         const cta = Boolean(c.cta && c.kind === "cta");
-        const els: CanvasElement[] = c.image ? [shot(c, { x: 0, y: 0, w: W, h: H }, { radius: 0, overlay: 0.25 })] : [wall(ctx, "accent", 1.2)];
-        const top = ctx.aspect === "story" ? 220 : 64;
-        const base = masthead(els, c, { x: M - 6, y: top, w: W - 2 * M + 12, cap: 270 }, c.image ? "white" : "contrast");
+        // A foto escurece um pouco: com ela, o nome da revista e o rodapé passam sozinhos para branco.
+        const els: CanvasElement[] = [shot(c, { x: 0, y: 0, w: W, h: H }, { radius: 0, overlay: 0.25, artWall: "accent" })];
+        masthead(els, c, { x: M - 6, y: ctx.aspect === "story" ? 220 : 64, w: W - 2 * M + 12, cap: 270 });
         const boxH = Math.round(a.h * (cta ? 0.44 : 0.36));
         const y = bottom - boxH;
-        if (!c.image) {
-          const size = Math.min(800, y - base + 250);
-          els.push(thing(arts(c)[0]!, W * 0.6, y + 70 - size / 2, size, 6));
-        }
         const w = 720;
         const pad = 40;
         els.push(rect({ x: M, y, w, h: boxH - 20 }, "surface"), ...tag(c, M + pad, y + 32, w - 2 * pad, { color: "pop" }));
@@ -390,7 +386,7 @@ export function revistaLayouts(): LayoutDef[] {
         headline(els, c, { x: M + pad, y: y + 90, w: w - 2 * pad, h: inner - y - 90 - supH - ctaH - 14 }, { valign: "center", max: 170, lines: 3 });
         if (sup) els.push(para(sup.role, sup.text, { x: M + pad, y: inner - supH - ctaH + 4, w: w - 2 * pad, h: supH - 6 }, { size: 38, weight: 500, lineHeight: 1.26 }));
         if (cta) els.push(button(c.cta!, { x: M + pad, y: inner - 76, w: w - 2 * pad, h: 72 }, { align: "left", size: 31 }));
-        return page(c.image ? "primary" : "accent", els, ctx);
+        return page("accent", els, ctx);
       },
     },
     {

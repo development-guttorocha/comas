@@ -352,6 +352,8 @@ export type CanvasImageEl = ElBase & {
   art?: string;
   /** Mostra os objetos de `art` como foto (e não como adesivo desenhado). */
   artPhoto?: boolean;
+  /** Cor da parede do estúdio atrás do objeto de `art` (padrão: um tom claro da paleta). */
+  artWall?: CanvasColor;
   /** Mostra os objetos de `art` impressos em retícula. */
   artInk?: boolean;
   /** Textura por cima da foto (só onde há foto): grão de impressão ou retícula. */

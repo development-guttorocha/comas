@@ -979,20 +979,20 @@ function ObjectPhoto({ el, palette, objects, interactive }: { el: CanvasImageEl;
 function StudioPhoto({ el, palette, objects, interactive }: { el: CanvasImageEl; palette: SocialPalette; objects: NicheObject[]; interactive: boolean }) {
   const { w, h } = el;
   const full = h > 1200;
-  const bg = resolveColor(full ? "background" : "accentSoft", palette);
+  const bg = resolveColor(el.artWall ?? (full ? "background" : "accentSoft"), palette);
   const onDark = contrastRatio(bg, "#FFFFFF") > 4.5;
   const [hero, second] = objects.filter(o => hasObjectPhoto(o.id));
   const big = full ? w * 0.72 : Math.min(w, h) * (h > w ? 0.92 : 0.86);
   const small = big * 0.56;
   const at = (x: number, y: number, s: number, r: number): CSSProperties => ({ position: "absolute", left: x - s / 2, top: y - s / 2, width: s, height: s, transform: `rotate(${r}deg)` });
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", borderRadius: el.mask === "circle" || el.mask === "oval" ? "50%" : (el.radius ?? 0), backgroundColor: bg, backgroundImage: studioWall(full ? 0.8 : 0.66), boxShadow: shadowCss(el.shadow) }}>
+    <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", borderRadius: el.mask === "circle" || el.mask === "oval" ? "50%" : (el.radius ?? 0), backgroundColor: bg, backgroundImage: studioWall(el.artWall ? 1.2 : full ? 0.8 : 0.66), boxShadow: shadowCss(el.shadow) }}>
       {second && !full && w > h * 0.7 ? <div style={at(w * 0.17, h * 0.6, small, -8)}><ObjectCutout id={second.id} onDark={onDark} /></div> : null}
-      {hero ? <div style={at(w * (full ? 0.57 : 0.54), h * (full ? 0.66 : 0.54), big, 0)}><ObjectCutout id={hero.id} onDark={onDark} /></div> : null}
+      {hero ? <div style={at(w * (full ? 0.57 : 0.54), h * (full && !el.artWall ? 0.66 : full ? 0.43 : 0.54), big, 0)}><ObjectCutout id={hero.id} onDark={onDark} /></div> : null}
       {/* eslint-disable-next-line @next/next/no-img-element -- a arte é exportada em PNG a partir do DOM */}
       <img src="/studio-resources/luz/janela.webp" alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.45 }} />
       {interactive ? (
-        <span style={{ position: "absolute", left: "50%", bottom: full ? 130 : 18, transform: "translateX(-50%)", whiteSpace: "nowrap", background: "#190701", color: "#FFFFFF", borderRadius: 999, padding: "10px 22px", fontFamily: FONT_STACK.sans, fontSize: 24, fontWeight: 700 }}>
+        <span style={{ position: "absolute", left: "50%", bottom: full && el.artWall ? "47%" : full ? 130 : 18, transform: "translateX(-50%)", whiteSpace: "nowrap", background: "#190701", color: "#FFFFFF", borderRadius: 999, padding: "10px 22px", fontFamily: FONT_STACK.sans, fontSize: 24, fontWeight: 700 }}>
           Pôr minha foto
         </span>
       ) : null}
