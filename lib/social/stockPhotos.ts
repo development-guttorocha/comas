@@ -1,4 +1,5 @@
 import { getRuntimeEnv } from "@/lib/admin/apiKeys";
+import { isUnsplashDownloadLocation, isUnsplashImageUrl, unsplashLink } from "./stockCredit";
 
 export type StockProvider = "openverse" | "unsplash" | "pexels";
 
@@ -7,10 +8,14 @@ export type StockPhoto = {
   provider: StockProvider;
   title: string;
   author: string;
+  /** Perfil do fotógrafo no banco de origem (o Unsplash exige este link no crédito). */
+  authorUrl?: string;
   license: string;
   sourceUrl: string;
   thumbUrl: string;
   fullUrl: string;
+  /** Endereço que o Unsplash pede para avisar quando a foto é escolhida. */
+  downloadLocation?: string;
   width?: number;
   height?: number;
 };
@@ -46,13 +51,28 @@ export function isAllowedStockImageUrl(raw: string): boolean {
   }
 }
 
+/** Avisa o Unsplash de que a foto foi escolhida. Falso quando falta a chave ou o aviso não foi aceito. */
+export async function trackUnsplashDownload(downloadLocation: string): Promise<boolean> {
+  if (!isUnsplashDownloadLocation(downloadLocation)) return false;
+  const key = (await getRuntimeEnv()).UNSPLASH_ACCESS_KEY?.trim();
+  if (!key) return false;
+  const res = await fetch(downloadLocation, {
+    headers: { Authorization: `Client-ID ${key}`, "Accept-Version": "v1" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+    redirect: "error",
+  }).catch(() => null);
+  return Boolean(res?.ok);
+}
+
 async function searchOpenverse(query: string, page: number): Promise<StockPhoto[]> {
   try {
     const params = new URLSearchParams({
       q: query,
       page: String(page),
       page_size: "18",
-      license_type: "commercial,modification",
+      // Só domínio público: as outras licenças livres exigem crédito na arte publicada.
+      license: "cc0,pdm",
       mature: "false",
     });
     const res = await fetch(`https://api.openverse.org/v1/images/?${params}`, {
@@ -115,21 +135,26 @@ async function searchUnsplash(query: string, page: number, key: string): Promise
         width?: number;
         height?: number;
         urls?: { small?: string; regular?: string };
-        links?: { html?: string };
-        user?: { name?: string };
+        links?: { html?: string; download_location?: string };
+        user?: { name?: string; links?: { html?: string } };
+        premium?: boolean;
+        plus?: boolean;
       }>;
     };
     return (data.results ?? [])
-      .filter(r => r.urls?.regular && isAllowedStockImageUrl(r.urls.regular))
+      // Unsplash+ tem outra licença, que proíbe modelos.
+      .filter(r => !r.premium && !r.plus && r.urls?.regular && isUnsplashImageUrl(r.urls.regular) && isUnsplashDownloadLocation(r.links?.download_location ?? ""))
       .map(r => ({
         id: `un_${r.id ?? Math.random().toString(36).slice(2, 9)}`,
         provider: "unsplash" as const,
         title: (r.alt_description || r.description || query).slice(0, 90),
         author: r.user?.name || "Unsplash",
+        authorUrl: unsplashLink(r.user?.links?.html),
         license: "Unsplash License",
-        sourceUrl: r.links?.html || "https://unsplash.com",
+        sourceUrl: unsplashLink(r.links?.html),
         thumbUrl: r.urls!.small || r.urls!.regular!,
         fullUrl: r.urls!.regular!,
+        downloadLocation: r.links!.download_location!,
         width: r.width,
         height: r.height,
       }));
