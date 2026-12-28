@@ -2,6 +2,7 @@
 
 import type { CanvasShadow, CanvasShapeEl } from "@/lib/social/canvas";
 import { isMesaShape, SHAPE_STROKE_WIDTH, shapeStrokeKind, shapeStrokeWidth } from "@/lib/social/canvas";
+import { VEILS } from "@/lib/social/textureCss";
 import type { SocialPalette } from "@/lib/social/types";
 import st from "../studioEditor.module.css";
 import { ColorField } from "./ColorField";
@@ -30,6 +31,9 @@ const SECOND_COLOR = new Set<CanvasShapeEl["shape"]>([
   "fabric", "star-patch", "woven-label", "sew-button", "zipper", "hang-tag", "arches", "stripe-turn", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop",
 ]);
 
+/** Formas que repetem uma palavra ou um símbolo escolhido pela pessoa. */
+const WORD_SHAPES = new Set<CanvasShapeEl["shape"]>(["ghost-text", "glyph-grid", "ribbon-wave", "ribbon-front"]);
+const RIBBONS = new Set<CanvasShapeEl["shape"]>(["ribbon-wave", "ribbon-front", "ribbon-back"]);
 const FABRICS = [{ id: "jeans", label: "Jeans" }, { id: "xadrez", label: "Xadrez" }, { id: "poa", label: "Poá" }, { id: "listra", label: "Listra" }, { id: "liso", label: "Liso" }];
 const FADES = [{ id: "baixo", label: "Embaixo" }, { id: "cima", label: "Em cima" }, { id: "centro", label: "No centro" }];
 const LIGHTS = [{ id: "janela", label: "Janela" }, { id: "folhas", label: "Folhas" }];
@@ -90,11 +94,27 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
           </div>
         </div>
       ) : null}
-      {el.shape === "ghost-text" ? (
+      {WORD_SHAPES.has(el.shape) ? (
         <label style={{ display: "grid", gap: 6, fontSize: 11.5, fontWeight: 600 }}>
-          Texto repetido
+          {el.shape === "glyph-grid" ? "Símbolo repetido" : "Texto repetido"}
           <input style={{ minHeight: 40, padding: "0 10px", border: "1px solid var(--line)", borderRadius: 10, background: "var(--panel)", color: "var(--ink)", font: "inherit", fontSize: 14 }} value={el.glyph ?? ""} maxLength={60} onChange={event => patch({ glyph: event.target.value })} />
         </label>
+      ) : null}
+      {RIBBONS.has(el.shape) ? (
+        <>
+          <Slider label="Largura da fita" value={el.borderWidth ?? 92} min={36} max={180} step={2} unit="px" onChange={v => patch({ borderWidth: v })} />
+          {el.shape !== "ribbon-back" ? <ColorField label="Cor da letra" value={el.borderColor ?? "contrast"} palette={palette} onChange={v => patch({ borderColor: v })} /> : null}
+        </>
+      ) : null}
+      {el.shape === "veil" ? (
+        <div>
+          <span className={st.sectionLabel}>Textura</span>
+          <div className={st.pillGrid}>
+            {VEILS.map(v => (
+              <button key={v.id} type="button" className={st.softChip} aria-pressed={(el.glyph || "weave") === v.id} onClick={() => patch({ glyph: v.id })}>{v.label}</button>
+            ))}
+          </div>
+        </div>
       ) : null}
       {el.shape === "fabric" ? (
         <div>

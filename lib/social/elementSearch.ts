@@ -1,10 +1,11 @@
 import { ELEMENT_PRESETS } from "./canvas";
 import { studioResources, type StudioResource } from "./resources";
+import { SCENE_RESOURCES } from "./sceneResources";
 import { ALL_VECTOR_ASSETS, type VectorAsset } from "./vectorCatalog";
 
 /** Busca única do painel Adicionar: textos, formas, ícones, grafismos, ilustrações e fotos. */
 
-export type SearchGroup = "Textos" | "Elementos" | "Ícones" | "Grafismos" | "Ilustrações" | "Fotos prontas";
+export type SearchGroup = "Textos" | "Elementos" | "Ícones" | "Grafismos" | "Ilustrações" | "Cenas 3D" | "Fotos prontas";
 
 export type SearchHit =
   | { key: string; group: SearchGroup; label: string; kind: "preset"; presetId: string }
@@ -42,6 +43,12 @@ const PRESET_WORDS: Record<string, string> = {
   fita: "adesiva durex colagem",
   moldura: "borda quadro",
   estrela: "selo destaque",
+  "fita-palavras": "faixa ribbon onda repetir texto",
+  "fita-frente": "faixa ribbon aro anel volta repetir texto",
+  "fita-atras": "faixa ribbon aro anel volta",
+  cascata: "repetir eco janelas e se texto",
+  "veu-trama": "textura tecido pano",
+  "veu-varredura": "textura vhs tela linhas televisao",
 };
 
 export const normalizeSearch = (value: string) =>
@@ -63,6 +70,11 @@ function entries(): Entry[] {
       hit: { key: `v:${asset.id}`, group: VECTOR_GROUP[asset.kind], label: asset.label, kind: "vector", asset },
       label: normalizeSearch(asset.label),
       words: normalizeSearch(`${asset.label} ${asset.group} ${asset.keywords}`),
+    })),
+    ...SCENE_RESOURCES.map((asset): Entry => ({
+      hit: { key: `c:${asset.id}`, group: "Cenas 3D", label: asset.label, kind: "resource", asset },
+      label: normalizeSearch(asset.label),
+      words: normalizeSearch(`${asset.label} ${asset.keywords}`),
     })),
     ...studioResources.assets
       .filter(asset => asset.category !== "icons")

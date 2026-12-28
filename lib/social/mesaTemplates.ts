@@ -379,15 +379,48 @@ const IDEIA: Record<TemplateFormatKind, IdeaSpec[]> = {
     ["story-ide-virada", "Story antes e depois", "O papel amassado e o papel que voou.", "enem", "correcao", "papel", [["compare", "ide-virada", 1]]],
   ],
 };
-const buildIdea = (format: TemplateFormatKind) => ([id, name, description, niche, category, idea, pages, phrase]: IdeaSpec): StarterTemplate =>
+const DENTRO: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["dnt-bonecas", "Uma dentro da outra", "Bonecas de encaixe se abrem até a menor, com uma palavra correndo em volta.", "psicologia", "engajamento", "boneca", [["cover", "dnt-fita", 1], ["step", "dnt-pe", 2], ["step", "dnt-recados", 3], ["step", "dnt-carimbo", 4], ["list", "dnt-lista", 3], ["cta", "dnt-palco", 5]]],
+    ["dnt-travesseiro", "O peso no travesseiro", "As pedras saem de cima do travesseiro, uma a uma.", "psicologia", "engajamento", "trav", [["cover", "dnt-palco", 1], ["step", "dnt-pe", 2], ["step", "dnt-palco", 3], ["step", "dnt-pe", 4], ["list", "dnt-lista", 2], ["cta", "dnt-palco", 5]]],
+    ["dnt-fio", "O fio da cabeça", "O nó sai de dentro da cabeça e vira uma linha.", "psicologia", "metodo", "cabeca", [["cover", "dnt-aspas", 1], ["step", "dnt-pe", 2], ["step", "dnt-carimbo", 3], ["step", "dnt-pe", 4], ["list", "dnt-lista", 4], ["cta", "dnt-palco", 5]]],
+    ["dnt-porta", "Muro ou porta", "Um muro ganha porta, e a porta se abre.", "psicologia", "metodo", "porta", [["cover", "dnt-palco", 1], ["step", "dnt-pe", 2], ["step", "dnt-palco", 3], ["step", "dnt-pe", 4], ["list", "dnt-lista", 3], ["cta", "dnt-palco", 5]]],
+  ],
+  single: [
+    ["dnt-e-se", "E se?", "A mesma pergunta em cascata e a cabeça com o nó.", "psicologia", "engajamento", "cabeca", [["quote", "dnt-cascata", 1]]],
+    ["dnt-tres-recados", "O que tem dentro", "Três bonecas e um recado para cada uma.", "psicologia", "engajamento", "boneca", [["quote", "dnt-recados", 3]], 1],
+    ["dnt-fora-dentro", "Por fora, por dentro", "A mesma reação partida ao meio, em duas tintas e em cor.", "psicologia", "correcao", "boneca", [["compare", "dnt-metade", 1]]],
+    ["dnt-muro-porta", "O não com porta", "O muro de um lado e a porta aberta do outro.", "psicologia", "correcao", "porta", [["compare", "dnt-metade", 1]]],
+  ],
+  story: [
+    ["story-dnt-fita", "Story fita", "Uma palavra em volta das bonecas.", "psicologia", "engajamento", "boneca", [["quote", "dnt-fita", 1]]],
+    ["story-dnt-peso", "Story peso", "A pedra com etiqueta: de quem é?", "psicologia", "engajamento", "trav", [["quote", "dnt-palco", 2]], 1],
+    ["story-dnt-gaveta", "Story e se?", "A pergunta em cascata, no formato de story.", "psicologia", "metodo", "cabeca", [["quote", "dnt-cascata", 2]], 1],
+    ["story-dnt-porta", "Story porta", "A porta aberta e uma frase sobre limite.", "psicologia", "engajamento", "porta", [["quote", "dnt-pe", 4]]],
+  ],
+};
+/** Modelos do Por Dentro que giram em torno da foto da pessoa. */
+const DENTRO_FOTO: Record<TemplateFormatKind, PackSpec[]> = {
+  carousel: [
+    ["dnt-retrato", "Quem atende", "Sua foto na capa com a frase espalhada, depois dentro de um perfil.", "psicologia", "bastidores", [["cover", "dnt-foto"], ["step", "dnt-perfil"], ["quote", "dnt-foto"], ["list", "dnt-lista"], ["cta", "dnt-perfil"]], "den_oliva"],
+  ],
+  single: [
+    ["dnt-foto-frase", "Foto com frase espalhada", "Uma foto sua e a frase de margem a margem.", "psicologia", "engajamento", [["quote", "dnt-foto"]], "den_oliva"],
+    ["dnt-foto-cabeca", "Foto dentro da cabeça", "Um perfil recortado com a sua foto dentro.", "arquitetura", "engajamento", [["cover", "dnt-perfil"]], "den_oliva"],
+  ],
+  story: [
+    ["story-dnt-foto", "Story foto e frase", "Foto na tela inteira com as palavras espalhadas.", "nutricao", "bastidores", [["quote", "dnt-foto"]], "den_oliva"],
+  ],
+};
+const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") => ([id, name, description, niche, category, idea, pages, phrase]: IdeaSpec): StarterTemplate =>
   templateForNiche(
     {
-      id, name, description, format, category, family: "ideia",
+      id, name, description, format, category, family,
       aspect: format === "story" ? "story" : "carousel",
       paletteId: "",
       layouts: pages.map(([, layout]) => layout),
       blocks: pages.map(([kind]) => page(kind, 0)),
-      idea: { id: idea, scenes: pages.map(([, , scene]) => scene), ...(pages[0]![1] === "ide-virada" ? { turn: idea === "escada" ? 5 : 4 } : {}), ...(phrase ? { phrase } : {}) },
+      idea: { id: idea, scenes: pages.map(([, , scene]) => scene), ...(["ide-virada", "dnt-metade"].includes(pages[0]![1]) ? { turn: ["escada", "boneca"].includes(idea) ? 5 : 4 } : {}), ...(phrase ? { phrase } : {}) },
     },
     nicheById(niche)!,
   );
@@ -397,6 +430,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => [...DENTRO[format].map(buildIdea(format, "dentro")), ...DENTRO_FOTO[format].map(build(format, "dentro"))]),
     ...(["carousel", "single", "story"] as const).flatMap(format => IDEIA[format].map(buildIdea(format))),
     ...pack("letra", LETRA),
     ...pack("rasgo", RASGO),

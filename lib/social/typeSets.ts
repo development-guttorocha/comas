@@ -213,6 +213,26 @@ export const TYPE_SETS: readonly TypeSet[] = [
     voices: { main: { font: "sans", weight: 800 }, alt: { font: "sans", weight: 800 }, accent: { font: "sans", weight: 800 } },
   },
   {
+    id: "encaixe", label: "Encaixe", hint: "Gorda e recortada, como letra de cartaz japonês",
+    fonts: { serif: { family: "Dela Gothic One", styles: "400", scale: 0.86 }, sans: HOST },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
+    id: "vigilia", label: "Vigília", hint: "Redonda e firme com um itálico no meio",
+    fonts: { serif: { family: "Figtree", styles: "400,500,600,700,800,900", scale: 0.98 }, sans: { family: "Figtree", styles: "400,500,600,700,800,900", scale: 0.98 }, script: { family: "Newsreader", styles: "400,500,600,400i,500i", scale: 1.06, italic: true } },
+    voices: { main: { font: "serif", weight: 800 }, alt: { font: "script", weight: 500 }, accent: { font: "script", weight: 500 } },
+  },
+  {
+    id: "sussurro", label: "Sussurro", hint: "Itálico grande de alto contraste",
+    fonts: { serif: { family: "Bodoni Moda", styles: "400,500,600,700,800,900,500i,600i", scale: 0.94, italic: true }, sans: INTER },
+    voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "serif", weight: 600 } },
+  },
+  {
+    id: "soleira", label: "Soleira", hint: "Geométrica pesada e simpática, uma voz só",
+    fonts: { serif: { family: "Gabarito", styles: "400,500,600,700,800,900", scale: 1 }, sans: HOST },
+    voices: { main: { font: "serif", weight: 800 }, alt: { font: "serif", weight: 800 }, accent: { font: "serif", weight: 800 } },
+  },
+  {
     id: "degrau", label: "Degrau", hint: "Condensada pesada de cartaz, uma voz só",
     fonts: { serif: { family: "Big Shoulders Display", styles: "400,500,600,700,800,900", scale: 1.1 }, sans: INTER },
     voices: { main: { font: "serif", weight: 900, upper: true }, alt: { font: "serif", weight: 900, upper: true }, accent: { font: "serif", weight: 900, upper: true } },

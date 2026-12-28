@@ -1,5 +1,6 @@
-import type { CSSProperties } from "react";
-import { resolveColor, type CanvasShapeEl } from "@/lib/social/canvas";
+import { useId, type CSSProperties, type ReactElement } from "react";
+import { veilCss, type VeilKind } from "@/lib/social/textureCss";
+import { FONT_STACK, resolveColor, type CanvasShapeEl } from "@/lib/social/canvas";
 import type { SocialPalette } from "@/lib/social/types";
 
 /** Peças dos pacotes Letra à Mão, Papel Rasgado e Mural: traço de caneta, papel rasgado e degradê. */
@@ -44,6 +45,38 @@ function ripPath(w: number, h: number, side: string, depth: number): string {
   return `M${w},${h} L0,${h} L0,${h * 0.3}${tear(r, [0, h * 0.3], [w, 0], depth)} Z`;
 }
 
+/**
+ * Fita com uma palavra repetida: em onda, ou em volta de um objeto. Em volta são duas peças: `ribbon-back`
+ * (o avesso, liso e mais escuro) fica atrás do objeto e `ribbon-front` passa pela frente dele.
+ */
+function Ribbon({ el, color, palette }: { el: CanvasShapeEl; color: string; palette: SocialPalette }): ReactElement {
+  const id = useId();
+  const { w, h } = el;
+  const band = el.borderWidth ?? 92;
+  const t = band / 2;
+  const x = t * 0.35;
+  const back = el.shape === "ribbon-back";
+  const d =
+    el.shape === "ribbon-wave"
+      ? `M0,${h - t} C${w * 0.22},${h - t} ${w * 0.26},${t} ${w * 0.5},${h / 2} S${w * 0.78},${h - t} ${w},${t}`
+      : back
+        ? `M${x},${h - t} C${x},${t - (h - band) * 0.1} ${w - x},${t - (h - band) * 0.1} ${w - x},${h - t}`
+        : `M${x},${t} C${x},${h - t + (h - band) * 0.1} ${w - x},${h - t + (h - band) * 0.1} ${w - x},${t}`;
+  const size = band * 0.56;
+  const word = `${(el.glyph || "sua palavra").trim()}  •  `;
+  const words = word.repeat(Math.min(60, Math.ceil(((w + h) * 1.5) / (word.length * size * 0.42))));
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden style={{ width: "100%", height: "100%", display: "block", overflow: "visible", opacity: el.opacity ?? 1, filter: back ? undefined : "drop-shadow(0px 10px 9px rgba(18,14,26,0.26))" }}>
+      <path id={id} d={d} fill="none" stroke={color} strokeWidth={band} />
+      {back ? <path d={d} fill="none" stroke="#120E1A" strokeOpacity={0.3} strokeWidth={band + 0.6} /> : (
+        <text fill={resolveColor(el.borderColor ?? "contrast", palette, color)} fontSize={size} fontWeight={700} dy={size * 0.34} style={{ fontFamily: FONT_STACK.sans, whiteSpace: "pre" }}>
+          <textPath href={`#${id}`}>{words}</textPath>
+        </text>
+      )}
+    </svg>
+  );
+}
+
 export function RecorteShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
   const { w, h } = el;
   const color = resolveColor(el.fill, palette, slideBg);
@@ -51,6 +84,12 @@ export function RecorteShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; p
   const box = { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none", "aria-hidden": true } as const;
   const pen = { fill: "none", stroke: color, strokeWidth: el.borderWidth ?? 9, strokeLinecap: "round", strokeLinejoin: "round" } as const;
   switch (el.shape) {
+    case "ribbon-wave":
+    case "ribbon-front":
+    case "ribbon-back":
+      return <Ribbon el={el} color={color} palette={palette} />;
+    case "veil":
+      return <div aria-hidden style={{ width: "100%", height: "100%", opacity: el.opacity ?? 1, ...veilCss((el.glyph as VeilKind) || "weave", color) }} />;
     case "scrap":
     case "rip": {
       const depth = Math.min(22, Math.max(9, Math.min(w, h) * 0.12));

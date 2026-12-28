@@ -289,7 +289,145 @@ def cadeiras():
         for i in range(4): red = (i, j) == (2, 1); chair(-2.55 + i*1.7, 1.8 - j*1.9, 0, 180-8, '#ff5a36' if red else '#f3ecdc')
     return ((-5, -13, 9), (0, 0, 0))
 
-TODAS = [f'{n}_{i}' for n in ('marca', 'escada', 'torre', 'gaiola', 'novelo', 'relogio', 'papel', 'fosforo') for i in range(1, 6)] + ['lupa', 'tijolos', 'chaves', 'cadeiras']
+# ------------------------------------------------------------------ bonecas de encaixe: a raiva por fora, o que veio antes por dentro
+CORES = {'g': ('#a82a1c', '#5e120d', '#e9b04c'), 'm': ('#d08f26', '#7c4710', '#f6e3bd'), 'p': ('#5f86b3', '#274a75', '#f1e2c6')}
+PERFIL = [(0, 0), (.86, 0), (.98, .05), (1.1, .4), (1.17, .85), (1.15, 1.25)]
+CABECA = [(1.15, 1.25), (1.06, 1.6), (.86, 1.9), (.76, 2.06), (.8, 2.3), (.8, 2.55), (.68, 2.86), (.42, 3.08), (0, 3.16)]
+def curva(P, k=7): return suave(P, k)
+def petalas(z, n, larg, alt, m, raio, vira=0):
+    for i in range(n):
+        a = 6.2832*i/n + vira; q = raio(z); sph(math.cos(a)*q, math.sin(a)*q, z, 1, m, (.02, larg, alt), (0, 0, math.degrees(a)))
+def raio_em(P):
+    C = curva(P)
+    def f(z):
+        for (r0, z0), (r1, z1) in zip(C, C[1:]):
+            if z0 <= z <= z1 and z1 > z0: return r0 + (r1 - r0)*(z - z0)/(z1 - z0)
+        return C[-1][0]
+    return f
+def boneca_baixo(c, aberta=False):
+    a, b, d = CORES[c]; m = mat(a, .3, coat=.55); corpo = [(.98, .05), (1.1, .4), (1.17, .85), (1.15, 1.25)]
+    lathe([(0, 0), (.9, 0)] + curva(corpo) + ([(1.05, 1.25), (1.02, .8), (.9, .2), (0, .16)] if aberta else [(0, 1.25)]), m)
+    lathe([(1.12, 1.15), (1.172, 1.15), (1.168, 1.25), (1.1, 1.25)], mat(b, .35, coat=.4))
+    lathe([(.95, .02), (1.0, .05), (1.04, .16), (1.0, .16)], mat(b, .4, coat=.4))
+    f = raio_em(corpo); petalas(.66, 14, .085, .24, mat(d, .4, coat=.4), f); petalas(.66, 14, .035, .11, mat(b, .4, coat=.4), lambda z: f(z) + .012); petalas(1.0, 14, .03, .03, mat(d, .4), f, .224)
+def boneca_cima(c):
+    a, b, d = CORES[c]; lathe([(0, 1.25)] + curva(CABECA), mat(a, .3, coat=.55)); lathe([(1.1, 1.25), (1.168, 1.25), (1.15, 1.34), (1.08, 1.34)], mat(b, .35, coat=.4))
+    f = raio_em(CABECA[:5]); petalas(1.55, 14, .03, .03, mat(d, .4), f, .224)
+    sph(0, -.155, 2.44, .66, mat(d, .45, coat=.3), (.96, 1, .92)); sph(0, -.2, 2.42, .64, mat('#f3dfc6', .5, coat=.25), (.94, 1, .9))
+    t = mat('#2a1a16', .5); y = lambda x, z: -.2 - math.sqrt(max(.001, .64**2 - (x/.94)**2 - ((z-2.42)/.9)**2)) - .003
+    def traco(P, r=.013): tube([(x, y(x, z), z) for x, z in P], r, t)
+    for s in (-1, 1):
+        traco([(s*.1, 2.43), (s*.17, 2.385), (s*.25, 2.375), (s*.33, 2.41)], .017)  # pálpebra fechada
+        for q in (.17, .24, .31): traco([(s*q, 2.38), (s*(q + .018), 2.335)], .008)
+        traco({'g': [(s*.07, 2.52), (s*.2, 2.58), (s*.35, 2.61)], 'm': [(s*.1, 2.63), (s*.2, 2.62), (s*.34, 2.55)], 'p': [(s*.1, 2.58), (s*.22, 2.6), (s*.35, 2.55)]}[c], .016)
+    b0 = mat('#a3281d', .4); sph(0, y(0, 2.15), 2.15, .05, b0, (1.5, .35, .55) if c != 'm' else (.8, .35, .8)); traco([(.0, 2.36), (.03, 2.27), (.0, 2.255)], .009)
+def boneca(c, x=0, y=0, s=1, rz=0, z=0): k = new(); boneca_baixo(c); boneca_cima(c); return G(k, (x, y, z), (0, 0, rz), s)
+def metade(c, qual, loc, rot=(0, 0, 0), s=1):
+    k = new(); boneca_baixo(c, True) if qual == 'baixo' else boneca_cima(c); return G(k, loc, rot, s)
+B_CAM = ((-1.6, -15, 4.4), (0, 0, 0))
+def boneca_1(): boneca('g', rz=-6); return B_CAM
+def boneca_2(): metade('g', 'baixo', (0, 0, 0)); boneca('m', 0, 0, .8, -6, .16); metade('g', 'cima', (2.5, -.3, -1.25), (0, 0, 14)); return B_CAM
+def boneca_3(): boneca('g', -2.35, .3, 1, -4); boneca('m', .1, 0, .78, -4); boneca('p', 2.0, -.3, .56, -4); return B_CAM
+def boneca_4(): metade('m', 'baixo', (0, 0, 0)); boneca('p', 0, 0, .8, -6, .16); metade('m', 'cima', (-2.3, .5, -1.25), (0, 0, -20)); metade('g', 'baixo', (2.7, 1.0, 0), s=1.15); return B_CAM
+def boneca_5(): boneca('g', -1.35, 1.2, 1, 10); boneca('m', 1.0, .9, .8, -14); boneca('p', -.1, -.9, .62, -4); return B_CAM
+
+# ------------------------------------------------------------------ travesseiro com pedras
+def travesseiro(loc=(0, 0, 0), rz=0, peso=(), c='#f4eee2'):
+    from mathutils import noise
+    n = 70; vs = []; f = []
+    def ponto(i, j, lado):
+        u = i/n*2 - 1; v = j/n*2 - 1; q = (1 - abs(u)**3.2) * (1 - abs(v)**3.2); x = u*2.35*(1 - .1*(1 - v*v)); y = v*1.6*(1 - .1*(1 - u*u))
+        h = max(0, q)**.42*.62
+        if lado > 0:
+            for px, py, pr, pd in peso: h -= pd*math.exp(-((x-px)**2 + (y-py)**2)/(pr*pr))*min(1, q*3)
+            h += .05*noise.noise(Vector((x*1.6, y*1.6, 3)))*min(1, q*2) + .035*math.sin(5*math.atan2(y, x) + 2*math.hypot(x, y))*min(1, q*2)*(1.2 if peso else .5)
+        return (x, y, .6 + (max(h, -.3) if lado > 0 else -h*.92))
+    for lado in (1, -1):
+        base = len(vs); vs += [ponto(i, j, lado) for j in range(n+1) for i in range(n+1)]
+        for j in range(n):
+            for i in range(n): a = base + j*(n+1) + i; F = (a, a+1, a+n+2, a+n+1); f.append(F if lado > 0 else F[::-1])
+    o = mesh(vs, f, mat(c, .9, bump=.12, bscale=60)); borda = [(ponto(i, j, 1)) for i, j in [(i, 0) for i in range(0, n, 5)] + [(n, j) for j in range(0, n, 5)] + [(i, n) for i in range(n, 0, -5)] + [(0, j) for j in range(n, 0, -5)]]
+    k = [o, tube(borda + borda[:1], .035, mat('#d8c9ae', .8))]; return group(k, loc, (0, 0, rz))
+def pedra(x, y, z, r, seed, c='#5b5a60', achat=.72):
+    from mathutils import noise
+    off = Vector((seed*3.1, seed*1.7, seed*2.3)); bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=1); o = bpy.context.object
+    for v in o.data.vertices:
+        d = v.co.normalized(); v.co = d*(1 + .28*noise.noise(d*1.1 + off) + .1*noise.noise(d*2.6 + off))
+    fin(o, mat(c, .82, bump=.45, bscale=14), 0, True); o.scale = (r*1.15, r*.95, r*achat); o.rotation_euler = (0, 0, seed*1.3); o.location = (x, y, z + r*achat*.9); return o
+CINZAS = ('#5b5a60', '#75727a', '#4a484f', '#8b8782')
+T_CAM = ((-2.0, -13, 7.0), (0, 0, 0))
+def trav_1():
+    travesseiro(rz=-6, peso=((-.7, 0, 1.0, .55), (.85, .1, .9, .5)))
+    for i, (x, y, z, r) in enumerate(((-.75, .05, .62, .95), (.95, .15, .66, .82), (.1, -.5, 1.05, .5), (.05, .35, 1.75, .72), (-.35, .1, 2.65, .42))): pedra(x, y, z, r, i+1, CINZAS[i % 4])
+    return T_CAM
+def etiqueta(x, y, z, rz=-12):
+    k = new(); poly([[(-.62, -.34), (.5, -.34), (.72, 0), (.5, .34), (-.62, .34)], [(.44 + .07*math.cos(a/8*6.283), .07*math.sin(a/8*6.283)) for a in range(8)]], .02, mat(CORAL, .6), .008, (0, 0, 0), (0, 0, 0), True); box(-.12, .09, .03, .72, .05, .012, mat('#fff3df', .8), 0); box(-.22, -.09, .03, .52, .05, .012, mat('#fff3df', .8), 0); return G(k, (x, y, z), (0, 0, rz))
+def corda(o, c):
+    bpy.context.view_layer.update(); inv = o.matrix_world.inverted(); P = []
+    for i in range(48):
+        a = 6.2832*i/48; d = Vector((.12*math.sin(a), math.cos(a), math.sin(a))); f = Vector(c) + d*6
+        ok, h, n, _ = o.ray_cast(inv @ f, (inv.to_3x3() @ -d).normalized())
+        if ok: P.append(tuple(o.matrix_world @ h + d*.02))
+    tube(P, .032, mat('#efe2c8', .8), True)
+def trav_2():
+    o = pedra(-.5, .3, 0, 1.35, 3, CINZAS[0]); corda(o, (-.35, .3, .95)); tube([(-.18, -1.02, .35), (.3, -1.35, .06), (.9, -1.5, .04), (1.3, -1.6, .06)], .028, mat('#efe2c8', .8)); etiqueta(1.9, -1.75, .05, 170); return T_CAM
+def trav_3():
+    for i, (x, y, r) in enumerate(((-2.6, .2, .72), (-1.7, -.5, .5), (-2.0, .9, .55))): pedra(x, y, 0, r, i+1, CINZAS[i % 4])
+    pedra(-2.2, .2, 1.0, .5, 7, CINZAS[1]); pedra(1.9, -.2, 0, .5, 5, CORAL); return T_CAM
+def trav_4(): travesseiro(rz=-6, peso=((.1, 0, 1.2, .3),)); pedra(3.1, -1.3, 0, .42, 5, CORAL); return T_CAM
+def trav_5():
+    travesseiro(rz=-6)
+    for i, (x, y, r) in enumerate(((3.3, .9, .6), (4.3, .5, .48), (3.75, .75, .4))): pedra(x, y, .82 if i == 2 else 0, r, i+1, CINZAS[i % 4])
+    return T_CAM
+
+# ------------------------------------------------------------------ cabeça com fio
+PERF = [(-.85, -2.3), (-.82, -1.75), (-.98, -1.25), (-1.38, -.7), (-1.66, -.05), (-1.74, .62), (-1.5, 1.32), (-.95, 1.86), (-.15, 2.1), (.6, 1.98), (1.12, 1.56), (1.34, 1.05), (1.35, .66), (1.3, .36), (1.44, .08), (1.68, -.24), (1.64, -.38), (1.42, -.44), (1.5, -.6), (1.42, -.74), (1.49, -.88), (1.34, -1.02), (1.4, -1.24), (1.24, -1.5), (.86, -1.58), (.45, -1.5), (.3, -1.75), (.36, -2.3)]
+def suave(P, k=6, fechado=False):
+    out = []; n = len(P)
+    for i in range(n - 1):
+        a, b, c, d = P[max(0, i-1)], P[i], P[i+1], P[min(n-1, i+2)]
+        for j in range(k):
+            t = j/k; out.append(tuple(.5*(2*b[q] + (c[q]-a[q])*t + (2*a[q]-5*b[q]+4*c[q]-d[q])*t*t + (3*b[q]-a[q]-3*c[q]+d[q])*t**3) for q in (0, 1)))
+    return out + [P[-1]]
+def cabeca(c='#f3ead8'):
+    vao = [(-.2 + 1.16*math.cos(a/40*6.2832), .62 + 1.08*math.sin(a/40*6.2832)) for a in range(40)]
+    k = new(); m = mat(c, .5, coat=.25); poly([suave(PERF), vao], .42, m, .05, (0, 0, 2.3), (90, 0, 0)); poly([vao], .02, mat('#d9ccb3', .8), 0, (0, .4, 2.3), (90, 0, 0)); return G(k)
+def fio(P, r=.085): return tube(P, r, CORD())
+def bolo(n, R0, seed, extra=()):
+    R0 *= 1.32
+    random.seed(seed); P = []
+    for i in range(n):
+        a = i*2.4 + random.uniform(-.5, .5); q = R0*random.uniform(.5, 1); P.append((-.2 + q*math.cos(a), random.uniform(-.42, .2), 2.92 + q*math.sin(a)*.95))
+    return fio(P + list(extra))
+def espiral(x, y, voltas=4, r0=.16, passo=.2): return [(x + (r0 + passo*a/6.2832)*math.cos(a), y + (r0 + passo*a/6.2832)*math.sin(a), .09) for a in [i*.4 for i in range(int(voltas*6.2832/.4))]]
+C_CAM = ((-2.6, -16, 4.2), (0, 0, 0))
+def cabeca_1(): cabeca(); bolo(74, .98, 4); return C_CAM
+def cabeca_2(): cabeca(); bolo(60, .95, 4, [(-.1, -.7, 2.2), (.5, -.95, 1.2), (1.2, -1.1, .3), (2.0, -1.1, .09), (2.8, -1.0, .09), (3.6, -1.2, .09)]); return C_CAM
+def cabeca_3():
+    cabeca(); s = espiral(3.1, -.9, 2.2, .3, .26)[::-1]; bolo(24, .85, 9, [(-.1, -.7, 2.2), (.5, -.95, 1.2), (1.2, -1.3, .3), (2.0, -1.6, .09)] + s[::1]); return C_CAM
+def cabeca_4(): cabeca(); s = espiral(3.2, -.8, 4.4, .16, .24); fio(s); return C_CAM
+def cabeca_5(): cabeca(); fio([(-1.2, -.3, 2.75), (-.85, -.3, 3.1), (-.5, -.3, 2.75), (-.15, -.3, 2.4), (.2, -.3, 2.75), (.5, -.3, 3.1), (.8, -.3, 2.8)], .1); return C_CAM
+
+# ------------------------------------------------------------------ porta no muro
+MURO = lambda: mat('#e8d3b4', .85, bump=.12, bscale=18)
+def muro(vao=True, W=5.4, H=3.5, w=1.7, h=2.6, e=.55):
+    if not vao: box(0, 0, H/2, W, e, H, MURO(), .03); return
+    l = (W - w)/2; box(-(w + l)/2, 0, H/2, l, e, H, MURO(), .03); box((w + l)/2, 0, H/2, l, e, H, MURO(), .03); box(0, 0, h + (H-h)/2, w + .02, e, H - h, MURO(), .02)
+def folha(ang=0, w=1.62, h=2.54, c='#2f7d6b', lado=1):
+    k = new(); m = mat(c, .4, coat=.4); box(w/2, 0, h/2, w, .12, h, m, .02)
+    for z0, a in ((.72, .95), (1.84, .95)): box(w/2, -.07, z0, w*.66, .04, a, mat('#27695a', .45, coat=.3), .02)
+    if lado: sph(w - .2, -.17, 1.22, .1, mat('#e0b04a', .2, 1)); cyl(w - .2, -.09, 1.22, .05, .12, mat('#e0b04a', .2, 1), .01).rotation_euler = (R(90), 0, 0)
+    return G(k, (-.81, -.1, .02), (0, 0, -ang))
+def bola(x, y, c=CREME, r=.42): return sph(x, y, r, r, mat(c, .25, coat=.6))
+P_CAM = ((-3.2, -15, 5.6), (0, 0, 0))
+def porta_1(): muro(False); bola(.9, -1.6, CORAL); return P_CAM
+def porta_2(): muro(); folha(); bola(.9, -1.6, CORAL); return P_CAM
+def porta_3(): folha(0, 2.2, 3.4); bola(2.1, -1.0, CORAL, .5); return ((-2.2, -13, 3.6), (0, 0, 0))
+def porta_4(): muro(); folha(112); bola(1.3, -1.7, CORAL); box(0, -1.0, .03, 1.5, .8, .06, mat('#b4472c', .95, bump=.5, bscale=60), .02); return P_CAM
+def porta_5(): muro(); folha(112); bola(.45, -1.75, CORAL); bola(1.6, -2.0, '#8fb3d9', .36); box(0, -1.0, .03, 1.5, .8, .06, mat('#b4472c', .95, bump=.5, bscale=60), .02); return P_CAM
+
+
+TODAS = [f'{n}_{i}' for n in ('marca', 'escada', 'torre', 'gaiola', 'novelo', 'relogio', 'papel', 'fosforo', 'boneca', 'trav', 'cabeca', 'porta') for i in range(1, 6)] + ['lupa', 'tijolos', 'chaves', 'cadeiras']
 def go(name, out, side, spp):
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; f, _ = globals()[name]()
     s.render.engine = 'CYCLES'; c = s.cycles; c.device = 'CPU'; c.samples = spp; c.use_denoising = True; c.adaptive_threshold = .03; c.max_bounces = 6; s.render.film_transparent = True

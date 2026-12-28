@@ -5,6 +5,7 @@ import { nicheObjectById, objectAsIllustration, objectsFor } from "./nicheObject
 import { ensaioLayouts } from "./ensaioLayouts";
 import { cenaLayouts } from "./cenaLayouts";
 import { letraLayouts } from "./letraLayouts";
+import { dentroLayouts } from "./dentroLayouts";
 import { ideiaLayouts } from "./ideiaLayouts";
 import { muralLayouts } from "./muralLayouts";
 import { rasgoLayouts } from "./rasgoLayouts";
@@ -32,7 +33,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -40,6 +41,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "dentro",
+    label: "Por Dentro",
+    shortLabel: "Por Dentro",
+    description: "O que se vê por fora e o que está por baixo. Objeto 3D com fita de palavras, tinta chapada com trama, varredura de tela com itálico grande e foto com as palavras espalhadas na linha. Tom adulto e acolhedor: frase curta que nomeia um sentimento ou um hábito, sem promessa e sem diagnóstico.",
+  },
   {
     id: "ideia",
     label: "Ideia em Cena",
@@ -182,7 +189,7 @@ export const STYLE_FAMILIES: ReadonlyArray<{
 
 export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | "pop" | `#${string}`;
 export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono" | "script";
-export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic" | "gingham";
+export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic" | "gingham" | "weave" | "scan" | "stripes";
 export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble" | "words" | "tiles" | "beads" | "contour";
 export type CanvasShadow = "none" | "soft" | "hard" | "note";
 
@@ -202,6 +209,16 @@ export type SlideContent = Partial<Record<ContentKey, string>> & {
 };
 /** O que acompanha o conteúdo sem ser texto: objetos de nicho e combinação de fontes. */
 export type SlideLook = Pick<SlideContent, "art" | "typeSet" | "photos">;
+
+export type CanvasEcho = { n: number; dx: number; dy: number; fade?: boolean };
+export const ECHO_MAX = 12;
+/** Cascata válida ou `undefined`, para dados antigos ou corrompidos. */
+export function readEcho(value: unknown): CanvasEcho | undefined {
+  const e = value as CanvasEcho | undefined;
+  if (!e || ![e.n, e.dx, e.dy].every(Number.isFinite)) return undefined;
+  const n = Math.min(ECHO_MAX, Math.round(e.n));
+  return n > 0 && (e.dx || e.dy) ? { n, dx: e.dx, dy: e.dy, ...(e.fade ? { fade: true } : {}) } : undefined;
+}
 
 type ElBase = {
   id: string;
@@ -223,6 +240,8 @@ type ElBase = {
   edited?: true;
   /** Travado: não é escolhido por clique na arte (só pela lista de camadas) e não se move. */
   locked?: true;
+  /** Repetição em cascata: cópias atrás do elemento, cada uma `dx`/`dy` px mais longe. `fade` apaga as de trás. */
+  echo?: CanvasEcho;
   /** Elementos com o mesmo `groupId` são escolhidos, movidos e escalados juntos. */
   groupId?: string;
 };
@@ -267,6 +286,8 @@ export type CanvasTextEl = ElBase & {
   measured?: boolean;
   /** Linha em curva: graus do arco entre a primeira e a última letra. Positivo sobe no meio, negativo desce. */
   arc?: number;
+  /** Espalha as palavras de cada linha de uma ponta à outra da caixa. */
+  spread?: boolean;
   /** Letra capitular: a primeira letra do texto ocupa três linhas. `family` vazio usa a fonte do próprio texto. */
   dropCap?: { family?: string; weight?: number };
 };
@@ -279,7 +300,8 @@ export type MesaShape =
   | "arches" | "sunrays" | "stripe-turn" | "checker" | "vinyl" | "retro-tv" | "cassette" | "bulb-sign" | "scallop"
   | "object-photo" | "backdrop" | "window-light" | "plinth"
   | "ink-object" | "dot-fade" | "crop-marks" | "ink-bar"
-  | "scrap" | "rip" | "ticks" | "loop" | "swash" | "fade";
+  | "scrap" | "rip" | "ticks" | "loop" | "swash" | "fade"
+  | "ribbon-wave" | "ribbon-front" | "ribbon-back" | "veil";
 export const MESA_SHAPES: readonly MesaShape[] = [
   "sticker", "lanyard", "envelope-back", "envelope-front", "folder", "star-puffy", "player", "pushpin", "paper-clip",
   "binder-rings", "pocket", "postage", "ornament", "ghost-text", "barcode", "punched",
@@ -288,6 +310,7 @@ export const MESA_SHAPES: readonly MesaShape[] = [
   "object-photo", "backdrop", "window-light", "plinth",
   "ink-object", "dot-fade", "crop-marks", "ink-bar",
   "scrap", "rip", "ticks", "loop", "swash", "fade",
+  "ribbon-wave", "ribbon-front", "ribbon-back", "veil",
 ];
 export const isMesaShape = (shape: string): shape is MesaShape => (MESA_SHAPES as readonly string[]).includes(shape);
 
@@ -305,6 +328,7 @@ export type CanvasShapeEl = ElBase & {
   fill: CanvasColor;
   /**
    * Caractere repetido pelo padrão `glyph-grid` (ex.: "*", "?", "$"), palavra repetida em `ghost-text`
+   * e nas fitas (`ribbon-*`), textura do véu (`veil`)
    * ou id do objeto desenhado em `sticker` (ver `nicheObjects.ts`).
    */
   glyph?: string;
@@ -373,8 +397,10 @@ export type CanvasImageEl = ElBase & {
   /** Original image source when a local background cutout has been applied. */
   backgroundOriginalSrc?: string;
   fit?: "contain";
-  /** Tratamento de foto: preto e branco contrastado (recorte de colagem) ou duotone (duas cores da paleta). */
-  tone?: "bw" | "duo";
+  /** Tratamento de foto: preto e branco contrastado (recorte de colagem), duotone ou carimbo (só duas tintas, sem meio-tom). */
+  tone?: "bw" | "duo" | "stamp";
+  /** Carimbo: quanto da foto vira tinta clara, 0–100 (padrão 50). */
+  stampLevel?: number;
   /** Duotone: cor das luzes (padrão `accent`). */
   duoLight?: CanvasColor;
   /** Duotone: cor das sombras (padrão `primary`). */
@@ -412,7 +438,7 @@ export type CanvasImageEl = ElBase & {
   /** Mostra os objetos de `art` impressos em retícula. */
   artInk?: boolean;
   /** Textura por cima da foto (só onde há foto): grão de impressão ou retícula. */
-  texture?: "grain" | "halftone";
+  texture?: "grain" | "halftone" | "weave" | "scan";
 };
 
 export type PhotoShade = "bottom" | "top" | "ends" | "left" | "head" | "foot";
@@ -431,7 +457,7 @@ export function photoIsDarkAt(img: Pick<CanvasImageEl, "src" | "overlay" | "shad
   return img.shade === "ends" && (y >= 0.54 || y <= 0.36);
 }
 
-export type PhotoMask = "circle" | "oval" | "arch" | "blob" | "torn" | "star" | "burst" | "heart" | "phone";
+export type PhotoMask = "circle" | "oval" | "arch" | "blob" | "torn" | "star" | "burst" | "heart" | "head" | "phone";
 
 export type CanvasIconEl = ElBase & {
   type: "icon";
@@ -5949,6 +5975,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...dentroLayouts(),
   ...ideiaLayouts(),
   ...muralLayouts(),
   ...respiroLayouts(),
@@ -5978,7 +6005,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6106,9 +6133,9 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
 /* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
 
 /** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
-export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc"] as const;
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo"] as const;
 /** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
-export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity", "cutline"] as const;
+export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity", "cutline", "stampLevel", "echo"] as const;
 const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
 
 const isContentRole = (role: CanvasRole): role is ContentKey => role !== "chrome" && role !== "decor" && role !== "free";
@@ -6733,6 +6760,12 @@ const centerBox = (aspect: StudioAspect, w: number, h: number): Frame => {
 };
 
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  { id: "fita-palavras", label: "Fita de palavras", make: a => shapeEl("free", "ribbon-wave", { x: -40, y: CANVAS_SIZE[a].height * 0.36, w: CANVAS_SIZE[a].width + 80, h: 380 }, "accent", { glyph: "sua palavra", borderWidth: 92 }) },
+  { id: "fita-frente", label: "Fita em volta (frente)", make: a => shapeEl("free", "ribbon-front", centerBox(a, 860, 260), "accent", { glyph: "sua palavra", borderWidth: 84 }) },
+  { id: "fita-atras", label: "Fita em volta (atrás)", make: a => shapeEl("free", "ribbon-back", centerBox(a, 860, 260), "accent", { borderWidth: 84 }) },
+  { id: "veu-trama", label: "Trama por cima", make: a => shapeEl("free", "veil", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "black", { glyph: "weave", opacity: 0.3 }) },
+  { id: "veu-varredura", label: "Varredura por cima", make: a => shapeEl("free", "veil", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "black", { glyph: "scan", opacity: 0.35 }) },
+  { id: "cascata", label: "Frase em cascata", make: a => ({ ...textEl("free", "e se?", centerBox(a, 520, 170), { font: "condensed", size: 130, weight: 700, color: "primary", fill: "accent", variant: "tarja", hug: true, align: "center" }), echo: { n: 5, dx: 34, dy: 46 } }) },
   { id: "objeto-reticula", label: "Objeto em retícula", make: a => shapeEl("free", "ink-object", centerBox(a, 520, 520), "accent", { glyph: "camera" }) },
   { id: "reticula", label: "Degradê de pontos", make: a => shapeEl("free", "dot-fade", centerBox(a, 800, 420), "accent", { glyph: "baixo" }) },
   { id: "marcas-corte", label: "Marcas de corte", make: a => shapeEl("free", "crop-marks", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "contrast") },
@@ -6867,6 +6900,11 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
     id: "fotos",
     label: "Fotos",
     presets: ["foto-circulo", "foto-arco", "celular-foto"],
+  },
+  {
+    id: "dentro",
+    label: "Fita, cascata e trama",
+    presets: ["fita-palavras", "fita-frente", "fita-atras", "cascata", "veu-trama", "veu-varredura"],
   },
   {
     id: "caneta",

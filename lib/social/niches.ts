@@ -350,6 +350,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
+  if (family === "dentro") return { paletteId: "den_oliva", typeSet: "vigilia" };
   if (family === "tiragem") return TIRAGEM_LOOK[kit.paletteId] ?? TIRAGEM_LOOK.mesa_creator!;
   return null;
 }
@@ -357,7 +358,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
 /** Objetos, fontes e (no Respiro e na Cena) fotos do nicho para o canvas. As fontes só entram no pacote que foi desenhado para trocá-las. */
 export function nicheLook(kit: NicheKit | null | undefined, family: string): SlideLook {
   if (family === "ideia") return { ...(kit ? { art: kit.objects.join(",") } : {}), ...ideaLook(ideaById("escada")) };
-  const photos = CUT_FAMILIES.includes(family) ? cutsAndScenes(kit?.id, kit?.photosFrom).join(",") : family === "cena" || family === "respiro" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
+  const photos = CUT_FAMILIES.includes(family) ? cutsAndScenes(kit?.id, kit?.photosFrom).join(",") : family === "cena" || family === "respiro" || family === "dentro" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
   if (!kit) return photos ? { photos } : {};
   const style = nicheStyle(kit, family);
   return { art: kit.objects.join(","), ...(style ? { typeSet: style.typeSet } : {}), ...(photos ? { photos } : {}) };

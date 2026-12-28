@@ -131,7 +131,7 @@ test("Tiragem e Revista: cada nicho tem a sua paleta e uma combinação de fonte
 
 test("Pacotes com manchete medida: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
   for (const kit of KITS) {
-    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena", "respiro", "letra", "rasgo", "mural", "ideia"].includes(t.family))) {
+    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena", "respiro", "letra", "rasgo", "mural", "ideia", "dentro"].includes(t.family))) {
       for (const slide of canvasOf(templateForNiche(base, kit)).slides) {
         const lines = slide.elements.filter((e): e is CanvasTextEl => e.type === "text" && Boolean(e.measured));
         assert.ok(lines.length, `${base.id} ${slide.layoutId}`);
@@ -177,7 +177,7 @@ test("Ideia em Cena: toda cena existe, todo nicho tem a sua frase e a cor fica c
     assert.ok(TYPE_SETS.some(t => t.id === idea.typeSet && t.voices), idea.typeSet);
     assert.deepEqual(Object.keys(IDEA_COVERS[idea.id]).sort(), KITS.map(k => k.id).sort(), idea.id);
   }
-  for (const base of STARTER_TEMPLATES.filter(t => t.family === "ideia")) {
+  for (const base of STARTER_TEMPLATES.filter(t => Boolean(t.idea))) {
     const pet = templateForNiche(base, nicheById("pet"));
     assert.equal(pet.paletteId, base.paletteId);
     assert.equal(pet.look?.photos, base.look?.photos);
