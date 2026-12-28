@@ -1,5 +1,19 @@
 {
   "skills": {
+    "analytics-dashboard": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "194a82c6dc41ce2c759c739e048755206e06d32820e014e5759b1bb78be35e3b",
+      "skillPath": "skills/analytics-dashboard/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "content-matrix": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "45423d4893f32ae55d35061ee76671bab07031516781dd1f277c8491dc7abd22",
+      "skillPath": "skills/content-matrix/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
     "design-taste-frontend": {
       "commit": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
       "computedHash": "b10eab0a9684cd09cf34c31ef04a3bf530a5f4404422f9c520d42372d670c7fc",
@@ -7,11 +21,130 @@
       "source": "Leonxlnx/taste-skill",
       "sourceType": "github"
     },
+    "gemini-carousel": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "028f1598ebfe17e4ccd791b703dcf64bd6a24d395d32fd7698835554f5ba727b",
+      "skillPath": "skills/gemini-carousel/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "gemini-infographic": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "ea9a11733836f697e7ef3a81a33ef7326646059a4cd4db01f34e0e505d2f1688",
+      "skillPath": "skills/gemini-infographic/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "graphic-design-basics": {
+      "commit": "7fc5de511bd1cd0386ec0de19699d6a07c1c8608",
+      "computedHash": "01ec17e77439b12a40720b53464ee1bfff63486965979c5c575ffdb44dc2bb43",
+      "skillPath": "skills/graphic-designer/SKILL.md",
+      "source": "aicodedecode/awesome-muse-skills",
+      "sourceType": "github"
+    },
+    "graphic-designer": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "f2c09405144d0ff472031679d5b310c850fd35bb537862c4f9b261b7543fcd40",
+      "skillPath": "skills/graphic-designer/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "hook-generator": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "2e61e0a5fbc95574536ed2b5c8b63a050aaa5d27049b6b71756d274970233019",
+      "skillPath": "skills/hook-generator/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
     "landing-page-design": {
       "commit": "456d9e0d3e2d84c748bb143c6ca3d90c45e16213",
       "computedHash": "98fa8463d5fc56f969d52f24512366d66655271080cb67b43ca0790d8e951bc6",
       "skillPath": "skills/landing-page-design/SKILL.md",
       "source": "elayadesign/ai-design-skills",
+      "sourceType": "github"
+    },
+    "newsletter-voice": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "89d8d0902494741256604347462db189613aedff4f5f0c10d0b320ed0a5c96ca",
+      "skillPath": "skills/newsletter-voice/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "niche-research": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "dc5ddab5c9396441fc7e3be070a10437979f917a659b52968319aad3b20c5032",
+      "skillPath": "skills/niche-research/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "pinned-comment": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "efee1d8b6cbc8bfe62f7334005db9933157da74f92b71fc9dc3b5984422eb1ca",
+      "skillPath": "skills/pinned-comment/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "post-formatter": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "383d674a4df4e5984f05dff4178bf3701ce51a421f170f8d04a07629ed72f88a",
+      "skillPath": "skills/post-formatter/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "post-scorer": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "fac0a38f84c2939b872ef47f394e9090ab5b6bb1a36045293daaee7bf5f217cb",
+      "skillPath": "skills/post-scorer/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "post-writer": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "8459e035c4752c47f8a7c52b549f2dc5308f72babb8373182b2c6d19f07f6803",
+      "skillPath": "skills/post-writer/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "profile-optimizer": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "177431393f31c5e383948bbed1ccdb5c4ba2102e022a1222d1962b3750d474a4",
+      "skillPath": "skills/profile-optimizer/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "quote-post": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "49f4706395fa36d28700c0fe99610cc517c2475fcf8496f6ea2b8d981a5bd0b6",
+      "skillPath": "skills/quote-post/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "reels-scripting": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "505b43b642bb9db16f58eef928794e08234b192909ee12b39e05558cb7fcfdb8",
+      "skillPath": "skills/reels-scripting/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "social-media-graphic": {
+      "commit": "a2196abf00ec9a2ef149b745fb74025ddd64fc6e",
+      "computedHash": "600f75ef3403a45f8ded9521be55bdb8d5761409da866a61566192bbe71afacf",
+      "skillPath": "skills/social-media-graphic/SKILL.md",
+      "source": "ArnavPuri/designskills",
+      "sourceType": "github"
+    },
+    "voice-builder": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "ff374f3d1fa08711a0a24bd4e4b61efafaaa16ff938568c7b865328dcd760997",
+      "skillPath": "skills/voice-builder/SKILL.md",
+      "source": "charlie947/social-media-skills",
+      "sourceType": "github"
+    },
+    "youtube-thumbnail": {
+      "commit": "78e9a012ac8bd2ad3efefce7c5511f4fca572d5b",
+      "computedHash": "c411148680dbe6c600562ccfad5fb504a82300b95a8aebed54aedf6b11b4e82d",
+      "skillPath": "skills/youtube-thumbnail/SKILL.md",
+      "source": "charlie947/social-media-skills",
       "sourceType": "github"
     }
   },
