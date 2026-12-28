@@ -1,3 +1,4 @@
+import type { IdeaId } from "./ideias";
 import type { SlideLook, StyleFamily } from "./canvas";
 import { mesaTemplates } from "./mesaTemplates";
 import type { StudioAspect, StudioBlockJson } from "./studioTypes";
@@ -25,6 +26,8 @@ export type StarterTemplate = {
   blocks: StudioBlockJson[];
   /** Objetos de nicho e combinação de fontes com que o modelo é montado. */
   look?: SlideLook;
+  /** História da Ideia em Cena: as cenas, na ordem das páginas, e as frases saem de `ideias.ts`. */
+  idea?: { id: IdeaId; scenes: number[]; phrase?: number; /** Antes e depois: a cena do segundo estado. */ turn?: number };
 };
 
 export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {

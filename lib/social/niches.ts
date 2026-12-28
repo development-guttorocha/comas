@@ -1,3 +1,4 @@
+import { ideaById, ideaCover, ideaLook } from "./ideias";
 import type { SlideLook } from "./canvas";
 import { cutsAndScenes } from "./cutouts";
 import { NICHE_OBJECTS } from "./nicheObjects";
@@ -355,6 +356,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
 
 /** Objetos, fontes e (no Respiro e na Cena) fotos do nicho para o canvas. As fontes só entram no pacote que foi desenhado para trocá-las. */
 export function nicheLook(kit: NicheKit | null | undefined, family: string): SlideLook {
+  if (family === "ideia") return { ...(kit ? { art: kit.objects.join(",") } : {}), ...ideaLook(ideaById("escada")) };
   const photos = CUT_FAMILIES.includes(family) ? cutsAndScenes(kit?.id, kit?.photosFrom).join(",") : family === "cena" || family === "respiro" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
   if (!kit) return photos ? { photos } : {};
   const style = nicheStyle(kit, family);
@@ -363,12 +365,41 @@ export function nicheLook(kit: NicheKit | null | undefined, family: string): Sli
 
 const hashOf = (s: string) => [...s].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
+/** Na Ideia em Cena a história manda: o nicho entra na frase da capa, na lista e no botão. */
+function ideaForNiche(template: StarterTemplate, spec: NonNullable<StarterTemplate["idea"]>, kit: NicheKit): StarterTemplate {
+  const idea = ideaById(spec.id);
+  const at = hashOf(template.id);
+  let list = at;
+  const blocks = template.blocks.map((block, i): StudioBlockJson => {
+    const [title, body] = idea.beats[Math.min(Math.max(0, spec.scenes[i]! - 2), idea.beats.length - 1)]!;
+    const [phrase, foot] = idea.phrases[(spec.phrase ?? 0) % idea.phrases.length]!;
+    const [head, sub] = ideaCover(idea, kit.id);
+    switch (block.type) {
+      case "socialCover": return { ...block, props: { ...block.props, eyebrow: "", title: head, subtitle: sub, cta: "" } };
+      case "socialStep": return { ...block, props: { ...block.props, eyebrow: "", title, body, tip: "" } };
+      case "socialQuote": return { ...block, props: { ...block.props, eyebrow: "", quote: phrase, author: foot } };
+      case "socialBeforeAfter": {
+        const [t, wrongLabel, wrongText, rightLabel, rightText] = idea.compare;
+        return { ...block, props: { ...block.props, eyebrow: "", title: t, wrongLabel, wrongText, rightLabel, rightText, note: "" } };
+      }
+      case "socialChecklist": {
+        const [t, items, note] = kit.lists[list++ % kit.lists.length]!;
+        return { ...block, props: { ...block.props, eyebrow: "", title: t, itemsJson: JSON.stringify(items), footerNote: note } };
+      }
+      case "socialCta": return { ...block, props: { ...block.props, eyebrow: "", title, body, buttonLabel: kit.ctas[at % kit.ctas.length]![2] } };
+      default: return block;
+    }
+  });
+  return { ...template, blocks, paletteId: idea.paletteId, look: { art: kit.objects.join(","), ...ideaLook(idea, spec.turn ? [...spec.scenes, spec.turn] : spec.scenes) } };
+}
+
 /**
  * O mesmo modelo com os textos, os objetos e (no Respiro, na Cena, na Revista, na Tiragem, no Ensaio e na Mesa Criativa) a paleta e as fontes do nicho.
  * Número de páginas, composição e campos vazios de propósito ficam iguais. No Respiro e na Cena, cada modelo começa por uma foto diferente do nicho.
  */
 export function templateForNiche(template: StarterTemplate, kit: NicheKit | null | undefined): StarterTemplate {
   if (!kit) return template;
+  if (template.idea) return ideaForNiche(template, template.idea, kit);
   const start = hashOf(template.id);
   const used: Record<string, number> = {};
   const total = template.blocks.filter(b => b.type === "socialStep").length;

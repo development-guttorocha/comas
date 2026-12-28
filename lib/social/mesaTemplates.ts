@@ -1,4 +1,5 @@
 import type { StyleFamily } from "./canvas";
+import type { IdeaId } from "./ideias";
 import { nicheById, templateForNiche } from "./niches";
 import type { StarterTemplate, TemplateCategory, TemplateFormatKind } from "./starterTemplates";
 import type { StudioBlockJson } from "./studioTypes";
@@ -344,11 +345,59 @@ const build = (format: TemplateFormatKind, family: StyleFamily = "mesa") => ([id
   );
 };
 
+/** Ideia em Cena: cada modelo é uma história de `ideias.ts`, com uma cena por página. */
+type IdeaSpec = [id: string, name: string, description: string, niche: string, category: TemplateCategory, idea: IdeaId, pages: Array<[kind: Page, layout: string, scene: number]>, phrase?: number];
+const IDEIA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["ide-degrau", "O degrau que falta", "A bola cai no vão da escada, alguém repõe o degrau e ela sobe.", "exatas", "metodo", "escada", [["cover", "ide-palco", 1], ["step", "ide-pe", 2], ["step", "ide-claro", 3], ["step", "ide-legenda", 4], ["list", "ide-lista", 4], ["cta", "ide-palco", 5]]],
+    ["ide-marca-texto", "O marca-texto", "O amarelo toma a página e vai sumindo até sobrar uma linha.", "enem", "metodo", "marca", [["cover", "ide-tinta", 1], ["step", "ide-claro", 2], ["step", "ide-pe", 3], ["step", "ide-claro", 4], ["list", "ide-lista", 4], ["cta", "ide-claro", 5]]],
+    ["ide-torre", "A torre de papel", "A cadeira no alto da pilha desce quando a pilha vira escada.", "concursos", "checklist", "torre", [["cover", "ide-palco", 1], ["step", "ide-claro", 2], ["step", "ide-legenda", 3], ["list", "ide-lista", 3], ["step", "ide-pe", 4], ["cta", "ide-palco", 5]]],
+    ["ide-gaiola", "A frase presa", "O balão de fala sai da gaiola e encontra resposta.", "idiomas", "engajamento", "gaiola", [["cover", "ide-palco", 1], ["step", "ide-pe", 2], ["step", "ide-claro", 3], ["step", "ide-legenda", 4], ["list", "ide-lista", 4], ["cta", "ide-palco", 5]]],
+    ["ide-novelo", "O novelo", "Um nó de corda se desfaz até virar uma linha reta.", "cursos", "metodo", "novelo", [["cover", "ide-palco", 1], ["step", "ide-claro", 2], ["step", "ide-legenda", 3], ["step", "ide-claro", 4], ["list", "ide-lista", 4], ["cta", "ide-palco", 5]]],
+    ["ide-relogio", "A fatia do relógio", "O relógio vira bolo e a semana cabe em fatias.", "reforco", "checklist", "relogio", [["cover", "ide-palco", 1], ["step", "ide-claro", 2], ["step", "ide-legenda", 3], ["step", "ide-pe", 4], ["list", "ide-lista", 4], ["cta", "ide-palco", 5]]],
+    ["ide-aviao", "Do rascunho ao avião", "A folha amassada é aberta, dobrada de novo e voa.", "enem", "engajamento", "papel", [["cover", "ide-palco", 1], ["step", "ide-pe", 2], ["step", "ide-claro", 3], ["list", "ide-lista", 3], ["step", "ide-legenda", 4], ["cta", "ide-palco", 5]]],
+    ["ide-fosforo", "A fila de fósforos", "Um fósforo sai da fila e o fogo para nele.", "psicologia", "engajamento", "fosforo", [["cover", "ide-palco", 1], ["step", "ide-pe", 2], ["step", "ide-legenda", 3], ["step", "ide-claro", 4], ["list", "ide-lista", 4], ["cta", "ide-palco", 5]]],
+  ],
+  single: [
+    ["ide-lupa", "Chegue mais perto", "Lupa sobre o texto e a linha que passou batida.", "enem", "correcao", "lupa", [["cover", "ide-palco", 1]]],
+    ["ide-chaves", "Chaves demais", "Um monte de chaves e uma fechadura só.", "exatas", "correcao", "chaves", [["cover", "ide-palco", 1]]],
+    ["ide-tijolos", "Mais um tijolo", "A parede que cresce um tijolo por vez.", "concursos", "engajamento", "tijolos", [["cover", "ide-palco", 1]]],
+    ["ide-cadeiras", "Cadeiras vazias", "Fileiras vazias e uma pessoa que ficou.", "cursos", "engajamento", "cadeiras", [["cover", "ide-palco", 1]]],
+    ["ide-virada-escada", "Antes e depois da escada", "A escada sem o degrau e a escada inteira.", "reforco", "correcao", "escada", [["compare", "ide-virada", 1]]],
+    ["ide-virada-novelo", "Antes e depois do nó", "A corda embolada e a corda em ordem.", "arquitetura", "correcao", "novelo", [["compare", "ide-virada", 1]]],
+    ["ide-frase-tinta", "Tudo pintado", "Página inteira marcada e uma frase no espaço limpo.", "creator", "engajamento", "marca", [["quote", "ide-tinta", 1]]],
+    ["ide-frase-aviao", "O que voou", "O avião sobre as tentativas amassadas.", "confeitaria", "engajamento", "papel", [["quote", "ide-cheio", 5]]],
+  ],
+  story: [
+    ["story-ide-gaiola", "Story porta aberta", "A gaiola aberta e uma frase para soltar.", "idiomas", "engajamento", "gaiola", [["quote", "ide-palco", 2]], 1],
+    ["story-ide-torre", "Story parte um", "Só a primeira parte da pilha, para hoje.", "concursos", "metodo", "torre", [["quote", "ide-claro", 3]], 1],
+    ["story-ide-relogio", "Story fatia do dia", "Uma fatia de tempo servida no prato.", "fitness", "engajamento", "relogio", [["quote", "ide-palco", 3]], 0],
+    ["story-ide-fosforo", "Story pausa", "O fósforo que saiu da fila.", "psicologia", "engajamento", "fosforo", [["quote", "ide-pe", 3]], 0],
+    ["story-ide-livro", "Story livro pintado", "O livro todo amarelo e a chamada do post.", "enem", "engajamento", "marca", [["cover", "ide-claro", 1]]],
+    ["story-ide-novelo", "Story ponta solta", "Um nó com a ponta para puxar.", "cursos", "metodo", "novelo", [["quote", "ide-cheio", 2]], 1],
+    ["story-ide-tijolos", "Story de hoje", "O tijolo do dia, colocado no lugar.", "fitness", "engajamento", "tijolos", [["quote", "ide-palco", 1]]],
+    ["story-ide-virada", "Story antes e depois", "O papel amassado e o papel que voou.", "enem", "correcao", "papel", [["compare", "ide-virada", 1]]],
+  ],
+};
+const buildIdea = (format: TemplateFormatKind) => ([id, name, description, niche, category, idea, pages, phrase]: IdeaSpec): StarterTemplate =>
+  templateForNiche(
+    {
+      id, name, description, format, category, family: "ideia",
+      aspect: format === "story" ? "story" : "carousel",
+      paletteId: "",
+      layouts: pages.map(([, layout]) => layout),
+      blocks: pages.map(([kind]) => page(kind, 0)),
+      idea: { id: idea, scenes: pages.map(([, , scene]) => scene), ...(pages[0]![1] === "ide-virada" ? { turn: idea === "escada" ? 5 : 4 } : {}), ...(phrase ? { phrase } : {}) },
+    },
+    nicheById(niche)!,
+  );
+
 /** Função porque `starterTemplates.ts` e este arquivo trocam tipos e a biblioteca é montada lá. */
 export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => IDEIA[format].map(buildIdea(format))),
     ...pack("letra", LETRA),
     ...pack("rasgo", RASGO),
     ...pack("mural", MURAL),
