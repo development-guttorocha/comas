@@ -1,13 +1,14 @@
 import sizes from "@/content/social/cenas-3d.json";
 import type { SlideLook } from "./canvas";
 import { DENTRO_COVERS, DENTRO_IDEAS } from "./ideiasDentro";
+import { GENTE_COVERS, GENTE_IDEAS } from "./ideiasGente";
 
 /**
  * Ideia em Cena: cada história parte de uma frase com tensão e de uma cena que prova a frase. O mesmo
  * objeto muda de estado de página em página. Cena, cor e fonte são da história e não mudam com o nicho;
  * o que muda é a frase da capa, a lista e o convite.
  */
-export type IdeaId = "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta";
+export type IdeaId = "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta" | "micanga" | "cromo" | "abas" | "vitrine";
 export type Pair = readonly [title: string, body: string];
 
 export type Idea = {
@@ -120,6 +121,7 @@ export const IDEAS: readonly Idea[] = [
   { id: "chaves", paletteId: "ide_cobalto", typeSet: "abertura", scenes: 1, beats: [["Entenda a fechadura", "Quem sabe o que precisa abrir procura menos."]], phrases: [["Mais chaves não abrem mais portas", "Entenda a fechadura primeiro"]], compare: ["A mesma porta, menos chaves", "Todas as chaves", "Testei uma por uma, sem olhar.", "A certa", "Olhei a fechadura antes."] },
   { id: "cadeiras", paletteId: "ide_garrafa", typeSet: "apostila", scenes: 1, beats: [["Fale com quem ficou", "É dele que vem a resposta sobre os outros."]], phrases: [["Lugar vazio também é resposta", "Pergunte por que saíram"]], compare: ["A mesma sala, outra pergunta", "Antes", "Contei só quem chegou.", "Agora", "Olhei quem parou de vir."] },
   ...DENTRO_IDEAS,
+  ...GENTE_IDEAS,
 ];
 
 export const ideaById = (id: string | undefined): Idea => IDEAS.find(i => i.id === id) ?? IDEAS[0]!;
@@ -364,6 +366,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     cursos: ["Mais bônus não vende o curso", "Entenda o que o aluno quer abrir"],
   },
   ...DENTRO_COVERS,
+  ...GENTE_COVERS,
   cadeiras: {
     geral: ["Todo mundo começa. Quem fica?", "O meio é que decide"],
     creator: ["Mil seguidores. Um ficou até o fim.", "Fale com esse"],

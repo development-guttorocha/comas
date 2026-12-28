@@ -970,6 +970,30 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
     palette: { background: "#D6E7E8", surface: "#F7F2E6", primary: "#12191B", accent: "#0E5F73", accentSoft: "#9CCAD0", muted: "#465A5E", wrong: "#A32A20", right: "#17573F" },
   },
   {
+    id: "gen_chiclete",
+    label: "Chiclete & Tinta (Mão de Gente)",
+    description: "A cor é da história: fundo claro, fundo forte e o tom do objeto.",
+    palette: { background: "#FBEDEA", surface: "#FFFAF6", primary: "#2A0E14", accent: "#F3AFC3", accentSoft: "#C4291D", muted: "#6A3F48", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "gen_vermelhao",
+    label: "Vermelhão & Cromo (Mão de Gente)",
+    description: "A cor é da história: fundo claro, fundo forte e o tom do objeto.",
+    palette: { background: "#EFE8DE", surface: "#FBF8F2", primary: "#1C0B0A", accent: "#C9241A", accentSoft: "#F6CFC2", muted: "#5F4541", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "gen_cobalto",
+    label: "Cobalto & Lima (Mão de Gente)",
+    description: "A cor é da história: fundo claro, fundo forte e o tom do objeto.",
+    palette: { background: "#DFE6F7", surface: "#FAFBFF", primary: "#0E1533", accent: "#1F45C8", accentSoft: "#D6F04A", muted: "#444E73", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "gen_toldo",
+    label: "Mostarda & Toldo (Mão de Gente)",
+    description: "A cor é da história: fundo claro, fundo forte e o tom do objeto.",
+    palette: { background: "#FBF0D9", surface: "#FFFBF1", primary: "#2B1508", accent: "#F2BE3E", accentSoft: "#1F6B57", muted: "#654D33", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
     id: "den_ameixa",
     label: "Pêssego & Petróleo (Por Dentro)",
     description: "A cor é da história: fundo claro, fundo forte e o tom do objeto.",

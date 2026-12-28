@@ -43,7 +43,8 @@ const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
 /** Variantes com caixa desenhada (fundo, contorno e sombra fazem efeito). */
 const BOX_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "marker", "label", "highlight", "bubble", "words", "tiles", "beads", "contour"]);
 /** Variantes em que o contorno aparece. */
-const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label", "bubble"]);
+const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label", "bubble", "contour"]);
+const INKS: Array<{ id: CanvasTextEl["ink"]; label: string }> = [{ id: undefined, label: "Lisa" }, { id: "worn", label: "Gasta" }, { id: "blur", label: "Fora de foco" }];
 
 const round = (v: number, step: number) => Math.round(v / step) * step;
 
@@ -162,6 +163,17 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
         </div>
       </div>
 
+      {(el.variant === "plain" && !el.list) || el.variant === "contour" ? (
+        <div>
+          <span className={st.sectionLabel}>Tinta da letra</span>
+          <div className={st.pillGrid}>
+            {INKS.map(i => (
+              <button key={i.label} type="button" className={st.softChip} aria-pressed={el.ink === i.id} onClick={() => patch({ ink: i.id })}>{i.label}</button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {el.variant === "plain" && !el.list && !el.text.includes("\n") ? (
         <SliderField
           label="Curva"
@@ -218,7 +230,7 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
           {hasBorder ? (
             <>
               <SliderField
-                label="Contorno"
+                label={el.variant === "contour" ? "Segundo contorno" : "Contorno"}
                 unit="px"
                 min={0}
                 max={16}

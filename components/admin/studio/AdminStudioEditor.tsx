@@ -181,6 +181,7 @@ const TEXTURES: Array<{ id: CanvasTexture; label: string }> = [
   { id: "weave", label: "Trama" },
   { id: "scan", label: "Varredura" },
   { id: "stripes", label: "Listras" },
+  { id: "pixels", label: "Mosaico" },
   { id: "none", label: "Liso" },
 ];
 
@@ -2118,6 +2119,7 @@ function StudioInner({
                       { id: "words", label: "Palavras coladas" },
                       { id: "tiles", label: "Letras recortadas" },
                       { id: "beads", label: "Miçangas" },
+                      { id: "beads3d", label: "Miçangas 3D" },
                       { id: "contour", label: "Contorno de adesivo" },
                     ] as Array<{ id: TextVariant; label: string }>
                   ).map(v => (
@@ -2301,7 +2303,7 @@ function StudioInner({
 
   // Nos pacotes que usam objetos e mistura de fontes, esses controles vêm antes da lista longa de paletas.
   const lookFamily = layoutById(activeSlide.layoutId).family;
-  const lookFirst = ["dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
+  const lookFirst = ["gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
   const brandFonts = themeFonts(theme);
   const lookPanel = <LookPanel brandSet={brandFonts ? brandTypeSetId(brandFonts) : undefined} photo={["mural", "respiro", "cena", "revista", "ensaio", "tiragem"].includes(lookFamily)} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
 

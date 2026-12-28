@@ -81,6 +81,61 @@ function base64(bytes: Uint8Array): string {
   return out;
 }
 
+/** Sorteio mulberry32: sempre os mesmos pontos, na tela e na exportação. */
+function dice(seed: number): () => number {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** Ruído macio que emenda nas bordas: `cells` manchas por lado. */
+function blotches(size: number, cells: number, rand: () => number): (x: number, y: number) => number {
+  const grid = Array.from({ length: cells * cells }, rand);
+  const at = (i: number, j: number) => grid[(j % cells) * cells + (i % cells)]!;
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const u = (x / size) * cells, v = (y / size) * cells;
+    const i = Math.floor(u), j = Math.floor(v), s = ease(u - i), t = ease(v - j);
+    return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t;
+  };
+}
+const pngUrl = (w: number, h: number, px: Uint8Array) => `url("data:image/png;base64,${base64(encodeGrayAlphaPng(w, h, px))}")`;
+
+let worn: string | undefined;
+/** Máscara de tinta gasta: falhas miúdas, mais juntas em algumas manchas. */
+export function wornMaskUrl(): string {
+  if (worn) return worn;
+  const n = 160, rand = dice(0x51f2c7), wide = blotches(n, 5, rand), mid = blotches(n, 26, rand), fine = blotches(n, 72, rand);
+  const px = new Uint8Array(n * n * 2);
+  for (let i = 0; i < n * n; i++) {
+    const x = i % n, y = Math.floor(i / n);
+    const v = wide(x, y) * 0.42 + mid(x, y) * 0.28 + fine(x, y) * 0.42;
+    px[i * 2 + 1] = Math.round(255 * Math.min(1, Math.max(0.06, (0.77 - v) * 9)));
+  }
+  return (worn = pngUrl(n, n, px));
+}
+
+/** Mosaico: cada pixel do PNG vira um quadrado grande, mais claro ou mais escuro que o fundo. */
+export const PIXEL_COLS = 24;
+export const PIXEL_ROWS = 48;
+const pixels = new Map<number, string>();
+export function pixelMosaicUrl(strength = 1): string {
+  const made = pixels.get(strength);
+  if (made) return made;
+  const rand = dice(0x3c91), soft = blotches(PIXEL_ROWS, 6, rand);
+  const px = new Uint8Array(PIXEL_COLS * PIXEL_ROWS * 2);
+  for (let i = 0; i < PIXEL_COLS * PIXEL_ROWS; i++) {
+    const v = soft(i % PIXEL_COLS, Math.floor(i / PIXEL_COLS)) * 0.62 + rand() * 0.38 - 0.5;
+    px[i * 2] = v < 0 ? 0 : 255;
+    px[i * 2 + 1] = Math.round(Math.min(1, Math.abs(v) * (v < 0 ? 0.7 : 2.6)) * 255 * strength);
+  }
+  const url = pngUrl(PIXEL_COLS, PIXEL_ROWS, px);
+  pixels.set(strength, url);
+  return url;
+}
+
 export const GRAIN_TILE = 160;
 
 let cached: string | undefined;
@@ -90,14 +145,7 @@ export function photoGrainUrl(): string {
   if (cached) return cached;
   const size = GRAIN_TILE;
   const px = new Uint8Array(size * size * 2);
-  let seed = 0x2f6b9a1d;
-  const rand = () => {
-    // mulberry32: sempre os mesmos pontos, na tela e na exportação.
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  const rand = dice(0x2f6b9a1d);
   for (let i = 0; i < size * size; i++) {
     const v = (rand() + rand() + rand()) / 3 - 0.5; // concentrado no meio, como grão de filme
     px[i * 2] = v < 0 ? 0 : 255;
