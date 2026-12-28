@@ -82,7 +82,7 @@ export default function AdminSocialBrand() {
   const { toast, show, clear } = useToast();
 
   useEffect(() => {
-    fetch("/api/social/posts", { cache: "no-store" })
+    fetch("/api/social/posts?view=theme", { cache: "no-store" })
       .then(async r => {
         if (r.status === 401) {
           window.location.replace("/admin/login?next=%2Fadmin%2Fmarca");

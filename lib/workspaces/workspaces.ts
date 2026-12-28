@@ -109,17 +109,30 @@ const rest = workspaceRest;
 
 type MemberRow = { workspace_id: string; email: string; role: WorkspaceRole; created_at?: string };
 type WorkspaceRow = { id: string; name: string };
+type MemberWithWorkspace = MemberRow & { workspace: WorkspaceRow | null };
 
-async function databaseMemberships(email: string): Promise<Membership[]> {
-  if (!getSupabaseConfig()) return [];
+/** Members and their workspaces in one trip to the database, through the foreign key between the two tables. */
+async function memberRows(email: string): Promise<{ rows: MemberRow[]; names: Map<string, string> }> {
+  const filter = `comas_workspace_members?email=eq.${encodeURIComponent(email)}`;
   try {
-    const rows = await rest<MemberRow[]>(`comas_workspace_members?email=eq.${encodeURIComponent(email)}&select=workspace_id,role`);
-    if (!rows.length) return [];
+    const joined = await rest<MemberWithWorkspace[]>(`${filter}&select=workspace_id,role,workspace:comas_workspaces(id,name)`);
+    return { rows: joined, names: new Map(joined.flatMap(r => (r.workspace ? [[r.workspace.id, r.workspace.name] as const] : []))) };
+  } catch (error) {
+    if (!(error instanceof WorkspaceError) || error instanceof WorkspaceStorageMissingError) throw error;
+    // A database without that foreign key cannot join: read the two tables one after the other.
+    const rows = await rest<MemberRow[]>(`${filter}&select=workspace_id,role`);
     const ids = [...new Set(rows.map(r => r.workspace_id))].filter(id => WORKSPACE_ID.test(id));
     const workspaces = ids.length
       ? await rest<WorkspaceRow[]>(`comas_workspaces?id=in.(${ids.join(",")})&select=id,name`)
       : [];
-    const names = new Map(workspaces.map(w => [w.id, w.name]));
+    return { rows, names: new Map(workspaces.map(w => [w.id, w.name])) };
+  }
+}
+
+async function databaseMemberships(email: string): Promise<Membership[]> {
+  if (!getSupabaseConfig()) return [];
+  try {
+    const { rows, names } = await memberRows(email);
     return rows
       .filter(r => names.has(r.workspace_id) && (r.role === "owner" || r.role === "editor"))
       .map(r => ({ workspace: { id: r.workspace_id, name: names.get(r.workspace_id)! }, role: r.role, source: "database" as const }));

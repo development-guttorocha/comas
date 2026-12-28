@@ -14,9 +14,7 @@ import {
   DEFAULT_PALETTE_ID,
   layoutById,
   paletteById,
-  readCanvas,
   remixLayoutId,
-  type StudioCanvas,
 } from "@/lib/social/canvas";
 import { compileDocToSlides } from "@/lib/social/compileDoc";
 import { nextPaletteInFamily } from "@/lib/social/studioStyle";
@@ -31,7 +29,8 @@ import {
   type TemplatePreset,
 } from "@/lib/social/types";
 import CanvasSlideView from "@/components/social/CanvasSlideView";
-import { TemplateThumb } from "./SlideThumb";
+import { ensurePostCanvas, summarizePost, type PostSummary } from "@/lib/social/postSummary";
+import { LazyArt, TemplateThumb } from "./SlideThumb";
 import { useNiche } from "./useNiche";
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
@@ -64,14 +63,6 @@ const dayLabel = (iso: string) => {
   }
 };
 
-function ensurePostCanvas(post: SocialPost): StudioCanvas {
-  const doc = post.studioDoc ?? STARTER_STUDIO_DOC;
-  const existing = readCanvas(doc.canvas);
-  if (existing && existing.slides.length) return existing;
-  const compiled = compileDocToSlides(doc.blocks?.length ? doc.blocks : STARTER_STUDIO_DOC.blocks);
-  return canvasFromCompiled(compiled, readAspect(doc.aspect), DEFAULT_PALETTE_ID);
-}
-
 export default function AdminStudioList() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -91,7 +82,7 @@ export default function AdminStudioList() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
-  const [docs, setDocs] = useState<SocialPost[] | null>(null);
+  const [docs, setDocs] = useState<PostSummary[] | null>(null);
   const [customTemplates, setCustomTemplates] = useState<CustomStudioTemplate[]>([]);
   const [postAspectFilter, setPostAspectFilter] = useState<"all" | StudioAspect>("all");
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
@@ -134,9 +125,9 @@ export default function AdminStudioList() {
   }, [searchParams, router]);
 
   useEffect(() => {
-    api<{ posts: SocialPost[]; theme: SocialTheme; aiProvider: string | null }>("/api/social/posts")
+    api<{ posts: PostSummary[]; theme: SocialTheme; aiProvider: string | null }>("/api/social/posts?view=list")
       .then(data => {
-        setDocs(data.posts.filter(p => p.format === "studio_doc" || p.studioDoc));
+        setDocs(data.posts);
         setTheme(data.theme);
         setAiProvider(data.aiProvider);
       })
@@ -165,8 +156,7 @@ export default function AdminStudioList() {
     const q = query.trim().toLowerCase();
     return list.filter(d => {
       if (postAspectFilter !== "all") {
-        const aspect = readAspect(d.studioDoc?.aspect);
-        if (aspect !== postAspectFilter) return false;
+        if (d.aspect !== postAspectFilter) return false;
       }
       return !q || `${d.title} ${d.caption}`.toLowerCase().includes(q);
     });
@@ -472,18 +462,21 @@ export default function AdminStudioList() {
     }
   }
 
-  async function duplicatePost(doc: SocialPost) {
+  async function duplicatePost(doc: PostSummary) {
     setBusyLabel("Duplicando post…");
     try {
       const now = new Date().toISOString();
-      const copy = copyStudioPost(doc, "cópia", now);
+      // The list only holds covers: the copy starts from the whole post.
+      const { post: source } = await api<{ post: SocialPost }>(`/api/social/posts?id=${encodeURIComponent(doc.id)}`);
+      const copy = copyStudioPost(source, "cópia", now);
       const res = await fetch("/api/social/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ post: copy }),
       });
       if (!res.ok) throw new Error("Erro ao duplicar post");
-      setDocs(list => [copy, ...(list ?? [])]);
+      const card = summarizePost(copy);
+      if (card) setDocs(list => [card, ...(list ?? [])]);
       show("Cópia criada na galeria!", "good");
     } catch (err) {
       show(err);
@@ -492,7 +485,7 @@ export default function AdminStudioList() {
     }
   }
 
-  async function deletePost(doc: SocialPost) {
+  async function deletePost(doc: PostSummary) {
     if (!confirm(`Mover o post inteiro "${doc.title}" para a lixeira? Ele pode ser restaurado por 30 dias.`)) return;
     try {
       const res = await fetch(`/api/social/posts?id=${encodeURIComponent(doc.id)}`, { method: "DELETE" });
@@ -663,10 +656,8 @@ export default function AdminStudioList() {
             ) : (
               <div className={st.postsGrid}>
                 {visible.map(doc => {
-                  const canvas = ensurePostCanvas(doc);
-                  const aspect = readAspect(doc.studioDoc?.aspect);
-                  const palette = paletteById(canvas.paletteId, theme);
-                  const cover = canvas.slides[0];
+                  const { aspect, cover, pageCount } = doc;
+                  const palette = paletteById(doc.paletteId, theme);
                   const { width: W, height: H } = CANVAS_SIZE[aspect];
                   const cardW = aspect === "story" ? 96 : 132;
                   const cardScale = cardW / W;
@@ -676,7 +667,7 @@ export default function AdminStudioList() {
                     <article key={doc.id} className={st.postCard}>
                       <Link href={href} className={st.postCardPreview} aria-label={`Abrir editor de ${doc.title}`}>
                         {cover ? (
-                          <div
+                          <LazyArt
                             className={st.postCardPreviewZoom}
                             style={{
                               width: cardW,
@@ -691,20 +682,20 @@ export default function AdminStudioList() {
                               <CanvasSlideView
                                 slide={cover}
                                 index={0}
-                                total={canvas.slides.length}
+                                total={pageCount}
                                 handle={theme.handle}
                                 palette={palette}
                                 aspect={aspect}
                                 theme={theme}
                               />
                             </div>
-                          </div>
+                          </LazyArt>
                         ) : null}
                       </Link>
                       <div className={st.postCardBody}>
                         <Link href={href} className={st.postCardTitle}>{doc.title}</Link>
                         <span className={st.postCardMeta}>
-                          {canvas.slides.length} {canvas.slides.length === 1 ? "pág." : "págs."} ·{" "}
+                          {pageCount} {pageCount === 1 ? "pág." : "págs."} ·{" "}
                           {ASPECT_DIMENSIONS[aspect].label} · {dayLabel(doc.updatedAt)}
                         </span>
                         <div className={st.postCardActions}>

@@ -506,8 +506,10 @@ export async function getRuntimeEnv(workspaceId?: string, force = false): Promis
   if (!force && cached && Date.now() - cached.at < HYDRATE_TTL_MS) return cached.env;
   if (!isDefault(ws)) {
     // Platform keys may have been saved in the default workspace; keep process.env current for them.
-    await getRuntimeEnv(DEFAULT_WORKSPACE_ID).catch(() => null);
-    const { store } = await readCombinedState(ws);
+    const platform = getRuntimeEnv(DEFAULT_WORKSPACE_ID).catch(() => null);
+    // The database address may itself be one of those keys; only then does this read have to wait.
+    if (!getSupabaseConfig()) await platform;
+    const [{ store }] = await Promise.all([readCombinedState(ws), platform]);
     const env = buildRuntimeEnv(store, {}, workspaceBaseEnv(process.env));
     runtimeEnvCache.set(ws, { at: Date.now(), env });
     return env;

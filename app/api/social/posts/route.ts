@@ -15,13 +15,28 @@ import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { requestWorkspaceId } from "@/lib/workspaces/request";
 import {
   getSocialPostById,
+  getSocialTheme,
   listSocialState, listSocialTrash, saveSocialPost, saveSocialTheme, setSocialPostTrashed, SocialPostUnavailableError,
 } from "@/lib/social/store";
 import { studioViewOfLegacyPost } from "@/lib/social/legacyToStudio";
+import { summarizePosts } from "@/lib/social/postSummary";
+import { getSupabaseConfig } from "@/lib/supabase";
 import { validateWhatsAppNumber } from "@/lib/site/whatsapp";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
 
 const NO_STORE = { "Cache-Control": "no-store" };
+
+/**
+ * Reads the workspace's keys and its data at the same time: each read is a full trip to the database.
+ * Without a database address in the environment, the keys come first because they may hold it.
+ */
+async function readWithEnv<T>(ws: string, read: () => Promise<T>) {
+  if (!getSupabaseConfig()) {
+    const env = await getRuntimeEnv(ws);
+    return [env, await read()] as const;
+  }
+  return Promise.all([getRuntimeEnv(ws), read()] as const);
+}
 
 const authorize = (request: NextRequest) => requestWorkspaceId(request);
 
@@ -45,9 +60,9 @@ export async function GET(request: NextRequest) {
 
   // Automations with the webhook secret act on the default workspace; people on their session's one.
   const ws = session.authenticated && session.workspace ? session.workspace.id : DEFAULT_WORKSPACE_ID;
-  const env = await getRuntimeEnv(ws);
 
   if (request.nextUrl.searchParams.get("session") === "1") {
+    const env = await getRuntimeEnv(ws);
     return NextResponse.json(
       {
         authMode: session.authMode,
@@ -79,7 +94,7 @@ export async function GET(request: NextRequest) {
   const singleId = request.nextUrl.searchParams.get("id")?.trim();
   if (singleId) {
     try {
-      const result = await getSocialPostById(ws, singleId);
+      const [env, result] = await readWithEnv(ws, () => getSocialPostById(ws, singleId));
       if (!result.post) {
         return NextResponse.json({ error: "Post não encontrado." }, { status: 404, headers: NO_STORE });
       }
@@ -106,7 +121,25 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const state = await listSocialState(ws);
+    const view = request.nextUrl.searchParams.get("view");
+    // Light views for the screens: the brand alone, or one card (cover only) per post.
+    if (view === "theme") {
+      const [env, theme] = await readWithEnv(ws, () => getSocialTheme(ws, { strict: true }));
+      return NextResponse.json({ theme, aiProvider: getConfiguredAiProvider(env) }, { headers: NO_STORE });
+    }
+    const [env, state] = await readWithEnv(ws, () => listSocialState(ws));
+    if (view === "list") {
+      return NextResponse.json(
+        {
+          posts: summarizePosts(state.posts),
+          // Counts reels too: tells a brand new space from one that only has videos.
+          total: state.posts.length,
+          theme: state.theme,
+          aiProvider: getConfiguredAiProvider(env),
+        },
+        { headers: NO_STORE },
+      );
+    }
     return NextResponse.json(
       {
         ...state,

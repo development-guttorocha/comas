@@ -19,6 +19,7 @@ import { api, Toast, useToast } from "./client";
 import { ImagesIcon, PlusIcon, SparkIcon } from "./icons";
 import Skeleton from "./Skeleton";
 import NichePicker from "./studio/NichePicker";
+import { summarizePost, type PostSummary } from "@/lib/social/postSummary";
 import { PostThumb, TemplateThumb } from "./studio/SlideThumb";
 import { useNiche } from "./studio/useNiche";
 import styles from "./admin.module.css";
@@ -52,7 +53,7 @@ async function savePost(post: SocialPost) {
  */
 export default function AdminHomeToday() {
   const router = useRouter();
-  const [posts, setPosts] = useState<SocialPost[] | null>(null);
+  const [posts, setPosts] = useState<PostSummary[] | null>(null);
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const [brandReady, setBrandReady] = useState(false);
   const [calendarPosts, setCalendarPosts] = useState<CalendarPost[]>([]);
@@ -66,11 +67,11 @@ export default function AdminHomeToday() {
   const { toast, show, clear } = useToast();
 
   useEffect(() => {
-    api<{ posts: SocialPost[]; theme?: SocialTheme; aiProvider: string | null }>("/api/social/posts")
+    api<{ posts: PostSummary[]; total: number; theme?: SocialTheme; aiProvider: string | null }>("/api/social/posts?view=list")
       .then(data => {
-        setPosts((Array.isArray(data.posts) ? data.posts : []).filter(p => p.format === "studio_doc" || p.studioDoc));
+        setPosts(Array.isArray(data.posts) ? data.posts : []);
         // Espaço novo, sem marca e sem nenhum post: começa pelas boas-vindas.
-        if (data.theme && data.theme.brandName === NEUTRAL_SOCIAL_THEME.brandName && !data.theme.welcomedAt && !data.posts?.length) {
+        if (data.theme && data.theme.brandName === NEUTRAL_SOCIAL_THEME.brandName && !data.theme.welcomedAt && !data.total) {
           router.replace("/admin/boas-vindas");
           return;
         }
@@ -153,7 +154,8 @@ export default function AdminHomeToday() {
       };
       await savePost(post);
       setIdea("");
-      setPosts(prev => [post, ...(prev ?? [])]);
+      const card = summarizePost(post);
+      if (card) setPosts(prev => [card, ...(prev ?? [])]);
       show("Ideia guardada nos seus posts.", "good");
     } catch (err) {
       show(err);
@@ -306,8 +308,8 @@ export default function AdminHomeToday() {
               ) : (
                 <ul className={h.recent}>
                   {recent.map(post => {
-                    const count = post.studioDoc?.canvas?.slides?.length ?? 0;
-                    const kind = post.studioDoc?.aspect === "story" ? "Story" : count === 1 ? "Post único" : "Carrossel";
+                    const count = post.pageCount;
+                    const kind = post.aspect === "story" ? "Story" : count === 1 ? "Post único" : "Carrossel";
                     return (
                       <li key={post.id}>
                         <Link href={`/admin/estudio/${encodeURIComponent(post.id)}`} className={h.recentRow}>
