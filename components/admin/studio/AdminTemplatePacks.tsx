@@ -35,6 +35,7 @@ const ROW = 5;
 export default function AdminTemplatePacks() {
   const router = useRouter();
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
+  const [themeLoaded, setThemeLoaded] = useState(false);
   const [brandReady, setBrandReady] = useState(false);
   const [format, setFormat] = useState<TemplateFormatKind>("carousel");
   const [title, setTitle] = useState("");
@@ -47,7 +48,8 @@ export default function AdminTemplatePacks() {
   useEffect(() => {
     api<{ theme?: SocialTheme }>("/api/social/posts?view=theme")
       .then(data => { if (data.theme) { setTheme(data.theme); setBrandReady(data.theme.useInPosts === true); } })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setThemeLoaded(true));
   }, []);
 
   async function use(base: StarterTemplate) {
@@ -114,7 +116,7 @@ export default function AdminTemplatePacks() {
                   {shown.map(template => (
                     <li key={template.id}>
                       <button type="button" className={m.card} aria-label={`Usar o modelo ${template.name}`} onClick={() => void use(template)} disabled={Boolean(busy)}>
-                        <span className={m.art}><TemplateThumb template={template} theme={theme} title={previewTitle || undefined} niche={niche.kit} /></span>
+                        <span className={m.art}><TemplateThumb template={template} theme={theme} title={previewTitle || undefined} niche={niche.kit} wait={!themeLoaded} /></span>
                         <span className={m.cardName}>{template.name}</span>
                         <span className={m.cardMeta}>{template.blocks.length} {template.blocks.length === 1 ? "página" : "páginas"}</span>
                       </button>

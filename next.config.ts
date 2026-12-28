@@ -1,7 +1,22 @@
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
+
+/** Muda quando o código que desenha as artes muda: as capas guardadas em imagem são geradas de novo. */
+function coverVersion(): string {
+  const dir = path.join(process.cwd(), "components", "social");
+  if (!existsSync(dir)) return "dev"; // só acontece fora do build, que já gravou o valor no código
+  const hash = createHash("sha256");
+  for (const name of readdirSync(dir).sort()) hash.update(name).update(readFileSync(path.join(dir, name)));
+  return hash.digest("hex").slice(0, 10);
+}
 
 const nextConfig = (): NextConfig => ({
   pageExtensions: ["tsx", "ts", "jsx", "js"],
+  env: { COVER_VERSION: coverVersion() },
+  // O navegador que gera as capas vem comprimido dentro do pacote, e o rastreamento não o encontra sozinho.
+  outputFileTracingIncludes: { "/api/capas": ["./node_modules/@sparticuz/chromium/bin/**"] },
   experimental: { globalNotFound: true, proxyClientMaxBodySize: "300mb" },
   turbopack: {
     root: process.cwd(),
