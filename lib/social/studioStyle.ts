@@ -6,7 +6,7 @@ import type { TemplatePreset } from "./types";
  * The visual lines Gutto chose for the studio's posts, newest reference packs included.
  * "Criar com IA" builds posts in these families, never in the older editorial/minimal/pop/jornal ones.
  */
-export const CURRENT_FAMILIES: readonly StyleFamily[] = ["colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"];
+export const CURRENT_FAMILIES: readonly StyleFamily[] = ["mesa", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"];
 
 /** The first family tried for each kind of post; the rest follow in CURRENT_FAMILIES order. */
 const PRIMARY_FAMILY: Record<TemplatePreset, StyleFamily> = {

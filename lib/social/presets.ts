@@ -489,6 +489,78 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
       right: "#1F4D30",
     },
   },
+  {
+    id: "mesa_creator",
+    label: "Creme, Azul & Rosa (Creator)",
+    description: "Creme amanteigado com azul-caneta e rosa-bala.",
+    palette: { background: "#FBF0C8", surface: "#FFFDF6", primary: "#1F1D1A", accent: "#1558D6", accentSoft: "#F4C4DA", muted: "#5E574A", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "mesa_contabil",
+    label: "Papel, Ferrugem & Azul (Finanças)",
+    description: "Papel claro, marrom de couro, ferrugem e azul-céu.",
+    palette: { background: "#F6F1E9", surface: "#FFFFFF", primary: "#4A2A12", accent: "#B8480F", accentSoft: "#BFD0F2", muted: "#6E5746", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "mesa_idiomas",
+    label: "Papel, Verde & Pink (Idiomas)",
+    description: "Papel frio, verde-lousa e pink vivo.",
+    palette: { background: "#F3F2EE", surface: "#FFFFFF", primary: "#0F5A45", accent: "#B8287A", accentSoft: "#F6C3E2", muted: "#4B6259", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "mesa_estetica",
+    label: "Rosa & Cereja (Estética)",
+    description: "Rosa-claro com vinho e cereja.",
+    palette: { background: "#FAD7E1", surface: "#FFF6F8", primary: "#7A0C25", accent: "#A81C45", accentSoft: "#F3A9BE", muted: "#7F4252", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "mesa_psico",
+    label: "Rosa Antigo & Oliva (Psicologia)",
+    description: "Rosa queimado, vinho, oliva e verde-limão seco.",
+    palette: { background: "#E3B4C6", surface: "#FBF1EC", primary: "#4A1A20", accent: "#4E4C12", accentSoft: "#C7C25A", muted: "#6B3540", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "mesa_nutri",
+    label: "Leite, Verde & Lilás (Nutrição)",
+    description: "Leite, verde-folha, roxo e lilás.",
+    palette: { background: "#F5F3EA", surface: "#FFFFFF", primary: "#1F4D3A", accent: "#7A3FA0", accentSoft: "#D9C2EE", muted: "#4F6358", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "mesa_arquitetura",
+    label: "Terra & Pêssego (Arquitetura)",
+    description: "Marrom de terra, creme e pêssego.",
+    palette: { background: "#5A3E32", surface: "#3F2A21", primary: "#F8EFE2", accent: "#F2C9A0", accentSoft: "#8A6450", muted: "#E0CDBD", wrong: "#FFB4A8", right: "#A9E8C6" },
+  },
+  {
+    id: "mesa_direito",
+    label: "Marinho & Dourado (Direito)",
+    description: "Azul-marinho, pergaminho e dourado.",
+    palette: { background: "#12233F", surface: "#1D3357", primary: "#F4EEE1", accent: "#E0B65C", accentSoft: "#2E4470", muted: "#C3CBDA", wrong: "#FFB4A8", right: "#A9E8C6" },
+  },
+  {
+    id: "mesa_fitness",
+    label: "Limão, Preto & Violeta (Fitness)",
+    description: "Verde-limão com preto e violeta elétrico.",
+    palette: { background: "#D8FF3E", surface: "#FFFFFF", primary: "#141414", accent: "#3B2BD9", accentSoft: "#B9A7FF", muted: "#4A5220", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "mesa_doce",
+    label: "Pêssego & Framboesa (Confeitaria)",
+    description: "Pêssego, chocolate e framboesa.",
+    palette: { background: "#FFE3CF", surface: "#FFF9F3", primary: "#5B2313", accent: "#B92B3C", accentSoft: "#FFB3B8", muted: "#7D4D3B", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "mesa_moda",
+    label: "Vermelho & Rosa-chá (Moda)",
+    description: "Vermelho de batom com rosa-chá.",
+    palette: { background: "#7E0E12", surface: "#5E080C", primary: "#FFF1EE", accent: "#FFC2D4", accentSoft: "#A93A3F", muted: "#F0C6C4", wrong: "#FFB4A8", right: "#A9E8C6" },
+  },
+  {
+    id: "mesa_pet",
+    label: "Céu, Laranja & Amarelo (Pet)",
+    description: "Azul-céu, marinho, laranja e amarelo-ovo.",
+    palette: { background: "#CFE6F5", surface: "#FFFFFF", primary: "#123A5C", accent: "#B5410C", accentSoft: "#FFC44D", muted: "#41617A", wrong: "#A32A20", right: "#17573F" },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {

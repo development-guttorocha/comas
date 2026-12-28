@@ -1,0 +1,303 @@
+import type { SlideLook } from "./canvas";
+import { NICHE_OBJECTS } from "./nicheObjects";
+import type { StarterTemplate } from "./starterTemplates";
+import type { StudioBlockJson } from "./studioTypes";
+import { TYPE_SETS } from "./typeSets";
+
+/**
+ * Nichos: tudo o que muda quando o mesmo modelo é refeito para outra profissão. Textos de exemplo,
+ * objetos desenhados, combinação de fontes e paleta. O desenho das páginas não muda, então um pacote
+ * novo já nasce servindo a todos os nichos (`templateForNiche`).
+ */
+export type NicheKit = {
+  id: string;
+  label: string;
+  /** Rótulo curto que aparece no alto das páginas. */
+  tag: string;
+  paletteId: string;
+  typeSet: string;
+  /** Ids de `nicheObjects.ts`, do mais ao menos representativo. */
+  objects: string[];
+  covers: Array<[title: string, subtitle: string]>;
+  steps: Array<[title: string, body: string, tip: string]>;
+  compares: Array<[title: string, wrongLabel: string, wrong: string, rightLabel: string, right: string, note: string]>;
+  lists: Array<[title: string, items: string[], note: string]>;
+  quotes: Array<[quote: string, author: string]>;
+  images: Array<[title: string, caption: string]>;
+  ctas: Array<[title: string, body: string, button: string]>;
+};
+
+export const GENERAL_NICHE: NicheKit = {
+  id: "geral", label: "Qualquer assunto", tag: "Dica da semana", paletteId: "mesa_creator", typeSet: "neo", objects: ["cafe", "lapis", "celular", "coracao"],
+  covers: [["O que ninguém te conta antes de começar", "Três coisas que eu queria ter ouvido"], ["Um jeito mais simples de fazer isso", "Passo a passo para salvar"], ["Pare de complicar o básico", "Comece por aqui"], ["Coisas que facilitam a minha rotina", "A última é a minha favorita"]],
+  steps: [["Comece pequeno", "Escolha uma parte só e termine antes de abrir a próxima.", "Dez minutos já contam"], ["Anote o que funcionou", "Um registro curto evita recomeçar do zero toda semana.", "Vale até no bloco de notas"], ["Peça uma segunda opinião", "Quem olha de fora enxerga o que você já não vê.", "Mostre antes de ficar pronto"], ["Repita com calma", "A segunda vez sai mais rápida e mais bonita.", "Constância vence pressa"]],
+  compares: [["O que muda na prática", "Antes", "Fazer tudo de uma vez e cansar na metade.", "Depois", "Uma etapa por dia, com começo e fim.", "Salve para lembrar"], ["Troque a pressa por método", "Assim não", "Decidir no susto, sem olhar o que já existe.", "Assim sim", "Olhar, comparar e só então escolher.", "Funciona em qualquer projeto"]],
+  lists: [["Antes de começar, confira", ["Defina o objetivo em uma frase", "Separe o que já está pronto", "Escolha um prazo possível", "Combine quem ajuda"], "Salve esta lista"], ["Minha rotina em quatro passos", ["Planejar na segunda", "Fazer na terça", "Revisar na quinta", "Descansar no sábado"], "Adapte à sua semana"]],
+  quotes: [["Feito com calma também é feito", "Anote e volte sempre"], ["O simples bem feito encanta", "Um lembrete para hoje"], ["Você não precisa saber tudo para começar", "Só o próximo passo"]],
+  images: [["Bastidores de hoje", "Um pedaço do dia por aqui"], ["Como tudo começa", "Mesa cheia e café quente"]],
+  ctas: [["Qual dessas você vai testar?", "Conte nos comentários e marque quem precisa ver.", "Salve para depois"], ["Vamos conversar?", "Me chame no direct e conte o que você precisa.", "Mandar mensagem"]],
+};
+
+export const NICHES: readonly NicheKit[] = [
+  {
+    id: "creator", label: "Creator & social media", tag: "Bastidores", paletteId: "mesa_creator", typeSet: "neo", objects: ["camera", "celular", "cafe", "coracao"],
+    covers: [["Cinco ideias de post para hoje", "Para quando a criatividade some"], ["Como eu gravo tudo em uma manhã", "O roteiro que uso toda semana"], ["Seu conteúdo não é chato", "Só falta um bom começo"], ["O que postar quando nada acontece", "Ideias que cabem no seu dia"]],
+    steps: [["Abra com a melhor parte", "Mostre o resultado nos primeiros segundos e explique depois.", "Corte o oi, gente"], ["Grave em blocos", "Separe um dia para gravar e outro para editar.", "Troque só a blusa"], ["Escreva como você fala", "Leia a legenda em voz alta antes de publicar.", "Travou? Encurte"], ["Responda com vídeo", "Cada boa pergunta dos comentários vira um post novo.", "Guarde as perguntas"]],
+    compares: [["A mesma ideia, outro começo", "Sem graça", "Oi, gente, hoje eu vim falar sobre organização.", "Dá vontade de ver", "Minha mesa estava assim há dez minutos.", "Mostre antes de explicar"], ["Legenda que conversa", "Distante", "Confira nosso novo conteúdo no perfil.", "Próxima", "Testei por um mês e mudei de ideia.", "Conte algo só seu"]],
+    lists: [["Antes de publicar, confira", ["A capa se lê no celular", "O começo prende em três segundos", "A legenda tem uma pergunta", "O áudio está limpo"], "Salve para o próximo post"], ["Minha semana de conteúdo", ["Escolher três temas", "Gravar tudo de uma vez", "Editar com calma", "Responder comentários"], "Uma tarefa por dia"]],
+    quotes: [["Poste antes de achar perfeito", "Lembrete para hoje"], ["Constância é um jeito de carinho", "Com quem te acompanha"], ["Seu jeito é o seu formato", "Cole na parede"]],
+    images: [["Bastidores da gravação", "Três luzes, um tripé e muito café"], ["Um dia de creator", "A parte que não aparece no feed"]],
+    ctas: [["Qual ideia vai virar post?", "Conte nos comentários que eu ajudo com o título.", "Salve para gravar"], ["Quer um calendário assim?", "Me chame no direct e conte sobre o seu perfil.", "Quero organizar"]],
+  },
+  {
+    id: "contabilidade", label: "Contabilidade & finanças", tag: "Finanças sem susto", paletteId: "mesa_contabil", typeSet: "autoral", objects: ["calculadora", "moedas", "pasta", "cafe"],
+    covers: [["Seu preço paga todas as contas?", "O que entra antes do lucro"], ["Abriu empresa? Comece por aqui", "O básico do primeiro mês"], ["Para onde vai o seu dinheiro", "Um jeito simples de descobrir"], ["Misturar contas sai caro", "Separe a pessoa da empresa"]],
+    steps: [["Separe as contas", "Uma conta para a empresa e outra para você, desde o primeiro dia.", "Defina seu pró-labore"], ["Anote toda saída", "Gasto pequeno e repetido pesa mais do que parece.", "Vale planilha ou caderno"], ["Guarde os comprovantes", "Uma pasta por mês evita correria na hora de declarar.", "Fotografe na hora"], ["Olhe o caixa toda semana", "Quinze minutos na sexta mostram o mês antes de ele acabar.", "Marque na agenda"]],
+    compares: [["Faturar não é lucrar", "Só o que entra", "Vendi bastante, então sobrou bastante.", "O que fica", "Vendi, paguei custos e impostos e vi a sobra.", "Olhe a última linha"], ["Preço com conta feita", "No chute", "Cobro parecido com o concorrente.", "Na ponta do lápis", "Somo custo, tempo, imposto e margem.", "Revise a cada semestre"]],
+    lists: [["Fechamento do mês", ["Conferir o extrato", "Emitir as notas pendentes", "Separar os impostos", "Pagar o seu pró-labore"], "Salve para o dia 30"], ["O que mandar para a contabilidade", ["Notas emitidas", "Notas recebidas", "Extratos do banco", "Folha e recibos"], "Tudo em uma pasta só"]],
+    quotes: [["Planilha em dia, cabeça tranquila", "Fechamento do mês"], ["Lucro é o que fica, não o que entra", "Anote no caixa"], ["Imposto não combina com surpresa", "Planeje antes"]],
+    images: [["Dia de fechamento", "Café, calculadora e uma pasta por mês"], ["Mesa de quem faz conta", "Tudo no lugar para o fim do mês"]],
+    ctas: [["Qual conta você nunca fez?", "Escreva nos comentários e eu explico no próximo post.", "Salve para o fechamento"], ["Vamos olhar seus números?", "Agende uma conversa e traga suas dúvidas.", "Agendar conversa"]],
+  },
+  {
+    id: "idiomas", label: "Inglês & idiomas", tag: "Inglês de verdade", paletteId: "mesa_idiomas", typeSet: "bordado", objects: ["fone", "fala", "livro", "cafe"],
+    covers: [["Pare de traduzir palavra por palavra", "Aprenda em blocos"], ["Inglês para usar no café", "Frases que você fala hoje"], ["Aprenda com a sua playlist", "Um método para músicas"], ["Seu sotaque não é um erro", "O que importa para ser entendido"]],
+    steps: [["Escute antes de ler", "Ouça uma vez sem legenda e anote só o que reconhecer.", "Uma música já serve"], ["Repita em voz alta", "Imite o ritmo da frase inteira, não cada palavra.", "Grave e compare"], ["Guarde em blocos", "Anote make a decision, não só decision.", "Blocos saem mais rápido"], ["Use no mesmo dia", "Escreva uma frase sua com o que acabou de aprender.", "Mande para um amigo"]],
+    compares: [["I have 20 years?", "Ao pé da letra", "I have twenty years.", "Como se diz", "I am twenty years old.", "Em inglês, idade usa to be"], ["Depende de quê?", "Quase lá", "It depends of the day.", "Assim soa natural", "It depends on the day.", "Guarde: depend on"]],
+    lists: [["Seu treino de 15 minutos", ["Ouvir uma música curta", "Anotar três expressões", "Repetir em voz alta", "Escrever uma frase sua"], "Todo dia, sem pressa"], ["Para pedir um café", ["Can I get a latte, please?", "For here or to go?", "How much is it?", "Have a good one!"], "Treine em voz alta"]],
+    quotes: [["Fale antes de se sentir pronto", "Speak up"], ["Errar também é praticar", "One step at a time"], ["Todo mundo tem sotaque, até os nativos", "Pode falar"]],
+    images: [["Estudo da semana", "Fone, caderno e uma música nova"], ["Aula com café", "Conversa boa também ensina"]],
+    ctas: [["Qual música vamos estudar?", "Deixe a sua sugestão nos comentários.", "Salve o método"], ["Quer destravar a fala?", "Me chame para uma aula experimental.", "Quero praticar"]],
+  },
+  {
+    id: "estetica", label: "Estética & skincare", tag: "Pele em dia", paletteId: "mesa_estetica", typeSet: "vogue", objects: ["serum", "creme", "batom", "presente"],
+    covers: [["Sua rotina de pele em três passos", "O essencial, sem exagero"], ["Protetor não é só para o verão", "Um hábito para o ano todo"], ["A ordem certa dos produtos", "Do mais leve ao mais denso"], ["Menos produto, mais constância", "Por onde começar"]],
+    steps: [["Limpe sem agredir", "Escolha um limpador suave e enxágue com água morna.", "Seque sem esfregar"], ["Hidrate todos os dias", "Pele oleosa também precisa de hidratação.", "Prefira textura leve"], ["Proteja e reaplique", "O protetor fecha a rotina da manhã.", "Leve um na bolsa"], ["Uma novidade por vez", "Assim fica fácil saber como a pele reage.", "Teste em área pequena"]],
+    compares: [["Cuidado sem exagero", "Demais", "Dez produtos novos na mesma semana.", "Na medida", "Limpar, hidratar e proteger todo dia.", "Na dúvida, avalie com um profissional"], ["Na hora de remover", "Com pressa", "Dormir de maquiagem só hoje.", "Com carinho", "Tirar tudo antes de deitar.", "Dois minutos bastam"]],
+    lists: [["Rotina da manhã", ["Limpar com suavidade", "Aplicar o sérum", "Hidratar o rosto", "Passar o protetor"], "Salve no espelho"], ["Antes do seu procedimento", ["Conte suas alergias", "Leve a lista de remédios", "Evite sol na véspera", "Tire todas as dúvidas"], "Avaliação vem primeiro"]],
+    quotes: [["Pele bonita é pele cuidada", "Sem filtro"], ["Autocuidado também é pausa", "Reserve dez minutos"], ["Constância vale mais que promessa", "Um dia de cada vez"]],
+    images: [["Detalhes da cabine", "Tudo pronto para receber você"], ["Prateleira da semana", "Os queridinhos da rotina"]],
+    ctas: [["Qual passo você sempre pula?", "Conte aqui sem culpa.", "Salve a rotina"], ["Vamos avaliar a sua pele?", "Agende um horário e receba um plano para você.", "Agendar avaliação"]],
+  },
+  {
+    id: "psicologia", label: "Psicologia & terapia", tag: "Um minuto para você", paletteId: "mesa_psico", typeSet: "autoral", objects: ["coracao", "vaso", "fala", "cafe"],
+    covers: [["Descansar não precisa de motivo", "Uma conversa sobre culpa"], ["Dizer não também é cuidado", "Limites sem briga"], ["O que você sente tem nome?", "Um exercício para hoje"], ["Você não precisa dar conta de tudo", "Leia com calma"]],
+    steps: [["Dê nome ao que sente", "Cansaço, raiva e tristeza pedem cuidados diferentes.", "Escreva em uma linha"], ["Respire antes de responder", "Uma pausa curta muda o tom da conversa.", "Conte até quatro"], ["Combine limites", "Diga o que você pode e o que não pode agora.", "Frases curtas ajudam"], ["Procure companhia", "Dividir o peso com alguém de confiança também é força.", "Terapia é uma opção"]],
+    compares: [["Como você fala com você?", "Com dureza", "Eu deveria dar conta disso.", "Com cuidado", "Hoje foi difícil e eu fiz o que pude.", "Fale como falaria com um amigo"], ["Um não sem culpa", "No automático", "Tudo bem, eu dou um jeito.", "Com limite", "Hoje não consigo. Posso na quinta?", "Limite também é afeto"]],
+    lists: [["Quando o dia pesar", ["Beba um copo de água", "Saia do celular por dez minutos", "Conte para alguém", "Faça só o essencial"], "Salve para um dia difícil"], ["Perguntas para o fim do dia", ["O que me fez bem?", "O que me cansou?", "Do que eu precisei?", "O que fica para amanhã?"], "Sem resposta certa"]],
+    quotes: [["Sentir não é exagero", "Guarde este lembrete"], ["Nem todo dia precisa render", "Descanse"], ["Cuidar de si não é egoísmo", "Leia de novo"]],
+    images: [["O cantinho da escuta", "Uma poltrona, uma planta e tempo"], ["Pausa da tarde", "Chá quente e celular longe"]],
+    ctas: [["Como você está hoje?", "Se quiser, responda com uma palavra.", "Salve este lembrete"], ["Quer começar a terapia?", "Me escreva para saber como funciona a primeira conversa.", "Tirar dúvidas"]],
+  },
+  {
+    id: "nutricao", label: "Nutrição", tag: "Comer sem culpa", paletteId: "mesa_nutri", typeSet: "retro", objects: ["maca", "salada", "garrafa", "batedor"],
+    covers: [["Comer bem cabe na sua rotina", "Sem dieta da moda"], ["Marmita da semana sem drama", "Uma hora no domingo"], ["Fome ou vontade de comer?", "Aprenda a perceber"], ["Seu prato pode ser colorido", "E continuar gostoso"]],
+    steps: [["Comece pelo que já tem", "Olhe a geladeira antes de fazer a lista.", "Menos desperdício"], ["Monte o prato em partes", "Vegetais, uma proteína e um acompanhamento que você goste.", "Varie as cores"], ["Deixe a água à vista", "Garrafa na mesa lembra mais do que aplicativo.", "Encha pela manhã"], ["Coma sem tela", "Prestar atenção ajuda a perceber a saciedade.", "Uma refeição por dia"]],
+    compares: [["Troque a regra pela escolha", "Proibido", "Nunca mais como pão.", "Possível", "Como pão e capricho no resto do prato.", "Seu plano é individual"], ["Lanche da tarde", "No improviso", "O que tiver na gaveta, com pressa.", "Planejado", "Fruta, castanhas e cinco minutos de pausa.", "Deixe pronto de manhã"]],
+    lists: [["Lista de feira da semana", ["Três frutas da estação", "Folhas para dois dias", "Legumes para assar", "Uma proteína para congelar"], "Salve antes da feira"], ["Marmita em uma hora", ["Assar os legumes", "Cozinhar os grãos", "Grelhar a proteína", "Montar os potes"], "Congele a metade"]],
+    quotes: [["Comida também é memória", "Aproveite o almoço"], ["Nenhum prato precisa de culpa", "Coma com calma"], ["Saúde não cabe só na balança", "Lembre disso hoje"]],
+    images: [["O prato de hoje", "Colorido, simples e feito em casa"], ["Domingo de cozinha", "Quatro potes para a semana"]],
+    ctas: [["Qual fruta não falta na sua casa?", "Responda nos comentários.", "Salve a lista"], ["Vamos montar o seu plano?", "Agende uma consulta e conte a sua rotina.", "Agendar consulta"]],
+  },
+  {
+    id: "arquitetura", label: "Arquitetura & interiores", tag: "Projeto da semana", paletteId: "mesa_arquitetura", typeSet: "vogue", objects: ["casa", "esquadro", "vaso", "lapis"],
+    covers: [["Antes de quebrar a parede", "O que decidir primeiro"], ["Sua sala parece menor do que é", "Três ajustes de luz e cor"], ["Reforma sem surpresa", "Um roteiro para começar"], ["A luz muda tudo", "Como escolher cada lâmpada"]],
+    steps: [["Meça duas vezes", "Portas, janelas e tomadas entram no desenho.", "Fotografe com a trena"], ["Defina o uso da casa", "Quem mora, quem visita e o que acontece em cada cômodo.", "Liste os incômodos"], ["Planeje a luz", "Combine luz geral, de apoio e de destaque.", "Teste à noite"], ["Reserve uma folga", "Obra tem imprevisto, então o orçamento precisa de respiro.", "Combine por escrito"]],
+    compares: [["Escolha de tapete", "Pequeno demais", "O tapete flutua no meio da sala.", "Na medida", "Os pés do sofá ficam em cima dele.", "Meça com fita crepe"], ["Ordem da reforma", "Pelo fim", "Comprar os móveis antes do projeto.", "Pelo começo", "Medir, projetar e só então comprar.", "Evita troca e frete"]],
+    lists: [["Antes de chamar a obra", ["Medidas de todos os cômodos", "Fotos com luz do dia", "Referências que você gosta", "Quanto pretende investir"], "Salve para a reunião"], ["Sala mais acolhedora", ["Luz quente nos cantos", "Cortina até o chão", "Uma planta grande", "Texturas no sofá"], "Comece por um item"]],
+    quotes: [["Casa boa é casa que se usa", "Projeto com vida"], ["O vazio também é projeto", "Deixe a sala respirar"], ["Primeiro a rotina, depois o revestimento", "Ordem do projeto"]],
+    images: [["Da planta para a vida", "O estudo que virou sala"], ["Mesa de amostras", "Madeira, pedra e tecido lado a lado"]],
+    ctas: [["Qual cômodo te incomoda?", "Conte nos comentários o que não funciona.", "Salve para a reforma"], ["Vamos projetar juntos?", "Envie as medidas e marque uma conversa.", "Começar projeto"]],
+  },
+  {
+    id: "advocacia", label: "Advocacia & direito", tag: "Direito descomplicado", paletteId: "mesa_direito", typeSet: "vogue", objects: ["balanca", "pasta", "livro", "cafe"],
+    covers: [["Leia isto antes de assinar", "O que olhar em um contrato"], ["Combinado por mensagem vale?", "Entenda em um minuto"], ["Guarde tudo por escrito", "Um hábito que evita dor de cabeça"], ["Termos jurídicos sem enrolação", "Glossário para salvar"]],
+    steps: [["Leia as partes", "Confira nomes, documentos e endereços de quem assina.", "Compare com o RG"], ["Procure os prazos", "Veja quando começa, quando termina e como renova.", "Anote na agenda"], ["Entenda a multa", "Saiba quanto custa sair antes do fim.", "Pergunte por escrito"], ["Guarde a sua via", "Contrato assinado precisa ficar com as duas partes.", "Salve em PDF"]],
+    compares: [["Cláusula que se entende", "Vaga", "O serviço será entregue em breve.", "Clara", "O serviço será entregue em 15 dias úteis.", "Clareza evita conflito"], ["Na hora do acordo", "Só na conversa", "Ficou tudo combinado no telefone.", "Registrado", "Enviei um resumo e a outra parte confirmou.", "Cada caso pede análise"]],
+    lists: [["Antes de assinar, confira", ["Nome e dados das partes", "Valor e forma de pagamento", "Prazo e renovação", "Multa e rescisão"], "Conteúdo informativo"], ["Documentos para a consulta", ["Contrato ou proposta", "Conversas salvas", "Comprovantes de pagamento", "Linha do tempo dos fatos"], "Leve tudo organizado"]],
+    quotes: [["Contrato bom é o que se entende", "Leia antes de assinar"], ["Prevenir custa menos que litigar", "Consulte antes"], ["Dúvida não é detalhe", "Pergunte sempre"]],
+    images: [["Bastidores do escritório", "Leitura atenta, linha por linha"], ["Dia de audiência", "Pasta pronta e café na mão"]],
+    ctas: [["Qual termo você quer entender?", "Deixe nos comentários para o próximo post.", "Salve o checklist"], ["Ficou com dúvida?", "Procure orientação para o seu caso.", "Falar com o escritório"]],
+  },
+  {
+    id: "fitness", label: "Fitness & personal", tag: "Treino do dia", paletteId: "mesa_fitness", typeSet: "forte", objects: ["halter", "garrafa", "fone", "maca"],
+    covers: [["Treino curto também conta", "Vinte minutos bem usados"], ["Voltei a treinar, e agora?", "Um recomeço sem pressa"], ["Pare de pular o aquecimento", "Cinco minutos que ajudam"], ["Sem academia? Sem problema", "Treino para fazer em casa"]],
+    steps: [["Aqueça primeiro", "Movimente as articulações que vão trabalhar no treino.", "Comece leve"], ["Aprenda o movimento", "Domine a técnica antes de aumentar a carga.", "Filme uma série"], ["Aumente aos poucos", "Uma repetição a mais já é progresso.", "Anote as cargas"], ["Durma para evoluir", "O descanso faz parte do treino.", "Deixe a roupa separada"]],
+    compares: [["Carga não é tudo", "Pressa", "Muito peso e metade do movimento.", "Técnica", "Peso possível e movimento completo.", "Peça uma avaliação"], ["Semana possível", "Tudo ou nada", "Treinar sete dias e parar no oitavo.", "Consistente", "Três treinos que cabem na agenda.", "Marque os dias"]],
+    lists: [["Treino rápido em casa", ["Agachamento, 12 vezes", "Flexão com apoio, 8 vezes", "Prancha, 20 segundos", "Descanso de um minuto"], "Adapte ao seu nível"], ["Mochila pronta", ["Garrafa cheia", "Toalha pequena", "Fone carregado", "Lanche simples"], "Arrume na véspera"]],
+    quotes: [["Feito é melhor que perfeito", "Bora treinar"], ["Um treino por vez", "Sem desculpa e sem culpa"], ["Força também se aprende", "Volte amanhã"]],
+    images: [["Antes do primeiro peso", "Aquecimento é parte do treino"], ["Segunda às seis", "Playlist alta e garrafa cheia"]],
+    ctas: [["Qual treino você vai fazer?", "Conte aqui e marque a sua dupla.", "Salve o treino"], ["Quer um plano para você?", "Me chame e conte a sua rotina.", "Começar agora"]],
+  },
+  {
+    id: "confeitaria", label: "Confeitaria & culinária", tag: "Direto do forno", paletteId: "mesa_doce", typeSet: "doce", objects: ["cupcake", "batedor", "presente", "cafe"],
+    covers: [["O segredo do bolo fofinho", "Está na ordem dos ingredientes"], ["Brigadeiro no ponto certo", "Como saber a hora de parar"], ["Sua festa começa pelo bolo", "Como escolher o tamanho"], ["Doce para vender sem sufoco", "Organize a sua semana"]],
+    steps: [["Separe tudo antes", "Ingredientes medidos evitam erro no meio da massa.", "Use a balança"], ["Respeite a temperatura", "Ovos e manteiga fora da geladeira se misturam melhor.", "Trinta minutos antes"], ["Não abra o forno", "Espere a massa firmar para espiar.", "Olhe pelo vidro"], ["Espere esfriar", "Cobertura em bolo quente escorre.", "Paciência é ingrediente"]],
+    compares: [["Massa que cresce", "Batida demais", "Misturar a farinha por muito tempo.", "No ponto", "Parar assim que a farinha some.", "Menos é mais fofo"], ["Encomenda sem confusão", "No improviso", "Anotar o pedido em um papel solto.", "Combinado", "Confirmar data, sabor, tamanho e sinal.", "Peça tudo por escrito"]],
+    lists: [["Para encomendar o seu bolo", ["Data e horário da festa", "Número de convidados", "Sabor da massa e do recheio", "Tema ou cores"], "Mande pelo direct"], ["Kit básico de confeitaria", ["Balança de cozinha", "Espátula de silicone", "Fouet firme", "Papel manteiga"], "Comece com quatro itens"]],
+    quotes: [["Todo dia merece sobremesa", "Fatia generosa"], ["Bolo é abraço em fatias", "Feito à mão"], ["Receita boa se divide", "Mande para alguém"]],
+    images: [["Saiu do forno agora", "Dá para sentir o cheiro daí?"], ["Detalhes do recheio", "Camada por camada"]],
+    ctas: [["Qual sabor é o seu?", "Vote nos comentários.", "Salve a receita"], ["Vamos adoçar a sua festa?", "Envie a data e eu mando o cardápio.", "Fazer encomenda"]],
+  },
+  {
+    id: "moda", label: "Moda & imagem", tag: "Estilo na prática", paletteId: "mesa_moda", typeSet: "retro", objects: ["cabide", "bolsa", "batom", "camera"],
+    covers: [["Seu armário já tem dez looks", "Só falta combinar"], ["Uma camisa, três jeitos", "Do trabalho ao jantar"], ["Compre menos e use mais", "O teste das três combinações"], ["O look que resolve a segunda", "Fórmula pronta para salvar"]],
+    steps: [["Tire tudo do armário", "Ver as peças juntas mostra o que se repete.", "Separe em três pilhas"], ["Escolha uma cor base", "Peças do mesmo tom combinam sem esforço.", "Comece pelo neutro"], ["Ajuste o caimento", "Uma barra feita muda a peça inteira.", "Prove com o sapato"], ["Fotografe o que deu certo", "Seu álbum de looks salva a manhã corrida.", "Crie uma pasta"]],
+    compares: [["Na hora da compra", "Por impulso", "Está barato, então vou levar.", "Com intenção", "Combina com três peças que já tenho.", "Espere um dia"], ["Proporção do look", "Tudo largo", "Volume em cima e embaixo ao mesmo tempo.", "Equilibrado", "Uma peça ampla e outra mais ajustada.", "Regra que pode quebrar"]],
+    lists: [["Peças que trabalham muito", ["Camisa branca", "Calça de alfaiataria", "Jeans reto", "Terceira peça leve"], "Salve antes das compras"], ["Mala de fim de semana", ["Duas partes de baixo", "Três de cima", "Um casaco", "Um sapato confortável"], "Tudo combina com tudo"]],
+    quotes: [["Estilo é repetir com intenção", "Use de novo"], ["Vista-se para o seu dia", "Não para a foto"], ["O melhor look é o que te deixa à vontade", "Anote no espelho"]],
+    images: [["Provador da semana", "A mesma calça em três versões"], ["Detalhes que mudam o look", "Cinto, bolsa e batom"]],
+    ctas: [["Qual peça você nunca usa?", "Conte aqui e eu sugiro uma combinação.", "Salve os looks"], ["Vamos abrir o seu armário?", "Agende a sua consultoria.", "Quero agendar"]],
+  },
+  {
+    id: "pet", label: "Pet & veterinária", tag: "Papo de tutor", paletteId: "mesa_pet", typeSet: "doce", objects: ["patinha", "osso", "coracao", "casa"],
+    covers: [["Seu cachorro está entediado?", "Sinais que passam batido"], ["Primeira semana com o filhote", "Um guia para respirar"], ["Banho sem drama", "Prepare o pet antes da água"], ["Passeio bom tem cheiro", "Deixe ele farejar"]],
+    steps: [["Prepare um cantinho", "Cama, água e brinquedo longe do barulho.", "Mesmo lugar todo dia"], ["Crie horários", "Rotina de comida e passeio deixa o pet mais seguro.", "Comece aos poucos"], ["Recompense na hora", "O carinho precisa vir logo depois do acerto.", "Petisco pequeno"], ["Marque o check-up", "Consulta de rotina ajuda a cuidar antes do problema.", "Leve a carteirinha"]],
+    compares: [["Quando ele late demais", "No susto", "Gritar para ele parar.", "Com calma", "Descobrir o motivo e redirecionar.", "Constância ajuda"], ["Passeio de verdade", "Com pressa", "Uma volta rápida, puxando a guia.", "No ritmo dele", "Menos distância e mais tempo para cheirar.", "Leve água"]],
+    lists: [["Enxoval do filhote", ["Cama lavável", "Pote de água pesado", "Brinquedo para morder", "Coleira com identificação"], "Salve antes da chegada"], ["Antes da viagem", ["Carteira de vacinas", "Ração para todos os dias", "Água e pote dobrável", "Paradas no caminho"], "Pergunte ao veterinário"]],
+    quotes: [["Quem tem pet nunca almoça só", "Olhar pidão incluso"], ["Casa com pelo é casa com amor", "E com aspirador"], ["Amor de pet se aprende no chão", "Sente e brinque"]],
+    images: [["Paciente do dia", "Muito corajoso e muito fofo"], ["Hora do passeio", "Guia na mão, rabo abanando"]],
+    ctas: [["Qual é o nome do seu pet?", "Apresente ele nos comentários.", "Salve as dicas"], ["Hora do check-up?", "Agende a consulta do seu melhor amigo.", "Agendar consulta"]],
+  },
+];
+
+const ALL = [GENERAL_NICHE, ...NICHES];
+export const nicheById = (id: string | undefined | null): NicheKit | undefined => (id ? ALL.find(n => n.id === id) : undefined);
+
+/** Objetos e fontes do nicho para o canvas. As fontes só entram no pacote que foi desenhado para trocá-las. */
+export function nicheLook(kit: NicheKit | null | undefined, family: string): SlideLook {
+  if (!kit) return {};
+  return { art: kit.objects.join(","), ...(family === "mesa" ? { typeSet: kit.typeSet } : {}) };
+}
+
+const hashOf = (s: string) => [...s].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
+
+/**
+ * O mesmo modelo com os textos, os objetos e (na Mesa Criativa) a paleta e as fontes do nicho.
+ * Número de páginas, composição e campos vazios de propósito ficam iguais; as fotos não mudam.
+ */
+export function templateForNiche(template: StarterTemplate, kit: NicheKit | null | undefined): StarterTemplate {
+  if (!kit) return template;
+  const start = hashOf(template.id);
+  const used: Record<string, number> = {};
+  const total = template.blocks.filter(b => b.type === "socialStep").length;
+  const pick = <T,>(kind: string, list: readonly T[]): T => {
+    const k = used[kind] ?? 0;
+    used[kind] = k + 1;
+    // Passos seguem a ordem do nicho: o começo só anda até onde todos ainda cabem em sequência.
+    const from = kind === "step" ? start % Math.max(1, list.length - total + 1) : start;
+    return list[(from + k) % list.length]!;
+  };
+  /** Campo que o modelo deixou vazio continua vazio: a composição conta com isso. */
+  const fill = (props: Record<string, unknown>, values: Record<string, string>) => {
+    const out = { ...props };
+    for (const [key, value] of Object.entries(values)) if (String(props[key] ?? "").trim()) out[key] = value;
+    return out;
+  };
+  const blocks = template.blocks.map((block): StudioBlockJson => {
+    const props = (block.props ?? {}) as Record<string, unknown>;
+    switch (block.type) {
+      case "socialCover": {
+        const [title, subtitle] = pick("cover", kit.covers);
+        return { ...block, props: fill(props, { eyebrow: kit.tag, title, subtitle, cta: "Arraste para o lado" }) };
+      }
+      case "socialStep": {
+        const [title, body, tip] = pick("step", kit.steps);
+        return { ...block, props: fill(props, { eyebrow: kit.tag, title, body, tip }) };
+      }
+      case "socialBeforeAfter": {
+        const [title, wrongLabel, wrongText, rightLabel, rightText, note] = pick("compare", kit.compares);
+        return { ...block, props: fill(props, { eyebrow: kit.tag, title, wrongLabel, wrongText, rightLabel, rightText, note }) };
+      }
+      case "socialChecklist": {
+        const [title, items, note] = pick("list", kit.lists);
+        return { ...block, props: { ...fill(props, { eyebrow: kit.tag, title, footerNote: note }), itemsJson: JSON.stringify(items) } };
+      }
+      case "socialQuote": {
+        const [quote, author] = pick("quote", kit.quotes);
+        return { ...block, props: fill(props, { eyebrow: kit.tag, quote, author }) };
+      }
+      case "socialImage": {
+        const [title, caption] = pick("image", kit.images);
+        return { ...block, props: fill(props, { eyebrow: kit.tag, title, caption }) };
+      }
+      case "socialCta": {
+        const [title, body, buttonLabel] = pick("cta", kit.ctas);
+        return { ...block, props: fill(props, { eyebrow: kit.tag, title, body, buttonLabel }) };
+      }
+      default:
+        return block;
+    }
+  });
+  return { ...template, blocks, look: nicheLook(kit, template.family), ...(template.family === "mesa" ? { paletteId: kit.paletteId } : {}) };
+}
+
+/* ---------------------------------------------------------------- nicho escrito pela IA */
+
+const text = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/[{}|]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+/** Linhas válidas de uma lista de tuplas; completa com as do nicho geral quando vierem poucas. */
+function rows<T extends readonly unknown[]>(raw: unknown, limits: number[], fallback: readonly T[]): T[] {
+  const list = Array.isArray(raw) ? raw : [];
+  const ok = list
+    .map(row => (Array.isArray(row) ? limits.map((max, i) => text(row[i], max)) : []))
+    .filter(row => row.length === limits.length && row.every(Boolean)) as unknown as T[];
+  return ok.length ? ok.slice(0, 6) : [...fallback];
+}
+
+const MESA_PALETTES = ALL.map(n => n.paletteId);
+
+/** Confere o que veio da IA (ou do navegador) e devolve um nicho seguro de usar; null sem o mínimo. */
+export function readNicheKit(raw: unknown, label: string): NicheKit | null {
+  if (!raw || typeof raw !== "object") return null;
+  const v = raw as Record<string, unknown>;
+  const name = text(label, 60);
+  if (!name) return null;
+  const covers = rows<[string, string]>(v.covers, [60, 70], []);
+  const steps = rows<[string, string, string]>(v.steps, [50, 140, 50], []);
+  if (!covers.length || !steps.length) return null;
+  const objects = (Array.isArray(v.objects) ? v.objects : []).filter((id): id is string => typeof id === "string" && NICHE_OBJECTS.some(o => o.id === id));
+  const lists = (Array.isArray(v.lists) ? v.lists : []).flatMap((row): NicheKit["lists"] => {
+    if (!Array.isArray(row) || !Array.isArray(row[1])) return [];
+    const title = text(row[0], 50);
+    const items = row[1].map(i => text(i, 60)).filter(Boolean).slice(0, 6);
+    return title && items.length >= 3 ? [[title, items, text(row[2], 50) || "Salve para depois"]] : [];
+  });
+  return {
+    id: `ia-${hashOf(name.toLowerCase()).toString(36)}`,
+    label: name,
+    tag: text(v.tag, 30) || name.slice(0, 30),
+    paletteId: MESA_PALETTES.includes(String(v.paletteId)) ? String(v.paletteId) : MESA_PALETTES[hashOf(name) % MESA_PALETTES.length]!,
+    typeSet: TYPE_SETS.some(t => t.id === v.typeSet) ? String(v.typeSet) : TYPE_SETS[hashOf(name) % TYPE_SETS.length]!.id,
+    objects: objects.length ? objects.slice(0, 4) : GENERAL_NICHE.objects,
+    covers,
+    steps,
+    compares: rows<NicheKit["compares"][number]>(v.compares, [50, 24, 110, 24, 110, 50], GENERAL_NICHE.compares),
+    lists: lists.length ? lists : GENERAL_NICHE.lists,
+    quotes: rows<[string, string]>(v.quotes, [70, 40], GENERAL_NICHE.quotes),
+    images: rows<[string, string]>(v.images, [40, 70], GENERAL_NICHE.images),
+    ctas: rows<[string, string, string]>(v.ctas, [50, 110, 26], GENERAL_NICHE.ctas),
+  };
+}
+
+/** Pedido à IA para escrever um nicho que não está na lista. */
+export function nichePrompt(niche: string): string {
+  return `Você escreve posts de Instagram em português do Brasil para profissionais. Crie os textos de exemplo de modelos de post para este nicho: "${text(niche, 60)}".
+
+Responda só com um JSON neste formato:
+{
+  "tag": "rótulo de 2 a 3 palavras",
+  "paletteId": "uma de: ${[...new Set(MESA_PALETTES)].join(", ")}",
+  "typeSet": "uma de: ${TYPE_SETS.map(t => `${t.id} (${t.hint})`).join(", ")}",
+  "objects": ["3 ou 4 ids desta lista que mais lembram o nicho: ${NICHE_OBJECTS.map(o => o.id).join(", ")}"],
+  "covers": [["título de até 40 letras", "apoio de até 45 letras"], 4 no total],
+  "steps": [["título de até 28 letras", "explicação de até 90 letras", "dica de até 28 letras"], 4 no total],
+  "compares": [["título", "rótulo ruim", "exemplo ruim de até 60 letras", "rótulo bom", "exemplo bom de até 60 letras", "nota de até 30 letras"], 2 no total],
+  "lists": [["título de até 30 letras", ["4 itens de até 35 letras"], "nota de até 28 letras"], 2 no total],
+  "quotes": [["frase original de até 45 letras", "complemento de até 25 letras"], 3 no total],
+  "images": [["título de até 28 letras", "legenda de até 45 letras"], 2 no total],
+  "ctas": [["pergunta ou convite de até 32 letras", "apoio de até 70 letras", "botão de até 20 letras"], 2 no total]
+}
+
+Regras: linguagem natural e específica do dia a dia do nicho. Sem números, pesquisas ou fatos inventados, sem promessa de resultado, sem frase atribuída a pessoas reais, sem emoji e sem hashtag. Em saúde, direito e finanças, só orientação geral.`;
+}
