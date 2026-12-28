@@ -147,7 +147,7 @@ function resolveParentSurface(
     const under = elements[k]!;
     const encloses = cx >= under.x && cx <= under.x + under.w && cy >= under.y && cy <= under.y + under.h;
     if (!encloses) continue;
-    if (under.type === "shape" && (under.shape === "rect" || under.shape === "circle") && (under.opacity ?? 1) >= 0.85) {
+    if (under.type === "shape" && (under.shape === "rect" || under.shape === "circle" || under.shape === "scrap") && (under.opacity ?? 1) >= 0.85) {
       const hex = resolveColor(under.fill, palette, bg);
       if (hex !== "transparent") bg = hex;
     } else if (under.type === "image" && photoIsDarkAt(under, cx, cy)) {
@@ -305,6 +305,33 @@ function contourShadow(fontSize: number, color: string): string {
     return `${(Math.cos(t) * r).toFixed(1)}px ${(Math.sin(t) * r).toFixed(1)}px 0 ${color}`;
   });
   return [...ring, `0 ${Math.round(r * 1.9)}px ${Math.round(r * 1.4)}px rgba(20,12,18,0.38)`].join(", ");
+}
+
+/** Linha em curva: cada letra gira em volta do centro do arco. A largura vem da medida da fonte, então o PNG sai igual. */
+function ArcText({ el, text, fontSize, tracking }: { el: CanvasTextEl; text: string; fontSize: number; tracking: number }) {
+  const chars = [...(el.upper ? text.toUpperCase() : text)];
+  const advance = chars.map(c => (measuredWidth(el.webFont, el.weight, Boolean(el.italic), c, tracking) ?? 0.55 + tracking) * fontSize);
+  const total = advance.reduce((a, b) => a + b, 0);
+  const angle = ((el.arc ?? 0) * Math.PI) / 180;
+  const radius = total / angle;
+  const sag = radius * (1 - Math.cos(angle / 2));
+  let run = -total / 2;
+  return (
+    <span aria-label={text} style={{ whiteSpace: "nowrap", fontKerning: "none", textTransform: "none" }}>
+      {chars.map((c, i) => {
+        const s = run + advance[i]! / 2;
+        run += advance[i]!;
+        const a = s / radius;
+        const x = radius * Math.sin(a) - s;
+        const y = radius * (1 - Math.cos(a)) - sag / 2;
+        return (
+          <span key={i} aria-hidden style={{ display: "inline-block", whiteSpace: "pre", transformOrigin: "50% 78%", transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${((a * 180) / Math.PI).toFixed(2)}deg)` }}>
+            {c}
+          </span>
+        );
+      })}
+    </span>
+  );
 }
 
 /** Letra capitular de três linhas: o topo alinha com a primeira linha e a base com a terceira. */
@@ -1595,6 +1622,14 @@ export default function CanvasSlideView({
             {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
             <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
           </span>
+        </div>
+      );
+    }
+
+    if (el.arc && el.variant === "plain" && !resolved.includes("\n")) {
+      return (
+        <div style={{ ...boxStyle, overflow: "visible" }}>
+          <ArcText el={el} text={stripMarks(resolved)} fontSize={fontSize} tracking={el.letterSpacing ?? 0} />
         </div>
       );
     }

@@ -4,8 +4,12 @@ import { mesaLayouts } from "./mesaLayouts";
 import { nicheObjectById, objectAsIllustration, objectsFor } from "./nicheObjects";
 import { ensaioLayouts } from "./ensaioLayouts";
 import { cenaLayouts } from "./cenaLayouts";
+import { letraLayouts } from "./letraLayouts";
+import { muralLayouts } from "./muralLayouts";
+import { rasgoLayouts } from "./rasgoLayouts";
 import { respiroLayouts } from "./respiroLayouts";
 import { revistaLayouts } from "./revistaLayouts";
+import { isExampleId } from "./cutouts";
 import { sceneUrls } from "./scenePhotos";
 import { tiragemLayouts } from "./tiragemLayouts";
 import { costuraLayouts } from "./costuraLayouts";
@@ -26,7 +30,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -34,6 +38,24 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "letra",
+    label: "Letra à Mão",
+    shortLabel: "Letra à Mão",
+    description: "Título desenhado à mão em linhas curvas, cor chapada, pessoa em preto e branco com contorno vivo e riscos de caneta. Tom adulto, direto e bem-humorado, com títulos de até sete palavras e textos curtos.",
+  },
+  {
+    id: "rasgo",
+    label: "Papel Rasgado",
+    shortLabel: "Papel Rasgado",
+    description: "Manchete condensada em tiras de papel rasgado, uma cor dominante, pessoa recortada com contorno de papel, bilhete na fita e numeração. Tom provocador e claro, com frases curtas de impacto.",
+  },
+  {
+    id: "mural",
+    label: "Mural",
+    shortLabel: "Mural",
+    description: "Fundo escuro com mosaico de fotos do nicho, título grosso e bem junto e uma cor de destaque. Rótulos sobre foto, folha de caderno e lista com miniaturas. Tom de curadoria, com parágrafos curtos.",
+  },
   {
     id: "respiro",
     label: "Respiro",
@@ -235,6 +257,8 @@ export type CanvasTextEl = ElBase & {
   webFontStyles?: string;
   /** Linha dimensionada pela largura real da fonte (`fontMetrics.ts`), e não pela largura média da casa. */
   measured?: boolean;
+  /** Linha em curva: graus do arco entre a primeira e a última letra. Positivo sobe no meio, negativo desce. */
+  arc?: number;
   /** Letra capitular: a primeira letra do texto ocupa três linhas. `family` vazio usa a fonte do próprio texto. */
   dropCap?: { family?: string; weight?: number };
 };
@@ -246,7 +270,8 @@ export type MesaShape =
   | "fabric" | "star-patch" | "woven-label" | "hoop" | "measure-tape" | "sew-button" | "zipper" | "hang-tag" | "clothespin" | "needle-thread" | "care-symbols"
   | "arches" | "sunrays" | "stripe-turn" | "checker" | "vinyl" | "retro-tv" | "cassette" | "bulb-sign" | "scallop"
   | "object-photo" | "backdrop" | "window-light" | "plinth"
-  | "ink-object" | "dot-fade" | "crop-marks" | "ink-bar";
+  | "ink-object" | "dot-fade" | "crop-marks" | "ink-bar"
+  | "scrap" | "rip" | "ticks" | "loop" | "swash" | "fade";
 export const MESA_SHAPES: readonly MesaShape[] = [
   "sticker", "lanyard", "envelope-back", "envelope-front", "folder", "star-puffy", "player", "pushpin", "paper-clip",
   "binder-rings", "pocket", "postage", "ornament", "ghost-text", "barcode", "punched",
@@ -254,6 +279,7 @@ export const MESA_SHAPES: readonly MesaShape[] = [
   "arches", "sunrays", "stripe-turn", "checker", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop",
   "object-photo", "backdrop", "window-light", "plinth",
   "ink-object", "dot-fade", "crop-marks", "ink-bar",
+  "scrap", "rip", "ticks", "loop", "swash", "fade",
 ];
 export const isMesaShape = (shape: string): shape is MesaShape => (MESA_SHAPES as readonly string[]).includes(shape);
 
@@ -361,6 +387,8 @@ export type CanvasImageEl = ElBase & {
   /** Contorno desenhado em volta da foto (ex.: polaroide), em px. */
   borderWidth?: number;
   borderColor?: CanvasColor;
+  /** Contorno que segue o recorte (foto sem fundo), em px, na cor de `borderColor`. */
+  cutline?: number;
   /**
    * Foto dentro de uma forma (lib/social/photoMask.ts). Sem máscara, a foto é um retângulo
    * (com `radius`). Em `"phone"`, a foto vira a tela de um celular cuja moldura usa `borderColor`
@@ -5911,6 +5939,9 @@ export const LAYOUTS: LayoutDef[] = [
       return { background: "background", texture: "paper", elements: [...els, ...chrome(ctx, "contrast")] };
     },
   },
+  ...letraLayouts(),
+  ...rasgoLayouts(),
+  ...muralLayouts(),
   ...respiroLayouts(),
   ...cenaLayouts(),
   ...revistaLayouts(),
@@ -5938,7 +5969,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6066,9 +6097,9 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
 /* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
 
 /** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
-export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles"] as const;
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc"] as const;
 /** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
-export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity"] as const;
+export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity", "cutline"] as const;
 const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
 
 const isContentRole = (role: CanvasRole): role is ContentKey => role !== "chrome" && role !== "decor" && role !== "free";
@@ -6371,7 +6402,7 @@ export function lookOf(canvas: StudioCanvas | null | undefined): SlideLook {
 export function readLook(raw: unknown): SlideLook {
   const v = (raw && typeof raw === "object" ? raw : {}) as { art?: unknown; typeSet?: unknown; photos?: unknown };
   const art = typeof v.art === "string" ? v.art.split(",").filter(id => nicheObjectById(id)).slice(0, 4).join(",") : "";
-  const photos = typeof v.photos === "string" ? v.photos.split(",").filter(id => sceneUrls(id).length).slice(0, 8).join(",") : "";
+  const photos = typeof v.photos === "string" ? v.photos.split(",").filter(isExampleId).slice(0, 12).join(",") : "";
   return { ...(art ? { art } : {}), ...(typeof v.typeSet === "string" && typeSetById(v.typeSet) ? { typeSet: v.typeSet } : {}), ...(photos ? { photos } : {}) };
 }
 
@@ -6696,6 +6727,12 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "reticula", label: "Degradê de pontos", make: a => shapeEl("free", "dot-fade", centerBox(a, 800, 420), "accent", { glyph: "baixo" }) },
   { id: "marcas-corte", label: "Marcas de corte", make: a => shapeEl("free", "crop-marks", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "contrast") },
   { id: "barra-tintas", label: "Barra de tintas", make: a => shapeEl("free", "ink-bar", centerBox(a, 220, 40), "accent") },
+  { id: "tira-rasgada", label: "Tira de papel rasgado", make: a => shapeEl("free", "scrap", centerBox(a, 760, 200), "#F7F2E6", { glyph: "tira" }) },
+  { id: "borda-rasgada", label: "Borda rasgada", make: a => shapeEl("free", "rip", { x: 0, y: CANVAS_SIZE[a].height - 280, w: CANVAS_SIZE[a].width, h: 280 }, "accent", { glyph: "baixo" }) },
+  { id: "tracos", label: "Traços de destaque", make: a => shapeEl("free", "ticks", centerBox(a, 180, 174), "accent") },
+  { id: "laco", label: "Volta de caneta", make: a => shapeEl("free", "loop", centerBox(a, 460, 260), "accent") },
+  { id: "risco-duplo", label: "Risco de caneta", make: a => shapeEl("free", "swash", centerBox(a, 520, 50), "accent") },
+  { id: "degrade", label: "Degradê", make: a => shapeEl("free", "fade", { x: 0, y: CANVAS_SIZE[a].height / 2, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height / 2 }, "black", { glyph: "baixo" }) },
   { id: "objeto-foto", label: "Objeto em foto", make: a => shapeEl("free", "object-photo", centerBox(a, 460, 460), "accent", { glyph: "camera" }) },
   { id: "pedestal", label: "Pedestal", make: a => shapeEl("free", "plinth", centerBox(a, 500, 250), "accentSoft") },
   { id: "luz-janela", label: "Luz de janela", make: a => shapeEl("free", "window-light", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "black", { glyph: "janela", opacity: 0.5 }) },
@@ -6820,6 +6857,11 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
     id: "fotos",
     label: "Fotos",
     presets: ["foto-circulo", "foto-arco", "celular-foto"],
+  },
+  {
+    id: "caneta",
+    label: "Caneta e papel rasgado",
+    presets: ["tira-rasgada", "borda-rasgada", "tracos", "laco", "risco-duplo", "degrade"],
   },
   {
     id: "tiragem",

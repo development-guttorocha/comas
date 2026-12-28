@@ -6,12 +6,15 @@ import { compileDocToSlides } from "./compileDoc";
 import { measuredWidth } from "./fontMetrics";
 import { NICHE_OBJECTS, OBJECT_PHOTOS, objectsFor } from "./nicheObjects";
 import { GENERAL_NICHE, NICHES, nicheById, nicheStyle, readNicheKit, templateForNiche } from "./niches";
+import { CUTOUTS, cutsAndScenes, cutUrls } from "./cutouts";
 import { sceneUrls, scenesOf } from "./scenePhotos";
 import { STARTER_TEMPLATES } from "./starterTemplates";
 import { TYPE_SETS } from "./typeSets";
 import { cleanFamily } from "./webFonts";
 
 const KITS = [GENERAL_NICHE, ...NICHES];
+/** Os nichos de ensino reaproveitam a paleta de outro nicho. */
+const BASE_PALETTES = new Set(NICHES.map(k => k.paletteId)).size;
 const canvasOf = (t: (typeof STARTER_TEMPLATES)[number]) =>
   canvasFromCompiled(compileDocToSlides(t.blocks), t.aspect, t.paletteId, 0, t.family, t.layouts, t.look);
 
@@ -35,12 +38,12 @@ test("qualquer modelo, de qualquer pacote, é refeito para qualquer nicho sem so
       canvas.slides.forEach(s => assert.equal(s.content.art, kit.objects.join(",")));
       if (base.layouts) assert.deepEqual(canvas.slides.map(s => s.layoutId), base.layouts);
       const words = canvas.slides.flatMap(s => s.elements.filter((e): e is CanvasTextEl => e.type === "text").map(e => stripMarks(e.text))).join(" ");
-      assert.doesNotMatch(words, /reda[çc][aã]o|vestib|Fuvest|Vunesp|\bENEM\b|colet[âa]nea|\bProf?\b/i, `${kit.id} ${base.id}`);
+      if (kit.photosFrom !== "estudo") assert.doesNotMatch(words, /reda[çc][aã]o|vestib|Fuvest|Vunesp|\bENEM\b|colet[âa]nea|\bProf?\b/i, `${kit.id} ${base.id}`);
     }
   }
 });
 
-test("só o Respiro, a Cena, a Revista, a Tiragem, o Ensaio e a Mesa Criativa trocam de paleta e fontes com o nicho; sem nicho nada muda", () => {
+test("só os pacotes desenhados para isso trocam de paleta e fontes com o nicho; sem nicho nada muda", () => {
   const kit = nicheById("nutricao")!;
   const mesa = STARTER_TEMPLATES.find(t => t.family === "mesa")!;
   const rosa = STARTER_TEMPLATES.find(t => t.family === "rosa")!;
@@ -105,8 +108,8 @@ test("Ateliê e Anos 70 vêm com as fontes do pacote e aceitam outra combinaçã
 test("Ensaio: todo objeto de nicho tem foto e cada nicho tem a sua paleta com a sua combinação de fontes", () => {
   for (const id of [...NICHE_OBJECTS.map(o => o.id), ...OBJECT_PHOTOS]) for (const dir of ["objetos", "reticula"]) assert.ok(existsSync(`public/studio-resources/${dir}/${id}.webp`), `${dir}/${id}`);
   const styles = NICHES.map(kit => nicheStyle(kit, "ensaio")!);
-  assert.equal(new Set(styles.map(s => s.paletteId)).size, NICHES.length);
-  assert.equal(new Set(styles.map(s => s.typeSet)).size, NICHES.length);
+  assert.equal(new Set(styles.map(s => s.paletteId)).size, BASE_PALETTES);
+  assert.equal(new Set(styles.map(s => s.typeSet)).size, BASE_PALETTES);
   for (const s of styles) {
     assert.ok(CANVAS_PALETTES.some(p => p.id === s.paletteId), s.paletteId);
     assert.ok(TYPE_SETS.some(t => t.id === s.typeSet && t.voices), s.typeSet);
@@ -116,7 +119,7 @@ test("Ensaio: todo objeto de nicho tem foto e cada nicho tem a sua paleta com a 
 test("Tiragem e Revista: cada nicho tem a sua paleta e uma combinação de fontes com voz de manchete", () => {
   for (const family of ["tiragem", "revista"]) {
     const styles = NICHES.map(kit => nicheStyle(kit, family)!);
-    assert.equal(new Set(styles.map(s => s.paletteId)).size, NICHES.length);
+    assert.equal(new Set(styles.map(s => s.paletteId)).size, BASE_PALETTES);
     assert.equal(new Set(styles.map(s => s.typeSet)).size, 6);
     for (const s of styles) {
       assert.ok(CANVAS_PALETTES.some(p => p.id === s.paletteId), s.paletteId);
@@ -125,9 +128,9 @@ test("Tiragem e Revista: cada nicho tem a sua paleta e uma combinação de fonte
   }
 });
 
-test("Respiro, Cena, Revista, Tiragem e Ensaio: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
+test("Pacotes com manchete medida: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
   for (const kit of KITS) {
-    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena", "respiro"].includes(t.family))) {
+    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena", "respiro", "letra", "rasgo", "mural"].includes(t.family))) {
       for (const slide of canvasOf(templateForNiche(base, kit)).slides) {
         const lines = slide.elements.filter((e): e is CanvasTextEl => e.type === "text" && Boolean(e.measured));
         assert.ok(lines.length, `${base.id} ${slide.layoutId}`);
@@ -140,8 +143,8 @@ test("Respiro, Cena, Revista, Tiragem e Ensaio: cada linha da manchete cabe na c
   }
 });
 
-test("Cena: cada nicho tem cinco fotos próprias, com o arquivo no projeto", () => {
-  for (const id of KITS.map(k => k.id)) {
+test("Cena: cada nicho tem cinco fotos, próprias ou do grupo dele, com o arquivo no projeto", () => {
+  for (const id of KITS.map(k => k.photosFrom ?? k.id)) {
     const photos = scenesOf(id);
     assert.equal(photos.length, 5, id);
     assert.ok(photos.every(p => p.startsWith(`cena-${id}-`)), id);
@@ -149,4 +152,19 @@ test("Cena: cada nicho tem cinco fotos próprias, com o arquivo no projeto", () 
   }
   assert.deepEqual(scenesOf("nicho-que-nao-existe"), scenesOf("geral"));
   assert.deepEqual(sceneUrls("cena-pet-1,inventada"), sceneUrls("cena-pet-1"));
+});
+
+test("Letra à Mão, Papel Rasgado e Mural: todo nicho tem recortes, cenas, paleta e fontes que existem", () => {
+  for (const id of CUTOUTS) assert.ok(existsSync(`public/studio-resources/recortes/${id}.webp`), id);
+  for (const kit of KITS) {
+    const ids = cutsAndScenes(kit.id, kit.photosFrom).join(",");
+    assert.ok(cutUrls(ids).length >= 2 && sceneUrls(ids).length >= 5, kit.id);
+    for (const family of ["letra", "rasgo", "mural"]) {
+      const s = nicheStyle(kit, family)!;
+      assert.ok(CANVAS_PALETTES.some(p => p.id === s.paletteId), s.paletteId);
+      assert.ok(TYPE_SETS.some(t => t.id === s.typeSet), s.typeSet);
+      const t = STARTER_TEMPLATES.find(x => x.family === family && x.format === "carousel")!;
+      assert.equal(templateForNiche(t, kit).paletteId, s.paletteId);
+    }
+  }
 });

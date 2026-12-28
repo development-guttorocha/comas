@@ -199,8 +199,8 @@ test("parseMarks and resolveColor handle highlights and all @textoemciclo palett
   assert.notEqual(remixed, "manchete");
 });
 
-test("LAYOUTS covers all 19 graphic style families (respiro, cena, revista, tiragem, ensaio, mesa, costura, setenta, colagem, poster, zine, duo, numerada, rosa, datilo, editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
-  const families: StyleFamily[] = ["respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo", "editorial", "minimal", "pop", "jornal"];
+test("LAYOUTS covers all 22 graphic style families (letra, rasgo, mural, respiro, cena, revista, tiragem, ensaio, mesa, costura, setenta, colagem, poster, zine, duo, numerada, rosa, datilo, editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
+  const families: StyleFamily[] = ["letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo", "editorial", "minimal", "pop", "jornal"];
   assert.ok(LAYOUTS.length >= 24, `expected >= 24 layouts, got ${LAYOUTS.length}`);
   assert.deepEqual(
     STYLE_FAMILIES.map(f => f.id),
@@ -251,7 +251,7 @@ test("every non-decorative text element across all 24 layouts and 10 palettes me
           const under = slide.elements[k]!;
           const encloses = cx >= under.x && cx <= under.x + under.w && cy >= under.y && cy <= under.y + under.h;
           if (!encloses) continue;
-          if (under.type === "shape" && (under.shape === "rect" || under.shape === "circle") && (under.opacity ?? 1) >= 0.85) {
+          if (under.type === "shape" && (under.shape === "rect" || under.shape === "circle" || under.shape === "scrap") && (under.opacity ?? 1) >= 0.85) {
             const shapeHex = resolveColor(under.fill, pal, parentBg);
             if (shapeHex !== "transparent") parentBg = shapeHex;
           } else if (under.type === "image" && photoIsDarkAt(under, cx, cy)) {

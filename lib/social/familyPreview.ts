@@ -3,9 +3,12 @@ import { STYLE_FAMILIES } from "./canvas";
 import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
 
 /** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
-export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
 
 export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  letra: { name: "Letra à Mão", blurb: "Título desenhado em arco sobre cor chapada, com gente em preto e branco contornada e riscos de caneta. Nasceu para educação e serve a qualquer nicho." },
+  rasgo: { name: "Papel Rasgado", blurb: "Manchete em tiras de papel, pessoa recortada numa cor só e recados à mão. Bom para erro comum, passo a passo e rotina de estudo." },
+  mural: { name: "Mural", blurb: "Mosaico de fotos em fundo escuro, título grosso e páginas de fichário, site e lista com miniaturas." },
   respiro: { name: "Respiro", blurb: "Margens largas, um destaque por página e texto com folga. Foto, objeto ou cartão do seu nicho no centro da atenção." },
   cena: { name: "Cena", blurb: "Foto do seu nicho na página inteira, com manchete, lista ou ficha por cima. É só trocar pela sua foto." },
   revista: { name: "Revista", blurb: "Capa de banca com o assunto do seu nicho no título e páginas de matéria, sumário, citação e contracapa." },

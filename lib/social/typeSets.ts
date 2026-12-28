@@ -182,10 +182,40 @@ export const TYPE_SETS: readonly TypeSet[] = [
     voices: { main: { font: "serif", weight: 700 }, alt: { font: "serif", weight: 700 }, accent: { font: "script", weight: 400 } },
     mast: { font: "serif", weight: 700 },
   },
+  {
+    id: "caneta", label: "Caneta", hint: "Pincel firme, caneta fina e letra corrida desenhadas à mão",
+    fonts: { display: { family: "Caveat Brush", styles: "400", scale: 1.3 }, serif: { family: "Sue Ellen Francisco", styles: "400", scale: 1.1 }, sans: HOST, script: { family: "Covered By Your Grace", styles: "400", scale: 0.8 }, hand: { family: "Covered By Your Grace", styles: "400", scale: 0.92 } },
+    voices: { main: { font: "display", weight: 400, upper: true }, alt: { font: "serif", weight: 400, upper: true }, accent: { font: "script", weight: 400, boost: 1.05 } },
+  },
+  {
+    id: "pincel", label: "Pincel", hint: "Pincel grosso inclinado com letra de bilhete",
+    fonts: { display: { family: "Knewave", styles: "400", scale: 0.98 }, serif: { family: "Just Me Again Down Here", styles: "400", scale: 1.5 }, sans: HOST, script: { family: "Mansalva", styles: "400", scale: 0.8 }, hand: { family: "Mansalva", styles: "400", scale: 0.86 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "serif", weight: 400, upper: true }, accent: { font: "script", weight: 400, boost: 0.95 } },
+  },
+  {
+    id: "faixa", label: "Faixa", hint: "Condensada pesada de cartaz com bilhete à mão",
+    fonts: { condensed: { family: "Sofia Sans Extra Condensed", styles: "400,500,600,700,800,900", scale: 1.12 }, sans: HOST, hand: { family: "Mansalva", styles: "400", scale: 0.86 } },
+    voices: { main: { font: "condensed", weight: 900, upper: true }, alt: { font: "condensed", weight: 900, upper: true }, accent: { font: "condensed", weight: 900, upper: true } },
+  },
+  {
+    id: "estopa", label: "Estopa", hint: "Letra de carimbo recortada com bilhete à mão",
+    fonts: { condensed: { family: "Londrina Solid", styles: "300,400,900", scale: 0.94 }, sans: HOST, hand: { family: "Covered By Your Grace", styles: "400", scale: 0.92 } },
+    voices: { main: { font: "condensed", weight: 900, upper: true }, alt: { font: "condensed", weight: 900, upper: true }, accent: { font: "condensed", weight: 900, upper: true } },
+  },
+  {
+    id: "baixa", label: "Caixa baixa", hint: "Sem serifa preta, minúscula e bem junta",
+    fonts: { sans: { family: "Schibsted Grotesk", styles: "400,500,600,700,800,900", scale: 0.95 } },
+    voices: { main: { font: "sans", weight: 900 }, alt: { font: "sans", weight: 900 }, accent: { font: "sans", weight: 900 } },
+  },
+  {
+    id: "legenda", label: "Legenda", hint: "Sem serifa larga de legenda, bem junta",
+    fonts: { sans: { family: "Rethink Sans", styles: "400,500,600,700,800,400i", scale: 0.98 } },
+    voices: { main: { font: "sans", weight: 800 }, alt: { font: "sans", weight: 800 }, accent: { font: "sans", weight: 800 } },
+  },
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 

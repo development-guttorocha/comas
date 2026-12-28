@@ -897,6 +897,102 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
     description: "Fundo claro e quieto, com uma cor fechada de apoio.",
     palette: { background: "#DDE5E6", surface: "#F7F9F8", primary: "#2A221C", accent: "#7B4722", accentSoft: "#E9C389", muted: "#535856", wrong: "#A32A20", right: "#17573F" },
   },
+  {
+    id: "let_verde",
+    label: "Verde, Lima & Telha (Letra à Mão)",
+    description: "Cor chapada e forte, com contorno vivo em volta da pessoa.",
+    palette: { background: "#185A4A", surface: "#0F4538", primary: "#F7F1DE", accent: "#FFB8A6", accentSoft: "#DDF06A", muted: "#D5E3D6", wrong: "#FFD2C8", right: "#D3F0C4" },
+  },
+  {
+    id: "let_coral",
+    label: "Coral, Creme & Gema (Letra à Mão)",
+    description: "Cor chapada e forte, com contorno vivo em volta da pessoa.",
+    palette: { background: "#A92F1C", surface: "#872213", primary: "#FFF3E2", accent: "#FFDCCF", accentSoft: "#FFD866", muted: "#FFE3D6", wrong: "#FFD2C8", right: "#D3F0C4" },
+  },
+  {
+    id: "let_lima",
+    label: "Lima, Carvão & Tijolo (Letra à Mão)",
+    description: "Cor chapada e forte, com contorno vivo em volta da pessoa.",
+    palette: { background: "#DDEB6B", surface: "#FAF7EA", primary: "#1F2013", accent: "#B93420", accentSoft: "#FF9E7A", muted: "#4A4D30", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "let_azul",
+    label: "Azul, Rosa & Creme (Letra à Mão)",
+    description: "Cor chapada e forte, com contorno vivo em volta da pessoa.",
+    palette: { background: "#2440A8", surface: "#1B3189", primary: "#F8F3E6", accent: "#F6E27A", accentSoft: "#FFB9CF", muted: "#DDE1F4", wrong: "#FFD2C8", right: "#D3F0C4" },
+  },
+  {
+    id: "let_laranja",
+    label: "Damasco, Marinho & Creme (Letra à Mão)",
+    description: "Cor chapada e forte, com contorno vivo em volta da pessoa.",
+    palette: { background: "#F7A072", surface: "#FDF3E4", primary: "#17203F", accent: "#1F3F8F", accentSoft: "#FFE3A3", muted: "#46342F", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "let_grafite",
+    label: "Grafite, Lima & Areia (Letra à Mão)",
+    description: "Cor chapada e forte, com contorno vivo em volta da pessoa.",
+    palette: { background: "#20211F", surface: "#33342F", primary: "#F1EDE0", accent: "#FFA583", accentSoft: "#D6F05B", muted: "#C9C6BA", wrong: "#FFD2C8", right: "#D3F0C4" },
+  },
+  {
+    id: "ras_azul",
+    label: "Azul de Cartaz (Papel Rasgado)",
+    description: "Uma cor manda na página inteira; o papel rasgado é claro.",
+    palette: { background: "#DCE5F7", surface: "#F7F2E6", primary: "#17151A", accent: "#2347C5", accentSoft: "#A9BDF0", muted: "#4A5068", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ras_verde",
+    label: "Verde de Feira (Papel Rasgado)",
+    description: "Uma cor manda na página inteira; o papel rasgado é claro.",
+    palette: { background: "#DDEBD9", surface: "#F7F2E6", primary: "#151A16", accent: "#14703F", accentSoft: "#A6D3AE", muted: "#48584C", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ras_vermelho",
+    label: "Vermelho de Lambe (Papel Rasgado)",
+    description: "Uma cor manda na página inteira; o papel rasgado é claro.",
+    palette: { background: "#F8DED6", surface: "#F7F2E6", primary: "#1B1413", accent: "#C2241C", accentSoft: "#F3AFA2", muted: "#64504B", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ras_laranja",
+    label: "Laranja de Caixote (Papel Rasgado)",
+    description: "Uma cor manda na página inteira; o papel rasgado é claro.",
+    palette: { background: "#FBE5CC", surface: "#F7F2E6", primary: "#1D1610", accent: "#B8480C", accentSoft: "#F6C08A", muted: "#64533F", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ras_magenta",
+    label: "Magenta de Panfleto (Papel Rasgado)",
+    description: "Uma cor manda na página inteira; o papel rasgado é claro.",
+    palette: { background: "#F9DDE9", surface: "#F7F2E6", primary: "#1C1318", accent: "#B3186A", accentSoft: "#F0A8CB", muted: "#654C5A", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ras_petroleo",
+    label: "Petróleo de Caderno (Papel Rasgado)",
+    description: "Uma cor manda na página inteira; o papel rasgado é claro.",
+    palette: { background: "#D6E7E8", surface: "#F7F2E6", primary: "#12191B", accent: "#0E5F73", accentSoft: "#9CCAD0", muted: "#465A5E", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "mur_brasa",
+    label: "Brasa no Escuro (Mural)",
+    description: "Fundo escuro com uma cor de destaque.",
+    palette: { background: "#0F0E11", surface: "#25222B", primary: "#F6F3EC", accent: "#FF7A52", accentSoft: "#FFC2AE", muted: "#C3BEC9", wrong: "#FFD2C8", right: "#D3F0C4" },
+  },
+  {
+    id: "mur_lima",
+    label: "Lima no Escuro (Mural)",
+    description: "Fundo escuro com uma cor de destaque.",
+    palette: { background: "#0F0E11", surface: "#25222B", primary: "#F6F3EC", accent: "#B8F34A", accentSoft: "#E2F9B4", muted: "#C3BEC9", wrong: "#FFD2C8", right: "#D3F0C4" },
+  },
+  {
+    id: "mur_ceu",
+    label: "Céu no Escuro (Mural)",
+    description: "Fundo escuro com uma cor de destaque.",
+    palette: { background: "#0F0E11", surface: "#25222B", primary: "#F6F3EC", accent: "#6FB4FF", accentSoft: "#BEDCFF", muted: "#C3BEC9", wrong: "#FFD2C8", right: "#D3F0C4" },
+  },
+  {
+    id: "mur_chiclete",
+    label: "Rosa no Escuro (Mural)",
+    description: "Fundo escuro com uma cor de destaque.",
+    palette: { background: "#0F0E11", surface: "#25222B", primary: "#F6F3EC", accent: "#FF85C0", accentSoft: "#FFC4E0", muted: "#C3BEC9", wrong: "#FFD2C8", right: "#D3F0C4" },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {

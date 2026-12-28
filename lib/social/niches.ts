@@ -1,4 +1,5 @@
 import type { SlideLook } from "./canvas";
+import { cutsAndScenes } from "./cutouts";
 import { NICHE_OBJECTS } from "./nicheObjects";
 import { scenesOf } from "./scenePhotos";
 import type { StarterTemplate } from "./starterTemplates";
@@ -162,6 +163,56 @@ export const NICHES: readonly NicheKit[] = [
     images: [["Paciente do dia", "Muito corajoso e muito fofo"], ["Hora do passeio", "Guia na mão, rabo abanando"]],
     ctas: [["Qual é o nome do seu pet?", "Apresente ele nos comentários.", "Salve as dicas"], ["Hora do check-up?", "Agende a consulta do seu melhor amigo.", "Agendar consulta"]],
   },
+  {
+    id: "enem", label: "ENEM & redação", tag: "Rumo à redação", paletteId: "mesa_creator", typeSet: "forte", objects: ["lapis", "livro", "cafe", "fala"], photosFrom: "estudo",
+    covers: [["Sua tese está escondida no texto", "Três ajustes de clareza"], ["Repertório bom conversa com o tema", "Como usar sem decorar"], ["Travou na introdução?", "Três saídas para começar"], ["A redação começa antes da caneta", "Os dez minutos de projeto"]],
+    steps: [["Leia o tema duas vezes", "Marque o recorte: quem, onde e qual é o problema.", "Tema não é assunto"], ["Escreva a tese em uma linha", "Se não cabe em uma frase, a ideia ainda não está pronta.", "Responda ao tema"], ["Escolha dois argumentos", "Cada um ganha um parágrafo, com causa ou consequência.", "Um por parágrafo"], ["Feche com uma proposta", "Diga quem faz, o que faz, como faz e com qual efeito.", "Detalhe um elemento"]],
+    compares: [["Como abrir o parágrafo", "Vago", "Desde sempre isso é um problema na sociedade.", "Direto", "A falta de creches afasta mães do trabalho.", "Comece pela ideia"], ["Repertório que funciona", "Solto", "Citar um filme e mudar de assunto.", "Amarrado", "Citar o filme e explicar a ligação com o tema.", "Explique a ponte"]],
+    lists: [["Antes de passar a limpo", ["A tese responde ao tema?", "Cada parágrafo tem uma ideia?", "Os conectivos variam?", "A proposta diz quem faz?"], "Salve para o treino"], ["Semana de redação", ["Segunda: ler o tema", "Terça: fazer o projeto", "Quinta: escrever inteira", "Sábado: reescrever"], "Um texto por semana"]],
+    quotes: [["Quem reescreve aprende duas vezes", "Volte ao texto"], ["Ninguém nasce sabendo argumentar", "Treine em voz alta"], ["Escreva feio, mas escreva até o fim", "Depois a gente arruma"]],
+    images: [["Mesa de correção", "Caneta na mão e café do lado"], ["Dia de reescrita", "O segundo texto sempre conta mais"]],
+    ctas: [["Qual tema te trava?", "Escreva nos comentários e eu respondo em vídeo.", "Salve o roteiro"], ["Quer sua redação corrigida?", "Me chame e veja como funciona a correção comentada.", "Enviar redação"]],
+  },
+  {
+    id: "exatas", label: "Matemática & exatas", tag: "Exatas sem medo", paletteId: "mesa_arquitetura", typeSet: "neo", objects: ["calculadora", "esquadro", "lapis", "celular"], photosFrom: "estudo",
+    covers: [["Você não é ruim em matemática", "Só pulou uma etapa"], ["Pare de decorar fórmula", "Entenda de onde ela vem"], ["O erro está na segunda linha", "Como revisar a sua conta"], ["Física começa pelo desenho", "Antes de qualquer fórmula"]],
+    steps: [["Desenhe o problema", "Um esboço mostra o que você tem e o que falta achar.", "Não precisa ser bonito"], ["Anote os dados", "Escreva cada valor com a unidade ao lado.", "Unidade evita erro"], ["Escolha o caminho", "Qual relação liga o que você tem ao que você quer?", "Só depois a fórmula"], ["Confira o resultado", "O tamanho faz sentido? A unidade está certa?", "Troque na conta"]],
+    compares: [["O quadrado da soma", "Quase", "(a + b)² = a² + b²", "Agora sim", "(a + b)² = a² + 2ab + b²", "Teste com a = 1 e b = 2"], ["Menos com menos", "Confunde", "Achar que −2 − 3 dá +5.", "Esclarece", "−2 − 3 = −5, mas −2 × −3 = 6.", "Somar não é multiplicar"]],
+    lists: [["Conta errada? Confira", ["O sinal de cada termo", "A ordem das operações", "As unidades de medida", "A pergunta do enunciado"], "Salve para a prova"], ["Estudo que rende", ["Refazer sem olhar", "Explicar em voz alta", "Separar os erros", "Voltar depois de dois dias"], "Pouco e sempre"]],
+    quotes: [["Errar a conta também ensina a conta", "Guarde o rascunho"], ["Entender vem antes de acelerar", "Uma linha por vez"], ["Fórmula é atalho, não ponto de partida", "Comece pela ideia"]],
+    images: [["Quadro de hoje", "Função afim, do gráfico para a conta"], ["Rascunho também é aula", "Olhe o caminho, não só o resultado"]],
+    ctas: [["Qual conteúdo te assusta?", "Conte nos comentários e ele vira aula.", "Salve o passo a passo"], ["Bora destravar exatas?", "Me chame para uma aula e traga a sua lista.", "Quero aula"]],
+  },
+  {
+    id: "concursos", label: "Concursos públicos", tag: "Diário do edital", paletteId: "mesa_direito", typeSet: "gestao", objects: ["pasta", "livro", "cafe", "lapis"], photosFrom: "estudo",
+    covers: [["Edital aberto e agora?", "O que ler primeiro"], ["Estudar com trabalho é possível", "Um plano que cabe na semana"], ["Revisar vale mais que avançar", "Quando voltar à matéria"], ["Errou a questão? Ótimo", "Monte o seu caderno de erros"]],
+    steps: [["Leia o edital inteiro", "Anote as matérias, os pesos e o tipo de prova.", "Marque as datas"], ["Separe por peso", "Comece pelo que vale mais e pelo que você menos domina.", "Dois blocos por dia"], ["Resolva questões da banca", "Cada banca tem um jeito próprio de perguntar.", "Leia o comentário"], ["Marque a revisão", "Volte ao assunto antes de esquecer dele.", "Ponha na agenda"]],
+    compares: [["Seu tempo de estudo", "Cansa", "Ler quatro horas seguidas no domingo.", "Rende", "Quarenta minutos por dia, com questões.", "Constância conta"], ["Na hora da lei", "Decoreba", "Reler o artigo até grudar.", "Com sentido", "Ler, explicar e resolver uma questão.", "Lei seca com prática"]],
+    lists: [["Na semana da prova", ["Confirmar o local", "Separar o documento", "Revisar o caderno de erros", "Dormir no horário"], "Salve esta lista"], ["Seu caderno de erros", ["O assunto da questão", "Por que você errou", "A regra em uma linha", "A data de refazer"], "Comece hoje"]],
+    quotes: [["Constância passa na frente da pressa", "Mais um dia"], ["Hoje foi pouco, mas foi", "Conta do mesmo jeito"], ["O edital assusta menos em pedaços", "Um tópico por vez"]],
+    images: [["Plantão de dúvidas", "Lei aberta e caderno do lado"], ["Rotina de quem trabalha", "Estudo antes do expediente"]],
+    ctas: [["Qual matéria você adia?", "Conte nos comentários, sem vergonha.", "Salve o plano"], ["Quer um plano de estudos?", "Me conte o seu edital e as horas que você tem.", "Montar meu plano"]],
+  },
+  {
+    id: "reforco", label: "Escola & reforço", tag: "Conversa com a família", paletteId: "mesa_doce", typeSet: "autoral", objects: ["livro", "lapis", "fala", "casa"], photosFrom: "estudo",
+    covers: [["Lição de casa sem briga", "Um combinado que funciona"], ["Nota baixa pede conversa", "O que perguntar primeiro"], ["Ler junto ainda importa", "Mesmo com filhos grandes"], ["Como apoiar sem fazer por ele", "O papel da família no estudo"]],
+    steps: [["Combine um horário", "Melhor pouco tempo todo dia do que a tarde inteira na véspera.", "Escolham juntos"], ["Prepare o lugar", "Mesa livre, boa luz e celular em outro cômodo.", "Vale a mesa da sala"], ["Pergunte antes de ajudar", "O que você já entendeu? Onde travou?", "Escute até o fim"], ["Valorize o caminho", "Comente o esforço e a estratégia, não só a nota.", "Seja específico"]],
+    compares: [["Na hora da nota", "Fecha a porta", "Por que você não tirou dez?", "Abre a conversa", "O que foi mais difícil nessa prova?", "Curiosidade ajuda"], ["Quando ele trava", "Resolve por ele", "Deixa que eu faço esta.", "Resolve com ele", "Me explica o que a questão pede.", "Dê um tempo"]],
+    lists: [["Mochila da semana", ["Agenda conferida", "Material do dia", "Um livro para ler", "Bilhetes assinados"], "Deixe pronta à noite"], ["Perguntas melhores que como foi", ["O que te fez rir hoje?", "O que foi difícil?", "Quem você ajudou?", "O que quer aprender?"], "Tente no jantar"]],
+    quotes: [["Aprender leva o tempo de cada um", "Sem comparação"], ["Perguntar também é saber", "Mão levantada"], ["Leitura começa no colo e segue na mesa", "Leiam juntos"]],
+    images: [["Uma tarde no reforço", "Caderno aberto e dúvida na mesa"], ["Leitura da semana", "Cada um escolheu o seu livro"]],
+    ctas: [["Como é o estudo na sua casa?", "Conte o que já funcionou por aí.", "Salve o combinado"], ["Vamos conversar sobre a escola?", "Marque uma visita e traga as suas perguntas.", "Agendar visita"]],
+  },
+  {
+    id: "cursos", label: "Cursos online & mentoria", tag: "Aula aberta", paletteId: "mesa_contabil", typeSet: "vinil", objects: ["celular", "fone", "camera", "cafe"], photosFrom: "estudo",
+    covers: [["Seu curso não precisa de cem aulas", "Precisa de um caminho"], ["Comece antes de se sentir pronto", "Sua primeira turma pequena"], ["Por que o aluno some no meio?", "O que ajustar nas aulas"], ["Aula boa cabe em dez minutos", "Um roteiro para gravar"]],
+    steps: [["Escolha uma transformação", "O que a pessoa vai conseguir fazer quando terminar?", "Escreva em uma frase"], ["Desenhe o caminho", "Liste as etapas e tire o que não ajuda a chegar lá.", "Menos módulos"], ["Grave a primeira aula", "Mostre um exemplo, explique e proponha uma tarefa.", "Celular já serve"], ["Escute a turma", "As dúvidas da primeira turma melhoram a segunda.", "Anote tudo"]],
+    compares: [["Promessa do seu curso", "Genérica", "Aprenda tudo sobre fotografia.", "Clara", "Fotografe seus produtos com o celular.", "Diga o que a pessoa faz"], ["Na hora de gravar", "Palestra", "Uma hora falando sem parar.", "Aula", "Dez minutos e uma tarefa para fazer.", "Prática primeiro"]],
+    lists: [["Antes de abrir a turma", ["A promessa em uma frase", "O caminho das aulas", "Um canal para dúvidas", "A data do primeiro encontro"], "Salve para o lançamento"], ["Roteiro de uma aula", ["O problema de hoje", "Um exemplo real", "O passo a passo", "A tarefa do aluno"], "Use em toda aula"]],
+    quotes: [["Quem ensina organiza o próprio saber", "Comece pequeno"], ["Conteúdo informa, prática transforma", "Peça uma tarefa"], ["Sua primeira turma também ensina você", "Escute"]],
+    images: [["Dia de gravação", "Luz, roteiro e uma ideia por vez"], ["Bastidores da aula", "O que fica fora do vídeo"]],
+    ctas: [["O que você ensinaria?", "Conte a sua ideia de aula nos comentários.", "Salve o roteiro"], ["Vagas para a próxima turma", "Me chame para saber as datas e como funciona.", "Quero participar"]],
+  },
 ];
 
 const ALL = [GENERAL_NICHE, ...NICHES];
@@ -237,10 +288,64 @@ const RESPIRO_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "res_pet", typeSet: "almanaque" },
 };
 
+/** Letra à Mão, Papel Rasgado e Mural: poucas paletas fortes, cada uma com duas letras possíveis. */
+const LETRA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "let_verde", typeSet: "caneta" },
+  mesa_contabil: { paletteId: "let_laranja", typeSet: "pincel" },
+  mesa_idiomas: { paletteId: "let_coral", typeSet: "pincel" },
+  mesa_estetica: { paletteId: "let_coral", typeSet: "caneta" },
+  mesa_psico: { paletteId: "let_azul", typeSet: "caneta" },
+  mesa_nutri: { paletteId: "let_lima", typeSet: "pincel" },
+  mesa_arquitetura: { paletteId: "let_azul", typeSet: "pincel" },
+  mesa_direito: { paletteId: "let_grafite", typeSet: "caneta" },
+  mesa_fitness: { paletteId: "let_grafite", typeSet: "pincel" },
+  mesa_doce: { paletteId: "let_lima", typeSet: "caneta" },
+  mesa_moda: { paletteId: "let_laranja", typeSet: "caneta" },
+  mesa_pet: { paletteId: "let_verde", typeSet: "pincel" },
+};
+
+/** Papel Rasgado: uma cor de tinta por nicho. */
+const RASGO_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "ras_vermelho", typeSet: "faixa" },
+  mesa_contabil: { paletteId: "ras_verde", typeSet: "estopa" },
+  mesa_idiomas: { paletteId: "ras_laranja", typeSet: "estopa" },
+  mesa_estetica: { paletteId: "ras_magenta", typeSet: "faixa" },
+  mesa_psico: { paletteId: "ras_petroleo", typeSet: "estopa" },
+  mesa_nutri: { paletteId: "ras_verde", typeSet: "faixa" },
+  mesa_arquitetura: { paletteId: "ras_azul", typeSet: "faixa" },
+  mesa_direito: { paletteId: "ras_petroleo", typeSet: "faixa" },
+  mesa_fitness: { paletteId: "ras_azul", typeSet: "estopa" },
+  mesa_doce: { paletteId: "ras_magenta", typeSet: "estopa" },
+  mesa_moda: { paletteId: "ras_vermelho", typeSet: "estopa" },
+  mesa_pet: { paletteId: "ras_laranja", typeSet: "faixa" },
+};
+
+/** Mural: o fundo é sempre escuro, muda a cor de destaque. */
+const MURAL_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "mur_brasa", typeSet: "baixa" },
+  mesa_contabil: { paletteId: "mur_ceu", typeSet: "legenda" },
+  mesa_idiomas: { paletteId: "mur_chiclete", typeSet: "baixa" },
+  mesa_estetica: { paletteId: "mur_chiclete", typeSet: "legenda" },
+  mesa_psico: { paletteId: "mur_ceu", typeSet: "baixa" },
+  mesa_nutri: { paletteId: "mur_lima", typeSet: "legenda" },
+  mesa_arquitetura: { paletteId: "mur_lima", typeSet: "baixa" },
+  mesa_direito: { paletteId: "mur_ceu", typeSet: "legenda" },
+  mesa_fitness: { paletteId: "mur_brasa", typeSet: "legenda" },
+  mesa_doce: { paletteId: "mur_chiclete", typeSet: "legenda" },
+  mesa_moda: { paletteId: "mur_brasa", typeSet: "baixa" },
+  mesa_pet: { paletteId: "mur_lima", typeSet: "legenda" },
+};
+
+/** Pacotes que mostram pessoa ou objeto recortado e cenas na mesma página. */
+const CUT_FAMILIES = ["letra", "rasgo", "mural"];
+
 /** Paleta e fontes que o nicho usa nos pacotes que mudam de cara com ele; null nos que têm cara própria. */
 export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; typeSet: string } | null {
   if (family === "mesa") return { paletteId: kit.paletteId, typeSet: kit.typeSet };
   if (family === "ensaio") return ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!;
+  if (family === "letra") return LETRA_LOOK[kit.paletteId] ?? LETRA_LOOK.mesa_creator!;
+  if (family === "rasgo") return RASGO_LOOK[kit.paletteId] ?? RASGO_LOOK.mesa_creator!;
+  if (family === "mural") return MURAL_LOOK[kit.paletteId] ?? MURAL_LOOK.mesa_creator!;
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
@@ -250,7 +355,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
 
 /** Objetos, fontes e (no Respiro e na Cena) fotos do nicho para o canvas. As fontes só entram no pacote que foi desenhado para trocá-las. */
 export function nicheLook(kit: NicheKit | null | undefined, family: string): SlideLook {
-  const photos = family === "cena" || family === "respiro" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
+  const photos = CUT_FAMILIES.includes(family) ? cutsAndScenes(kit?.id, kit?.photosFrom).join(",") : family === "cena" || family === "respiro" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
   if (!kit) return photos ? { photos } : {};
   const style = nicheStyle(kit, family);
   return { art: kit.objects.join(","), ...(style ? { typeSet: style.typeSet } : {}), ...(photos ? { photos } : {}) };
@@ -318,9 +423,10 @@ export function templateForNiche(template: StarterTemplate, kit: NicheKit | null
   const style = nicheStyle(kit, template.family);
   const look = nicheLook(kit, template.family);
   if (look.photos) {
+    // Recortes e cenas giram cada um na sua lista: o pacote não repete a mesma pessoa em todas as capas.
+    const turn = (ids: string[]) => { const k = ids.length ? start % ids.length : 0; return [...ids.slice(k), ...ids.slice(0, k)]; };
     const ids = look.photos.split(",");
-    const k = start % ids.length;
-    look.photos = [...ids.slice(k), ...ids.slice(0, k)].join(",");
+    look.photos = [...turn(ids.filter(id => !id.startsWith("cena-"))), ...turn(ids.filter(id => id.startsWith("cena-")))].join(",");
   }
   return { ...template, blocks, look, ...(style ? { paletteId: style.paletteId } : {}) };
 }

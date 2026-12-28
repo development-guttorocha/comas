@@ -2,6 +2,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cropFromText } from "@/lib/mediaCrop";
 import { resolveColor, type CanvasImageEl, type CanvasShadow, type PhotoShade } from "@/lib/social/canvas";
+import { isExampleCut } from "@/lib/social/cutouts";
 import { cropLayout, readFocus } from "@/lib/social/imageFrame";
 import { phoneGeometry, photoArea, photoMaskPath, photoMaskUrl, readPhotoMask, type PhotoMask } from "@/lib/social/photoMask";
 import { photoTextureCss } from "@/lib/social/textureCss";
@@ -19,7 +20,7 @@ const abs: CSSProperties = { position: "absolute", inset: 0 };
 
 /** Foto que pode ter partes transparentes: fundo removido, PNG ou encaixada inteira na moldura. */
 export function imageMayBeTransparent(el: CanvasImageEl): boolean {
-  return Boolean(el.backgroundOriginalSrc) || el.fit === "contain" || /\.png(?:[?#]|$)/i.test(el.src) || /^data:image\/(png|webp)/i.test(el.src);
+  return Boolean(el.backgroundOriginalSrc) || el.fit === "contain" || isExampleCut(el.src) || /\.png(?:[?#]|$)/i.test(el.src) || /^data:image\/(png|webp)/i.test(el.src);
 }
 
 function boxShadowCss(shadow: CanvasShadow | undefined): string | undefined {
@@ -35,6 +36,13 @@ function dropShadowCss(shadow: CanvasShadow | undefined): string | undefined {
   if (shadow === "soft") return "drop-shadow(0px 18px 20px rgba(18, 14, 26, 0.2)) drop-shadow(0px 4px 5px rgba(18, 14, 26, 0.1))";
   if (shadow === "note") return "drop-shadow(0px 18px 16px rgba(18, 14, 26, 0.28)) drop-shadow(0px 3px 4px rgba(18, 14, 26, 0.14))";
   return undefined;
+}
+
+/** Contorno de papel em volta do recorte: sombras secas em oito direções, que somadas fazem a borda. */
+function cutlineCss(width: number, color: string): string {
+  const s = width / 2;
+  const d = s * 0.7;
+  return [[s, 0], [-s, 0], [0, s], [0, -s], [d, d], [-d, -d], [d, -d], [-d, d]].map(([x, y]) => `drop-shadow(${x!.toFixed(1)}px ${y!.toFixed(1)}px 0px ${color})`).join(" ");
 }
 
 function overlayCss(overlay: number): string {
@@ -192,7 +200,7 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
   }
 
   return (
-    <div style={{ ...outerStyle, filter: transparent && !bw ? dropShadowCss(el.shadow) : undefined }}>
+    <div style={{ ...outerStyle, filter: transparent && !bw ? [el.cutline ? cutlineCss(el.cutline, borderColor) : "", dropShadowCss(el.shadow) ?? ""].join(" ").trim() || undefined : undefined }}>
       <div
         style={{
           ...abs,
