@@ -11,6 +11,7 @@ import {
   FONT_WEIGHTS,
   parseMarks,
   renderFont,
+  photoIsDarkAt,
   resolveColor,
   stripMarks,
   type CanvasColor,
@@ -135,7 +136,7 @@ function resolveParentSurface(
     if (under.type === "shape" && (under.shape === "rect" || under.shape === "circle") && (under.opacity ?? 1) >= 0.85) {
       const hex = resolveColor(under.fill, palette, bg);
       if (hex !== "transparent") bg = hex;
-    } else if (under.type === "image" && under.src && (under.overlay ?? 0) >= 0.25) {
+    } else if (under.type === "image" && photoIsDarkAt(under, cx, cy)) {
       bg = "#120E1A";
     }
   }

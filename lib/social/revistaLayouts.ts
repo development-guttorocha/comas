@@ -417,8 +417,8 @@ export function revistaLayouts(): LayoutDef[] {
 }
 
 /** Altura do item: uma linha só quando o texto cabe nela pela largura real da fonte. */
-function oneLine(c: SlideContent, line: CanvasTextEl): number {
-  const { family, scale } = setOf(c).fonts.sans!;
+export function oneLine(c: SlideContent, line: CanvasTextEl, set = setOf(c)): number {
+  const { family, scale } = set.fonts.sans!;
   // Sem o peso médio medido, vale o negrito, que é um pouco mais largo.
   const em = measuredWidth(family, 500, false, line.text) ?? measuredWidth(family, 700, false, line.text) ?? line.text.length * 0.55;
   return em * line.size * scale * 1.02 < line.w ? Math.ceil(line.size * 1.22) + 8 : line.h;

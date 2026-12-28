@@ -3,9 +3,10 @@ import { STYLE_FAMILIES } from "./canvas";
 import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
 
 /** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
-export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
 
 export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  cena: { name: "Cena", blurb: "Foto do seu nicho na página inteira, com manchete, lista ou ficha por cima. É só trocar pela sua foto." },
   revista: { name: "Revista", blurb: "Capa de banca com o assunto do seu nicho no título e páginas de matéria, sumário, citação e contracapa." },
   tiragem: { name: "Tiragem", blurb: "Cartaz impresso em poucas tintas: objeto do seu nicho em retícula, blocos de cor e letra que enche a página." },
   ensaio: { name: "Ensaio", blurb: "Objetos fotografados do seu nicho, luz de janela, papel e manchete que cruza serifa, sem serifa e cursiva." },

@@ -1,5 +1,6 @@
 import type { SlideLook } from "./canvas";
 import { NICHE_OBJECTS } from "./nicheObjects";
+import { scenesOf } from "./scenePhotos";
 import type { StarterTemplate } from "./starterTemplates";
 import type { StudioBlockJson } from "./studioTypes";
 import { TYPE_SETS } from "./typeSets";
@@ -18,6 +19,8 @@ export type NicheKit = {
   typeSet: string;
   /** Ids de `nicheObjects.ts`, do mais ao menos representativo. */
   objects: string[];
+  /** Nicho da lista cujas fotos de exemplo servem a este. Vazio = as do próprio nicho. */
+  photosFrom?: string;
   covers: Array<[title: string, subtitle: string]>;
   steps: Array<[title: string, body: string, tip: string]>;
   compares: Array<[title: string, wrongLabel: string, wrong: string, rightLabel: string, right: string, note: string]>;
@@ -212,27 +215,35 @@ const REVISTA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "rev_passeio", typeSet: "resenha" },
 };
 
+/** Na Cena a foto já traz a cor: a paleta é a do Ensaio, com fontes que seguram título por cima de foto. */
+const CENA_TYPE: Record<string, string> = {
+  mesa_creator: "galeria", mesa_contabil: "gazeta", mesa_idiomas: "prelo", mesa_estetica: "capa", mesa_psico: "resenha", mesa_nutri: "almanaque",
+  mesa_arquitetura: "clinica", mesa_direito: "cartorio", mesa_fitness: "tabloide", mesa_doce: "vitrine", mesa_moda: "linotipo", mesa_pet: "passeio",
+};
+
 /** Paleta e fontes que o nicho usa nos pacotes que mudam de cara com ele; null nos que têm cara própria. */
 export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; typeSet: string } | null {
   if (family === "mesa") return { paletteId: kit.paletteId, typeSet: kit.typeSet };
   if (family === "ensaio") return ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!;
+  if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
   if (family === "tiragem") return TIRAGEM_LOOK[kit.paletteId] ?? TIRAGEM_LOOK.mesa_creator!;
   return null;
 }
 
-/** Objetos e fontes do nicho para o canvas. As fontes só entram no pacote que foi desenhado para trocá-las. */
+/** Objetos, fontes e (na Cena) fotos do nicho para o canvas. As fontes só entram no pacote que foi desenhado para trocá-las. */
 export function nicheLook(kit: NicheKit | null | undefined, family: string): SlideLook {
-  if (!kit) return {};
+  const photos = family === "cena" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
+  if (!kit) return photos ? { photos } : {};
   const style = nicheStyle(kit, family);
-  return { art: kit.objects.join(","), ...(style ? { typeSet: style.typeSet } : {}) };
+  return { art: kit.objects.join(","), ...(style ? { typeSet: style.typeSet } : {}), ...(photos ? { photos } : {}) };
 }
 
 const hashOf = (s: string) => [...s].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 /**
- * O mesmo modelo com os textos, os objetos e (na Revista, na Tiragem, no Ensaio e na Mesa Criativa) a paleta e as fontes do nicho.
- * Número de páginas, composição e campos vazios de propósito ficam iguais; as fotos não mudam.
+ * O mesmo modelo com os textos, os objetos e (na Cena, na Revista, na Tiragem, no Ensaio e na Mesa Criativa) a paleta e as fontes do nicho.
+ * Número de páginas, composição e campos vazios de propósito ficam iguais. Na Cena, cada modelo começa por uma foto diferente do nicho.
  */
 export function templateForNiche(template: StarterTemplate, kit: NicheKit | null | undefined): StarterTemplate {
   if (!kit) return template;
@@ -288,7 +299,13 @@ export function templateForNiche(template: StarterTemplate, kit: NicheKit | null
     }
   });
   const style = nicheStyle(kit, template.family);
-  return { ...template, blocks, look: nicheLook(kit, template.family), ...(style ? { paletteId: style.paletteId } : {}) };
+  const look = nicheLook(kit, template.family);
+  if (look.photos) {
+    const ids = look.photos.split(",");
+    const k = start % ids.length;
+    look.photos = [...ids.slice(k), ...ids.slice(0, k)].join(",");
+  }
+  return { ...template, blocks, look, ...(style ? { paletteId: style.paletteId } : {}) };
 }
 
 /* ---------------------------------------------------------------- nicho escrito pela IA */
@@ -329,6 +346,7 @@ export function readNicheKit(raw: unknown, label: string): NicheKit | null {
     paletteId: MESA_PALETTES.includes(String(v.paletteId)) ? String(v.paletteId) : MESA_PALETTES[hashOf(name) % MESA_PALETTES.length]!,
     typeSet: TYPE_SETS.some(t => t.id === v.typeSet) ? String(v.typeSet) : TYPE_SETS[hashOf(name) % TYPE_SETS.length]!.id,
     objects: objects.length ? objects.slice(0, 4) : GENERAL_NICHE.objects,
+    photosFrom: ALL.some(n => n.id === v.photosFrom) ? String(v.photosFrom) : GENERAL_NICHE.id,
     covers,
     steps,
     compares: rows<NicheKit["compares"][number]>(v.compares, [50, 24, 110, 24, 110, 50], GENERAL_NICHE.compares),
@@ -349,6 +367,7 @@ Responda só com um JSON neste formato:
   "paletteId": "uma de: ${[...new Set(MESA_PALETTES)].join(", ")}",
   "typeSet": "uma de: ${TYPE_SETS.map(t => `${t.id} (${t.hint})`).join(", ")}",
   "objects": ["3 ou 4 ids desta lista que mais lembram o nicho: ${NICHE_OBJECTS.map(o => o.id).join(", ")}"],
+  "photosFrom": "o nicho desta lista com fotos mais parecidas, ou geral: ${ALL.map(n => n.id).join(", ")}",
   "covers": [["título de até 40 letras", "apoio de até 45 letras"], 4 no total],
   "steps": [["título de até 28 letras", "explicação de até 90 letras", "dica de até 28 letras"], 4 no total],
   "compares": [["título", "rótulo ruim", "exemplo ruim de até 60 letras", "rótulo bom", "exemplo bom de até 60 letras", "nota de até 30 letras"], 2 no total],

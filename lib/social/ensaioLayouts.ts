@@ -47,7 +47,7 @@ const trackingOf = (v: LineVoice) => (v.font === "sans" ? (v.weight >= 700 ? -0.
 function withMarks(l: Line): Line {
   const m = lineMetrics(l.family, l.voice.weight, l.italic);
   if (l.voice.upper) return /ç/i.test(l.text) ? { ...l, down: m.drop * 0.9 } : l;
-  return { ...l, up: /[ij]/.test(l.text) ? Math.max(l.up, m.cap) : l.up, down: l.italic && /f/.test(l.text) ? m.drop : l.down };
+  return { ...l, up: /[ij]/.test(l.text) ? Math.max(l.up, m.cap) : l.up, down: (l.italic || l.voice.font === "script") && /f/.test(l.text) ? m.drop : l.down };
 }
 
 /** Distância entre a base de uma linha e o topo da próxima; negativa quando a cursiva monta na vizinha. */

@@ -10,6 +10,7 @@ import {
   CANVAS_SIZE,
   canvasFromCompiled,
   clampToMargin,
+  photoIsDarkAt,
   contrastRatio,
   ELEMENT_PRESETS,
   layoutById,
@@ -198,8 +199,8 @@ test("parseMarks and resolveColor handle highlights and all @textoemciclo palett
   assert.notEqual(remixed, "manchete");
 });
 
-test("LAYOUTS covers all 17 graphic style families (revista, tiragem, ensaio, mesa, costura, setenta, colagem, poster, zine, duo, numerada, rosa, datilo, editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
-  const families: StyleFamily[] = ["revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo", "editorial", "minimal", "pop", "jornal"];
+test("LAYOUTS covers all 18 graphic style families (cena, revista, tiragem, ensaio, mesa, costura, setenta, colagem, poster, zine, duo, numerada, rosa, datilo, editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
+  const families: StyleFamily[] = ["cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo", "editorial", "minimal", "pop", "jornal"];
   assert.ok(LAYOUTS.length >= 24, `expected >= 24 layouts, got ${LAYOUTS.length}`);
   assert.deepEqual(
     STYLE_FAMILIES.map(f => f.id),
@@ -253,7 +254,7 @@ test("every non-decorative text element across all 24 layouts and 10 palettes me
           if (under.type === "shape" && (under.shape === "rect" || under.shape === "circle") && (under.opacity ?? 1) >= 0.85) {
             const shapeHex = resolveColor(under.fill, pal, parentBg);
             if (shapeHex !== "transparent") parentBg = shapeHex;
-          } else if (under.type === "image" && under.src && (under.overlay ?? 0) >= 0.25) {
+          } else if (under.type === "image" && photoIsDarkAt(under, cx, cy)) {
             parentBg = "#16121F";
           }
         }

@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- rendered directly into PNG via modern-screenshot; next/image breaks DOM capture. */
 import type { CSSProperties, ReactNode } from "react";
 import { cropFromText } from "@/lib/mediaCrop";
-import { resolveColor, type CanvasImageEl, type CanvasShadow } from "@/lib/social/canvas";
+import { resolveColor, type CanvasImageEl, type CanvasShadow, type PhotoShade } from "@/lib/social/canvas";
 import { cropLayout, readFocus } from "@/lib/social/imageFrame";
 import { phoneGeometry, photoArea, photoMaskPath, photoMaskUrl, readPhotoMask, type PhotoMask } from "@/lib/social/photoMask";
 import { photoTextureCss } from "@/lib/social/textureCss";
@@ -43,6 +43,17 @@ function overlayCss(overlay: number): string {
   return `linear-gradient(180deg, rgba(14,12,24,${top.toFixed(2)}) 0%, rgba(14,12,24,${bottom.toFixed(2)}) 100%)`;
 }
 
+const ink = (stops: Array<[alpha: number, at: number]>, angle: string) => `linear-gradient(${angle}, ${stops.map(([a, at]) => `rgba(14,11,12,${a}) ${at}%`).join(", ")})`;
+/** Degradês da sombra de texto. Onde `photoIsDarkAt` diz que há sombra, ela passa de 0,56: branco se lê até sobre foto branca. */
+const SHADE_CSS: Record<PhotoShade, string> = {
+  bottom: ink([[0.62, 0], [0.57, 13], [0.3, 27], [0.22, 36], [0.3, 43], [0.57, 54], [0.72, 74], [0.86, 100]], "180deg"),
+  top: ink([[0.76, 0], [0.66, 20], [0.57, 38], [0.3, 52], [0.22, 61], [0.3, 72], [0.57, 84], [0.8, 100]], "180deg"),
+  head: ink([[0.68, 0], [0.57, 26], [0.2, 50], [0, 78]], "180deg"),
+  foot: ink([[0, 42], [0.3, 72], [0.57, 88], [0.7, 100]], "180deg"),
+  ends: ink([[0.74, 0], [0.62, 20], [0.57, 36], [0.34, 45], [0.57, 54], [0.72, 74], [0.86, 100]], "180deg"),
+  left: ink([[0.78, 0], [0.62, 46], [0.3, 64], [0, 88]], "90deg"),
+};
+
 const cssUrl = (src: string) => `url("${src.replace(/["\\\n]/g, c => encodeURIComponent(c))}")`;
 
 export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: SocialPalette }) {
@@ -54,6 +65,7 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
   const transparent = imageMayBeTransparent(el);
   const duo = el.tone === "duo";
   const overlay = clamp(el.overlay ?? 0, 0, 0.9);
+  const shade = el.shade ? SHADE_CSS[el.shade] : undefined;
   const texture = el.texture === "grain" || el.texture === "halftone" ? el.texture : undefined;
   // Em foto com transparência, a cor do duotone, o escurecimento e a textura só valem onde há pixels.
   const masked = transparent && (duo || overlay > 0 || Boolean(texture));
@@ -118,6 +130,7 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
   const above = (
     <>
       {texture && !masked ? <div style={{ ...abs, ...photoTextureCss(texture), pointerEvents: "none" }} /> : null}
+      {shade ? <div style={{ ...abs, background: shade, pointerEvents: "none" }} /> : null}
       {overlay > 0 && !masked ? <div style={{ ...abs, background: overlayCss(overlay), pointerEvents: "none" }} /> : null}
     </>
   );

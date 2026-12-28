@@ -3,7 +3,9 @@ import { VECTOR_ILLUSTRATIONS, type VectorAsset } from "./vectorCatalog";
 import { mesaLayouts } from "./mesaLayouts";
 import { nicheObjectById, objectAsIllustration, objectsFor } from "./nicheObjects";
 import { ensaioLayouts } from "./ensaioLayouts";
+import { cenaLayouts } from "./cenaLayouts";
 import { revistaLayouts } from "./revistaLayouts";
+import { sceneUrls } from "./scenePhotos";
 import { tiragemLayouts } from "./tiragemLayouts";
 import { costuraLayouts } from "./costuraLayouts";
 import { setentaLayouts } from "./setentaLayouts";
@@ -23,7 +25,7 @@ import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -31,6 +33,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "cena",
+    label: "Cena",
+    shortLabel: "Cena",
+    description: "Foto do nicho na página inteira, com sombra só no lado do texto. Manchete grande, cartaz de filme, coluna lateral, lista e ficha de papel sobre a foto. Tom adulto e fotográfico, com frases curtas.",
+  },
   {
     id: "revista",
     label: "Revista",
@@ -152,9 +160,11 @@ export type SlideContent = Partial<Record<ContentKey, string>> & {
   art?: string;
   /** Combinação de fontes da página (id de `typeSets.ts`). Vazio = fontes da casa. */
   typeSet?: string;
+  /** Fotos de exemplo do nicho (ids de `scenePhotos.ts` separados por vírgula), uma por página. */
+  photos?: string;
 };
 /** O que acompanha o conteúdo sem ser texto: objetos de nicho e combinação de fontes. */
-export type SlideLook = Pick<SlideContent, "art" | "typeSet">;
+export type SlideLook = Pick<SlideContent, "art" | "typeSet" | "photos">;
 
 type ElBase = {
   id: string;
@@ -335,6 +345,8 @@ export type CanvasImageEl = ElBase & {
   zoom?: number;
   /** Escurecimento por cima da foto, 0–0.9. */
   overlay?: number;
+  /** Sombra só no lado do texto: pé, alto, os dois ou coluna da esquerda. */
+  shade?: PhotoShade;
   /** Opacidade da foto, 0–1 (padrão 1). */
   opacity?: number;
   radius?: number;
@@ -359,6 +371,22 @@ export type CanvasImageEl = ElBase & {
   /** Textura por cima da foto (só onde há foto): grão de impressão ou retícula. */
   texture?: "grain" | "halftone";
 };
+
+export type PhotoShade = "bottom" | "top" | "ends" | "left" | "head" | "foot";
+
+/** Onde a sombra já garante leitura de texto claro, em fração da foto (`x`, `y` do centro do texto). */
+export function photoIsDarkAt(img: Pick<CanvasImageEl, "src" | "overlay" | "shade" | "x" | "y" | "w" | "h">, cx: number, cy: number): boolean {
+  if (!img.src) return false;
+  if ((img.overlay ?? 0) >= 0.25) return true;
+  const x = (cx - img.x) / img.w;
+  const y = (cy - img.y) / img.h;
+  if (img.shade === "left") return x <= 0.6;
+  if (img.shade === "head") return y <= 0.26;
+  if (img.shade === "foot") return y >= 0.88;
+  if (img.shade === "bottom") return y >= 0.54 || y <= 0.13;
+  if (img.shade === "top") return y <= 0.38 || y >= 0.84;
+  return img.shade === "ends" && (y >= 0.54 || y <= 0.36);
+}
 
 export type PhotoMask = "circle" | "oval" | "arch" | "blob" | "torn" | "star" | "burst" | "heart" | "phone";
 
@@ -5879,6 +5907,7 @@ export const LAYOUTS: LayoutDef[] = [
       return { background: "background", texture: "paper", elements: [...els, ...chrome(ctx, "contrast")] };
     },
   },
+  ...cenaLayouts(),
   ...revistaLayouts(),
   ...tiragemLayouts(),
   ...ensaioLayouts(),
@@ -5904,7 +5933,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6280,6 +6309,7 @@ export function withLook(content: SlideContent, look: SlideLook | undefined): Sl
   const out: SlideContent = { ...content };
   if (look?.art) out.art = look.art;
   if (look?.typeSet) out.typeSet = look.typeSet;
+  if (look?.photos) out.photos = look.photos;
   return out;
 }
 
@@ -6287,14 +6317,16 @@ export function withLook(content: SlideContent, look: SlideLook | undefined): Sl
 export function lookOf(canvas: StudioCanvas | null | undefined): SlideLook {
   const art = canvas?.slides.find(s => s.content.art)?.content.art;
   const typeSet = canvas?.slides.find(s => s.content.typeSet)?.content.typeSet;
-  return { ...(art ? { art } : {}), ...(typeSet ? { typeSet } : {}) };
+  const photos = canvas?.slides.find(s => s.content.photos)?.content.photos;
+  return { ...(art ? { art } : {}), ...(typeSet ? { typeSet } : {}), ...(photos ? { photos } : {}) };
 }
 
 /** Lê objetos e fontes vindos de fora, ficando só com ids que existem. */
 export function readLook(raw: unknown): SlideLook {
-  const v = (raw && typeof raw === "object" ? raw : {}) as { art?: unknown; typeSet?: unknown };
+  const v = (raw && typeof raw === "object" ? raw : {}) as { art?: unknown; typeSet?: unknown; photos?: unknown };
   const art = typeof v.art === "string" ? v.art.split(",").filter(id => nicheObjectById(id)).slice(0, 4).join(",") : "";
-  return { ...(art ? { art } : {}), ...(typeof v.typeSet === "string" && typeSetById(v.typeSet) ? { typeSet: v.typeSet } : {}) };
+  const photos = typeof v.photos === "string" ? v.photos.split(",").filter(id => sceneUrls(id).length).slice(0, 8).join(",") : "";
+  return { ...(art ? { art } : {}), ...(typeof v.typeSet === "string" && typeSetById(v.typeSet) ? { typeSet: v.typeSet } : {}), ...(photos ? { photos } : {}) };
 }
 
 /** Troca objetos e/ou fontes do post inteiro, mantendo textos, fotos e edições. */
@@ -6327,8 +6359,10 @@ export function slidesFromCompiled(
   const usage = new Map<string, number>();
   const familyPool = family === "all" ? LAYOUTS : LAYOUTS.filter(l => l.family === family);
 
+  const photos = sceneUrls(look.photos);
   return compiled.map((s, i) => {
     const content = withLook(cleanContent(compiledToContent(s)), look);
+    if (photos.length && !content.image) content.image = photos[i % photos.length];
     const needsImage = (id: string) => IMAGE_REQUIRED_LAYOUTS.has(id) && !content.image;
     const fitKind = familyPool.filter(l => l.kinds.includes(content.kind) && l.id !== prev);
     const fitNoImg = fitKind.filter(l => !needsImage(l.id));

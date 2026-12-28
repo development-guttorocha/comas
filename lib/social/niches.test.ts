@@ -6,6 +6,7 @@ import { compileDocToSlides } from "./compileDoc";
 import { measuredWidth } from "./fontMetrics";
 import { NICHE_OBJECTS, OBJECT_PHOTOS, objectsFor } from "./nicheObjects";
 import { GENERAL_NICHE, NICHES, nicheById, nicheStyle, readNicheKit, templateForNiche } from "./niches";
+import { sceneUrls, scenesOf } from "./scenePhotos";
 import { STARTER_TEMPLATES } from "./starterTemplates";
 import { TYPE_SETS } from "./typeSets";
 import { cleanFamily } from "./webFonts";
@@ -39,7 +40,7 @@ test("qualquer modelo, de qualquer pacote, é refeito para qualquer nicho sem so
   }
 });
 
-test("só a Revista, a Tiragem, o Ensaio e a Mesa Criativa trocam de paleta e fontes com o nicho; sem nicho nada muda", () => {
+test("só a Cena, a Revista, a Tiragem, o Ensaio e a Mesa Criativa trocam de paleta e fontes com o nicho; sem nicho nada muda", () => {
   const kit = nicheById("nutricao")!;
   const mesa = STARTER_TEMPLATES.find(t => t.family === "mesa")!;
   const rosa = STARTER_TEMPLATES.find(t => t.family === "rosa")!;
@@ -124,9 +125,9 @@ test("Tiragem e Revista: cada nicho tem a sua paleta e uma combinação de fonte
   }
 });
 
-test("Revista, Tiragem e Ensaio: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
+test("Cena, Revista, Tiragem e Ensaio: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
   for (const kit of KITS) {
-    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista"].includes(t.family))) {
+    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena"].includes(t.family))) {
       for (const slide of canvasOf(templateForNiche(base, kit)).slides) {
         const lines = slide.elements.filter((e): e is CanvasTextEl => e.type === "text" && Boolean(e.measured));
         assert.ok(lines.length, `${base.id} ${slide.layoutId}`);
@@ -137,4 +138,15 @@ test("Revista, Tiragem e Ensaio: cada linha da manchete cabe na caixa pela largu
       }
     }
   }
+});
+
+test("Cena: cada nicho tem cinco fotos próprias, com o arquivo no projeto", () => {
+  for (const id of KITS.map(k => k.id)) {
+    const photos = scenesOf(id);
+    assert.equal(photos.length, 5, id);
+    assert.ok(photos.every(p => p.startsWith(`cena-${id}-`)), id);
+    for (const url of sceneUrls(photos.join(","))) assert.ok(existsSync(`public${url}`), url);
+  }
+  assert.deepEqual(scenesOf("nicho-que-nao-existe"), scenesOf("geral"));
+  assert.deepEqual(sceneUrls("cena-pet-1,inventada"), sceneUrls("cena-pet-1"));
 });

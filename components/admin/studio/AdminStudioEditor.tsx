@@ -2170,8 +2170,8 @@ function StudioInner({
 
   // Nos pacotes que usam objetos e mistura de fontes, esses controles vêm antes da lista longa de paletas.
   const lookFamily = layoutById(activeSlide.layoutId).family;
-  const lookFirst = ["revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
-  const lookPanel = <LookPanel photo={lookFamily === "revista" || lookFamily === "ensaio" || lookFamily === "tiragem"} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
+  const lookFirst = ["cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
+  const lookPanel = <LookPanel photo={lookFamily === "cena" || lookFamily === "revista" || lookFamily === "ensaio" || lookFamily === "tiragem"} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
 
   return (
     <>

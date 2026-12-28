@@ -4,7 +4,7 @@ import type { StarterTemplate, TemplateCategory, TemplateFormatKind } from "./st
 import type { StudioBlockJson } from "./studioTypes";
 
 /**
- * Modelos da Revista, da Tiragem, do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
+ * Modelos da Cena, da Revista, da Tiragem, do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
  * fontes e os objetos vêm do nicho com que ele aparece na biblioteca (e de qualquer outro escolhido).
  */
 
@@ -52,6 +52,38 @@ const STORIES: Spec[] = [
   ["story-mesa-mural", "Story mural", "Foto do dia com polaroides.", "pet", "bastidores", [["image", "mesa-polaroides"]]],
   ["story-mesa-agenda", "Story agenda", "Lista do dia na agenda.", "fitness", "checklist", [["list", "mesa-agenda"]]],
 ];
+
+/** Cena: foto do nicho na página inteira, uma por página. */
+const CENA: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["cena-moda-look", "Editorial de moda", "Foto cheia na capa, coluna lateral e frase.", "moda", "repertorio", [["cover", "cena-abertura"], ["step", "cena-coluna"], ["list", "cena-lista"], ["quote", "cena-frase"], ["cta", "cena-ficha"]]],
+    ["cena-prato-dia", "Mesa posta", "Título no alto da foto, lista e ficha de papel.", "nutricao", "checklist", [["cover", "cena-ceu"], ["list", "cena-ficha"], ["step", "cena-numero"], ["compare", "cena-comparar"], ["cta", "cena-faixa"]]],
+    ["cena-obra-pronta", "Projeto entregue", "Cartaz de filme na capa e passos sobre a foto.", "arquitetura", "bastidores", [["image", "cena-filme"], ["step", "cena-coluna"], ["step", "cena-faixa"], ["image", "cena-legenda"], ["cta", "cena-abertura"]]],
+    ["cena-treino-serie", "Série de treino", "Passo a passo com número grande sobre a foto.", "fitness", "metodo", [["cover", "cena-abertura"], ["step", "cena-numero"], ["step", "cena-coluna"], ["step", "cena-numero"], ["cta", "cena-frase"]]],
+    ["cena-pele-rotina", "Ritual de cuidado", "Meia foto, meia cor e lista em ficha.", "estetica", "metodo", [["cover", "cena-faixa"], ["step", "cena-ficha"], ["step", "cena-coluna"], ["list", "cena-lista"], ["cta", "cena-filme"]]],
+    ["cena-forno-aberto", "Direto da cozinha", "Legendas em tarja e passos na foto.", "confeitaria", "bastidores", [["image", "cena-legenda"], ["step", "cena-numero"], ["step", "cena-faixa"], ["list", "cena-ficha"], ["cta", "cena-ceu"]]],
+    ["cena-escuta-pausa", "Pausa do dia", "Frase cheia na capa e texto em coluna.", "psicologia", "engajamento", [["cover", "cena-frase"], ["step", "cena-coluna"], ["compare", "cena-comparar"], ["quote", "cena-filme"], ["cta", "cena-ficha"]]],
+    ["cena-caso-guia", "Guia do escritório", "Cartaz sóbrio, comparação e lista.", "advocacia", "correcao", [["cover", "cena-filme"], ["compare", "cena-comparar"], ["step", "cena-ficha"], ["list", "cena-lista"], ["cta", "cena-abertura"]]],
+    ["cena-passeio-dia", "Dia de passeio", "Título no céu da foto e legendas.", "pet", "checklist", [["cover", "cena-ceu"], ["image", "cena-legenda"], ["list", "cena-ficha"], ["step", "cena-faixa"], ["cta", "cena-abertura"]]],
+    ["cena-set-gravacao", "Por trás da câmera", "Capa com foto cheia, passos e lista.", "creator", "bastidores", [["cover", "cena-abertura"], ["step", "cena-faixa"], ["step", "cena-numero"], ["list", "cena-lista"], ["cta", "cena-coluna"]]],
+  ],
+  single: [
+    ["cena-frase-cheia", "Frase na foto", "Uma frase ocupando a foto inteira.", "psicologia", "engajamento", [["quote", "cena-frase"]]],
+    ["cena-frase-cartaz", "Frase de cartaz", "Uma frase centralizada como cartaz de filme.", "moda", "engajamento", [["quote", "cena-filme"]]],
+    ["cena-foto-legenda", "Foto com legenda", "Foto do dia com legenda em tarja.", "pet", "bastidores", [["image", "cena-legenda"]]],
+    ["cena-lista-foto", "Lista na foto", "Checklist rápido sobre a foto.", "contabilidade", "checklist", [["list", "cena-lista"]]],
+    ["cena-dois-lados", "Dois lados na foto", "Comparação em dois quadros.", "idiomas", "correcao", [["compare", "cena-comparar"]]],
+    ["cena-convite", "Convite na foto", "Convite com botão sobre a foto.", "estetica", "engajamento", [["cta", "cena-abertura"]]],
+  ],
+  story: [
+    ["story-cena-abertura", "Story foto cheia", "Chamada grande no pé da foto.", "arquitetura", "engajamento", [["cover", "cena-abertura"]]],
+    ["story-cena-frase", "Story frase", "Frase do dia ocupando a foto.", "fitness", "engajamento", [["quote", "cena-frase"]]],
+    ["story-cena-legenda", "Story legenda", "Bastidor com legenda em tarja.", "confeitaria", "bastidores", [["image", "cena-legenda"]]],
+    ["story-cena-lista", "Story lista", "Lista do dia sobre a foto.", "nutricao", "checklist", [["list", "cena-lista"]]],
+    ["story-cena-passo", "Story passo", "Um passo em coluna ao lado da foto.", "creator", "metodo", [["step", "cena-coluna"]]],
+    ["story-cena-convite", "Story convite", "Convite em ficha de papel.", "advocacia", "metodo", [["cta", "cena-ficha"]]],
+  ],
+};
 
 /** Revista: capa de banca e páginas internas, com a cor de capa e as fontes do nicho. */
 const REVISTA: Record<TemplateFormatKind, Spec[]> = {
@@ -192,7 +224,7 @@ const SETENTA: Record<TemplateFormatKind, PackSpec[]> = {
   ],
 };
 
-/** Na Revista toda página leva o nome da seção, e a capa do carrossel tem a chamada para passar. */
+/** Na Revista e na Cena toda página leva o nome da seção, e a capa do carrossel tem a chamada para passar. */
 const magazine = (b: StudioBlockJson, format: TemplateFormatKind): StudioBlockJson =>
   ({ ...b, props: { ...b.props, eyebrow: "…", ...(b.type === "socialCover" && format === "carousel" ? { cta: "…" } : {}) } });
 
@@ -205,7 +237,7 @@ const build = (format: TemplateFormatKind, family: StyleFamily = "mesa") => ([id
       family,
       paletteId: palette ?? "mesa_creator",
       layouts: pages.map(([, layout]) => layout),
-      blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)).map(b => (family === "revista" ? magazine(b, format) : b)),
+      blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)).map(b => (family === "revista" || family === "cena" ? magazine(b, format) : b)),
     },
     nicheById(niche)!,
   );
@@ -216,6 +248,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...pack("cena", CENA),
     ...pack("revista", REVISTA),
     ...pack("tiragem", TIRAGEM),
     ...pack("ensaio", ENSAIO),
