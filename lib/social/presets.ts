@@ -753,6 +753,78 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
     description: "Amarelo de saco de ração com chocolate e âmbar.",
     palette: { background: "#F5E6BD", surface: "#FFFAE8", primary: "#2E1C10", accent: "#AD4B08", accentSoft: "#F0BC55", muted: "#66533A", wrong: "#A32A20", right: "#17573F" },
   },
+  {
+    id: "rev_creator",
+    label: "Papel, Noite & Tomate (Revista)",
+    description: "Papel creme com capa tomate.",
+    palette: { background: "#F3ECE0", surface: "#FFFBF3", primary: "#1D1A2B", accent: "#BE3517", accentSoft: "#F2B8A0", muted: "#5C5460", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "rev_contabil",
+    label: "Papel, Garrafa & Folha (Revista)",
+    description: "Papel claro com capa verde.",
+    palette: { background: "#EFEDE2", surface: "#FCFBF4", primary: "#12312A", accent: "#1E6B4F", accentSoft: "#B9D3B4", muted: "#4F5C52", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "rev_idiomas",
+    label: "Névoa, Azul & Gema (Revista)",
+    description: "Papel azulado com capa azul e gema.",
+    palette: { background: "#ECEFF3", surface: "#FBFCFE", primary: "#14204A", accent: "#2746A6", accentSoft: "#F0C94F", muted: "#4D5570", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "rev_estetica",
+    label: "Pó, Vinho & Rosado (Revista)",
+    description: "Tom de pó com capa rosada.",
+    palette: { background: "#F7EAE3", surface: "#FFF9F5", primary: "#3F1A22", accent: "#A83F53", accentSoft: "#F0C3B8", muted: "#70505A", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "rev_psico",
+    label: "Areia, Ameixa & Lilás (Revista)",
+    description: "Papel areia com capa lilás-escura.",
+    palette: { background: "#ECE9E1", surface: "#FBFAF6", primary: "#261E3F", accent: "#5D4B8C", accentSoft: "#D3C4E3", muted: "#575066", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "rev_nutri",
+    label: "Horta & Mostarda (Revista)",
+    description: "Páginas verde-escuras com capa mostarda.",
+    palette: { background: "#24321F", surface: "#192415", primary: "#F6EED8", accent: "#E6B83F", accentSoft: "#7D9A5C", muted: "#C9CDB0", wrong: "#FF9B8C", right: "#8FE0B0" },
+  },
+  {
+    id: "rev_obra",
+    label: "Cal, Grafite & Tijolo (Revista)",
+    description: "Papel de cal com capa tijolo.",
+    palette: { background: "#E9E6DE", surface: "#FAF9F5", primary: "#20262A", accent: "#9A4327", accentSoft: "#D9BFA5", muted: "#565651", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "rev_forum",
+    label: "Pergaminho & Bordô (Revista)",
+    description: "Pergaminho com capa bordô e latão.",
+    palette: { background: "#EFE8DA", surface: "#FCF9F0", primary: "#1A1F33", accent: "#6B2433", accentSoft: "#CDB98A", muted: "#5A5348", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "rev_arena",
+    label: "Asfalto & Limão (Revista)",
+    description: "Páginas de asfalto com capa limão.",
+    palette: { background: "#17181C", surface: "#0F1013", primary: "#F4F1E8", accent: "#D3E84B", accentSoft: "#8E949C", muted: "#C4C3BC", wrong: "#FF9B8C", right: "#8FE0B0" },
+  },
+  {
+    id: "rev_doce",
+    label: "Merengue & Framboesa (Revista)",
+    description: "Tom de merengue com capa framboesa.",
+    palette: { background: "#FBEADF", surface: "#FFF8F2", primary: "#3D1426", accent: "#A92A5B", accentSoft: "#F5B9C4", muted: "#704D5A", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "rev_estilo",
+    label: "Linho, Preto & Vermelho (Revista)",
+    description: "Linho com capa vermelha.",
+    palette: { background: "#F3EBE0", surface: "#FFFAF2", primary: "#1B1413", accent: "#A31D24", accentSoft: "#D98E73", muted: "#5E5350", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "rev_passeio",
+    label: "Areia, Terra & Petróleo (Revista)",
+    description: "Areia com capa petróleo e âmbar.",
+    palette: { background: "#F4E9D3", surface: "#FFFAEC", primary: "#2C2014", accent: "#1F6670", accentSoft: "#F2B24C", muted: "#5F523E", wrong: "#A32A20", right: "#17573F" },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {

@@ -27,7 +27,7 @@ import { isMesaShape, SHAPE_STROKE_WIDTH, variantCharFactor } from "@/lib/social
 import { nicheObjectById, type NicheObject } from "@/lib/social/nicheObjects";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
 import { hasObjectPhoto, ObjectCutout, studioWall } from "./EnsaioShapes";
-import { measuredWidth } from "@/lib/social/fontMetrics";
+import { lineMetrics, measuredWidth } from "@/lib/social/fontMetrics";
 import { InkPhoto } from "./InkShapes";
 import { MesaShapeArt, ObjectSticker } from "./MesaShapes";
 import { textureCss } from "@/lib/social/textureCss";
@@ -290,6 +290,22 @@ function contourShadow(fontSize: number, color: string): string {
     return `${(Math.cos(t) * r).toFixed(1)}px ${(Math.sin(t) * r).toFixed(1)}px 0 ${color}`;
   });
   return [...ring, `0 ${Math.round(r * 1.9)}px ${Math.round(r * 1.4)}px rgba(20,12,18,0.38)`].join(", ");
+}
+
+/** Letra capitular de três linhas: o topo alinha com a primeira linha e a base com a terceira. */
+function DropCap({ el, letter, fontSize, fontFamily, color }: { el: CanvasTextEl; letter: string; fontSize: number; fontFamily: string; color: string }) {
+  const family = el.dropCap?.family;
+  const weight = el.dropCap?.weight ?? el.weight;
+  const line = fontSize * (el.lineHeight ?? 1.2);
+  const m = lineMetrics(family ?? el.webFont, weight, false);
+  const size = (2 * line + fontSize * 0.7) / m.cap;
+  const box = 3 * line;
+  const top = 2 * line + line / 2 + fontSize * 0.35 - (box / 2 + ((m.asc - m.desc) / 2) * size);
+  return (
+    <span style={{ float: "left", position: "relative", top, height: box, lineHeight: `${box}px`, fontSize: size, fontWeight: weight, fontFamily: family ? webFontStack(family, fontFamily) : fontFamily, letterSpacing: 0, color, marginRight: fontSize * 0.28 }}>
+      {letter}
+    </span>
+  );
 }
 
 /** Largura reservada para a ponta do balão de mensagem. */
@@ -1521,11 +1537,13 @@ export default function CanvasSlideView({
       );
     }
 
+    const cap = el.dropCap && el.variant === "plain" ? /^\p{L}/u.exec(resolved)?.[0] : undefined;
     const body = (
       <div style={boxStyle}>
         <span>
+          {cap ? <DropCap el={el} letter={cap} fontSize={fontSize} fontFamily={typographyStyle.fontFamily as string} color={runColor("pop")} /> : null}
           {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
-          <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
+          <RichRuns text={cap ? resolved.slice(cap.length).trimStart() : resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
         </span>
         {el.variant === "note" ? (
           <span

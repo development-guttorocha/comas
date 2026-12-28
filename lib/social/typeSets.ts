@@ -10,11 +10,12 @@ type SetFont = { family: string; styles: string; scale: number; italic?: boolean
 export type LineVoice = { font: CanvasFont; weight: number; boost?: number; upper?: boolean; sticker?: boolean };
 /** Papéis da manchete: a letra principal, a de contraste e a de destaque (cursiva ou itálico). */
 export type LineVoices = { main: LineVoice; alt: LineVoice; accent: LineVoice };
-export type TypeSet = { id: string; label: string; hint: string; fonts: Partial<Record<CanvasFont, SetFont>>; voices?: LineVoices };
+export type TypeSet = { id: string; label: string; hint: string; fonts: Partial<Record<CanvasFont, SetFont>>; voices?: LineVoices; /** Letra do nome da revista na capa. */ mast?: LineVoice };
 
 const INTER: SetFont = { family: "Inter Tight", styles: "300,400,500,600,700,800", scale: 1.04 };
 const HOST: SetFont = { family: "Host Grotesk", styles: "300,400,500,600,700", scale: 0.93 };
 const FAMI: SetFont = { family: "Familjen Grotesk", styles: "400,500,600,700", scale: 1.01 };
+const JOST: SetFont = { family: "Jost", styles: "300,400,500,600,700", scale: 1.04 };
 
 export const TYPE_SETS: readonly TypeSet[] = [
   {
@@ -143,10 +144,46 @@ export const TYPE_SETS: readonly TypeSet[] = [
     fonts: { serif: { family: "Chonburi", styles: "400", scale: 0.86 }, condensed: { family: "Anton", styles: "400", scale: 0.95 }, sans: FAMI, script: { family: "Cormorant", styles: "400,500,600,700,500i,600i", scale: 1, italic: true } },
     voices: { main: { font: "serif", weight: 400 }, alt: { font: "condensed", weight: 400, upper: true }, accent: { font: "script", weight: 600 } },
   },
+  {
+    id: "capa", label: "Capa", hint: "Didone de revista de moda, reta e itálica",
+    fonts: { serif: { family: "Bodoni Moda", styles: "400,500,600,700,800,400i,500i", scale: 0.94 }, sans: JOST, script: { family: "Bodoni Moda", styles: "400,500,600,700,800,400i,500i", scale: 0.84, italic: true } },
+    voices: { main: { font: "serif", weight: 500 }, alt: { font: "serif", weight: 500 }, accent: { font: "script", weight: 500 } },
+    mast: { font: "serif", weight: 800 },
+  },
+  {
+    id: "gazeta", label: "Gazeta", hint: "Serifa de alto contraste com itálico da mesma família",
+    fonts: { serif: { family: "Playfair Display", styles: "400,500,600,700,800,900,400i,500i", scale: 0.95 }, sans: INTER, script: { family: "Playfair Display", styles: "400,500,600,700,800,900,400i,500i", scale: 0.86, italic: true } },
+    voices: { main: { font: "serif", weight: 700 }, alt: { font: "serif", weight: 700 }, accent: { font: "script", weight: 500 } },
+    mast: { font: "serif", weight: 900 },
+  },
+  {
+    id: "almanaque", label: "Almanaque", hint: "Serifa macia e encorpada com itálico solto",
+    fonts: { serif: { family: "Fraunces", styles: "300,400,500,600,700,800,400i,500i", scale: 0.88 }, sans: HOST, script: { family: "Fraunces", styles: "300,400,500,600,700,800,400i,500i", scale: 0.84, italic: true } },
+    voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "script", weight: 500 } },
+    mast: { font: "serif", weight: 800 },
+  },
+  {
+    id: "tabloide", label: "Tabloide", hint: "Condensada pesada com itálico de livro",
+    fonts: { serif: { family: "Big Shoulders Display", styles: "400,500,600,700,800,900", scale: 1.1 }, sans: INTER, script: { family: "Libre Caslon Text", styles: "400,700,400i", scale: 0.8, italic: true } },
+    voices: { main: { font: "serif", weight: 900, upper: true }, alt: { font: "serif", weight: 900, upper: true }, accent: { font: "script", weight: 400 } },
+    mast: { font: "serif", weight: 900 },
+  },
+  {
+    id: "resenha", label: "Resenha", hint: "Serifa escura de resenha com itálico de leitura",
+    fonts: { serif: { family: "Gloock", styles: "400", scale: 0.9 }, sans: FAMI, script: { family: "Gelasio", styles: "400,500,600,700,400i,500i", scale: 0.84, italic: true } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 500 } },
+    mast: { font: "serif", weight: 400 },
+  },
+  {
+    id: "galeria", label: "Galeria", hint: "Grotesca firme com itálico fino",
+    fonts: { serif: { family: "Familjen Grotesk", styles: "400,500,600,700", scale: 0.93 }, sans: HOST, script: { family: "Instrument Serif", styles: "400,400i", scale: 0.93, italic: true } },
+    voices: { main: { font: "serif", weight: 700 }, alt: { font: "serif", weight: 700 }, accent: { font: "script", weight: 400 } },
+    mast: { font: "serif", weight: 700 },
+  },
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa" };
 
 export const typeSetById = (id: string | undefined): TypeSet | undefined => (id ? TYPE_SETS.find(t => t.id === id) : undefined);
 

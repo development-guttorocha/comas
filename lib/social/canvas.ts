@@ -3,6 +3,7 @@ import { VECTOR_ILLUSTRATIONS, type VectorAsset } from "./vectorCatalog";
 import { mesaLayouts } from "./mesaLayouts";
 import { nicheObjectById, objectAsIllustration, objectsFor } from "./nicheObjects";
 import { ensaioLayouts } from "./ensaioLayouts";
+import { revistaLayouts } from "./revistaLayouts";
 import { tiragemLayouts } from "./tiragemLayouts";
 import { costuraLayouts } from "./costuraLayouts";
 import { setentaLayouts } from "./setentaLayouts";
@@ -22,7 +23,7 @@ import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -30,6 +31,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "revista",
+    label: "Revista",
+    shortLabel: "Revista",
+    description: "Capa de banca com o assunto do nicho no lugar do nome da revista, objeto em foto de estúdio por cima do título e páginas internas de matéria, sumário, citação e contracapa. Tom adulto e editorial, com espaço para texto mais longo.",
+  },
   {
     id: "tiragem",
     label: "Tiragem",
@@ -211,6 +218,8 @@ export type CanvasTextEl = ElBase & {
   webFontStyles?: string;
   /** Linha dimensionada pela largura real da fonte (`fontMetrics.ts`), e não pela largura média da casa. */
   measured?: boolean;
+  /** Letra capitular: a primeira letra do texto ocupa três linhas. `family` vazio usa a fonte do próprio texto. */
+  dropCap?: { family?: string; weight?: number };
 };
 
 /** Peças da Mesa Criativa, do Ateliê e do Anos 70: usam `fill` como cor principal e `borderColor` como segunda cor. */
@@ -5868,6 +5877,7 @@ export const LAYOUTS: LayoutDef[] = [
       return { background: "background", texture: "paper", elements: [...els, ...chrome(ctx, "contrast")] };
     },
   },
+  ...revistaLayouts(),
   ...tiragemLayouts(),
   ...ensaioLayouts(),
   ...mesaLayouts(),
@@ -5892,7 +5902,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede

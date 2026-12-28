@@ -149,6 +149,11 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
           >
             Itálico
           </button>
+          {el.variant === "plain" && !el.measured && !el.list ? (
+            <button type="button" className={st.softChip} aria-pressed={Boolean(el.dropCap)} onClick={() => patch({ dropCap: el.dropCap ? undefined : {} })}>
+              Letra capitular
+            </button>
+          ) : null}
         </div>
       </div>
 

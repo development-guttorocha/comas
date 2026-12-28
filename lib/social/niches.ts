@@ -196,10 +196,27 @@ const TIRAGEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "tir_coleira", typeSet: "prelo" },
 };
 
+/** Na Revista, cada nicho tem a cor da sua capa; o título de banca se repete a cada dois nichos. */
+const REVISTA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "rev_creator", typeSet: "tabloide" },
+  mesa_contabil: { paletteId: "rev_contabil", typeSet: "gazeta" },
+  mesa_idiomas: { paletteId: "rev_idiomas", typeSet: "galeria" },
+  mesa_estetica: { paletteId: "rev_estetica", typeSet: "capa" },
+  mesa_psico: { paletteId: "rev_psico", typeSet: "resenha" },
+  mesa_nutri: { paletteId: "rev_nutri", typeSet: "almanaque" },
+  mesa_arquitetura: { paletteId: "rev_obra", typeSet: "galeria" },
+  mesa_direito: { paletteId: "rev_forum", typeSet: "gazeta" },
+  mesa_fitness: { paletteId: "rev_arena", typeSet: "tabloide" },
+  mesa_doce: { paletteId: "rev_doce", typeSet: "almanaque" },
+  mesa_moda: { paletteId: "rev_estilo", typeSet: "capa" },
+  mesa_pet: { paletteId: "rev_passeio", typeSet: "resenha" },
+};
+
 /** Paleta e fontes que o nicho usa nos pacotes que mudam de cara com ele; null nos que têm cara própria. */
 export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; typeSet: string } | null {
   if (family === "mesa") return { paletteId: kit.paletteId, typeSet: kit.typeSet };
   if (family === "ensaio") return ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!;
+  if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
   if (family === "tiragem") return TIRAGEM_LOOK[kit.paletteId] ?? TIRAGEM_LOOK.mesa_creator!;
   return null;
 }
@@ -214,7 +231,7 @@ export function nicheLook(kit: NicheKit | null | undefined, family: string): Sli
 const hashOf = (s: string) => [...s].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 /**
- * O mesmo modelo com os textos, os objetos e (na Tiragem, no Ensaio e na Mesa Criativa) a paleta e as fontes do nicho.
+ * O mesmo modelo com os textos, os objetos e (na Revista, na Tiragem, no Ensaio e na Mesa Criativa) a paleta e as fontes do nicho.
  * Número de páginas, composição e campos vazios de propósito ficam iguais; as fotos não mudam.
  */
 export function templateForNiche(template: StarterTemplate, kit: NicheKit | null | undefined): StarterTemplate {

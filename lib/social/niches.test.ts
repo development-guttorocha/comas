@@ -39,7 +39,7 @@ test("qualquer modelo, de qualquer pacote, é refeito para qualquer nicho sem so
   }
 });
 
-test("só a Tiragem, o Ensaio e a Mesa Criativa trocam de paleta e fontes com o nicho; sem nicho nada muda", () => {
+test("só a Revista, a Tiragem, o Ensaio e a Mesa Criativa trocam de paleta e fontes com o nicho; sem nicho nada muda", () => {
   const kit = nicheById("nutricao")!;
   const mesa = STARTER_TEMPLATES.find(t => t.family === "mesa")!;
   const rosa = STARTER_TEMPLATES.find(t => t.family === "rosa")!;
@@ -112,19 +112,21 @@ test("Ensaio: todo objeto de nicho tem foto e cada nicho tem a sua paleta com a 
   }
 });
 
-test("Tiragem: cada nicho tem o seu par de tintas e uma combinação de fontes com letra de cartaz", () => {
-  const styles = NICHES.map(kit => nicheStyle(kit, "tiragem")!);
-  assert.equal(new Set(styles.map(s => s.paletteId)).size, NICHES.length);
-  assert.equal(new Set(styles.map(s => s.typeSet)).size, 6);
-  for (const s of styles) {
-    assert.ok(CANVAS_PALETTES.some(p => p.id === s.paletteId), s.paletteId);
-    assert.ok(TYPE_SETS.some(t => t.id === s.typeSet && t.voices), s.typeSet);
+test("Tiragem e Revista: cada nicho tem a sua paleta e uma combinação de fontes com voz de manchete", () => {
+  for (const family of ["tiragem", "revista"]) {
+    const styles = NICHES.map(kit => nicheStyle(kit, family)!);
+    assert.equal(new Set(styles.map(s => s.paletteId)).size, NICHES.length);
+    assert.equal(new Set(styles.map(s => s.typeSet)).size, 6);
+    for (const s of styles) {
+      assert.ok(CANVAS_PALETTES.some(p => p.id === s.paletteId), s.paletteId);
+      assert.ok(TYPE_SETS.some(t => t.id === s.typeSet && t.voices), s.typeSet);
+    }
   }
 });
 
-test("Tiragem e Ensaio: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
+test("Revista, Tiragem e Ensaio: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
   for (const kit of KITS) {
-    for (const base of STARTER_TEMPLATES.filter(t => t.family === "ensaio" || t.family === "tiragem")) {
+    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista"].includes(t.family))) {
       for (const slide of canvasOf(templateForNiche(base, kit)).slides) {
         const lines = slide.elements.filter((e): e is CanvasTextEl => e.type === "text" && Boolean(e.measured));
         assert.ok(lines.length, `${base.id} ${slide.layoutId}`);

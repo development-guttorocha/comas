@@ -25,7 +25,7 @@ const LINE_HEIGHT = 1.1;
 /** Uma linha não passa de 1,9x a menor: o contraste é de propósito, o grito não. */
 const MAX_RATIO = 1.9;
 
-type HeadOpts = { max?: number; align?: "left" | "center" | "right"; valign?: "top" | "center" | "bottom"; color?: CanvasColor; accent?: CanvasColor; lines?: number; /** Letra de cartaz: abre espaço para acento de maiúscula, cedilha, pingo e descida do f não encostarem na linha vizinha. */ clear?: boolean };
+type HeadOpts = { max?: number; align?: "left" | "center" | "right"; valign?: "top" | "center" | "bottom"; color?: CanvasColor; accent?: CanvasColor; lines?: number; /** Quanto a maior linha passa da menor; 1 deixa todas do mesmo tamanho. */ ratio?: number; /** Respiro a mais entre as linhas, em corpos. */ leading?: number; /** Letra de cartaz: abre espaço para acento de maiúscula, cedilha, pingo e descida do f não encostarem na linha vizinha. */ clear?: boolean };
 type Line = { text: string; voice: LineVoice; accent: boolean; family?: string; styles?: string; italic: boolean; em: number; up: number; down: number; asc: number; desc: number };
 
 function setLine(text: string, voice: LineVoice, accent: boolean, set: ReturnType<typeof typeSetById>): Line {
@@ -75,13 +75,13 @@ export function tightHeadline(els: CanvasElement[], c: SlideContent, box: Frame,
     const cast = CAST[parts.length - 1]!;
     const lines = parts.map((t, i) => setLine(t, voices[cast[i]!], cast[i] === "accent", set)).map(l => (o.clear ? withMarks(l) : l));
     const raw = lines.map(l => Math.min(max * (l.voice.boost ?? 1), (box.w - 6) / l.em));
-    const cap = Math.min(...raw) * MAX_RATIO;
+    const cap = Math.min(...raw) * (o.ratio ?? MAX_RATIO);
     let sizes = raw.map(s => Math.min(s, cap));
     const roof = (l: Line, size: number) => (o.clear && l.voice.upper && /[áàâãéêíóôõú]/i.test(l.text) ? size * 0.15 : 0);
     const stack = (sz: number[]) => {
       let y = roof(lines[0]!, sz[0]!);
       const tops = lines.map((l, i) => {
-        if (i) y += gapBetween(lines[i - 1]!, sz[i - 1]!, l, sz[i]!) + roof(l, sz[i]!);
+        if (i) y += gapBetween(lines[i - 1]!, sz[i - 1]!, l, sz[i]!) + roof(l, sz[i]!) + (o.leading ?? 0) * Math.min(sz[i - 1]!, sz[i]!);
         const top = y;
         y += l.up * sz[i]!;
         return top;
@@ -119,16 +119,16 @@ export function tightHeadline(els: CanvasElement[], c: SlideContent, box: Frame,
 
 /* ---------------------------------------------------------------- peças */
 
-const thing = (id: string, x: number, y: number, size: number, rotation = 0): CanvasElement =>
+export const thing = (id: string, x: number, y: number, size: number, rotation = 0): CanvasElement =>
   shapeEl("decor", "object-photo", { x: x - size / 2, y: y - size / 2, w: size, h: size }, "accent", { glyph: id, rotation });
 const light = (ctx: LayoutCtx, kind: "janela" | "folhas" = "janela", opacity = 0.5): CanvasElement =>
   shapeEl("decor", "window-light", { x: 0, y: 0, w: ctx.W, h: ctx.H }, "black", { glyph: kind, opacity });
-const wall = (ctx: LayoutCtx, color: CanvasColor, floor = 0.7): CanvasElement =>
+export const wall = (ctx: LayoutCtx, color: CanvasColor, floor = 0.7): CanvasElement =>
   shapeEl("decor", "backdrop", { x: 0, y: 0, w: ctx.W, h: ctx.H }, color, { glyph: String(floor) });
 const sheet = (box: Frame, color: CanvasColor = PAPER, radius = 4): CanvasElement => shapeEl("decor", "rect", box, color, { radius, shadow: "note" });
 const hair = (x: number, y: number, w: number, opacity = 0.45): CanvasElement => shapeEl("decor", "line", { x, y, w, h: 2 }, "contrast", { opacity });
 /** Foto da página ou, sem foto, o objeto do nicho posado no estúdio. */
-const shot = (c: SlideContent, box: Frame, o: Partial<CanvasImageEl> = {}): CanvasImageEl => photo(c, box, { artPhoto: true, ...o });
+export const shot = (c: SlideContent, box: Frame, o: Partial<CanvasImageEl> = {}): CanvasImageEl => photo(c, box, { artPhoto: true, ...o });
 
 /** Rótulo miúdo com fio: o lugar do adesivo de "categoria" dos outros pacotes. */
 export function tag(c: SlideContent, x: number, y: number, w: number, o: Partial<CanvasTextEl> = {}): CanvasElement[] {

@@ -4,7 +4,7 @@ import type { StarterTemplate, TemplateCategory, TemplateFormatKind } from "./st
 import type { StudioBlockJson } from "./studioTypes";
 
 /**
- * Modelos da Tiragem, do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
+ * Modelos da Revista, da Tiragem, do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
  * fontes e os objetos vêm do nicho com que ele aparece na biblioteca (e de qualquer outro escolhido).
  */
 
@@ -52,6 +52,38 @@ const STORIES: Spec[] = [
   ["story-mesa-mural", "Story mural", "Foto do dia com polaroides.", "pet", "bastidores", [["image", "mesa-polaroides"]]],
   ["story-mesa-agenda", "Story agenda", "Lista do dia na agenda.", "fitness", "checklist", [["list", "mesa-agenda"]]],
 ];
+
+/** Revista: capa de banca e páginas internas, com a cor de capa e as fontes do nicho. */
+const REVISTA: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["rev-banca-estilo", "Edição especial", "Capa de banca, sumário e matéria com letra capitular.", "moda", "repertorio", [["cover", "rev-banca"], ["list", "rev-sumario"], ["step", "rev-materia"], ["quote", "rev-citacao"], ["cta", "rev-contracapa"]]],
+    ["rev-prato-semana", "Edição da semana", "Capa com o nome da revista, lista de serviço e coluna.", "nutricao", "checklist", [["cover", "rev-banca"], ["list", "rev-servico"], ["step", "rev-coluna"], ["compare", "rev-confronto"], ["cta", "rev-foto"]]],
+    ["rev-projeto-capa", "Revista de projeto", "Capa branca com foto, abertura de matéria e contracapa.", "arquitetura", "bastidores", [["image", "rev-moldura"], ["step", "rev-abertura"], ["step", "rev-materia"], ["list", "rev-sumario"], ["cta", "rev-contracapa"]]],
+    ["rev-pele-guia", "Guia de beleza", "Capa branca, passo em página de matéria e frase.", "estetica", "metodo", [["cover", "rev-moldura"], ["step", "rev-materia"], ["step", "rev-abertura"], ["quote", "rev-foto"], ["cta", "rev-titulo"]]],
+    ["rev-dossie-capa", "Dossiê da edição", "Capa só de letra, comparação lado a lado e coluna.", "advocacia", "correcao", [["cover", "rev-titulo"], ["compare", "rev-confronto"], ["step", "rev-coluna"], ["list", "rev-sumario"], ["cta", "rev-contracapa"]]],
+    ["rev-treino-edicao", "Edição de treino", "Título de banca condensado, passos com número grande.", "fitness", "metodo", [["cover", "rev-banca"], ["step", "rev-abertura"], ["step", "rev-materia"], ["list", "rev-servico"], ["cta", "rev-titulo"]]],
+    ["rev-conversa-coluna", "Coluna da semana", "Capa de letra, coluna assinada e citação de página inteira.", "psicologia", "engajamento", [["cover", "rev-titulo"], ["step", "rev-coluna"], ["step", "rev-materia"], ["quote", "rev-citacao"], ["cta", "rev-banca"]]],
+    ["rev-forno-edicao", "Caderno de receitas", "Foto na página inteira, serviço e abertura de matéria.", "confeitaria", "bastidores", [["image", "rev-foto"], ["list", "rev-servico"], ["step", "rev-abertura"], ["quote", "rev-citacao"], ["cta", "rev-contracapa"]]],
+    ["rev-caixa-mes", "Edição de fechamento", "Capa branca, sumário do mês e comparação.", "contabilidade", "correcao", [["cover", "rev-moldura"], ["list", "rev-sumario"], ["compare", "rev-confronto"], ["step", "rev-materia"], ["cta", "rev-banca"]]],
+    ["rev-tutor-edicao", "Revista do tutor", "Capa de banca, coluna e lista de cuidados.", "pet", "checklist", [["cover", "rev-banca"], ["step", "rev-coluna"], ["list", "rev-servico"], ["step", "rev-abertura"], ["cta", "rev-foto"]]],
+  ],
+  single: [
+    ["rev-frase-citacao", "Citação de página", "Uma frase entre aspas gigantes.", "psicologia", "engajamento", [["quote", "rev-citacao"]]],
+    ["rev-frase-capa", "Frase de capa", "Uma frase enchendo a capa da revista.", "creator", "engajamento", [["quote", "rev-titulo"]]],
+    ["rev-frase-foto", "Frase na foto", "Uma frase no quadro de legenda sobre a foto.", "estetica", "engajamento", [["quote", "rev-foto"]]],
+    ["rev-lista-sumario", "Lista em sumário", "Checklist como sumário numerado.", "idiomas", "checklist", [["list", "rev-sumario"]]],
+    ["rev-lista-servico", "Lista de serviço", "Checklist com o objeto na coluna de cor.", "confeitaria", "checklist", [["list", "rev-servico"]]],
+    ["rev-comparacao", "Duas páginas", "Comparação em página dupla.", "fitness", "correcao", [["compare", "rev-confronto"]]],
+  ],
+  story: [
+    ["story-rev-banca", "Story capa de banca", "Capa de revista com o objeto sobre o título.", "moda", "engajamento", [["cover", "rev-banca"]]],
+    ["story-rev-foto", "Story foto de capa", "Foto na página inteira com legenda.", "pet", "bastidores", [["image", "rev-foto"]]],
+    ["story-rev-sumario", "Story sumário", "Lista do dia como sumário.", "contabilidade", "checklist", [["list", "rev-sumario"]]],
+    ["story-rev-materia", "Story matéria", "Um passo em página de matéria.", "arquitetura", "metodo", [["step", "rev-materia"]]],
+    ["story-rev-citacao", "Story citação", "Frase do dia entre aspas.", "advocacia", "engajamento", [["quote", "rev-citacao"]]],
+    ["story-rev-contracapa", "Story contracapa", "Convite com botão e objeto.", "idiomas", "metodo", [["cta", "rev-contracapa"]]],
+  ],
+};
 
 /** Tiragem: cartaz impresso em poucas tintas, com o par de cores e as fontes do nicho. */
 const TIRAGEM: Record<TemplateFormatKind, Spec[]> = {
@@ -160,6 +192,10 @@ const SETENTA: Record<TemplateFormatKind, PackSpec[]> = {
   ],
 };
 
+/** Na Revista toda página leva o nome da seção, e a capa do carrossel tem a chamada para passar. */
+const magazine = (b: StudioBlockJson, format: TemplateFormatKind): StudioBlockJson =>
+  ({ ...b, props: { ...b.props, eyebrow: "…", ...(b.type === "socialCover" && format === "carousel" ? { cta: "…" } : {}) } });
+
 const build = (format: TemplateFormatKind, family: StyleFamily = "mesa") => ([id, name, description, niche, category, pages, palette]: Spec | PackSpec): StarterTemplate => {
   let step = 0;
   return templateForNiche(
@@ -169,7 +205,7 @@ const build = (format: TemplateFormatKind, family: StyleFamily = "mesa") => ([id
       family,
       paletteId: palette ?? "mesa_creator",
       layouts: pages.map(([, layout]) => layout),
-      blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)),
+      blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)).map(b => (family === "revista" ? magazine(b, format) : b)),
     },
     nicheById(niche)!,
   );
@@ -180,6 +216,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...pack("revista", REVISTA),
     ...pack("tiragem", TIRAGEM),
     ...pack("ensaio", ENSAIO),
     ...CAROUSELS.map(build("carousel")), ...SINGLES.map(build("single")), ...STORIES.map(build("story")),
