@@ -1,4 +1,5 @@
 import { getRuntimeEnv, type RuntimeEnv } from "@/lib/admin/apiKeys";
+import { askText } from "@/lib/ai/textModels";
 import { getConfiguredAiProvider } from "@/lib/social/ai";
 import { brandIntro, currentBrandVoice, type BrandVoice } from "@/lib/social/brandVoice";
 import { getSocialKnowledgeBase } from "@/lib/social/knowledgeBase";
@@ -8,94 +9,10 @@ import { normalizeSiteDocumentV2, type SiteDocumentV2, type SiteNiche } from "./
 async function runPrompt(env: RuntimeEnv, systemPrompt: string, userPrompt: string): Promise<string> {
   const provider = getConfiguredAiProvider(env);
   if (!provider) {
-    throw new Error("Configure uma chave de IA em /admin/chaves (OpenAI, Gemini, Anthropic ou DeepSeek).");
+    throw new Error("A IA ainda não está conectada neste espaço. Conecte em Conexões, Conectar IA.");
   }
 
-  if (provider === "openai") {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${env.OPENAI_API_KEY?.trim()}`,
-      },
-      body: JSON.stringify({
-        model: env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-      signal: AbortSignal.timeout(40_000),
-    });
-    if (!res.ok) throw new Error(`OpenAI (${res.status})`);
-    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    return data.choices?.[0]?.message?.content ?? "";
-  }
-
-  if (provider === "gemini") {
-    const model = env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-    const key = env.GEMINI_API_KEY?.trim();
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key ?? "")}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.65 },
-        }),
-        signal: AbortSignal.timeout(40_000),
-      },
-    );
-    if (!res.ok) throw new Error(`Gemini (${res.status})`);
-    const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-    return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-  }
-
-  if (provider === "anthropic") {
-    const model = env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-20250514";
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": env.ANTHROPIC_API_KEY?.trim() || "",
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 4000,
-        system: systemPrompt,
-        messages: [{ role: "user", content: userPrompt }],
-      }),
-      signal: AbortSignal.timeout(40_000),
-    });
-    if (!res.ok) throw new Error(`Anthropic (${res.status})`);
-    const data = (await res.json()) as { content?: Array<{ text?: string }> };
-    return data.content?.[0]?.text ?? "";
-  }
-
-  // DeepSeek
-  const res = await fetch("https://api.deepseek.com/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${env.DEEPSEEK_API_KEY?.trim()}`,
-    },
-    body: JSON.stringify({
-      model: env.DEEPSEEK_MODEL?.trim() || "deepseek-chat",
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    }),
-    signal: AbortSignal.timeout(40_000),
-  });
-  if (!res.ok) throw new Error(`DeepSeek (${res.status})`);
-  const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  return data.choices?.[0]?.message?.content ?? "";
+  return askText(env, provider, { system: systemPrompt, prompt: userPrompt, json: true });
 }
 
 function parseJsonObject(raw: string): Record<string, unknown> {

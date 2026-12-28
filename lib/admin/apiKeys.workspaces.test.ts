@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getRuntimeEnv, listKeys, saveKey, workspaceBaseEnv } from "./apiKeys";
+import { connectAi, getRuntimeEnv, listKeys, saveKey, workspaceBaseEnv } from "./apiKeys";
 
 test("other workspaces start without the deploy's provider keys but keep the platform ones", () => {
   const env = workspaceBaseEnv({
@@ -83,6 +83,52 @@ test("each workspace reads and writes only its own keys", async () => {
     ] as const) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
+    }
+  }
+});
+
+test("connectAi refuses a bad key without saving, and saves a good one with a model it can reach", async () => {
+  const prev = { fetch: globalThis.fetch, url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY, secret: process.env.AUTH_SECRET, vercel: process.env.VERCEL };
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test_key";
+  process.env.AUTH_SECRET ||= "test-api-keys-secret";
+  process.env.VERCEL = "1";
+  const saved = new Map<string, unknown>();
+  let broke = false;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      const key = new Headers(init?.headers).get("x-goog-api-key");
+      if (key !== "AIza-chave-boa-de-teste") return Response.json({ error: { message: "API key not valid" } }, { status: 400 });
+      if (url.pathname.endsWith("/models")) return Response.json({ models: [{ name: "models/gemini-3.6-flash", supportedGenerationMethods: ["generateContent"] }] });
+      assert.match(url.pathname, /gemini-3\.6-flash:generateContent$/);
+      return broke ? Response.json({}, { status: 429 }) : Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] } }] });
+    }
+    if (!url.pathname.endsWith("/rest/v1/social_settings")) return new Response("[]", { status: 404 });
+    if ((init?.method ?? "GET") === "POST") {
+      const row = JSON.parse(String(init?.body)) as { id: string; theme: unknown };
+      saved.set(row.id, row.theme);
+      return new Response(null, { status: 201 });
+    }
+    const id = (url.searchParams.get("id") ?? "").replace(/^eq\./, "");
+    return Response.json(saved.has(id) ? [{ theme: saved.get(id) }] : []);
+  };
+  try {
+    const bad = await connectAi("antigravity", "AIza-chave-errada-de-teste", "cliente-c");
+    assert.deepEqual([bad.saved, bad.ok, saved.size], [false, false, 0]);
+    assert.equal((await connectAi("antigravity", "curta", "cliente-c")).saved, false);
+    const good = await connectAi("antigravity", " AIza-chave-boa-de-teste\n", "cliente-c");
+    assert.deepEqual([good.saved, good.ok], [true, true]);
+    assert.equal((await getRuntimeEnv("cliente-c", true)).GEMINI_MODEL, "gemini-3.6-flash");
+    broke = true;
+    const limited = await connectAi("antigravity", "AIza-chave-boa-de-teste", "cliente-c");
+    assert.deepEqual([limited.saved, limited.ok], [true, false]);
+    assert.match(limited.message, /limite de uso/);
+  } finally {
+    globalThis.fetch = prev.fetch;
+    for (const [name, value] of [["SUPABASE_URL", prev.url], ["SUPABASE_SERVICE_ROLE_KEY", prev.key], ["AUTH_SECRET", prev.secret], ["VERCEL", prev.vercel]] as const) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
   }
 });

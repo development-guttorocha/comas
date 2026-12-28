@@ -348,6 +348,10 @@ export default function AdminKeys({
             </div>
           </div>
 
+          {!keys.some(k => k.set && ["openai", "anthropic", "antigravity", "deepseek"].includes(k.id)) ? (
+            <Link href="/admin/chaves/ia" className={`${styles.button} ${styles.primary}`} style={{ justifySelf: "start" }}><SparkIcon />Conectar a IA passo a passo</Link>
+          ) : null}
+
           {adding ? (
             <section className={styles.group} style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }} aria-label="Nova chave">
               <label className={styles.field}><span className={styles.label}>Nome</span><input className={styles.input} value={custom.label} onChange={e => setCustom({ ...custom, label: e.target.value })} placeholder="Ex.: Replicate" /></label>

@@ -13,6 +13,7 @@ import { NEUTRAL_SOCIAL_THEME } from "@/lib/social/presets";
 import type { StarterTemplate } from "@/lib/social/starterTemplates";
 import type { SocialTheme } from "@/lib/social/types";
 import AdminShell from "../AdminShell";
+import AiConnect from "../connect/AiConnect";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
 import NichePicker from "../studio/NichePicker";
@@ -256,6 +257,12 @@ export default function BrandStart() {
               <label className={styles.field}><span className={styles.label}>Sobre o que é? Se ainda não sabe, escolha um dos exemplos.</span>
                 <input className={styles.input} value={idea} maxLength={300} onChange={e => setIdea(e.target.value)} placeholder={niche.kit?.covers[1]?.[0] ?? "Uma dica que você repete toda semana"} />
               </label>
+              {!ai ? (
+                <details className={b.more}>
+                  <summary>Quer que a IA escreva as páginas? Conecte em dois minutos</summary>
+                  <AiConnect onConnected={() => { setAi(true); show("IA conectada. Escreva o assunto e escolha um estilo.", "good"); }} />
+                </details>
+              ) : null}
               <ul className={b.options}>
                 {options.map(t => (
                   <li key={t.id}>

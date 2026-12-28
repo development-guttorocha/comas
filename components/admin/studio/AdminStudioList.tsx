@@ -845,10 +845,10 @@ export default function AdminStudioList() {
             <div className={st.aiQuickBanner}>
               <div className={st.aiQuickBannerText}>
                 <strong>IA ainda não conectada</strong>
-                <span>Conecte sua chave OpenAI, Anthropic ou Gemini em Conexões para gerar posts automaticamente.</span>
+                <span>Leva uns dois minutos, e dá para começar com o uso grátis do Google Gemini.</span>
               </div>
-              <Link href="/admin/chaves" className={`${styles.button} ${styles.primary} ${styles.small}`} onClick={closeAiModal}>
-                Ir para Conexões →
+              <Link href="/admin/chaves/ia" className={`${styles.button} ${styles.primary} ${styles.small}`} onClick={closeAiModal}>
+                Conectar IA
               </Link>
             </div>
           ) : null}

@@ -204,7 +204,7 @@ export default function AdminHomeToday() {
           {!aiProvider && posts ? (
             <p className={h.notice}>
               <span>Sem chave de IA, o Criar monta o post com um modelo do estilo escolhido e a sua ideia como título.</span>
-              <Link href="/admin/chaves">Conectar IA</Link>
+              <Link href="/admin/chaves/ia">Conectar IA</Link>
             </p>
           ) : zernio && !instagramReady ? (
             <p className={h.notice}>

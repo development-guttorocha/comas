@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import { getRuntimeEnv, type RuntimeEnv } from "@/lib/admin/apiKeys";
+import { askText, type AiTextProvider } from "@/lib/ai/textModels";
 import { canvasFromCompiled, withLook, type SlideContent, type SlideLook, type StyleFamily } from "./canvas";
 import { nichePrompt, readNicheKit, type NicheKit } from "./niches";
 import { palettesForFamily, pickStudioStyle } from "./studioStyle";
@@ -169,127 +170,6 @@ function extractJson(text: string): Record<string, unknown> {
   return JSON.parse(cleaned) as Record<string, unknown>;
 }
 
-async function callOpenAI(env: RuntimeEnv, systemPrompt: string, prompt: string): Promise<string> {
-  const key = env.OPENAI_API_KEY?.trim();
-  if (!key) throw new Error("NO_KEY");
-  const model =
-    env.OPENAI_MODEL?.trim() ||
-    env.SOCIAL_OPENAI_MODEL?.trim() ||
-    "gpt-4o-mini";
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${key}`,
-    },
-    body: JSON.stringify({
-      model,
-      response_format: { type: "json_object" },
-      temperature: 0.7,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: prompt },
-      ],
-    }),
-    signal: AbortSignal.timeout(35_000),
-  });
-  if (!res.ok) {
-    const err = await res.text().catch(() => "");
-    throw new Error(`OpenAI (${res.status}): ${err.slice(0, 200)}`);
-  }
-  const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  return data.choices?.[0]?.message?.content ?? "";
-}
-
-async function callDeepSeek(env: RuntimeEnv, systemPrompt: string, prompt: string): Promise<string> {
-  const key = env.DEEPSEEK_API_KEY?.trim();
-  if (!key) throw new Error("NO_KEY");
-  const model = env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
-  const res = await fetch("https://api.deepseek.com/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${key}`,
-    },
-    body: JSON.stringify({
-      model,
-      response_format: { type: "json_object" },
-      temperature: 0.7,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: prompt },
-      ],
-    }),
-    signal: AbortSignal.timeout(35_000),
-  });
-  if (!res.ok) {
-    const err = await res.text().catch(() => "");
-    throw new Error(`DeepSeek (${res.status}): ${err.slice(0, 200)}`);
-  }
-  const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  return data.choices?.[0]?.message?.content ?? "";
-}
-
-async function callGemini(env: RuntimeEnv, systemPrompt: string, prompt: string): Promise<string> {
-  const key = env.GEMINI_API_KEY?.trim();
-  if (!key) throw new Error("NO_KEY");
-  const model =
-    env.GEMINI_MODEL?.trim() ||
-    env.SOCIAL_GEMINI_MODEL?.trim() ||
-    "gemini-2.5-flash";
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        temperature: 0.7,
-      },
-    }),
-    signal: AbortSignal.timeout(35_000),
-  });
-  if (!res.ok) {
-    const err = await res.text().catch(() => "");
-    throw new Error(`Gemini (${res.status}): ${err.slice(0, 200)}`);
-  }
-  const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-  return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-}
-
-async function callAnthropic(env: RuntimeEnv, systemPrompt: string, prompt: string): Promise<string> {
-  const key = env.ANTHROPIC_API_KEY?.trim();
-  if (!key) throw new Error("NO_KEY");
-  const model =
-    env.ANTHROPIC_MODEL?.trim() ||
-    env.SOCIAL_ANTHROPIC_MODEL?.trim() ||
-    "claude-sonnet-4-20250514";
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 2400,
-      system: systemPrompt,
-      messages: [{ role: "user", content: prompt }],
-    }),
-    signal: AbortSignal.timeout(35_000),
-  });
-  if (!res.ok) {
-    const err = await res.text().catch(() => "");
-    throw new Error(`Anthropic (${res.status}): ${err.slice(0, 200)}`);
-  }
-  const data = (await res.json()) as { content?: Array<{ text?: string }> };
-  return data.content?.[0]?.text ?? "";
-}
-
-export type AiTextProvider = "openai" | "gemini" | "anthropic" | "deepseek";
-
 export function getConfiguredAiProvider(env: RuntimeEnv): AiTextProvider | null {
   if (env.OPENAI_API_KEY?.trim()) return "openai";
   if (env.GEMINI_API_KEY?.trim()) return "gemini";
@@ -298,18 +178,7 @@ export function getConfiguredAiProvider(env: RuntimeEnv): AiTextProvider | null 
   return null;
 }
 
-async function runTextProvider(env: RuntimeEnv, provider: AiTextProvider, systemPrompt: string, prompt: string): Promise<string> {
-  switch (provider) {
-    case "openai":
-      return callOpenAI(env, systemPrompt, prompt);
-    case "gemini":
-      return callGemini(env, systemPrompt, prompt);
-    case "anthropic":
-      return callAnthropic(env, systemPrompt, prompt);
-    case "deepseek":
-      return callDeepSeek(env, systemPrompt, prompt);
-  }
-}
+const runTextProvider = (env: RuntimeEnv, provider: AiTextProvider, system: string, prompt: string) => askText(env, provider, { system, prompt, json: true });
 
 export async function generateSocialDraft(input: {
   idea: string;
@@ -324,7 +193,7 @@ export async function generateSocialDraft(input: {
 
   const provider = getConfiguredAiProvider(env);
   if (!provider) {
-    throw new Error("Nenhuma chave de IA configurada em /admin/chaves (OpenAI, Gemini, Anthropic ou DeepSeek).");
+    throw new Error("A IA ainda não está conectada neste espaço. Conecte em Conexões, Conectar IA.");
   }
 
   const rawText = await runTextProvider(env, provider, systemPrompt, userPrompt);
@@ -363,7 +232,7 @@ export async function generateSocialReelDraft(input: {
   const env = await getRuntimeEnv();
   const provider = getConfiguredAiProvider(env);
   if (!provider) {
-    throw new Error("Nenhuma chave de IA configurada em /admin/chaves (OpenAI, Gemini, Anthropic ou DeepSeek).");
+    throw new Error("A IA ainda não está conectada neste espaço. Conecte em Conexões, Conectar IA.");
   }
 
   const targetSeconds =
@@ -539,7 +408,7 @@ export async function generateStudioDocument(input: {
   const env = await getRuntimeEnv();
   const provider = getConfiguredAiProvider(env);
   if (!provider) {
-    throw new Error("Nenhuma chave de IA configurada em /admin/chaves (OpenAI, Gemini, Anthropic ou DeepSeek).");
+    throw new Error("A IA ainda não está conectada neste espaço. Conecte em Conexões, Conectar IA.");
   }
 
   const preset: TemplatePreset = input.preset ?? "repertorio_banca";
@@ -691,7 +560,7 @@ export async function rewriteSlideContent(input: {
   const env = await getRuntimeEnv();
   const provider = getConfiguredAiProvider(env);
   if (!provider) {
-    throw new Error("Configure uma chave de IA em /admin/chaves para usar IA no slide.");
+    throw new Error("A IA ainda não está conectada neste espaço. Conecte em Conexões, Conectar IA.");
   }
 
   const voice = await currentBrandVoice();
@@ -730,7 +599,7 @@ PEDIDO DA RENATA:
 export async function generateNicheKit(niche: string): Promise<NicheKit> {
   const env = await getRuntimeEnv();
   const provider = getConfiguredAiProvider(env);
-  if (!provider) throw new Error("Para criar um nicho novo, configure uma chave de IA em /admin/chaves. Os nichos da lista funcionam sem IA.");
+  if (!provider) throw new Error("Para criar um nicho novo, conecte a IA em Conexões. Os nichos da lista funcionam sem IA.");
   const raw = await runTextProvider(env, provider, "Você é redator de conteúdo para redes sociais. Responda somente com JSON válido.", nichePrompt(niche));
   const kit = readNicheKit(extractJson(raw), niche);
   if (!kit) throw new Error("A IA não devolveu os textos completos desse nicho. Tente de novo ou descreva o nicho de outro jeito.");
@@ -774,94 +643,19 @@ export async function extractSeedFromImage(file: File): Promise<string> {
   const voice = await currentBrandVoice();
   const instruction = voice.legacy ? LEGACY_IMAGE_INSTRUCTION : brandImageInstruction(voice);
 
-  if (env.OPENAI_API_KEY?.trim()) {
-    const model = env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.OPENAI_API_KEY.trim()}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "text", text: instruction },
-              { type: "image_url", image_url: { url: `data:image/jpeg;base64,${b64}` } },
-            ],
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(35_000),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-      const text = data.choices?.[0]?.message?.content?.trim();
+  let failure: unknown = null;
+  for (const provider of ["openai", "gemini", "anthropic"] as const) {
+    if (!env[`${provider.toUpperCase()}_API_KEY`]?.trim()) continue;
+    try {
+      const text = (await askText(env, provider, { prompt: instruction, image: { mime: "image/jpeg", base64: b64 }, timeoutMs: 35_000 })).trim();
       if (text) return text;
+    } catch (error) {
+      failure ??= error;
     }
   }
+  if (failure) throw failure;
 
-  if (env.GEMINI_API_KEY?.trim()) {
-    const model = env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: instruction },
-                { inlineData: { mimeType: "image/jpeg", data: b64 } },
-              ],
-            },
-          ],
-        }),
-        signal: AbortSignal.timeout(35_000),
-      },
-    );
-    if (res.ok) {
-      const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-      const text = data.candidates?.[0]?.content?.parts?.map(p => p.text ?? "").join("").trim();
-      if (text) return text;
-    }
-  }
-
-  if (env.ANTHROPIC_API_KEY?.trim()) {
-    const model = env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-20250514";
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": env.ANTHROPIC_API_KEY.trim(),
-        "anthropic-version": "2023-06-01",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 600,
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } },
-              { type: "text", text: instruction },
-            ],
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(35_000),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { content?: Array<{ text?: string }> };
-      const text = data.content?.map(c => c.text ?? "").join("").trim();
-      if (text) return text;
-    }
-  }
-
-  throw new Error("Configure OpenAI, Gemini ou Anthropic em /admin/chaves para ler fotos de redação.");
+  throw new Error("Configure OpenAI, Gemini ou Anthropic em /admin/chaves para ler fotos.");
 }
 
 /** Validates that a user-supplied URL points to a public http(s) host (blocks loopback, private LAN, and cloud metadata IPs). */

@@ -7,9 +7,10 @@ import { SETTINGS_PATH } from "@/lib/social/zernio/oauth";
 import { connectionStatus, loadZernioConfig, reportError } from "@/lib/social/zernio/server";
 import { IntegrationError } from "@/lib/social/zernio/contracts";
 import ConnectButton from "./ConnectButton";
+import ZernioKey from "./ZernioKey";
 
 const FAILURES: Record<string, string> = {
-  provider_access_denied: "A Zernio recusou a chave ZERNIO_API_KEY. Gere uma chave nova em zernio.com → Settings → API Keys, com acesso ao perfil, e troque o valor na Vercel ou em Conexões.",
+  provider_access_denied: "A Zernio recusou a chave salva. Gere uma chave nova, com acesso ao perfil, e cole abaixo.",
   provider_billing_required: "A Zernio pede faturamento ativo neste workspace antes de liberar a API. Confira o plano em zernio.com.",
   provider_profile_missing: "A chave não enxerga nenhum perfil na Zernio. Crie um perfil no dashboard da Zernio ou informe ZERNIO_PROFILE_ID.",
   invalid_profile_id: "ZERNIO_PROFILE_ID não tem o formato de um ID da Zernio (24 caracteres hexadecimais). Corrija ou apague a variável para o izibizi usar o perfil padrão.",
@@ -43,12 +44,13 @@ export default async function ZernioSettingsPage({
   }
 
   const { conexao } = await searchParams;
-  let failure: string | null = null;
-  const status = await loadZernioConfig(workspaceIdOf(session)).then(connectionStatus).catch(error => {
-    reportError("connection_page", error);
-    failure = error instanceof IntegrationError ? error.code : "integration_error";
-    return null;
-  });
+  const { status, failure } = await loadZernioConfig(workspaceIdOf(session)).then(connectionStatus).then(
+    ok => ({ status: ok, failure: null }),
+    error => {
+      reportError("connection_page", error);
+      return { status: null, failure: error instanceof IntegrationError ? String(error.code) : "integration_error" };
+    },
+  );
   const failureText = failure ? FAILURES[failure] ?? `A consulta à Zernio falhou (${failure}). Recarregue a página para tentar novamente.` : null;
 
   return (
@@ -87,13 +89,9 @@ export default async function ZernioSettingsPage({
             {!status ? (
               <p style={{ margin: 0 }} role="alert">{failureText ?? "Não foi possível consultar a conexão agora. Recarregue a página para tentar novamente."}</p>
             ) : null}
+            {failure === "provider_access_denied" ? <ZernioKey /> : null}
             {status?.state === "unconfigured" ? (
-              <div style={{ display: "grid", gap: 6 }}>
-                <strong>Integração aguardando variáveis de ambiente</strong>
-                <p className={styles.hint} style={{ margin: 0 }}>
-                  Cadastre <code className={styles.mono}>ZERNIO_API_KEY</code> em Conexões ou nas variáveis da Vercel. O perfil padrão da Zernio é usado quando <code className={styles.mono}>ZERNIO_PROFILE_ID</code> não está definido.
-                </p>
-              </div>
+              <ZernioKey />
             ) : null}
             {status?.state === "disconnected" ? (
               <p style={{ margin: 0 }}>Nenhuma conta profissional do Instagram está conectada ainda.</p>

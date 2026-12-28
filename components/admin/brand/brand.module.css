@@ -54,6 +54,7 @@
 .pair:focus-visible, .found button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .more summary { width: fit-content; padding: 6px 0; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .more { display: grid; }
+.more[open] > form { padding: 12px 0; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
