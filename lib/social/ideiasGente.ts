@@ -100,7 +100,7 @@ export const GENTE_COVERS: Record<"micanga" | "cromo" | "abas" | "vitrine", Reco
     estetica: ["Você pesquisou doze ácidos. Usou o filtro solar?", "Comece pelo básico"],
     psicologia: ["Sua cabeça também tem abas demais", "Feche uma antes de dormir"],
     nutricao: ["Três dietas abertas ao mesmo tempo", "Seu corpo só segue uma"],
-    arquitetura: ["Quatrocentas fotos salvas e nenhuma decisão", "Fique com três"],
+    arquitetura: ["Quatrocentas fotos salvas e nenhuma escolha", "Fique com três"],
     advocacia: ["Você perguntou ao grupo, ao primo e ao buscador", "Agora pergunte a quem assina"],
     fitness: ["Você viu mais treino do que fez", "Feche o vídeo e comece"],
     confeitaria: ["Vinte receitas de brigadeiro abertas", "Acerte uma e repita"],
