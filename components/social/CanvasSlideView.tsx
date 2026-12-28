@@ -28,6 +28,7 @@ import { nicheObjectById, type NicheObject } from "@/lib/social/nicheObjects";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
 import { hasObjectPhoto, ObjectCutout, studioWall } from "./EnsaioShapes";
 import { measuredWidth } from "@/lib/social/fontMetrics";
+import { InkPhoto } from "./InkShapes";
 import { MesaShapeArt, ObjectSticker } from "./MesaShapes";
 import { textureCss } from "@/lib/social/textureCss";
 import { nearestWeight, webFontStack, webFontWeights } from "@/lib/social/webFonts";
@@ -1548,6 +1549,7 @@ export default function CanvasSlideView({
 
   function renderImageElement(el: CanvasImageEl) {
     const objects = el.src ? [] : (el.art ?? "").split(",").flatMap(id => nicheObjectById(id) ?? []);
+    if (objects.length && el.artInk) return <InkPhoto el={el} palette={palette} objects={objects} interactive={Boolean(interactive)} />;
     if (objects.length && el.artPhoto) return <StudioPhoto el={el} palette={palette} objects={objects} interactive={Boolean(interactive)} />;
     if (objects.length) return <ObjectPhoto el={el} palette={palette} objects={objects} interactive={Boolean(interactive)} />;
     if (!el.src && el.mask) return <MaskedPhotoPlaceholder el={el} palette={palette} interactive={Boolean(interactive)} ink={slideContrast} />;

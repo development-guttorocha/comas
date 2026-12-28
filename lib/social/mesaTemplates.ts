@@ -4,7 +4,7 @@ import type { StarterTemplate, TemplateCategory, TemplateFormatKind } from "./st
 import type { StudioBlockJson } from "./studioTypes";
 
 /**
- * Modelos do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
+ * Modelos da Tiragem, do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
  * fontes e os objetos vêm do nicho com que ele aparece na biblioteca (e de qualquer outro escolhido).
  */
 
@@ -52,6 +52,38 @@ const STORIES: Spec[] = [
   ["story-mesa-mural", "Story mural", "Foto do dia com polaroides.", "pet", "bastidores", [["image", "mesa-polaroides"]]],
   ["story-mesa-agenda", "Story agenda", "Lista do dia na agenda.", "fitness", "checklist", [["list", "mesa-agenda"]]],
 ];
+
+/** Tiragem: cartaz impresso em poucas tintas, com o par de cores e as fontes do nicho. */
+const TIRAGEM: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["tir-cartaz-guia", "Cartaz e pranchas", "Objeto gigante na capa, numerais e prancha de manual.", "creator", "metodo", [["cover", "tir-cartaz"], ["step", "tir-numero"], ["step", "tir-ficha"], ["step", "tir-numero"], ["cta", "tir-corte"]]],
+    ["tir-prova-ideias", "Prova de cor", "Quatro combinações de tinta na capa e faixas de cor.", "moda", "repertorio", [["cover", "tir-prova"], ["list", "tir-faixas"], ["step", "tir-ficha"], ["quote", "tir-sol"], ["cta", "tir-modulos"]]],
+    ["tir-negativo-erros", "Positivo e negativo", "Comparação partida ao meio e folheto dobrado.", "contabilidade", "correcao", [["cover", "tir-corte"], ["compare", "tir-negativo"], ["step", "tir-numero"], ["list", "tir-bula"], ["cta", "tir-cartaz"]]],
+    ["tir-lambe-conversa", "Muro de cartazes", "Lambe-lambe na capa e frase em disco impresso.", "psicologia", "engajamento", [["cover", "tir-lambe"], ["step", "tir-bula"], ["compare", "tir-faixas"], ["quote", "tir-sol"], ["cta", "tir-prova"]]],
+    ["tir-manual-obra", "Manual do projeto", "Pranchas de figura e folheto com a lista.", "arquitetura", "bastidores", [["cover", "tir-modulos"], ["step", "tir-ficha"], ["step", "tir-numero"], ["list", "tir-bula"], ["cta", "tir-cliche"]]],
+    ["tir-foto-bastidor", "Foto em retícula", "Foto em duas tintas na capa e módulos de cor.", "confeitaria", "bastidores", [["image", "tir-cliche"], ["list", "tir-modulos"], ["step", "tir-ficha"], ["quote", "tir-lambe"], ["cta", "tir-corte"]]],
+    ["tir-disco-semana", "Disco da semana", "Disco de tinta na capa e lista em faixas.", "nutricao", "checklist", [["cover", "tir-sol"], ["list", "tir-faixas"], ["step", "tir-bula"], ["compare", "tir-negativo"], ["cta", "tir-modulos"]]],
+    ["tir-treino-cartaz", "Cartaz de treino", "Capa na cor de destaque, módulos e numerais.", "fitness", "metodo", [["cover", "tir-corte"], ["step", "tir-numero"], ["list", "tir-modulos"], ["compare", "tir-negativo"], ["cta", "tir-lambe"]]],
+    ["tir-folheto-direitos", "Folheto de bolso", "Folheto dobrado, prancha e comparação em faixas.", "advocacia", "repertorio", [["cover", "tir-cartaz"], ["list", "tir-bula"], ["compare", "tir-faixas"], ["step", "tir-ficha"], ["cta", "tir-sol"]]],
+    ["tir-rotina-frasco", "Rotina impressa", "Prova de cor, numerais e folheto da rotina.", "estetica", "checklist", [["cover", "tir-prova"], ["step", "tir-numero"], ["list", "tir-bula"], ["quote", "tir-lambe"], ["cta", "tir-cartaz"]]],
+  ],
+  single: [
+    ["tir-frase-lambe", "Frase no lambe", "Uma frase no cartaz colado por cima.", "psicologia", "engajamento", [["quote", "tir-lambe"]]],
+    ["tir-frase-disco", "Frase no disco impresso", "Uma frase enorme sobre o disco de tinta.", "nutricao", "engajamento", [["quote", "tir-sol"]]],
+    ["tir-frase-corte", "Frase fora da página", "Frase no fundo de cor com o objeto cortado.", "fitness", "engajamento", [["quote", "tir-corte"]]],
+    ["tir-lista-faixas", "Lista em faixas", "Checklist em faixas de cor de ponta a ponta.", "pet", "checklist", [["list", "tir-faixas"]]],
+    ["tir-lista-modulos", "Lista em módulos", "Quatro itens em blocos de cor.", "arquitetura", "checklist", [["list", "tir-modulos"]]],
+    ["tir-comparacao", "Um lado e o outro", "Comparação em positivo e negativo.", "idiomas", "correcao", [["compare", "tir-negativo"]]],
+  ],
+  story: [
+    ["story-tir-cartaz", "Story cartaz impresso", "Objeto gigante em retícula com a manchete.", "idiomas", "engajamento", [["cover", "tir-cartaz"]]],
+    ["story-tir-prova", "Story prova de cor", "Quatro combinações de tinta e uma chamada.", "estetica", "bastidores", [["cover", "tir-prova"]]],
+    ["story-tir-foto", "Story foto em retícula", "Foto do dia em duas tintas.", "moda", "bastidores", [["image", "tir-cliche"]]],
+    ["story-tir-lambe", "Story lambe-lambe", "Frase no muro de cartazes.", "advocacia", "engajamento", [["quote", "tir-lambe"]]],
+    ["story-tir-faixas", "Story em faixas", "Lista do dia em faixas de cor.", "confeitaria", "checklist", [["list", "tir-faixas"]]],
+    ["story-tir-corte", "Story convite", "Convite com botão e objeto cortado pela borda.", "pet", "metodo", [["cta", "tir-corte"]]],
+  ],
+};
 
 /** Ensaio: a versão adulta da Mesa Criativa, com paleta e fontes do nicho. */
 const ENSAIO: Record<TemplateFormatKind, Spec[]> = {
@@ -148,6 +180,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...pack("tiragem", TIRAGEM),
     ...pack("ensaio", ENSAIO),
     ...CAROUSELS.map(build("carousel")), ...SINGLES.map(build("single")), ...STORIES.map(build("story")),
     ...pack("costura", COSTURA), ...pack("setenta", SETENTA),

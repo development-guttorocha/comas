@@ -31,6 +31,7 @@ const SECOND_COLOR = new Set<CanvasShapeEl["shape"]>([
 ]);
 
 const FABRICS = [{ id: "jeans", label: "Jeans" }, { id: "xadrez", label: "Xadrez" }, { id: "poa", label: "Poá" }, { id: "listra", label: "Listra" }, { id: "liso", label: "Liso" }];
+const FADES = [{ id: "baixo", label: "Embaixo" }, { id: "cima", label: "Em cima" }, { id: "centro", label: "No centro" }];
 const LIGHTS = [{ id: "janela", label: "Janela" }, { id: "folhas", label: "Folhas" }];
 
 const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
@@ -67,8 +68,18 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
         <ColorField label="Cor de preenchimento" value={el.fill} palette={palette} allowNone onChange={v => patch({ fill: v ?? "transparent" })} />
       )}
 
-      {el.shape === "object-photo" ? <ObjectChoice photo label="Objeto" chosen={el.glyph ? [el.glyph] : []} palette={palette} onPick={id => patch({ glyph: id })} /> : null}
+      {el.shape === "object-photo" || el.shape === "ink-object" ? <ObjectChoice photo label="Objeto" chosen={el.glyph ? [el.glyph] : []} palette={palette} onPick={id => patch({ glyph: id })} /> : null}
       {el.shape === "sticker" ? <ObjectChoice label="Objeto" chosen={el.glyph ? [el.glyph] : []} palette={palette} onPick={id => patch({ glyph: id })} /> : null}
+      {el.shape === "dot-fade" ? (
+        <div>
+          <span className={st.sectionLabel}>Pontos mais cheios</span>
+          <div className={st.pillGrid}>
+            {FADES.map(f => (
+              <button key={f.id} type="button" className={st.softChip} aria-pressed={(el.glyph || "baixo") === f.id} onClick={() => patch({ glyph: f.id })}>{f.label}</button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {el.shape === "window-light" ? (
         <div>
           <span className={st.sectionLabel}>Desenho da luz</span>

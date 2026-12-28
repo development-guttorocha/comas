@@ -113,10 +113,40 @@ export const TYPE_SETS: readonly TypeSet[] = [
     fonts: { serif: { family: "DM Serif Display", styles: "400,400i", scale: 0.91 }, sans: FAMI, script: { family: "Caramel", styles: "400", scale: 1.31 } },
     voices: { main: { font: "serif", weight: 400 }, alt: { font: "sans", weight: 700 }, accent: { font: "script", weight: 400, boost: 1.45 } },
   },
+  {
+    id: "prelo", label: "Prelo", hint: "Condensada de jornal com itálico de leitura",
+    fonts: { serif: { family: "League Gothic", styles: "400", scale: 1.5 }, sans: INTER, script: { family: "Newsreader", styles: "300,400,500,600,700,400i,500i", scale: 0.86, italic: true } },
+    voices: { main: { font: "serif", weight: 400, upper: true }, alt: { font: "serif", weight: 400, upper: true }, accent: { font: "script", weight: 500 } },
+  },
+  {
+    id: "linotipo", label: "Linotipo", hint: "Didone pesada com o itálico fino",
+    fonts: { serif: { family: "Abril Fatface", styles: "400", scale: 0.94 }, sans: INTER, script: { family: "Bodoni Moda", styles: "400,500,600,700,400i,500i", scale: 0.84, italic: true } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 500 } },
+  },
+  {
+    id: "lambe", label: "Lambe", hint: "Egípcia de cartaz com condensada e itálico",
+    fonts: { serif: { family: "Alfa Slab One", styles: "400", scale: 0.84 }, condensed: { family: "League Gothic", styles: "400", scale: 1.1 }, sans: INTER, script: { family: "Fraunces", styles: "300,400,500,600,700,400i,500i", scale: 0.84, italic: true } },
+    voices: { main: { font: "serif", weight: 400, upper: true }, alt: { font: "condensed", weight: 400, upper: true }, accent: { font: "script", weight: 500 } },
+  },
+  {
+    id: "estencil", label: "Estêncil", hint: "Estêncil condensado com itálico de livro didático",
+    fonts: { serif: { family: "Big Shoulders Stencil", styles: "400,500,600,700,800,900", scale: 1.1 }, sans: HOST, script: { family: "Old Standard TT", styles: "400,700,400i", scale: 0.88, italic: true } },
+    voices: { main: { font: "serif", weight: 800, upper: true }, alt: { font: "serif", weight: 800, upper: true }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "sanfona", label: "Sanfona", hint: "A mesma grotesca, larguíssima e apertada, com itálico fino",
+    fonts: { serif: { family: "Special Gothic Expanded One", styles: "400", scale: 0.76 }, condensed: { family: "Special Gothic Condensed One", styles: "400", scale: 1 }, sans: INTER, script: { family: "Instrument Serif", styles: "400,400i", scale: 0.93, italic: true } },
+    voices: { main: { font: "condensed", weight: 400, upper: true }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "letreiro", label: "Letreiro", hint: "Serifa larga de fachada com bloco pesado",
+    fonts: { serif: { family: "Chonburi", styles: "400", scale: 0.86 }, condensed: { family: "Anton", styles: "400", scale: 0.95 }, sans: FAMI, script: { family: "Cormorant", styles: "400,500,600,700,500i,600i", scale: 1, italic: true } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "condensed", weight: 400, upper: true }, accent: { font: "script", weight: 600 } },
+  },
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { costura: "costura", setenta: "setenta", ensaio: "gestao" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo" };
 
 export const typeSetById = (id: string | undefined): TypeSet | undefined => (id ? TYPE_SETS.find(t => t.id === id) : undefined);
 

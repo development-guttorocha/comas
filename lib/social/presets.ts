@@ -681,6 +681,78 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
     description: "Azul-névoa, couro e mostarda.",
     palette: { background: "#C9D5D6", surface: "#F8F6F0", primary: "#29221D", accent: "#82431A", accentSoft: "#E2B465", muted: "#4E5352", wrong: "#A32A20", right: "#17573F" },
   },
+  {
+    id: "tir_creator",
+    label: "Papel, Marinho & Vermelhão (Tiragem)",
+    description: "Papel de impressão com azul-marinho e vermelhão.",
+    palette: { background: "#F2E9D8", surface: "#FFFAEF", primary: "#1B2A4A", accent: "#C93A18", accentSoft: "#EFBFA3", muted: "#5A5548", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "tir_caixa",
+    label: "Verde-garrafa, Creme & Ocre (Tiragem)",
+    description: "Fundo verde-garrafa com creme e ocre.",
+    palette: { background: "#14342B", surface: "#0E261F", primary: "#F2EBD6", accent: "#E9A93F", accentSoft: "#6E9B79", muted: "#C3CDB8", wrong: "#FF9B8C", right: "#8FE0B0" },
+  },
+  {
+    id: "tir_fone",
+    label: "Azulejo & Marinho (Tiragem)",
+    description: "Papel azulado com azul de caneta e marinho.",
+    palette: { background: "#E2E8F0", surface: "#F8FAFD", primary: "#1A1F4D", accent: "#2A50BE", accentSoft: "#AFC4EB", muted: "#4A5270", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "tir_frasco",
+    label: "Pó, Vinho & Rosa-queimado (Tiragem)",
+    description: "Tom de pó com vinho e rosa-queimado.",
+    palette: { background: "#F2E4DC", surface: "#FFF8F3", primary: "#4A1526", accent: "#A33D52", accentSoft: "#E7B3AE", muted: "#74545A", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "tir_poltrona",
+    label: "Lilás-cinza & Violeta (Tiragem)",
+    description: "Papel lilás-acinzentado com violeta de carimbo.",
+    palette: { background: "#E8E5EE", surface: "#FAF9FD", primary: "#2B2352", accent: "#6450B0", accentSoft: "#C5BCE4", muted: "#575170", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "tir_horta",
+    label: "Palha, Café & Folha (Tiragem)",
+    description: "Papel de palha com verde-folha e café.",
+    palette: { background: "#F1EBD8", surface: "#FFFCF1", primary: "#3B2413", accent: "#4A7219", accentSoft: "#C6D18A", muted: "#625541", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "tir_canteiro",
+    label: "Cimento, Grafite & Petróleo (Tiragem)",
+    description: "Cinza de cimento com grafite e azul-petróleo.",
+    palette: { background: "#E9E7E0", surface: "#FBFAF6", primary: "#22282A", accent: "#2F6A70", accentSoft: "#AECBC8", muted: "#565B5A", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "tir_autos",
+    label: "Pergaminho, Marinho & Latão (Tiragem)",
+    description: "Pergaminho com marinho e latão.",
+    palette: { background: "#EDE6D4", surface: "#FCF8EC", primary: "#14213D", accent: "#85601A", accentSoft: "#D6C28C", muted: "#56543F", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "tir_ringue",
+    label: "Grafite, Osso & Laranja (Tiragem)",
+    description: "Fundo grafite com osso e laranja de sinalização.",
+    palette: { background: "#191B20", surface: "#101216", primary: "#F3F0E6", accent: "#FF6A33", accentSoft: "#A9B0B8", muted: "#C2C0B8", wrong: "#FF9B8C", right: "#8FE0B0" },
+  },
+  {
+    id: "tir_forno",
+    label: "Massa, Ameixa & Cereja (Tiragem)",
+    description: "Tom de massa com ameixa e cereja.",
+    palette: { background: "#F7E4D8", surface: "#FFF9F3", primary: "#43182A", accent: "#BE2F4A", accentSoft: "#F4B4AC", muted: "#72505A", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "tir_vitrine",
+    label: "Linho, Preto & Bordô (Tiragem)",
+    description: "Linho com preto e bordô.",
+    palette: { background: "#ECE6DD", surface: "#FBF8F3", primary: "#1A1413", accent: "#981B2A", accentSoft: "#D3BFAF", muted: "#5E5550", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "tir_coleira",
+    label: "Ração, Chocolate & Âmbar (Tiragem)",
+    description: "Amarelo de saco de ração com chocolate e âmbar.",
+    palette: { background: "#F5E6BD", surface: "#FFFAE8", primary: "#2E1C10", accent: "#AD4B08", accentSoft: "#F0BC55", muted: "#66533A", wrong: "#A32A20", right: "#17573F" },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {

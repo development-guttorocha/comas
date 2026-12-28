@@ -3,6 +3,7 @@ import { VECTOR_ILLUSTRATIONS, type VectorAsset } from "./vectorCatalog";
 import { mesaLayouts } from "./mesaLayouts";
 import { nicheObjectById, objectAsIllustration, objectsFor } from "./nicheObjects";
 import { ensaioLayouts } from "./ensaioLayouts";
+import { tiragemLayouts } from "./tiragemLayouts";
 import { costuraLayouts } from "./costuraLayouts";
 import { setentaLayouts } from "./setentaLayouts";
 import { applyTypeSet, FAMILY_TYPE_SET, typeSetById } from "./typeSets";
@@ -21,7 +22,7 @@ import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -29,6 +30,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "tiragem",
+    label: "Tiragem",
+    shortLabel: "Tiragem",
+    description: "Cartaz impresso em poucas tintas: objeto do nicho em retícula com a cor fora de registro, marcas de corte, blocos chapados e letra de cartaz que enche a página. Tom adulto e gráfico para qualquer nicho.",
+  },
   {
     id: "ensaio",
     label: "Ensaio",
@@ -212,13 +219,15 @@ export type MesaShape =
   | "binder-rings" | "pocket" | "postage" | "ornament" | "ghost-text" | "barcode" | "punched"
   | "fabric" | "star-patch" | "woven-label" | "hoop" | "measure-tape" | "sew-button" | "zipper" | "hang-tag" | "clothespin" | "needle-thread" | "care-symbols"
   | "arches" | "sunrays" | "stripe-turn" | "checker" | "vinyl" | "retro-tv" | "cassette" | "bulb-sign" | "scallop"
-  | "object-photo" | "backdrop" | "window-light" | "plinth";
+  | "object-photo" | "backdrop" | "window-light" | "plinth"
+  | "ink-object" | "dot-fade" | "crop-marks" | "ink-bar";
 export const MESA_SHAPES: readonly MesaShape[] = [
   "sticker", "lanyard", "envelope-back", "envelope-front", "folder", "star-puffy", "player", "pushpin", "paper-clip",
   "binder-rings", "pocket", "postage", "ornament", "ghost-text", "barcode", "punched",
   "fabric", "star-patch", "woven-label", "hoop", "measure-tape", "sew-button", "zipper", "hang-tag", "clothespin", "needle-thread", "care-symbols",
   "arches", "sunrays", "stripe-turn", "checker", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop",
   "object-photo", "backdrop", "window-light", "plinth",
+  "ink-object", "dot-fade", "crop-marks", "ink-bar",
 ];
 export const isMesaShape = (shape: string): shape is MesaShape => (MESA_SHAPES as readonly string[]).includes(shape);
 
@@ -334,6 +343,8 @@ export type CanvasImageEl = ElBase & {
   art?: string;
   /** Mostra os objetos de `art` como foto (e não como adesivo desenhado). */
   artPhoto?: boolean;
+  /** Mostra os objetos de `art` impressos em retícula. */
+  artInk?: boolean;
   /** Textura por cima da foto (só onde há foto): grão de impressão ou retícula. */
   texture?: "grain" | "halftone";
 };
@@ -5857,6 +5868,7 @@ export const LAYOUTS: LayoutDef[] = [
       return { background: "background", texture: "paper", elements: [...els, ...chrome(ctx, "contrast")] };
     },
   },
+  ...tiragemLayouts(),
   ...ensaioLayouts(),
   ...mesaLayouts(),
   ...costuraLayouts(),
@@ -5880,7 +5892,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6588,6 +6600,10 @@ const centerBox = (aspect: StudioAspect, w: number, h: number): Frame => {
 };
 
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  { id: "objeto-reticula", label: "Objeto em retícula", make: a => shapeEl("free", "ink-object", centerBox(a, 520, 520), "accent", { glyph: "camera" }) },
+  { id: "reticula", label: "Degradê de pontos", make: a => shapeEl("free", "dot-fade", centerBox(a, 800, 420), "accent", { glyph: "baixo" }) },
+  { id: "marcas-corte", label: "Marcas de corte", make: a => shapeEl("free", "crop-marks", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "contrast") },
+  { id: "barra-tintas", label: "Barra de tintas", make: a => shapeEl("free", "ink-bar", centerBox(a, 220, 40), "accent") },
   { id: "objeto-foto", label: "Objeto em foto", make: a => shapeEl("free", "object-photo", centerBox(a, 460, 460), "accent", { glyph: "camera" }) },
   { id: "pedestal", label: "Pedestal", make: a => shapeEl("free", "plinth", centerBox(a, 500, 250), "accentSoft") },
   { id: "luz-janela", label: "Luz de janela", make: a => shapeEl("free", "window-light", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "black", { glyph: "janela", opacity: 0.5 }) },
@@ -6712,6 +6728,11 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
     id: "fotos",
     label: "Fotos",
     presets: ["foto-circulo", "foto-arco", "celular-foto"],
+  },
+  {
+    id: "tiragem",
+    label: "Tiragem",
+    presets: ["objeto-reticula", "reticula", "marcas-corte", "barra-tintas"],
   },
   {
     id: "ensaio",

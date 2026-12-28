@@ -25,7 +25,7 @@ const LINE_HEIGHT = 1.1;
 /** Uma linha não passa de 1,9x a menor: o contraste é de propósito, o grito não. */
 const MAX_RATIO = 1.9;
 
-type HeadOpts = { max?: number; align?: "left" | "center" | "right"; valign?: "top" | "center" | "bottom"; color?: CanvasColor; accent?: CanvasColor; lines?: number };
+type HeadOpts = { max?: number; align?: "left" | "center" | "right"; valign?: "top" | "center" | "bottom"; color?: CanvasColor; accent?: CanvasColor; lines?: number; /** Letra de cartaz: abre espaço para acento de maiúscula, cedilha, pingo e descida do f não encostarem na linha vizinha. */ clear?: boolean };
 type Line = { text: string; voice: LineVoice; accent: boolean; family?: string; styles?: string; italic: boolean; em: number; up: number; down: number; asc: number; desc: number };
 
 function setLine(text: string, voice: LineVoice, accent: boolean, set: ReturnType<typeof typeSetById>): Line {
@@ -42,6 +42,13 @@ function setLine(text: string, voice: LineVoice, accent: boolean, set: ReturnTyp
   };
 }
 const trackingOf = (v: LineVoice) => (v.font === "sans" ? (v.weight >= 700 ? -0.045 : -0.05) : v.font === "serif" ? -0.02 : 0);
+
+/** Conta como tinta também o que sai pouco da linha: pingo do i, f itálico e cedilha maiúscula. */
+function withMarks(l: Line): Line {
+  const m = lineMetrics(l.family, l.voice.weight, l.italic);
+  if (l.voice.upper) return /ç/i.test(l.text) ? { ...l, down: m.drop * 0.9 } : l;
+  return { ...l, up: /[ij]/.test(l.text) ? Math.max(l.up, m.cap) : l.up, down: l.italic && /f/.test(l.text) ? m.drop : l.down };
+}
 
 /** Distância entre a base de uma linha e o topo da próxima; negativa quando a cursiva monta na vizinha. */
 function gapBetween(a: Line, sa: number, b: Line, sb: number): number {
@@ -66,14 +73,15 @@ export function tightHeadline(els: CanvasElement[], c: SlideContent, box: Frame,
   for (let n = words === 1 ? 1 : 2; n <= Math.min(o.lines ?? 5, Math.max(1, words)); n++) {
     const parts = n === words ? text.split(" ") : balance(text, n);
     const cast = CAST[parts.length - 1]!;
-    const lines = parts.map((t, i) => setLine(t, voices[cast[i]!], cast[i] === "accent", set));
+    const lines = parts.map((t, i) => setLine(t, voices[cast[i]!], cast[i] === "accent", set)).map(l => (o.clear ? withMarks(l) : l));
     const raw = lines.map(l => Math.min(max * (l.voice.boost ?? 1), (box.w - 6) / l.em));
     const cap = Math.min(...raw) * MAX_RATIO;
     let sizes = raw.map(s => Math.min(s, cap));
+    const roof = (l: Line, size: number) => (o.clear && l.voice.upper && /[áàâãéêíóôõú]/i.test(l.text) ? size * 0.15 : 0);
     const stack = (sz: number[]) => {
-      let y = 0;
+      let y = roof(lines[0]!, sz[0]!);
       const tops = lines.map((l, i) => {
-        if (i) y += gapBetween(lines[i - 1]!, sz[i - 1]!, l, sz[i]!);
+        if (i) y += gapBetween(lines[i - 1]!, sz[i - 1]!, l, sz[i]!) + roof(l, sz[i]!);
         const top = y;
         y += l.up * sz[i]!;
         return top;
@@ -123,10 +131,10 @@ const hair = (x: number, y: number, w: number, opacity = 0.45): CanvasElement =>
 const shot = (c: SlideContent, box: Frame, o: Partial<CanvasImageEl> = {}): CanvasImageEl => photo(c, box, { artPhoto: true, ...o });
 
 /** Rótulo miúdo com fio: o lugar do adesivo de "categoria" dos outros pacotes. */
-function tag(c: SlideContent, x: number, y: number, w: number, o: Partial<CanvasTextEl> = {}): CanvasElement[] {
+export function tag(c: SlideContent, x: number, y: number, w: number, o: Partial<CanvasTextEl> = {}): CanvasElement[] {
   return c.eyebrow ? [textEl("eyebrow", c.eyebrow, { x, y, w, h: 38 }, { size: 25, weight: 600, lineHeight: 1.25, letterSpacing: -0.01, ...o })] : [];
 }
-function footer(ctx: LayoutCtx): CanvasElement[] {
+export function footer(ctx: LayoutCtx): CanvasElement[] {
   const y = ctx.H - (ctx.aspect === "story" ? 200 : 70);
   return [
     textEl("chrome", "{{handle}}", { x: 64, y, w: 460, h: 32 }, { size: 21, weight: 500, lineHeight: 1.2 }),
@@ -146,17 +154,17 @@ function scrawl(c: SlideContent, text: string, x: number, base: number, w: numbe
   };
 }
 /** Convite em pílula de tinta cheia. */
-const button = (text: string, box: Frame, o: Partial<CanvasTextEl> = {}): CanvasElement =>
+export const button = (text: string, box: Frame, o: Partial<CanvasTextEl> = {}): CanvasElement =>
   textEl("cta", text, box, { size: 34, weight: 600, variant: "pill", hug: true, fill: "accent", align: "center", lineHeight: 1.2, ...o });
 /** O que vem depois da manchete, sem repetir o botão. */
-function under(c: SlideContent) {
+export function under(c: SlideContent) {
   const s = supportOf(c);
   return s?.role === "cta" ? null : s;
 }
-const isPair = (c: SlideContent) => !c.items && Boolean(c.wrong || c.right);
+export const isPair = (c: SlideContent) => !c.items && Boolean(c.wrong || c.right);
 type Row = { role: ContentKey; part?: number; text: string; label?: { role: ContentKey; text: string } };
 /** Linhas da página: itens da lista ou os dois lados da comparação. */
-function rowsOf(c: SlideContent, max: number): Row[] {
+export function rowsOf(c: SlideContent, max: number): Row[] {
   if (isPair(c)) {
     return ([["wrong", "wrongLabel", "Antes"], ["right", "rightLabel", "Depois"]] as const)
       .filter(([role]) => c[role])

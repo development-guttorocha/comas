@@ -180,10 +180,27 @@ const ENSAIO_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "ens_passeio", typeSet: "passeio" },
 };
 
+/** Na Tiragem, cada nicho tem o seu par de tintas; as fontes de cartaz se repetem a cada dois nichos. */
+const TIRAGEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "tir_creator", typeSet: "prelo" },
+  mesa_contabil: { paletteId: "tir_caixa", typeSet: "linotipo" },
+  mesa_idiomas: { paletteId: "tir_fone", typeSet: "sanfona" },
+  mesa_estetica: { paletteId: "tir_frasco", typeSet: "linotipo" },
+  mesa_psico: { paletteId: "tir_poltrona", typeSet: "letreiro" },
+  mesa_nutri: { paletteId: "tir_horta", typeSet: "lambe" },
+  mesa_arquitetura: { paletteId: "tir_canteiro", typeSet: "estencil" },
+  mesa_direito: { paletteId: "tir_autos", typeSet: "letreiro" },
+  mesa_fitness: { paletteId: "tir_ringue", typeSet: "estencil" },
+  mesa_doce: { paletteId: "tir_forno", typeSet: "lambe" },
+  mesa_moda: { paletteId: "tir_vitrine", typeSet: "sanfona" },
+  mesa_pet: { paletteId: "tir_coleira", typeSet: "prelo" },
+};
+
 /** Paleta e fontes que o nicho usa nos pacotes que mudam de cara com ele; null nos que têm cara própria. */
 export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; typeSet: string } | null {
   if (family === "mesa") return { paletteId: kit.paletteId, typeSet: kit.typeSet };
   if (family === "ensaio") return ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!;
+  if (family === "tiragem") return TIRAGEM_LOOK[kit.paletteId] ?? TIRAGEM_LOOK.mesa_creator!;
   return null;
 }
 
@@ -197,7 +214,7 @@ export function nicheLook(kit: NicheKit | null | undefined, family: string): Sli
 const hashOf = (s: string) => [...s].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 /**
- * O mesmo modelo com os textos, os objetos e (no Ensaio e na Mesa Criativa) a paleta e as fontes do nicho.
+ * O mesmo modelo com os textos, os objetos e (na Tiragem, no Ensaio e na Mesa Criativa) a paleta e as fontes do nicho.
  * Número de páginas, composição e campos vazios de propósito ficam iguais; as fotos não mudam.
  */
 export function templateForNiche(template: StarterTemplate, kit: NicheKit | null | undefined): StarterTemplate {
