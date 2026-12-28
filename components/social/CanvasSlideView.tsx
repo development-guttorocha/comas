@@ -24,7 +24,7 @@ import {
   type CanvasSlide,
   type CanvasTextEl,
 } from "@/lib/social/canvas";
-import { isMesaShape, SHAPE_STROKE_WIDTH, variantCharFactor } from "@/lib/social/canvas";
+import { isMesaShape, readEcho, type CanvasEcho, SHAPE_STROKE_WIDTH, variantCharFactor } from "@/lib/social/canvas";
 import { nicheObjectById, type NicheObject } from "@/lib/social/nicheObjects";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
 import { hasObjectPhoto, ObjectCutout, studioWall } from "./EnsaioShapes";
@@ -332,6 +332,19 @@ function ArcText({ el, text, fontSize, tracking }: { el: CanvasTextEl; text: str
       })}
     </span>
   );
+}
+
+/** Cópias da cascata, da mais distante para a mais próxima, atrás do elemento. */
+function echoes(echo: CanvasEcho | undefined, draw: () => ReactNode): ReactNode {
+  if (!echo) return null;
+  return Array.from({ length: echo.n }, (_, k) => {
+    const i = echo.n - k;
+    return (
+      <div key={i} aria-hidden style={{ position: "absolute", inset: 0, transform: `translate(${echo.dx * i}px, ${echo.dy * i}px)`, opacity: echo.fade ? 1 - (i / (echo.n + 1)) * 0.9 : undefined, pointerEvents: "none" }}>
+        {draw()}
+      </div>
+    );
+  });
 }
 
 /** Letra capitular de três linhas: o topo alinha com a primeira linha e a base com a terceira. */
@@ -1594,6 +1607,20 @@ export default function CanvasSlideView({
       );
     }
 
+    if (el.spread && el.variant === "plain") {
+      return (
+        <div style={{ ...boxStyle, overflow: "visible", alignItems: "stretch" }}>
+          {resolved.split("\n").map((line, i) => (
+            <div key={i} style={{ display: "flex", justifyContent: "space-between", whiteSpace: "nowrap" }}>
+              {(line.match(/==.+?==\S*|\*\*.+?\*\*\S*|\S+/g) ?? []).map((word, k) => (
+                <span key={k}><RichRuns text={word} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} /></span>
+              ))}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
     if (el.variant === "words" || el.variant === "tiles" || el.variant === "beads") {
       return (
         <div style={{ ...boxStyle, overflow: "visible", justifyContent: "center" }}>
@@ -1715,6 +1742,13 @@ export default function CanvasSlideView({
     return <CanvasImageArt el={el} palette={palette} />;
   }
 
+  function art(el: CanvasElement, zIdx: number) {
+    if (el.type === "shape") return <ShapeArtwork el={el} palette={palette} slideBg={slideBg} />;
+    if (el.type === "path") return <PathArtwork el={el} palette={palette} slideBg={slideBg} hitArea={interactive && selectedElementId !== el.id && !selectedElementIds.includes(el.id)} />;
+    if (el.type === "icon") return <IconArtwork el={el} palette={palette} slideBg={slideBg} />;
+    return el.type === "image" ? renderImageElement(el) : renderTextElement(el, zIdx);
+  }
+
   const guidesVisible = interactive && (showSafeGuides || dragging);
 
   return (
@@ -1785,17 +1819,8 @@ export default function CanvasSlideView({
               borderRadius: isSelected ? 6 : undefined,
             }}
           >
-            {el.type === "shape" ? (
-              <ShapeArtwork el={el} palette={palette} slideBg={slideBg} />
-            ) : el.type === "path" ? (
-              <PathArtwork el={el} palette={palette} slideBg={slideBg} hitArea={interactive && strokeOnlyHit} />
-            ) : el.type === "icon" ? (
-              <IconArtwork el={el} palette={palette} slideBg={slideBg} />
-            ) : el.type === "image" ? (
-              renderImageElement(el)
-            ) : (
-              renderTextElement(el, zIdx)
-            )}
+            {isEditing ? null : echoes(readEcho(el.echo), () => art(el, zIdx))}
+            {art(el, zIdx)}
 
             {isSelected && isLocked ? (
               <span

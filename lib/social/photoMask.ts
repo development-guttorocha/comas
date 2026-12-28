@@ -16,6 +16,7 @@ export const PHOTO_MASKS: Array<{ id: PhotoMask; label: string }> = [
   { id: "star", label: "Estrela" },
   { id: "burst", label: "Explosão" },
   { id: "heart", label: "Coração" },
+  { id: "head", label: "Cabeça de perfil" },
   { id: "phone", label: "Celular" },
 ];
 
@@ -103,6 +104,24 @@ const HEART: Array<[string, ...number[]]> = [
   ["Z"],
 ];
 
+/** Perfil virado para a direita, do pescoço à nuca. */
+const HEAD: Array<[string, ...number[]]> = [
+  ["M", 26, 100],
+  ["C", 27, 84, 22, 76, 13, 64],
+  ["C", 4, 53, 1, 43, 2, 33],
+  ["C", 4, 13, 24, 0, 47, 0],
+  ["C", 70, 0, 86, 14, 88, 30],
+  ["C", 89, 36, 87, 40, 89, 45],
+  ["C", 91, 50, 97, 55, 98, 58],
+  ["C", 99, 61, 95, 62, 92, 63],
+  ["C", 94, 65, 95, 67, 92, 69],
+  ["C", 95, 71, 94, 73, 91, 74],
+  ["C", 90, 77, 92, 79, 90, 83],
+  ["C", 87, 88, 76, 87, 66, 85],
+  ["C", 61, 88, 62, 94, 63, 100],
+  ["Z"],
+];
+
 const STAR = spiky(5, 50, 21);
 const BURST = spiky(14, 48, 36, [0, 2, -1.5, 1.8, -0.6, 1.2, -1.8, 0.8, 2, -1.2, 0.6, -0.8, 1.6, -1.6]);
 
@@ -155,6 +174,8 @@ export function photoMaskPath(mask: PhotoMask, w: number, h: number, borderWidth
       return scaled(STAR, W, H);
     case "burst":
       return scaled(BURST, W, H);
+    case "head":
+      return scaled(HEAD, W, H);
     case "heart":
       return scaled(HEART, W, H);
     case "phone": {

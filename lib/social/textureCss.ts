@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { CanvasTexture } from "./canvas";
+import type { CanvasImageEl, CanvasTexture } from "./canvas";
 import { GRAIN_TILE, photoGrainUrl } from "./grainPng";
 
 /** Ruído fotográfico (feTurbulence) usado como grão de impressão nos posts de colagem. */
@@ -55,16 +55,47 @@ export function textureCss(texture: CanvasTexture, ink: string): CSSProperties {
         backgroundImage: `${grain}, radial-gradient(${ink}24 2.2px, transparent 2.6px)`,
         backgroundSize: `${tile}, 14px 14px`,
       };
+    case "weave":
+    case "scan":
+      return { ...veilCss(texture, ink, 0.13) };
+    case "stripes":
+      return { ...veilCss("stripes", ink, 0.055) };
     default:
       return {};
   }
+}
+
+export type VeilKind = "weave" | "scan" | "stripes" | "halftone";
+export const VEILS: ReadonlyArray<{ id: VeilKind; label: string }> = [
+  { id: "weave", label: "Trama" },
+  { id: "scan", label: "Varredura" },
+  { id: "stripes", label: "Listras" },
+  { id: "halftone", label: "Retícula" },
+];
+
+/** Textura de impressão numa cor só, para o fundo, para a foto ou por cima da página inteira. */
+export function veilCss(kind: VeilKind, hex: string, strength = 1): CSSProperties {
+  const at = (k: number) => `${hex}${Math.round(Math.min(1, strength * k) * 255).toString(16).padStart(2, "0")}`;
+  if (kind === "scan")
+    return {
+      backgroundImage: `repeating-linear-gradient(to bottom, ${at(1)} 0px, ${at(1)} 2px, transparent 2px, transparent 6px), repeating-linear-gradient(to bottom, transparent 0px, transparent 210px, ${at(0.55)} 212px, ${at(0.2)} 238px, transparent 240px, transparent 330px)`,
+    };
+  if (kind === "stripes")
+    return { backgroundImage: `repeating-linear-gradient(to right, ${at(1)} 0px, ${at(1)} 46px, transparent 46px, transparent 92px)` };
+  if (kind === "halftone") return { backgroundImage: `radial-gradient(${at(1)} 2.4px, transparent 2.9px)`, backgroundSize: "13px 13px" };
+  // Trama: fios de pé e deitados que se alternam, como tecido visto de perto.
+  return {
+    backgroundImage: `linear-gradient(to right, ${at(1)} 50%, transparent 50%), linear-gradient(to bottom, ${at(0.8)} 50%, transparent 50%), linear-gradient(to right, transparent 50%, ${at(0.5)} 50%)`,
+    backgroundSize: "8px 4px, 4px 8px, 16px 8px",
+  };
 }
 
 /**
  * Grão e retícula por cima de uma foto: a mesma retícula das páginas e o mesmo tamanho de grão,
  * mas com o grão em PNG (`photoGrainUrl`) para sair igual na exportação.
  */
-export function photoTextureCss(texture: "grain" | "halftone"): CSSProperties {
+export function photoTextureCss(texture: NonNullable<CanvasImageEl["texture"]>): CSSProperties {
+  if (texture === "weave" || texture === "scan") return veilCss(texture, "#120E1A", 0.3);
   const grain = photoGrainUrl();
   if (texture === "halftone") {
     return {

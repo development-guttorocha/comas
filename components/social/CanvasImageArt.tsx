@@ -71,10 +71,11 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
   const focus = readFocus(el);
   const fit = el.fit === "contain" ? "contain" : "cover";
   const transparent = imageMayBeTransparent(el);
-  const duo = el.tone === "duo";
+  const stamp = el.tone === "stamp";
+  const duo = el.tone === "duo" || stamp;
   const overlay = clamp(el.overlay ?? 0, 0, 0.9);
   const shade = el.shade ? SHADE_CSS[el.shade] : undefined;
-  const texture = el.texture === "grain" || el.texture === "halftone" ? el.texture : undefined;
+  const texture = el.texture && ["grain", "halftone", "weave", "scan"].includes(el.texture) ? el.texture : undefined;
   // Em foto com transparência, a cor do duotone, o escurecimento e a textura só valem onde há pixels.
   const masked = transparent && (duo || overlay > 0 || Boolean(texture));
   const isRemote = /^https?:\/\//i.test(el.src);
@@ -83,7 +84,9 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
   const imgStyle: CSSProperties = { display: "block", maxWidth: "none", width: "100%", height: "100%" };
   if (el.tone === "bw") imgStyle.filter = "grayscale(1) contrast(1.35) brightness(1.04)";
   if (duo) {
-    imgStyle.filter = "grayscale(1) contrast(1.25) brightness(1.06)";
+    // Carimbo: o brilho escolhe o corte e o contraste alto apaga o meio-tom.
+    const cutoff = 0.55 + clamp(el.stampLevel ?? 50, 0, 100) * 0.012;
+    imgStyle.filter = stamp ? `grayscale(1) brightness(${cutoff.toFixed(2)}) contrast(11)` : "grayscale(1) contrast(1.25) brightness(1.06)";
     imgStyle.mixBlendMode = "multiply";
   }
 

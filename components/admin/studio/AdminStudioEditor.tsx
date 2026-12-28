@@ -102,6 +102,7 @@ import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
 import { LookPanel } from "./LookPanel";
 import { themeFonts } from "@/lib/social/brandLook";
 import { brandTypeSetId } from "@/lib/social/typeSets";
+import { EchoField } from "./inspector/EchoField";
 import { ShapeStyleInspector, Slider } from "./inspector/ShapeStyleInspector";
 import { PathStyleInspector } from "./inspector/PathStyleInspector";
 import { DEFAULT_PEN, PenToolbar, penMode, type PenSettings } from "./PenToolbar";
@@ -177,6 +178,9 @@ const TEXTURES: Array<{ id: CanvasTexture; label: string }> = [
   { id: "halftone", label: "Retícula" },
   { id: "plastic", label: "Plástico amassado" },
   { id: "gingham", label: "Xadrez" },
+  { id: "weave", label: "Trama" },
+  { id: "scan", label: "Varredura" },
+  { id: "stripes", label: "Listras" },
   { id: "none", label: "Liso" },
 ];
 
@@ -2283,6 +2287,7 @@ function StudioInner({
           {selectedElement.type === "path" ? (
             <PathStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
           ) : null}
+          <EchoField echo={selectedElement.echo} onChange={echo => patchSelectedElement(selectedElement.id, { echo })} />
           <details>
             <summary style={{ cursor: "pointer", fontSize: 12.5, fontWeight: 600, padding: "6px 0" }}>
               Duplicar, travar e alinhar
@@ -2296,7 +2301,7 @@ function StudioInner({
 
   // Nos pacotes que usam objetos e mistura de fontes, esses controles vêm antes da lista longa de paletas.
   const lookFamily = layoutById(activeSlide.layoutId).family;
-  const lookFirst = ["ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
+  const lookFirst = ["dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
   const brandFonts = themeFonts(theme);
   const lookPanel = <LookPanel brandSet={brandFonts ? brandTypeSetId(brandFonts) : undefined} photo={["mural", "respiro", "cena", "revista", "ensaio", "tiragem"].includes(lookFamily)} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
 

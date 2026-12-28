@@ -1,12 +1,14 @@
+import sizes from "@/content/social/cenas-3d.json";
 import type { SlideLook } from "./canvas";
+import { DENTRO_COVERS, DENTRO_IDEAS } from "./ideiasDentro";
 
 /**
  * Ideia em Cena: cada história parte de uma frase com tensão e de uma cena que prova a frase. O mesmo
  * objeto muda de estado de página em página. Cena, cor e fonte são da história e não mudam com o nicho;
  * o que muda é a frase da capa, a lista e o convite.
  */
-export type IdeaId = "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras";
-type Pair = readonly [title: string, body: string];
+export type IdeaId = "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta";
+export type Pair = readonly [title: string, body: string];
 
 export type Idea = {
   id: IdeaId;
@@ -19,6 +21,9 @@ export type Idea = {
   /** Frases soltas para post único e stories. */
   phrases: readonly Pair[];
   compare: readonly [title: string, wrongLabel: string, wrong: string, rightLabel: string, right: string];
+  /** A palavra que se repete na fita e na cascata, e os recados que apontam para o objeto (Por Dentro). */
+  word?: string;
+  notes?: readonly string[];
 };
 
 export const IDEAS: readonly Idea[] = [
@@ -114,6 +119,7 @@ export const IDEAS: readonly Idea[] = [
   { id: "tijolos", paletteId: "ide_areia", typeSet: "obra", scenes: 1, beats: [["Ponha mais um", "Um por dia não parece muito até virar parede."]], phrases: [["Hoje foi pouco. Mas foi.", "Mais um tijolo no lugar"]], compare: ["A mesma parede, outro ritmo", "De uma vez", "Vou fazer tudo no fim de semana.", "Um por dia", "Pus o de hoje e parei."] },
   { id: "chaves", paletteId: "ide_cobalto", typeSet: "abertura", scenes: 1, beats: [["Entenda a fechadura", "Quem sabe o que precisa abrir procura menos."]], phrases: [["Mais chaves não abrem mais portas", "Entenda a fechadura primeiro"]], compare: ["A mesma porta, menos chaves", "Todas as chaves", "Testei uma por uma, sem olhar.", "A certa", "Olhei a fechadura antes."] },
   { id: "cadeiras", paletteId: "ide_garrafa", typeSet: "apostila", scenes: 1, beats: [["Fale com quem ficou", "É dele que vem a resposta sobre os outros."]], phrases: [["Lugar vazio também é resposta", "Pergunte por que saíram"]], compare: ["A mesma sala, outra pergunta", "Antes", "Contei só quem chegou.", "Agora", "Olhei quem parou de vir."] },
+  ...DENTRO_IDEAS,
 ];
 
 export const ideaById = (id: string | undefined): Idea => IDEAS.find(i => i.id === id) ?? IDEAS[0]!;
@@ -357,6 +363,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     reforco: ["Mais lição não resolve", "Descubra onde ele travou"],
     cursos: ["Mais bônus não vende o curso", "Entenda o que o aluno quer abrir"],
   },
+  ...DENTRO_COVERS,
   cadeiras: {
     geral: ["Todo mundo começa. Quem fica?", "O meio é que decide"],
     creator: ["Mil seguidores. Um ficou até o fim.", "Fale com esse"],
@@ -380,3 +387,9 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
 };
 
 export const ideaCover = (idea: Idea, nicheId: string | undefined): Pair => IDEA_COVERS[idea.id][nicheId ?? ""] ?? IDEA_COVERS[idea.id].geral!;
+
+/** Largura e altura do arquivo da cena, pelo id (`boneca-1`) ou pelo endereço. */
+export function sceneSize(src: string): readonly [number, number] {
+  const id = /([a-z]+-\d+)(?:\.webp)?$/.exec(src)?.[1] ?? "";
+  return (sizes as unknown as Record<string, [number, number]>)[id] ?? [1000, 1000];
+}

@@ -14,10 +14,10 @@ import { M, copy, field, headLines, inRow, inkSpan, inkWidth, invite, isCta, isS
  */
 
 const FALLBACK = ideaUrls(ideaLook(ideaById("escada")).photos)[0]!;
-const sceneOf = (c: SlideContent) => c.image || ideaUrls(c.photos)[0] || FALLBACK;
+export const sceneOf = (c: SlideContent) => c.image || ideaUrls(c.photos)[0] || FALLBACK;
 
 /** Cena recortada do fundo (ou a foto da pessoa, dentro da margem). */
-function stage(c: SlideContent, box: Frame, o: Partial<CanvasImageEl> = {}): CanvasImageEl {
+export function stage(c: SlideContent, box: Frame, o: Partial<CanvasImageEl> = {}): CanvasImageEl {
   const src = sceneOf(c);
   if (isIdeaScene(src)) return imageEl("image", src, box, { fit: "contain", focusY: 100, ...o });
   const x = Math.max(box.x, M);
@@ -39,7 +39,7 @@ function splits(words: string[], max: number): string[][] {
  * Manchete com a mesma entrelinha em todas as linhas. A quebra é a que deixa a letra maior sem partir a
  * frase em lugar ruim: preposição solta no fim da linha ou começo de frase pendurado depois do ponto.
  */
-function title(c: SlideContent, box: Frame, o: HeadOpts = {}): { lines: CanvasTextEl[]; end: number } {
+export function title(c: SlideContent, box: Frame, o: HeadOpts = {}): { lines: CanvasTextEl[]; end: number } {
   const opts = { ...LEFT, ...o };
   // A manchete comum dá as vozes da combinação de fontes; quebra, corpo e posição são daqui.
   const proto = headLines(c, { ...box, x: box.x - 4 }, opts).lines;
@@ -89,7 +89,7 @@ function title(c: SlideContent, box: Frame, o: HeadOpts = {}): { lines: CanvasTe
 }
 
 /** Título, apoio e convite empilhados a partir do alto. Devolve onde a tinta termina. */
-function block(c: SlideContent, box: Frame, o: HeadOpts & { size?: number } = {}) {
+export function block(c: SlideContent, box: Frame, o: HeadOpts & { size?: number } = {}) {
   const { size = 40, ...head } = o;
   const t = title(c, box, head);
   const els: CanvasElement[] = [...t.lines];
@@ -100,7 +100,7 @@ function block(c: SlideContent, box: Frame, o: HeadOpts & { size?: number } = {}
   return { els, end };
 }
 /** Onde a cena pode chegar: acima da assinatura. */
-const floor = (ctx: LayoutCtx) => ctx.H - (isStory(ctx) ? 330 : 150);
+export const floor = (ctx: LayoutCtx) => ctx.H - (isStory(ctx) ? 330 : 150);
 
 function under(c: SlideContent, ctx: LayoutCtx, background: CanvasColor, o: HeadOpts = {}) {
   const f = field(ctx);

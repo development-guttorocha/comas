@@ -970,6 +970,30 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
     palette: { background: "#D6E7E8", surface: "#F7F2E6", primary: "#12191B", accent: "#0E5F73", accentSoft: "#9CCAD0", muted: "#465A5E", wrong: "#A32A20", right: "#17573F" },
   },
   {
+    id: "den_ameixa",
+    label: "Pêssego & Petróleo (Por Dentro)",
+    description: "A cor é da história: fundo claro, fundo forte e o tom do objeto.",
+    palette: { background: "#D9E8E6", surface: "#F7FAF6", primary: "#1E1233", accent: "#F3B8A2", accentSoft: "#1F5C63", muted: "#4A4560", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "den_oliva",
+    label: "Oliva & Creme (Por Dentro)",
+    description: "A cor é da história: fundo claro, fundo forte e o tom do objeto.",
+    palette: { background: "#EFE6D3", surface: "#FBF7EC", primary: "#23270F", accent: "#56622F", accentSoft: "#F0DDAE", muted: "#55583F", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "den_petroleo",
+    label: "Petróleo & Vermelhão (Por Dentro)",
+    description: "A cor é da história: fundo claro, fundo forte e o tom do objeto.",
+    palette: { background: "#A9CCCB", surface: "#FBF6E6", primary: "#0E2428", accent: "#17424A", accentSoft: "#FF6A45", muted: "#33494C", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "den_brisa",
+    label: "Brisa & Folha (Por Dentro)",
+    description: "A cor é da história: fundo claro, fundo forte e o tom do objeto.",
+    palette: { background: "#EDEFF8", surface: "#FBFBFF", primary: "#1A2145", accent: "#AFC6E9", accentSoft: "#2F7D6B", muted: "#4B5272", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
     id: "ide_telha",
     label: "Pêssego & Telha (Ideia em Cena)",
     description: "A cor tem função na história: fundo claro, fundo forte e o tom do objeto.",

@@ -20,6 +20,7 @@ const TONES: Array<{ id: CanvasImageEl["tone"]; label: string }> = [
   { id: undefined, label: "Original" },
   { id: "bw", label: "Preto e branco" },
   { id: "duo", label: "Duas cores" },
+  { id: "stamp", label: "Carimbo" },
 ];
 
 const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
@@ -32,6 +33,8 @@ const TEXTURES: Array<{ id: CanvasImageEl["texture"]; label: string }> = [
   { id: undefined, label: "Nenhuma" },
   { id: "grain", label: "Grão" },
   { id: "halftone", label: "Retícula" },
+  { id: "weave", label: "Trama" },
+  { id: "scan", label: "Varredura" },
 ];
 
 const SHAPES: Array<{ id: PhotoMask | undefined; label: string }> = [{ id: undefined, label: "Retângulo" }, ...PHOTO_MASKS];
@@ -140,8 +143,9 @@ export function ImageStyleInspector({ el, palette, patch }: ImageInspectorProps)
             </button>
           ))}
         </div>
-        {el.tone === "duo" ? (
+        {el.tone === "duo" || el.tone === "stamp" ? (
           <>
+            {el.tone === "stamp" ? <Slider label="Tinta clara" value={el.stampLevel ?? 50} min={0} max={100} suffix="%" onChange={v => patch({ stampLevel: v })} /> : null}
             <ColorField label="Cor clara (luzes)" value={el.duoLight ?? "accent"} palette={palette} onChange={v => patch({ duoLight: v })} />
             <ColorField label="Cor escura (sombras)" value={el.duoDark ?? "primary"} palette={palette} onChange={v => patch({ duoDark: v })} />
           </>

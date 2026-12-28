@@ -9,7 +9,7 @@ export function multiSelectable(el: CanvasElement) {
 
 /** Moldura e margem de caderno dos modelos ficam fora do clique; as colocadas pelo usuário são editáveis. */
 export function isPassiveDecor(el: CanvasElement) {
-  return el.type === "shape" && el.role !== "free" && (el.shape === "frame" || el.shape === "notebook-margin");
+  return el.type === "shape" && el.role !== "free" && (el.shape === "frame" || el.shape === "notebook-margin" || el.shape === "veil");
 }
 
 export function selectedBounds(elements: CanvasElement[], selectedIds: readonly string[], min = 2): SelectionBounds | null {

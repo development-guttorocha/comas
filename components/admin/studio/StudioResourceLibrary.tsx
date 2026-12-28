@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { studioResources, studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { ResourceCollectionsState } from "@/lib/social/resourceCollections";
+import { SCENE_RESOURCES } from "@/lib/social/sceneResources";
 import type { StockProvider } from "@/lib/social/stockPhotos";
 import {
   ALL_VECTOR_ASSETS,
@@ -18,9 +19,10 @@ import { useStockPhotos } from "./useStockPhotos";
 import styles from "../admin.module.css";
 import st from "./studioResources.module.css";
 
-type ResourceTab = "icons" | "graphics" | "illustrations" | "photos" | "favorites";
+type ResourceTab = "scenes" | "icons" | "graphics" | "illustrations" | "photos" | "favorites";
 
 const TABS: Array<{ id: ResourceTab; label: string }> = [
+  { id: "scenes", label: `Cenas 3D (${SCENE_RESOURCES.length})` },
   { id: "icons", label: `Ícones (${VECTOR_ICONS.length})` },
   { id: "graphics", label: `Grafismos (${VECTOR_GRAPHICS.length})` },
   { id: "illustrations", label: `Ilustrações (${VECTOR_ILLUSTRATIONS.length + 6})` },
@@ -78,7 +80,7 @@ export default function StudioResourceLibrary({
   onInsertVector?: (asset: VectorAsset) => void;
   onInsertStockUrl?: (url: string, label: string) => void;
 }) {
-  const [tab, setTab] = useState<ResourceTab>("icons");
+  const [tab, setTab] = useState<ResourceTab>("scenes");
   const [iconGroup, setIconGroup] = useState("Todos");
   const [query, setQuery] = useState("");
   const [collections, setCollections] = useState<ResourceCollectionsState>({ favorites: [], recents: [], collections: [] });
@@ -172,6 +174,11 @@ export default function StudioResourceLibrary({
     [collections.favorites],
   );
 
+  const scenes = useMemo(
+    () => SCENE_RESOURCES.filter(a => terms.every(term => normalize(`${a.label} ${a.keywords}`).includes(term))),
+    [terms],
+  );
+
   async function runStockSearch(searchTerm: string, provider: StockProvider | "all" = stockProvider) {
     const q = searchTerm.trim();
     if (!q) return;
@@ -216,12 +223,34 @@ export default function StudioResourceLibrary({
                 ? "Buscar entre 154 ícones (ex: livro, tempo, seta)…"
                 : tab === "graphics"
                   ? "Buscar grafismos (ex: grifo, seta, círculo)…"
-                  : "Buscar ilustrações (ex: café, planta, mesa)…"
+                  : tab === "scenes"
+                    ? "Buscar cenas (ex: porta, sono, tempo)…"
+                    : "Buscar ilustrações (ex: café, planta, mesa)…"
             }
             value={query}
             onChange={event => setQuery(event.target.value)}
           />
         </label>
+      ) : null}
+
+      {tab === "scenes" ? (
+        <>
+          <p className={st.source}>Objetos em 3D com o fundo transparente. Combine com uma fita de palavras ou com o tratamento Carimbo.</p>
+          {scenes.length ? (
+            <ul className={`${st.grid} ${st.gridWide}`} aria-label="Cenas 3D">
+              {scenes.map(asset => (
+                <li key={asset.id} className={st.item}>
+                  <button type="button" className={st.asset} aria-label={`Adicionar cena ${asset.label} à arte`} onClick={() => onInsert(asset)}>
+                    <img src={studioResourceUrl(asset)} alt="" loading="lazy" decoding="async" />
+                    <span>{asset.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.hint} role="status">Nenhuma cena encontrada para essa busca.</p>
+          )}
+        </>
       ) : null}
 
       {tab === "icons" ? (
