@@ -13,7 +13,6 @@ import {
   canvasFromCompiled,
   DEFAULT_PALETTE_ID,
   layoutById,
-  paletteById,
   remixLayoutId,
 } from "@/lib/social/canvas";
 import { compileDocToSlides } from "@/lib/social/compileDoc";
@@ -28,9 +27,8 @@ import {
   type SocialTheme,
   type TemplatePreset,
 } from "@/lib/social/types";
-import CanvasSlideView from "@/components/social/CanvasSlideView";
 import { ensurePostCanvas, summarizePost, type PostSummary } from "@/lib/social/postSummary";
-import { LazyArt, TemplateThumb } from "./SlideThumb";
+import { LazyArt, SlideArt, TemplateThumb } from "./SlideThumb";
 import { useNiche } from "./useNiche";
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
@@ -547,7 +545,6 @@ export default function AdminStudioList() {
                   const doc = v.studioDoc ?? STARTER_STUDIO_DOC;
                   const aspect = readAspect(doc.aspect);
                   const canvas = ensurePostCanvas(v);
-                  const palette = paletteById(canvas.paletteId, theme);
                   const { width: W, height: H } = CANVAS_SIZE[aspect];
                   const tileW = canvas.slides.length === 1 ? 180 : aspect === "story" ? 96 : 124;
                   const tileScale = tileW / W;
@@ -576,12 +573,11 @@ export default function AdminStudioList() {
                             }}
                           >
                             <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${tileScale})` }}>
-                              <CanvasSlideView
+                              <SlideArt
                                 slide={sl}
                                 index={si}
                                 total={canvas.slides.length}
-                                handle={theme.handle}
-                                palette={palette}
+                                paletteId={canvas.paletteId}
                                 aspect={aspect}
                                 theme={theme}
                               />
@@ -657,7 +653,6 @@ export default function AdminStudioList() {
               <div className={st.postsGrid}>
                 {visible.map(doc => {
                   const { aspect, cover, pageCount } = doc;
-                  const palette = paletteById(doc.paletteId, theme);
                   const { width: W, height: H } = CANVAS_SIZE[aspect];
                   const cardW = aspect === "story" ? 96 : 132;
                   const cardScale = cardW / W;
@@ -679,12 +674,10 @@ export default function AdminStudioList() {
                             }}
                           >
                             <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${cardScale})` }}>
-                              <CanvasSlideView
+                              <SlideArt
                                 slide={cover}
-                                index={0}
                                 total={pageCount}
-                                handle={theme.handle}
-                                palette={palette}
+                                paletteId={doc.paletteId}
                                 aspect={aspect}
                                 theme={theme}
                               />
@@ -750,19 +743,17 @@ export default function AdminStudioList() {
                     <article key={template.id} className={st.templateCard}>
                       <div className={st.templatePreview} aria-hidden="true">
                         {firstSlide ? (
-                          <div className={st.templatePreviewZoom} style={{ width, height: Math.round(H * scale), overflow: "hidden" }}>
+                          <LazyArt className={st.templatePreviewZoom} style={{ width, height: Math.round(H * scale), overflow: "hidden" }}>
                             <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${scale})` }}>
-                              <CanvasSlideView
+                              <SlideArt
                                 slide={firstSlide}
-                                index={0}
                                 total={template.canvas.slides.length}
-                                handle={theme.handle}
-                                palette={paletteById(template.paletteId, theme)}
+                                paletteId={template.paletteId}
                                 aspect={aspect}
                                 theme={theme}
                               />
                             </div>
-                          </div>
+                          </LazyArt>
                         ) : null}
                       </div>
                       <div className={st.templateCopy}>

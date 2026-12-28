@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { CANVAS_SIZE, canvasFromCompiled, paletteById, type CanvasSlide, type StudioCanvas } from "@/lib/social/canvas";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { applyLayout, CANVAS_SIZE, canvasFromCompiled, paletteById, type CanvasSlide, type StudioCanvas } from "@/lib/social/canvas";
 import { compileDocToSlides } from "@/lib/social/compileDoc";
 import { templateWithTitle } from "@/lib/social/familyPreview";
 import { templateForBrand } from "@/lib/social/brandLook";
@@ -11,10 +11,12 @@ import type { StudioAspect } from "@/lib/social/studioTypes";
 import type { PostSummary } from "@/lib/social/postSummary";
 import type { SocialTheme } from "@/lib/social/types";
 import CanvasSlideView from "@/components/social/CanvasSlideView";
+import { ensureWebFaces, webFacesSettled, type WebFontFace } from "@/components/social/webFontLoader";
+import { takeTurn } from "./drawQueue";
 import st from "./slideThumb.module.css";
 
 /** Quanto antes de aparecer a arte começa a ser desenhada, para a rolagem não mostrar quadros vazios. */
-const NEAR = "600px";
+const NEAR = "1200px";
 
 function scrollParent(el: HTMLElement): HTMLElement | null {
   for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
@@ -23,18 +25,30 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** Vira true quando o elemento chega perto da tela, e continua true depois disso. */
+/**
+ * Vira true quando o elemento está perto da tela e chega a vez dele na fila, e continua true.
+ * Quem sai de perto antes da vez (rolagem rápida) deixa a fila sem ser desenhado.
+ */
 function useNearViewport(ref: RefObject<HTMLElement | null>): boolean {
   const [near, setNear] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el || near) return;
+    let leave: (() => void) | undefined;
     // A margem só vale para o `root`, e o admin rola dentro de uma área própria, não na página.
     const io = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) setNear(true);
+      const inside = entries[entries.length - 1]!.isIntersecting;
+      if (inside) leave ??= takeTurn(el, () => setNear(true));
+      else {
+        leave?.();
+        leave = undefined;
+      }
     }, { root: scrollParent(el), rootMargin: NEAR });
     io.observe(el);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      leave?.();
+    };
   }, [ref, near]);
   return near;
 }
@@ -46,7 +60,7 @@ function useNearViewport(ref: RefObject<HTMLElement | null>): boolean {
 export function LazyArt({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const near = useNearViewport(box);
-  return <div ref={box} className={className} style={style}>{near ? children : null}</div>;
+  return <div ref={box} className={`${st.lazy} ${className ?? ""}`} style={style}>{near ? children : null}</div>;
 }
 
 type SlideArtProps = {
@@ -58,7 +72,42 @@ type SlideArtProps = {
   index?: number;
 };
 
-function SlideArt({ slide, total, aspect, paletteId, theme, index = 0 }: SlideArtProps) {
+/** Sem resposta do Google Fonts nesse tempo, a arte aparece com a fonte reserva e troca depois. */
+const FONT_WAIT = 1200;
+
+/** Uma página parada, em 1080 px. Espera as fontes que usa para ser montada uma vez só, e na sua vez. */
+export const SlideArt = memo(function SlideArt({ slide, total, aspect, paletteId, theme, index = 0 }: SlideArtProps) {
+  const holder = useRef<HTMLDivElement>(null);
+  const faces = useMemo<WebFontFace[]>(() => slide.elements.flatMap(el =>
+    el.type === "text" && el.webFont ? [{ family: el.webFont, styles: el.webFontStyles, weight: el.weight, italic: el.italic }] : []), [slide]);
+  const [drawn, setDrawn] = useState(() => webFacesSettled(faces));
+  // Muda quando as fontes chegam depois da arte, para os títulos serem medidos de novo.
+  const [, remeasure] = useState(0);
+
+  useEffect(() => {
+    if (webFacesSettled(faces)) {
+      if (drawn) return;
+      return takeTurn(holder.current, () => setDrawn(true));
+    }
+    let alive = true;
+    let leave: (() => void) | undefined;
+    const draw = () => {
+      if (alive) leave ??= takeTurn(holder.current, () => setDrawn(true));
+    };
+    const timer = setTimeout(draw, FONT_WAIT);
+    void ensureWebFaces(faces).then(() => {
+      if (!alive) return;
+      draw();
+      remeasure(n => n + 1);
+    });
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      leave?.();
+    };
+  }, [faces, drawn]);
+
+  if (!drawn) return <div ref={holder} style={{ width: "100%", height: "100%" }} />;
   return (
     <CanvasSlideView
       slide={slide}
@@ -68,9 +117,10 @@ function SlideArt({ slide, total, aspect, paletteId, theme, index = 0 }: SlideAr
       palette={paletteById(paletteId, theme)}
       aspect={aspect}
       theme={theme}
+      still
     />
   );
-}
+});
 
 /** Quadro na largura de quem o contém; a arte em 1080 px entra reduzida por escala, só perto da tela. */
 function ScaledFrame({ aspect, children }: { aspect: StudioAspect; children?: ReactNode }) {
@@ -82,9 +132,8 @@ function ScaledFrame({ aspect, children }: { aspect: StudioAspect; children?: Re
   useEffect(() => {
     const el = box.current;
     if (!el || !near) return;
-    const measure = () => setWidth(el.clientWidth);
-    measure();
-    const ro = new ResizeObserver(measure);
+    // O observador entrega o tamanho já calculado; ler `clientWidth` aqui forçaria um layout por capa.
+    const ro = new ResizeObserver(entries => setWidth(entries[entries.length - 1]!.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
   }, [near]);
@@ -102,7 +151,19 @@ function ScaledFrame({ aspect, children }: { aspect: StudioAspect; children?: Re
 
 type TemplateThumbProps = { template: StarterTemplate; theme: SocialTheme; title?: string; niche?: NicheKit | null };
 
-function TemplateArt({ template: base, theme, title, niche }: TemplateThumbProps) {
+/** O valor mais novo, adotado quando chega a vez de cada capa: digitar um título não redesenha todas de uma vez. */
+function useValueInTurn<T>(value: T, ref: RefObject<HTMLElement | null>): T {
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    if (Object.is(shown, value)) return;
+    return takeTurn(ref.current, () => setShown(value));
+  }, [ref, shown, value]);
+  return shown;
+}
+
+function TemplateArt({ template: base, theme, title: nextTitle, niche }: TemplateThumbProps) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const title = useValueInTurn(nextTitle, anchor);
   const template = useMemo(() => templateForBrand(templateForNiche(base, niche), theme), [base, niche, theme]);
   const canvas = useMemo<StudioCanvas>(() => {
     const t = title ? templateWithTitle(template, title) : template;
@@ -110,19 +171,56 @@ function TemplateArt({ template: base, theme, title, niche }: TemplateThumbProps
   }, [template, title]);
   const first = canvas.slides[0];
   if (!first) return null;
-  return <SlideArt slide={first} total={canvas.slides.length} aspect={template.aspect || "carousel"} paletteId={template.paletteId} theme={theme} />;
+  return (
+    <>
+      <span ref={anchor} style={{ position: "absolute", inset: 0 }} />
+      <SlideArt slide={first} total={canvas.slides.length} aspect={template.aspect || "carousel"} paletteId={template.paletteId} theme={theme} />
+    </>
+  );
 }
 
 /** A capa de um modelo, opcionalmente no nicho e com o título de quem escolhe. Só para olhar: não recebe cliques. */
-export function TemplateThumb(props: TemplateThumbProps) {
+export const TemplateThumb = memo(function TemplateThumb(props: TemplateThumbProps) {
   return <ScaledFrame aspect={props.template.aspect || "carousel"}><TemplateArt {...props} /></ScaledFrame>;
-}
+});
 
 /** A primeira página de um post salvo; sem arte, um quadro vazio do mesmo tamanho. */
-export function PostThumb({ post, theme }: { post: PostSummary; theme: SocialTheme }) {
+export const PostThumb = memo(function PostThumb({ post, theme }: { post: PostSummary; theme: SocialTheme }) {
   return (
     <ScaledFrame aspect={post.aspect}>
       {post.cover ? <SlideArt slide={post.cover} total={post.pageCount} aspect={post.aspect} paletteId={post.paletteId} theme={theme} /> : null}
     </ScaledFrame>
+  );
+});
+
+/** Só muda depois de `ms` parado: enquanto a pessoa arrasta ou digita, as miniaturas esperam. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    if (Object.is(settled, value)) return;
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [ms, settled, value]);
+  return settled;
+}
+
+type LayoutThumbProps = SlideArtProps & { layoutId: string };
+
+function LayoutArt({ layoutId, slide, ...rest }: LayoutThumbProps) {
+  const settled = useSettled(slide, 300);
+  const preview = useMemo(() => ({ ...applyLayout(settled, layoutId, rest.aspect), id: `preview_${layoutId}` }), [settled, layoutId, rest.aspect]);
+  return <SlideArt slide={preview} {...rest} />;
+}
+
+/** A página atual noutro layout, para a lista do editor: são dezenas, e só as visíveis são calculadas. */
+export function LayoutThumb({ width, ...props }: LayoutThumbProps & { width: number }) {
+  const { width: W, height: H } = CANVAS_SIZE[props.aspect];
+  const scale = width / W;
+  return (
+    <LazyArt style={{ width, height: Math.round(H * scale), borderRadius: 8, overflow: "hidden", pointerEvents: "none" }}>
+      <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${scale})` }}>
+        <LayoutArt {...props} />
+      </div>
+    </LazyArt>
   );
 }

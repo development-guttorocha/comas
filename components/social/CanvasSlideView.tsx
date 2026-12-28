@@ -1053,6 +1053,7 @@ export default function CanvasSlideView({
   aspect,
   theme,
   scale = 1,
+  still = false,
   interactive = false,
   selectedElementId = null,
   selectedElementIds = [],
@@ -1077,6 +1078,8 @@ export default function CanvasSlideView({
   aspect: StudioAspect;
   theme?: Pick<SocialTheme, "displayFont" | "showSlideNumbers" | "showFooterHandle" | "logo" | "signature"> | null;
   scale?: number;
+  /** Miniatura: quem desenha já carregou as fontes usadas (`SlideArt`), sem baixar as famílias inteiras. */
+  still?: boolean;
   interactive?: boolean;
   selectedElementId?: string | null;
   selectedElementIds?: string[];
@@ -1140,7 +1143,7 @@ export default function CanvasSlideView({
 
   // Fontes do Google Fonts escolhidas no editor: carregam sob demanda.
   useWebFonts(
-    slide.elements.flatMap(el => (el.type === "text" && el.webFont ? [{ family: el.webFont, styles: el.webFontStyles }] : [])),
+    still ? [] : slide.elements.flatMap(el => (el.type === "text" && el.webFont ? [{ family: el.webFont, styles: el.webFontStyles }] : [])),
   );
 
   const slideBg = resolveColor(slide.background, palette);
