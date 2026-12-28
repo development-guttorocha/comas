@@ -93,10 +93,11 @@
 
 .styles { margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--line); min-width: 0; }
 .styles legend { float: left; width: 100%; padding: 0 0 12px; font-size: 13px; color: var(--muted); }
+.styleTools { clear: both; padding: 0 0 14px; }
 .styleGrid {
   clear: both;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 12px;
 }
 .styleOption {

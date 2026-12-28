@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { applyLookToCanvas, canvasFromCompiled, CANVAS_PALETTES, lookOf, readLook, rebuildSlide, stripMarks, type CanvasTextEl } from "./canvas";
+import { compileDocToSlides } from "./compileDoc";
+import { NICHE_OBJECTS, objectsFor } from "./nicheObjects";
+import { GENERAL_NICHE, NICHES, nicheById, readNicheKit, templateForNiche } from "./niches";
+import { STARTER_TEMPLATES } from "./starterTemplates";
+import { TYPE_SETS } from "./typeSets";
+import { cleanFamily } from "./webFonts";
+
+const KITS = [GENERAL_NICHE, ...NICHES];
+const canvasOf = (t: (typeof STARTER_TEMPLATES)[number]) =>
+  canvasFromCompiled(compileDocToSlides(t.blocks), t.aspect, t.paletteId, 0, t.family, t.layouts, t.look);
+
+test("cada nicho aponta para paleta, fontes e objetos que existem", () => {
+  assert.equal(new Set(KITS.map(k => k.id)).size, KITS.length);
+  for (const kit of KITS) {
+    assert.ok(CANVAS_PALETTES.some(p => p.id === kit.paletteId), kit.id);
+    assert.ok(TYPE_SETS.some(t => t.id === kit.typeSet), kit.id);
+    for (const id of kit.objects) assert.ok(NICHE_OBJECTS.some(o => o.id === id), `${kit.id}: ${id}`);
+    for (const list of kit.lists) assert.ok(list[1].length >= 3, kit.id);
+  }
+  for (const set of TYPE_SETS) for (const f of Object.values(set.fonts)) assert.equal(cleanFamily(f.family), f.family);
+});
+
+test("qualquer modelo, de qualquer pacote, é refeito para qualquer nicho sem sobrar texto do original", () => {
+  for (const kit of KITS) {
+    for (const base of STARTER_TEMPLATES) {
+      const t = templateForNiche(base, kit);
+      const canvas = canvasOf(t);
+      assert.equal(canvas.slides.length, canvasOf(base).slides.length, `${kit.id} ${base.id}`);
+      canvas.slides.forEach(s => assert.equal(s.content.art, kit.objects.join(",")));
+      if (base.layouts) assert.deepEqual(canvas.slides.map(s => s.layoutId), base.layouts);
+      const words = canvas.slides.flatMap(s => s.elements.filter((e): e is CanvasTextEl => e.type === "text").map(e => stripMarks(e.text))).join(" ");
+      assert.doesNotMatch(words, /reda[çc][aã]o|vestib|Fuvest|Vunesp|\bENEM\b|colet[âa]nea|\bProf?\b/i, `${kit.id} ${base.id}`);
+    }
+  }
+});
+
+test("só a Mesa Criativa troca de paleta e fontes com o nicho; sem nicho nada muda", () => {
+  const kit = nicheById("nutricao")!;
+  const mesa = STARTER_TEMPLATES.find(t => t.family === "mesa")!;
+  const rosa = STARTER_TEMPLATES.find(t => t.family === "rosa")!;
+  assert.equal(templateForNiche(mesa, kit).paletteId, kit.paletteId);
+  assert.equal(templateForNiche(mesa, kit).look?.typeSet, kit.typeSet);
+  assert.equal(templateForNiche(rosa, kit).paletteId, rosa.paletteId);
+  assert.equal(templateForNiche(rosa, kit).look?.typeSet, undefined);
+  assert.equal(templateForNiche(rosa, null), rosa);
+});
+
+test("objetos e fontes sobrevivem à troca de layout e podem ser trocados no post inteiro", () => {
+  const t = STARTER_TEMPLATES.find(x => x.family === "mesa")!;
+  const canvas = canvasOf(t);
+  const other = rebuildSlide(canvas.slides[0]!, { layoutId: "mesa-selo", fromAspect: "carousel", toAspect: "story" });
+  assert.equal(other.content.art, t.look?.art);
+  assert.ok(other.elements.some(e => e.type === "text" && e.webFont));
+  const next = applyLookToCanvas(canvas, { art: "patinha", typeSet: "" }, "carousel");
+  assert.deepEqual(lookOf(next), { art: "patinha" });
+  assert.ok(next.slides.every(s => s.elements.every(e => e.type !== "text" || !e.webFont)));
+  assert.ok(next.slides.some(s => s.elements.some(e => e.type === "shape" && e.shape === "sticker" && e.glyph === "patinha")));
+  assert.deepEqual(readLook({ art: "patinha,nada,<b>", typeSet: "x" }), { art: "patinha" });
+});
+
+test("objetos: usa os do nicho, senão os que combinam com o texto, e sempre completa a quantidade", () => {
+  assert.deepEqual(objectsFor("casa,vaso", "qualquer", 3), ["casa", "vaso", "casa"]);
+  assert.equal(objectsFor(undefined, "Como cuidar do seu cachorro", 1)[0], "patinha");
+  assert.equal(objectsFor(undefined, "", 4).length, 4);
+});
+
+test("nicho da IA: campos inválidos caem no padrão e resposta sem capas é recusada", () => {
+  const raw = {
+    tag: "Foto {com} afeto", paletteId: "nao-existe", typeSet: "vogue", objects: ["camera", "drone"],
+    covers: [["Fotos com luz de janela", "Um guia curto"], ["só um"]],
+    steps: [["Abra a cortina", "Luz suave valoriza o rosto.", "Teste de manhã"]],
+    lists: [["Mala do dia", ["Câmera", "Bateria", "Cartão"], "Salve"]],
+  };
+  const kit = readNicheKit(raw, "fotógrafa")!;
+  assert.deepEqual(kit.objects, ["camera"]);
+  assert.equal(kit.covers.length, 1);
+  assert.equal(kit.tag, "Foto com afeto");
+  assert.ok(CANVAS_PALETTES.some(p => p.id === kit.paletteId));
+  for (const t of STARTER_TEMPLATES) assert.ok(canvasOf(templateForNiche(t, kit)).slides.length);
+  assert.deepEqual(readNicheKit(kit, kit.label), kit);
+  assert.equal(readNicheKit({ covers: [] }, "x"), null);
+});

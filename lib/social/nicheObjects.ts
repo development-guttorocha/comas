@@ -231,16 +231,22 @@ export function objectsFor(art: string | undefined, text: string, count = 3): st
   if (!chosen.length) {
     const words = plain(text).split(/[^a-z0-9]+/).filter(w => w.length > 3);
     chosen.push(
-      ...NICHE_OBJECTS.map(o => ({ id: o.id, score: words.filter(w => plain(o.keywords).split(" ").some(k => k === w || (w.length > 5 && k.startsWith(w.slice(0, 5))))).length }))
+      ...NICHE_OBJECTS.map(o => {
+        const keys = plain(o.keywords).split(" ");
+        // Palavra igual pesa mais que só a mesma raiz ("cuidar" e "cuidado").
+        const score = words.reduce((acc, w) => acc + (keys.includes(w) ? 2 : w.length > 5 && keys.some(k => k.startsWith(w.slice(0, 5))) ? 1 : 0), 0);
+        return { id: o.id, score };
+      })
         .filter(o => o.score > 0)
         .sort((a, b) => b.score - a.score)
         .map(o => o.id),
     );
-  }
-  const hash = [...text].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
-  for (let i = 0; chosen.length < count && i < NEUTRAL.length; i++) {
-    const id = NEUTRAL[(hash + i) % NEUTRAL.length]!;
-    if (!chosen.includes(id)) chosen.push(id);
+    // Só completa com objetos neutros quando ninguém escolheu; escolhidos se repetem.
+    const hash = [...text].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
+    for (let i = 0; chosen.length < count && i < NEUTRAL.length; i++) {
+      const id = NEUTRAL[(hash + i) % NEUTRAL.length]!;
+      if (!chosen.includes(id)) chosen.push(id);
+    }
   }
   return Array.from({ length: count }, (_, i) => chosen[i % chosen.length]!);
 }

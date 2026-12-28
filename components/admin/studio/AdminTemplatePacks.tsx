@@ -5,13 +5,16 @@ import { useDeferredValue, useEffect, useState } from "react";
 import { canvasFromCompiled } from "@/lib/social/canvas";
 import { compileDocToSlides } from "@/lib/social/compileDoc";
 import { familyTemplates, PACK_FAMILIES, PACK_INFO, packName, templateWithTitle } from "@/lib/social/familyPreview";
+import { templateForNiche } from "@/lib/social/niches";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import type { StarterTemplate, TemplateFormatKind } from "@/lib/social/starterTemplates";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
+import NichePicker from "./NichePicker";
 import { TemplateThumb } from "./SlideThumb";
+import { useNiche } from "./useNiche";
 import styles from "../admin.module.css";
 import m from "./templatePacks.module.css";
 
@@ -36,6 +39,7 @@ export default function AdminTemplatePacks() {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState("");
   const { toast, show, clear } = useToast();
+  const niche = useNiche(theme.handle);
   const previewTitle = useDeferredValue(title.trim());
 
   useEffect(() => {
@@ -45,7 +49,7 @@ export default function AdminTemplatePacks() {
   }, []);
 
   async function use(base: StarterTemplate) {
-    const template = templateWithTitle(base, title);
+    const template = templateWithTitle(templateForNiche(base, niche.kit), title);
     setBusy(`Preparando ${base.name.toLowerCase()}…`);
     try {
       const now = new Date().toISOString();
@@ -60,7 +64,7 @@ export default function AdminTemplatePacks() {
           artDirection: "editorial",
           aspect,
           blocks: template.blocks,
-          canvas: canvasFromCompiled(compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family, template.layouts),
+          canvas: canvasFromCompiled(compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family, template.layouts, template.look),
         },
         caption: "",
         createdAt: now,
@@ -86,7 +90,7 @@ export default function AdminTemplatePacks() {
           <header className={m.header}>
             <div className={m.intro}>
               <h1 className={styles.title}>Modelos</h1>
-              <p>Sete pacotes, cada um com a sua tipografia, as suas cores e o seu jeito de tratar a foto. Escreva o título do seu post e veja como ele fica em cada um.</p>
+              <p>{PACK_FAMILIES.length} pacotes, cada um com a sua tipografia e o seu jeito de tratar a foto. Escolha o seu nicho, escreva o título do post e veja como ele fica em cada um.</p>
             </div>
             <div className={m.segmented} role="radiogroup" aria-label="Formato">
               {FORMATS.map(f => (
@@ -95,9 +99,11 @@ export default function AdminTemplatePacks() {
             </div>
           </header>
 
+          <NichePicker niche={niche} onError={show} />
+
           <label className={m.titleField}>
             <span>Seu título</span>
-            <input value={title} onChange={event => setTitle(event.target.value)} placeholder="Ex.: Uma troca que deixa sua frase mais clara" />
+            <input value={title} onChange={event => setTitle(event.target.value)} placeholder={`Ex.: ${niche.kit?.covers[0]?.[0] ?? "Uma troca que deixa sua frase mais clara"}`} />
           </label>
 
           {PACK_FAMILIES.map(family => {
@@ -122,7 +128,7 @@ export default function AdminTemplatePacks() {
                   {shown.map(template => (
                     <li key={template.id}>
                       <button type="button" className={m.card} aria-label={`Usar o modelo ${template.name}`} onClick={() => void use(template)} disabled={Boolean(busy)}>
-                        <span className={m.art}><TemplateThumb template={template} theme={theme} title={previewTitle || undefined} /></span>
+                        <span className={m.art}><TemplateThumb template={template} theme={theme} title={previewTitle || undefined} niche={niche.kit} /></span>
                         <span className={m.cardName}>{template.name}</span>
                         <span className={m.cardMeta}>{template.blocks.length} {template.blocks.length === 1 ? "página" : "páginas"}</span>
                       </button>

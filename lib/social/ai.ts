@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { getRuntimeEnv, type RuntimeEnv } from "@/lib/admin/apiKeys";
-import { canvasFromCompiled, type SlideContent, type StyleFamily } from "./canvas";
+import { canvasFromCompiled, withLook, type SlideContent, type SlideLook, type StyleFamily } from "./canvas";
+import { nichePrompt, readNicheKit, type NicheKit } from "./niches";
 import { palettesForFamily, pickStudioStyle } from "./studioStyle";
 import { compileDocToSlides } from "./compileDoc";
 import { adaptForBrand, brandAuthor, brandIntro, currentBrandVoice, LEGACY_BRAND_VOICE, type BrandVoice } from "./brandVoice";
@@ -532,6 +533,8 @@ export async function generateStudioDocument(input: {
   paletteId?: string;
   seed?: number;
   styleFamily?: StyleFamily;
+  /** Objetos de nicho e combinação de fontes das páginas. */
+  look?: SlideLook;
 }): Promise<SocialPost> {
   const env = await getRuntimeEnv();
   const provider = getConfiguredAiProvider(env);
@@ -630,7 +633,7 @@ __IDEIA__
   const styleFamily = input.styleFamily ?? style.family;
   const paletteId = input.paletteId ?? (input.styleFamily ? palettesForFamily(input.styleFamily)[0] : undefined) ?? style.paletteId;
   const compiled = compileDocToSlides(blocks);
-  const canvas = canvasFromCompiled(compiled, aspect, paletteId, input.seed ?? 0, styleFamily);
+  const canvas = canvasFromCompiled(compiled, aspect, paletteId, input.seed ?? 0, styleFamily, undefined, input.look);
 
   const now = new Date().toISOString();
   return {
@@ -720,7 +723,18 @@ PEDIDO DA RENATA:
     else if (Array.isArray(v)) next[key] = v.map(String).join("\n");
   }
   if (input.content.image) next.image = input.content.image;
-  return next;
+  return withLook(next, input.content);
+}
+
+/** Escreve um nicho que não está na lista: textos de exemplo, objetos, fontes e cores para os modelos. */
+export async function generateNicheKit(niche: string): Promise<NicheKit> {
+  const env = await getRuntimeEnv();
+  const provider = getConfiguredAiProvider(env);
+  if (!provider) throw new Error("Para criar um nicho novo, configure uma chave de IA em /admin/chaves. Os nichos da lista funcionam sem IA.");
+  const raw = await runTextProvider(env, provider, "Você é redator de conteúdo para redes sociais. Responda somente com JSON válido.", nichePrompt(niche));
+  const kit = readNicheKit(extractJson(raw), niche);
+  if (!kit) throw new Error("A IA não devolveu os textos completos desse nicho. Tente de novo ou descreva o nicho de outro jeito.");
+  return kit;
 }
 
 const LEGACY_IMAGE_INSTRUCTION =

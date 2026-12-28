@@ -17,7 +17,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
   },
   {
     id: "vogue", label: "Revista", hint: "Serifa fina com caligrafia",
-    fonts: { sans: INTER, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 }, script: { family: "Pinyon Script", styles: "400", scale: 1 }, display: { family: "Gloock", styles: "400", scale: 1.16 } },
+    fonts: { sans: INTER, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 }, script: { family: "Pinyon Script", styles: "400", scale: 0.84 }, display: { family: "Gloock", styles: "400", scale: 1.16 } },
   },
   {
     id: "autoral", label: "Autoral", hint: "Serifa macia com letra de caneta",

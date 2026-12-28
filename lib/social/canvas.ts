@@ -1,8 +1,8 @@
 import { SOCIAL_PALETTE_PRESETS } from "./presets";
 import { VECTOR_ILLUSTRATIONS, type VectorAsset } from "./vectorCatalog";
 import { mesaLayouts } from "./mesaLayouts";
-import { objectAsIllustration, objectsFor } from "./nicheObjects";
-import { applyTypeSet } from "./typeSets";
+import { nicheObjectById, objectAsIllustration, objectsFor } from "./nicheObjects";
+import { applyTypeSet, typeSetById } from "./typeSets";
 import type { SocialPalette, SocialTheme, TemplatePreset } from "./types";
 import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes";
 
@@ -6230,6 +6230,13 @@ export function lookOf(canvas: StudioCanvas | null | undefined): SlideLook {
   const art = canvas?.slides.find(s => s.content.art)?.content.art;
   const typeSet = canvas?.slides.find(s => s.content.typeSet)?.content.typeSet;
   return { ...(art ? { art } : {}), ...(typeSet ? { typeSet } : {}) };
+}
+
+/** Lê objetos e fontes vindos de fora, ficando só com ids que existem. */
+export function readLook(raw: unknown): SlideLook {
+  const v = (raw && typeof raw === "object" ? raw : {}) as { art?: unknown; typeSet?: unknown };
+  const art = typeof v.art === "string" ? v.art.split(",").filter(id => nicheObjectById(id)).slice(0, 4).join(",") : "";
+  return { ...(art ? { art } : {}), ...(typeof v.typeSet === "string" && typeSetById(v.typeSet) ? { typeSet: v.typeSet } : {}) };
 }
 
 /** Troca objetos e/ou fontes do post inteiro, mantendo textos, fotos e edições. */

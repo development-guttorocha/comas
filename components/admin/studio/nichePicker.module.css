@@ -1,0 +1,22 @@
+.picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.field { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; font-size: 13px; font-weight: 600; color: var(--muted); }
+.field select, .other input {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+}
+.field select { max-width: 260px; }
+.field select:focus-visible, .other input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.other { display: flex; flex: 1 1 280px; gap: 8px; min-width: 0; }
+.other input { flex: 1 1 auto; }
+@media (max-width: 640px) {
+  .picker, .field { width: 100%; }
+  .field select { flex: 1 1 auto; max-width: none; }
+}

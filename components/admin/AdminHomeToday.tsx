@@ -6,6 +6,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { blankSlide, canvasFromCompiled, DEFAULT_PALETTE_ID, type StyleFamily } from "@/lib/social/canvas";
 import { compileDocToSlides } from "@/lib/social/compileDoc";
 import { familyTemplates, PACK_FAMILIES, packName, templateWithTitle } from "@/lib/social/familyPreview";
+import { nicheLook, templateForNiche } from "@/lib/social/niches";
 import type { TemplateFormatKind } from "@/lib/social/starterTemplates";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import type { CalendarPost } from "@/lib/social/calendar";
@@ -15,7 +16,9 @@ import BusyOverlay from "./BusyOverlay";
 import { api, Toast, useToast } from "./client";
 import { ImagesIcon, PlusIcon, SparkIcon } from "./icons";
 import Skeleton from "./Skeleton";
+import NichePicker from "./studio/NichePicker";
 import { PostThumb, TemplateThumb } from "./studio/SlideThumb";
+import { useNiche } from "./studio/useNiche";
 import styles from "./admin.module.css";
 import h from "./adminHome.module.css";
 
@@ -54,7 +57,8 @@ export default function AdminHomeToday() {
   const [zernio, setZernio] = useState<ZernioAccountsStatus | null>(null);
   const [idea, setIdea] = useState("");
   const [format, setFormat] = useState<TemplateFormatKind>("carousel");
-  const [family, setFamily] = useState<StyleFamily>("colagem");
+  const [family, setFamily] = useState<StyleFamily>("mesa");
+  const niche = useNiche(theme.handle);
   const [busy, setBusy] = useState("");
   const { toast, show, clear } = useToast();
 
@@ -111,7 +115,7 @@ export default function AdminHomeToday() {
   const instagramReady = (zernio?.accounts?.length ?? 0) > 0;
   const text = idea.trim();
   const familyName = packName(family);
-  // As miniaturas redesenham sete artes; acompanham a digitação sem travar o campo.
+  // As miniaturas redesenham uma arte por pacote; acompanham a digitação sem travar o campo.
   const previewTitle = useDeferredValue(text);
 
   async function keepIdea() {
@@ -156,7 +160,7 @@ export default function AdminHomeToday() {
         const res = await fetch("/api/social/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: "studio_doc", idea: text, output: format, styleFamily: family, save: true }),
+          body: JSON.stringify({ kind: "studio_doc", idea: text, output: format, styleFamily: family, save: true, look: nicheLook(niche.kit, family), ...(family === "mesa" && niche.kit ? { paletteId: niche.kit.paletteId } : {}) }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Não foi possível criar o post.");
@@ -165,7 +169,7 @@ export default function AdminHomeToday() {
       }
       const base = familyTemplates(family, format)[0];
       if (!base) throw new Error("Esse estilo ainda não tem modelos.");
-      const template = templateWithTitle(base, text);
+      const template = templateWithTitle(templateForNiche(base, niche.kit), text);
       const aspect = template.aspect || "carousel";
       const now = new Date().toISOString();
       const post: SocialPost = {
@@ -178,7 +182,7 @@ export default function AdminHomeToday() {
           artDirection: "editorial",
           aspect,
           blocks: template.blocks,
-          canvas: canvasFromCompiled(compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family, template.layouts),
+          canvas: canvasFromCompiled(compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family, template.layouts, template.look),
         },
         caption: text,
         createdAt: now,
@@ -234,7 +238,7 @@ export default function AdminHomeToday() {
                   void createInStyle();
                 }
               }}
-              placeholder="Escreva a ideia ou cole o trecho de uma notícia. Ex.: erro de crase que derruba a nota na competência 1"
+              placeholder={`Escreva a ideia ou cole o trecho de uma notícia. Ex.: ${niche.kit ? niche.kit.covers[0]?.[0] : "erro de crase que derruba a nota na competência 1"}`}
             />
             <div className={h.composerBar}>
               <div className={h.segmented} role="radiogroup" aria-label="Formato">
@@ -254,12 +258,13 @@ export default function AdminHomeToday() {
 
             <fieldset className={h.styles}>
               <legend>Escolha o jeito. Dá para trocar depois sem perder o texto.</legend>
+              <div className={h.styleTools}><NichePicker niche={niche} onError={show} /></div>
               <div className={h.styleGrid}>
                 {PACK_FAMILIES.map(id => {
                   const template = familyTemplates(id, format === "story" ? "story" : "carousel")[0];
                   return (
                     <button key={id} type="button" className={h.styleOption} aria-pressed={family === id} onClick={() => setFamily(id)}>
-                      <span className={h.styleArt}>{template ? <TemplateThumb template={template} theme={theme} title={previewTitle || undefined} /> : null}</span>
+                      <span className={h.styleArt}>{template ? <TemplateThumb template={template} theme={theme} title={previewTitle || undefined} niche={niche.kit} /> : null}</span>
                       <span className={h.styleName}>{packName(id)}</span>
                     </button>
                   );
