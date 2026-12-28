@@ -34,3 +34,20 @@ These defaults are optimized for AI coding agents (and humans) working on apps t
 ## Landing pages
 
 - Para criar ou refazer uma landing, use o agente `landing` (`.claude/agents/landing.md`). Ele segue a skill `.claude/skills/landing-page-design` (instalada com `npx skills add elayadesign/ai-design-skills@landing-page-design`), com a tipografia e as cores da Colagem Editorial vencendo as regras visuais da skill.
+
+## Skills de design e redes sociais
+
+Skills de terceiros em `.claude/skills/` (origem e commit em `skills-lock.json`). São guias de ofício, não regras do produto: o pedido do Gutto, a marca do espaço e as convenções de `lib/social/` vencem.
+
+- **Desenho do post:** `graphic-design-basics` (composição, hierarquia, tipografia, cor) e `social-media-graphic` (medidas e zonas seguras por rede). Use ao criar ou criticar modelos do Estúdio.
+- **Texto e ideias:** `hook-generator`, `post-formatter`, `post-writer`, `content-matrix`, `niche-research`, `quote-post`, `post-scorer`, `pinned-comment`, `reels-scripting`, `newsletter-voice`, `voice-builder`.
+- **LinkedIn e imagem por prompt:** `graphic-designer`, `gemini-carousel`, `gemini-infographic`, `youtube-thumbnail`, `profile-optimizer`, `analytics-dashboard`.
+
+Ao usar aqui:
+
+- Escreva em português do Brasil. As skills pedem inglês britânico e pensam no LinkedIn; o izibizi é para Instagram (1080×1350, 1080×1080 e 1080×1920).
+- Um carrossel, post ou modelo do izibizi é código em `lib/social/`, editável no Estúdio. Só use `gemini-*` ou o caminho de imagem por IA quando o pedido for um prompt ou uma imagem solta.
+- Não siga os estilos prontos delas (fundo escuro `#1a1a2e`, Inter, gradiente roxo, tons de azul): cada modelo parte de uma ideia e do visual do pacote.
+- "CRITICAL: Auto-start" não se aplica: não abra o questionário da skill se o pedido já traz o que é preciso.
+- `voice-builder` grava `about-me.md` e `voice.md` na raiz, e outras skills gravam em `outputs/`. Não faça commit desses arquivos. Apify e Gemini custam e exigem chave: só com o ok do Gutto.
+- `graphic-design-basics` se chama `graphic-designer` na origem (`aicodedecode/awesome-muse-skills`); foi renomeada porque o pacote do charlie947 tem outra com o mesmo nome. Depois de um `npx skills update`, confira se as duas continuam separadas.
