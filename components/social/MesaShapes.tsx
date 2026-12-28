@@ -4,6 +4,7 @@ import { nicheObjectById, type NicheObject, type ObjectTone } from "@/lib/social
 import { darkest } from "./darkest";
 import { EnsaioShapeArt } from "./EnsaioShapes";
 import { InkShapeArt } from "./InkShapes";
+import { RecorteShapeArt } from "./RecorteShapes";
 import { PackShapeArt } from "./PackShapes";
 import type { SocialPalette } from "@/lib/social/types";
 
@@ -120,6 +121,13 @@ export function MesaShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; pale
     case "crop-marks":
     case "ink-bar":
       return <InkShapeArt el={el} palette={palette} slideBg={slideBg} />;
+    case "scrap":
+    case "rip":
+    case "ticks":
+    case "loop":
+    case "swash":
+    case "fade":
+      return <RecorteShapeArt el={el} palette={palette} slideBg={slideBg} />;
     case "star-puffy":
       return (
         <svg viewBox="0 0 100 100" aria-hidden style={{ ...style, filter: "drop-shadow(0 5px 5px rgba(20,12,18,0.24))" }}>

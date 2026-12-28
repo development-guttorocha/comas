@@ -157,6 +157,19 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
         </div>
       </div>
 
+      {el.variant === "plain" && !el.list && !el.text.includes("\n") ? (
+        <SliderField
+          label="Curva"
+          unit="°"
+          min={-90}
+          max={90}
+          step={1}
+          value={el.arc ?? 0}
+          format={v => v.toFixed(0)}
+          onChange={(arc, history) => patch({ arc: Math.round(arc) || undefined }, { history })}
+        />
+      ) : null}
+
       <SliderField
         label="Entrelinha"
         min={0.7}

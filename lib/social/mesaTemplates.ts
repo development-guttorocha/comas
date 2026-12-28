@@ -4,7 +4,7 @@ import type { StarterTemplate, TemplateCategory, TemplateFormatKind } from "./st
 import type { StudioBlockJson } from "./studioTypes";
 
 /**
- * Modelos do Respiro, da Cena, da Revista, da Tiragem, do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
+ * Modelos da Letra à Mão, do Papel Rasgado, do Mural, do Respiro, da Cena, da Revista, da Tiragem, do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
  * fontes e os objetos vêm do nicho com que ele aparece na biblioteca (e de qualquer outro escolhido).
  */
 
@@ -52,6 +52,73 @@ const STORIES: Spec[] = [
   ["story-mesa-mural", "Story mural", "Foto do dia com polaroides.", "pet", "bastidores", [["image", "mesa-polaroides"]]],
   ["story-mesa-agenda", "Story agenda", "Lista do dia na agenda.", "fitness", "checklist", [["list", "mesa-agenda"]]],
 ];
+
+/** Letra à Mão: título desenhado, gente em preto e branco com contorno e cor chapada. */
+const LETRA: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["let-tese-visivel", "Tese à vista", "Pessoa contornada na capa, passos à mão e lista riscada.", "enem", "metodo", [["cover", "let-recorte"], ["step", "let-passo"], ["step", "let-celular"], ["list", "let-lista"], ["cta", "let-titulo"]]],
+    ["let-fala-solta", "Fala solta", "Título em arco, troca de frases e foto com letra por cima.", "idiomas", "correcao", [["cover", "let-titulo"], ["compare", "let-lados"], ["step", "let-passo"], ["quote", "let-foto"], ["cta", "let-recorte"]]],
+    ["let-conta-certa", "Conta certa", "Capa de livro, comparação em duas cores e passo no celular.", "exatas", "correcao", [["cover", "let-livro"], ["compare", "let-lados"], ["step", "let-passo"], ["list", "let-celular"], ["cta", "let-recorte"]]],
+    ["let-familia-escola", "Família e escola", "Foto na capa, passos à mão e convite para conversar.", "reforco", "engajamento", [["cover", "let-foto"], ["step", "let-passo"], ["quote", "let-titulo"], ["list", "let-lista"], ["cta", "let-livro"]]],
+    ["let-plano-edital", "Plano do edital", "Pessoa na capa, rotina em lista e frase para guardar.", "concursos", "checklist", [["cover", "let-recorte"], ["list", "let-lista"], ["step", "let-passo"], ["quote", "let-livro"], ["cta", "let-celular"]]],
+    ["let-aula-aberta", "Aula aberta", "Título desenhado, bastidores em foto e passos curtos.", "cursos", "bastidores", [["cover", "let-titulo"], ["image", "let-foto"], ["step", "let-passo"], ["step", "let-celular"], ["cta", "let-recorte"]]],
+  ],
+  single: [
+    ["let-frase-arco", "Frase em arco", "Uma frase desenhada à mão, sozinha na página.", "enem", "engajamento", [["quote", "let-titulo"]]],
+    ["let-frase-gente", "Frase com gente", "Frase desenhada e pessoa em preto e branco.", "concursos", "engajamento", [["quote", "let-recorte"]]],
+    ["let-lista-riscada", "Lista riscada", "Quatro itens com risco de caneta.", "reforco", "checklist", [["list", "let-lista"]]],
+    ["let-duas-frases", "Troque isto", "O jeito antigo e o novo, cada um na sua cor.", "idiomas", "correcao", [["compare", "let-lados"]]],
+  ],
+  story: [
+    ["story-let-chamada", "Story desenhado", "Chamada em arco com pessoa contornada.", "cursos", "engajamento", [["cover", "let-recorte"]]],
+    ["story-let-foto", "Story foto e letra", "Foto em preto e branco com título à mão.", "enem", "bastidores", [["image", "let-foto"]]],
+    ["story-let-celular", "Story no celular", "Lista na tela de um celular.", "exatas", "checklist", [["list", "let-celular"]]],
+  ],
+};
+
+/** Papel Rasgado: manchete em tiras, pessoa em uma cor só e recados à mão. */
+const RASGO: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["ras-erro-comum", "Erro comum", "Manchete em tiras, comparação em dois papéis e passos com pessoa.", "exatas", "correcao", [["cover", "ras-capa"], ["compare", "ras-lados"], ["step", "ras-meio"], ["step", "ras-passo"], ["cta", "ras-frase"]]],
+    ["ras-projeto-texto", "Projeto de texto", "Pessoa na capa, passos em papel e lista em tiras.", "enem", "metodo", [["cover", "ras-capa"], ["step", "ras-passo"], ["step", "ras-meio"], ["list", "ras-lista"], ["cta", "ras-capa"]]],
+    ["ras-rotina-prova", "Rotina de prova", "Foto colada na capa, lista em tiras e frase no centro.", "concursos", "checklist", [["cover", "ras-foto"], ["list", "ras-lista"], ["step", "ras-passo"], ["quote", "ras-frase"], ["cta", "ras-meio"]]],
+    ["ras-frase-inglesa", "Uma frase por dia", "Frase na capa, troca de papéis e passo com pessoa.", "idiomas", "repertorio", [["cover", "ras-frase"], ["compare", "ras-lados"], ["step", "ras-meio"], ["list", "ras-lista"], ["cta", "ras-capa"]]],
+    ["ras-turma-nova", "Turma nova", "Pessoa na capa, bastidores em foto e convite.", "cursos", "bastidores", [["cover", "ras-capa"], ["image", "ras-foto"], ["step", "ras-passo"], ["compare", "ras-lados"], ["cta", "ras-meio"]]],
+    ["ras-licao-casa", "Lição de casa", "Foto colada, passos em papel e frase para a família.", "reforco", "metodo", [["cover", "ras-foto"], ["step", "ras-meio"], ["step", "ras-passo"], ["compare", "ras-lados"], ["cta", "ras-frase"]]],
+  ],
+  single: [
+    ["ras-frase-tiras", "Frase em tiras", "Uma frase grande colada no centro.", "concursos", "engajamento", [["quote", "ras-frase"]]],
+    ["ras-frase-pessoa", "Frase e pessoa", "Frase em tiras com pessoa recortada.", "exatas", "engajamento", [["quote", "ras-capa"]]],
+    ["ras-lista-tiras", "Lista em tiras", "Checklist com cada item no seu papel.", "enem", "checklist", [["list", "ras-lista"]]],
+    ["ras-dois-papeis", "Dois papéis", "O erro num papel escuro e o acerto num claro.", "enem", "correcao", [["compare", "ras-lados"]]],
+  ],
+  story: [
+    ["story-ras-capa", "Story em tiras", "Chamada em papel rasgado com pessoa.", "enem", "engajamento", [["cover", "ras-capa"]]],
+    ["story-ras-foto", "Story foto colada", "Foto do dia presa com fita.", "reforco", "bastidores", [["image", "ras-foto"]]],
+    ["story-ras-passo", "Story passo", "Um passo da rotina em papel rasgado.", "concursos", "metodo", [["step", "ras-passo"]]],
+  ],
+};
+
+/** Mural: fotos em mosaico, fundo escuro e título grosso. */
+const MURAL: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["mur-curso-novo", "Curso novo", "Mosaico na capa, página de site e lista com miniaturas.", "cursos", "metodo", [["cover", "mur-mosaico"], ["step", "mur-pagina"], ["step", "mur-caderno"], ["list", "mur-lista"], ["cta", "mur-frase"]]],
+    ["mur-mesa-estudo", "Mesa de estudo", "Foto com rótulos, folha de fichário e comparação.", "concursos", "metodo", [["cover", "mur-rotulo"], ["step", "mur-caderno"], ["step", "mur-pagina"], ["compare", "mur-lados"], ["cta", "mur-mosaico"]]],
+    ["mur-repertorio", "Repertório vivo", "Frase na capa, lista com fotos e páginas de fichário.", "enem", "repertorio", [["cover", "mur-frase"], ["list", "mur-lista"], ["step", "mur-caderno"], ["image", "mur-rotulo"], ["cta", "mur-mosaico"]]],
+    ["mur-aula-exatas", "Aula de exatas", "Folha de fichário, comparação e chamada no mosaico.", "exatas", "correcao", [["cover", "mur-mosaico"], ["compare", "mur-lados"], ["step", "mur-caderno"], ["step", "mur-pagina"], ["cta", "mur-rotulo"]]],
+    ["mur-ingles-mundo", "Inglês no mundo", "Mosaico de lugares, troca de frases e lista.", "idiomas", "repertorio", [["cover", "mur-mosaico"], ["compare", "mur-lados"], ["list", "mur-lista"], ["quote", "mur-frase"], ["cta", "mur-caderno"]]],
+  ],
+  single: [
+    ["mur-frase-fotos", "Frase e fotos", "Frase enorme com uma tira de fotos.", "reforco", "engajamento", [["quote", "mur-frase"]]],
+    ["mur-foto-rotulo", "Foto com rótulos", "Foto na página inteira e título em caixas.", "cursos", "bastidores", [["image", "mur-rotulo"]]],
+    ["mur-lista-fotos", "Lista com fotos", "Cada item com uma foto pequena.", "concursos", "checklist", [["list", "mur-lista"]]],
+  ],
+  story: [
+    ["story-mur-mosaico", "Story mosaico", "Chamada sobre uma parede de fotos.", "idiomas", "engajamento", [["cover", "mur-mosaico"]]],
+    ["story-mur-rotulo", "Story rótulos", "Foto com título em caixas de cor.", "concursos", "bastidores", [["image", "mur-rotulo"]]],
+    ["story-mur-caderno", "Story fichário", "Um passo escrito na folha pautada.", "exatas", "metodo", [["step", "mur-caderno"]]],
+  ],
+};
 
 /** Respiro: margens largas e um destaque por página. As páginas alternam foto, objeto, papel e só texto. */
 const RESPIRO: Record<TemplateFormatKind, Spec[]> = {
@@ -258,7 +325,7 @@ const SETENTA: Record<TemplateFormatKind, PackSpec[]> = {
   ],
 };
 
-/** Na Revista, na Cena e no Respiro toda página leva o nome da seção, e a capa do carrossel tem a chamada para passar. */
+/** Nos pacotes a partir da Revista, toda página leva o nome da seção, e a capa do carrossel tem a chamada para passar. */
 const magazine = (b: StudioBlockJson, format: TemplateFormatKind): StudioBlockJson =>
   ({ ...b, props: { ...b.props, eyebrow: "…", ...(b.type === "socialCover" && format === "carousel" ? { cta: "…" } : {}) } });
 
@@ -271,7 +338,7 @@ const build = (format: TemplateFormatKind, family: StyleFamily = "mesa") => ([id
       family,
       paletteId: palette ?? "mesa_creator",
       layouts: pages.map(([, layout]) => layout),
-      blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)).map(b => (family === "revista" || family === "cena" ? magazine(b, format) : family === "respiro" ? magazine(b, "single") : b)),
+      blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)).map(b => (family === "revista" || family === "cena" ? magazine(b, format) : ["respiro", "letra", "rasgo", "mural"].includes(family) ? magazine(b, "single") : b)),
     },
     nicheById(niche)!,
   );
@@ -282,6 +349,9 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...pack("letra", LETRA),
+    ...pack("rasgo", RASGO),
+    ...pack("mural", MURAL),
     ...pack("respiro", RESPIRO),
     ...pack("cena", CENA),
     ...pack("revista", REVISTA),
