@@ -561,6 +561,54 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
     description: "Azul-céu, marinho, laranja e amarelo-ovo.",
     palette: { background: "#CFE6F5", surface: "#FFFFFF", primary: "#123A5C", accent: "#B5410C", accentSoft: "#FFC44D", muted: "#41617A", wrong: "#A32A20", right: "#17573F" },
   },
+  {
+    id: "cos_rosa",
+    label: "Rosa, Jeans & Ouro (Ateliê)",
+    description: "Rosa de algodão com jeans e linha dourada.",
+    palette: { background: "#F9CDD8", surface: "#FFF8EC", primary: "#2B2118", accent: "#3D5C8C", accentSoft: "#EBCB7A", muted: "#65523C", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "cos_oliva",
+    label: "Oliva, Jeans & Rosa (Ateliê)",
+    description: "Verde de lona com jeans e rosa de feltro.",
+    palette: { background: "#414A1F", surface: "#20260D", primary: "#FFF6DF", accent: "#F2B7C5", accentSoft: "#F1D68C", muted: "#F1E9CC", wrong: "#FFD2C8", right: "#D3F0C4" },
+  },
+  {
+    id: "cos_jeans",
+    label: "Jeans Claro & Vermelho (Ateliê)",
+    description: "Jeans lavado com vermelho de costura.",
+    palette: { background: "#C3D7EE", surface: "#FFFDF6", primary: "#1F2C47", accent: "#AE3340", accentSoft: "#F3D79B", muted: "#46536F", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "cos_caramelo",
+    label: "Linho & Caramelo (Ateliê)",
+    description: "Linho cru, couro caramelo e azul-poeira.",
+    palette: { background: "#F2E4CB", surface: "#FFFCF4", primary: "#38220F", accent: "#8A4520", accentSoft: "#AFC6DF", muted: "#6A513A", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "set_laranja",
+    label: "Creme, Laranja & Mostarda (Anos 70)",
+    description: "Creme queimado com laranja e mostarda.",
+    palette: { background: "#F7E7C6", surface: "#FFF6E0", primary: "#2E1A12", accent: "#BF3F17", accentSoft: "#F0A92E", muted: "#69482F", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "set_petroleo",
+    label: "Petróleo & Laranja (Anos 70)",
+    description: "Verde petróleo com laranja e milho.",
+    palette: { background: "#134A49", surface: "#0E3938", primary: "#FFF3D6", accent: "#F08A3C", accentSoft: "#F6C453", muted: "#E8DCB8", wrong: "#FFD2C8", right: "#D3F0C4" },
+  },
+  {
+    id: "set_noite",
+    label: "Azul Noite & Sol (Anos 70)",
+    description: "Azul fundo com laranja e amarelo-sol.",
+    palette: { background: "#1D2C54", surface: "#152142", primary: "#FFF4DC", accent: "#F18A45", accentSoft: "#F5C660", muted: "#DCD6C4", wrong: "#FFD2C8", right: "#D3F0C4" },
+  },
+  {
+    id: "set_oliva",
+    label: "Milho, Oliva & Tijolo (Anos 70)",
+    description: "Milho claro com oliva e tijolo.",
+    palette: { background: "#EFE2B8", surface: "#FFF8E3", primary: "#2D2812", accent: "#5D6619", accentSoft: "#E08A3A", muted: "#5E5630", wrong: "#A32A20", right: "#17573F" },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {

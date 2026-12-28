@@ -83,3 +83,15 @@ test("nicho da IA: campos inválidos caem no padrão e resposta sem capas é rec
   assert.deepEqual(readNicheKit(kit, kit.label), kit);
   assert.equal(readNicheKit({ covers: [] }, "x"), null);
 });
+
+test("Ateliê e Anos 70 vêm com as fontes do pacote e aceitam outra combinação", () => {
+  for (const family of ["costura", "setenta"] as const) {
+    const t = STARTER_TEMPLATES.find(x => x.family === family)!;
+    const fonts = (c: ReturnType<typeof canvasOf>) => new Set(c.slides.flatMap(s => s.elements.flatMap(e => (e.type === "text" && e.webFont ? [e.webFont] : []))));
+    const own = TYPE_SETS.find(s => s.id === family)!;
+    const canvas = canvasOf(templateForNiche(t, nicheById("pet")));
+    assert.ok([...fonts(canvas)].every(f => Object.values(own.fonts).some(x => x.family === f)));
+    assert.equal(templateForNiche(t, nicheById("pet")).paletteId, t.paletteId);
+    assert.ok([...fonts(applyLookToCanvas(canvas, { typeSet: "bordado" }, "carousel"))].includes("Jersey 10") || family === "costura");
+  }
+});

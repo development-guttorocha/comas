@@ -1,4 +1,4 @@
-import type { CanvasElement, CanvasFont } from "./canvas";
+import type { CanvasElement, CanvasFont, StyleFamily } from "./canvas";
 
 /**
  * Combinações de fontes para o post inteiro: cada uma troca as fontes da casa por famílias do
@@ -39,7 +39,18 @@ export const TYPE_SETS: readonly TypeSet[] = [
     id: "forte", label: "Forte", hint: "Bloco pesado com pincel",
     fonts: { sans: { family: "Bricolage Grotesque", styles: "300,400,500,600,700,800", scale: 1.02 }, serif: { family: "Shrikhand", styles: "400", scale: 0.86 }, script: { family: "Yellowtail", styles: "400", scale: 1.02 } },
   },
+  {
+    id: "costura", label: "Ateliê", hint: "Letreiro cheio com sem serifa redonda",
+    fonts: { sans: { family: "Fredoka", styles: "300,400,500,600,700", scale: 1.04 }, script: { family: "Leckerli One", styles: "400", scale: 0.86 }, serif: { family: "Young Serif", styles: "400", scale: 0.94 }, display: { family: "Fredoka", styles: "300,400,500,600,700", scale: 1.16 } },
+  },
+  {
+    id: "setenta", label: "Anos 70", hint: "Letra gorda arredondada",
+    fonts: { display: { family: "Caprasimo", styles: "400", scale: 1.1 }, script: { family: "Shrikhand", styles: "400", scale: 0.68 }, sans: { family: "Figtree", styles: "300,400,500,600,700,800", scale: 1 }, serif: { family: "Caprasimo", styles: "400", scale: 0.92 } },
+  },
 ];
+
+/** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { costura: "costura", setenta: "setenta" };
 
 export const typeSetById = (id: string | undefined): TypeSet | undefined => (id ? TYPE_SETS.find(t => t.id === id) : undefined);
 

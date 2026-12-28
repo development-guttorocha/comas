@@ -13,11 +13,11 @@ import { objectsFor } from "./nicheObjects";
 
 /* ---------------------------------------------------------------- texto */
 
-const headOf = (c: SlideContent) => first(c.title, c.quote, c.body, c.items?.split("\n")[0]) || "Uma ideia de cada vez";
-const headRole = (c: SlideContent): ContentKey => (c.title ? "title" : c.quote ? "quote" : c.body ? "body" : "title");
+export const headOf = (c: SlideContent) => first(c.title, c.quote, c.body, c.items?.split("\n")[0]) || "Uma ideia de cada vez";
+export const headRole = (c: SlideContent): ContentKey => (c.title ? "title" : c.quote ? "quote" : c.body ? "body" : "title");
 
 /** Texto de apoio que ainda não apareceu na manchete. */
-function supportOf(c: SlideContent): { role: ContentKey; text: string } | null {
+export function supportOf(c: SlideContent): { role: ContentKey; text: string } | null {
   const head = headOf(c);
   for (const role of ["subtitle", "body", "author", "note", "cta"] as const) {
     const text = c[role]?.trim();
@@ -27,7 +27,7 @@ function supportOf(c: SlideContent): { role: ContentKey; text: string } | null {
 }
 
 /** Itens da página, com qualquer tipo de conteúdo: lista, par antes/depois ou frases do corpo. */
-function itemsOf(c: SlideContent): string[] {
+export function itemsOf(c: SlideContent): string[] {
   if (c.items) return listLines(c.items);
   const body = first(c.body, c.subtitle, c.note);
   return body ? body.split(/(?<=[.!?])\s+/).filter(Boolean) : [];
@@ -38,10 +38,12 @@ const FIT: Record<CanvasFont, number> = { display: 0.68, hand: 0.48, serif: 0.56
 
 type Voice = { font: CanvasFont; weight: number; boost: number; italic?: boolean; color?: CanvasColor };
 /** Vozes da manchete misturada: a cada linha, uma letra diferente. */
-const VOICES: Record<"pop" | "revista" | "bloco", Voice[]> = {
+const VOICES: Record<"pop" | "revista" | "bloco" | "bordado" | "setenta", Voice[]> = {
   pop: [{ font: "sans", weight: 300, boost: 0.82 }, { font: "sans", weight: 800, boost: 1 }, { font: "script", weight: 400, boost: 1.3, color: "pop" }, { font: "serif", weight: 500, boost: 0.95 }],
   revista: [{ font: "serif", weight: 400, boost: 1 }, { font: "script", weight: 400, boost: 1.32, color: "pop" }, { font: "serif", weight: 400, boost: 1, italic: true }, { font: "sans", weight: 300, boost: 0.8 }],
   bloco: [{ font: "sans", weight: 800, boost: 1 }, { font: "script", weight: 400, boost: 1.3, color: "pop" }, { font: "sans", weight: 800, boost: 1 }, { font: "serif", weight: 500, boost: 0.95 }],
+  bordado: [{ font: "script", weight: 400, boost: 1.2, color: "pop" }, { font: "sans", weight: 600, boost: 0.9 }, { font: "sans", weight: 600, boost: 0.9 }],
+  setenta: [{ font: "display", weight: 400, boost: 1 }, { font: "display", weight: 400, boost: 1, color: "pop" }],
 };
 
 /** Divide a frase em `n` linhas de comprimento parecido, sem deixar artigo ou preposição pendurado. */
@@ -60,13 +62,13 @@ function balance(text: string, n: number): string[] {
   return best.length ? best : splitChunks(text, Math.ceil(target * 1.3), n);
 }
 
-type HeadOpts = { voice?: keyof typeof VOICES; align?: "left" | "center" | "right"; max?: number; color?: CanvasColor; valign?: "top" | "center" | "bottom" };
+type HeadOpts = { voice?: keyof typeof VOICES; align?: "left" | "center" | "right"; max?: number; color?: CanvasColor; valign?: "top" | "center" | "bottom"; /** Contorno de adesivo nas linhas cursivas (ou em todas, se não houver cursiva). */ contour?: CanvasColor };
 
 /**
  * Manchete em camadas: cada linha com uma letra, a cursiva maior e montada sobre as vizinhas.
  * Devolve o fim (y) do bloco. As linhas usam a caixa inteira, então texto maior só encolhe a letra.
  */
-function mixHeadline(els: CanvasElement[], c: SlideContent, box: Frame, o: HeadOpts = {}): number {
+export function mixHeadline(els: CanvasElement[], c: SlideContent, box: Frame, o: HeadOpts = {}): number {
   const text = headOf(c).replace(/\s+/g, " ");
   const role = headRole(c);
   const voices = VOICES[o.voice ?? "pop"];
@@ -103,6 +105,7 @@ function mixHeadline(els: CanvasElement[], c: SlideContent, box: Frame, o: HeadO
         color: v.color && !o.color ? v.color : (o.color ?? "contrast"), letterSpacing: v.font === "sans" ? -0.045 : v.font === "serif" ? -0.02 : 0,
       } as Partial<CanvasTextEl>),
       ...(v.font === "script" ? { rotation: -4 } : {}),
+      ...(o.contour && (v.font === "script" || !voices.some(x => x.font === "script")) ? { variant: "contour" as const, fill: o.contour } : {}),
     });
     y += step;
   });
@@ -113,7 +116,7 @@ function mixHeadline(els: CanvasElement[], c: SlideContent, box: Frame, o: HeadO
 const advance = (v: Voice) => (v.font === "script" ? 0.74 : v.font === "serif" ? 0.96 : 0.92);
 
 /** Texto corrido que encolhe até caber na altura dada. */
-function para(role: CanvasRole, text: string, box: Frame, o: Partial<CanvasTextEl> & { size: number }): CanvasTextEl {
+export function para(role: CanvasRole, text: string, box: Frame, o: Partial<CanvasTextEl> & { size: number }): CanvasTextEl {
   let size = o.size;
   const lh = o.lineHeight ?? 1.32;
   const hOf = (s: number) => measureTextHeight(text, { w: box.w, size: s * 1.06, font: o.font, lineHeight: lh, variant: o.variant, upper: o.upper });
@@ -123,7 +126,7 @@ function para(role: CanvasRole, text: string, box: Frame, o: Partial<CanvasTextE
 }
 
 /** Gira um grupo de elementos em torno de um centro comum. */
-function tilt(els: CanvasElement[], deg: number, cx: number, cy: number): CanvasElement[] {
+export function tilt(els: CanvasElement[], deg: number, cx: number, cy: number): CanvasElement[] {
   const t = (deg * Math.PI) / 180;
   return els.map(el => {
     const dx = el.x + el.w / 2 - cx;
@@ -136,24 +139,24 @@ function tilt(els: CanvasElement[], deg: number, cx: number, cy: number): Canvas
 
 /* ---------------------------------------------------------------- peças */
 
-const arts = (c: SlideContent, n = 3) => objectsFor(c.art, `${headOf(c)} ${c.eyebrow ?? ""} ${c.subtitle ?? ""} ${c.body ?? ""}`, n);
+export const arts = (c: SlideContent, n = 3) => objectsFor(c.art, `${headOf(c)} ${c.eyebrow ?? ""} ${c.subtitle ?? ""} ${c.body ?? ""}`, n);
 
-function sticker(id: string, x: number, y: number, size: number, rotation = 0, fill: CanvasColor = "accent", soft: CanvasColor = "accentSoft"): CanvasElement {
+export function sticker(id: string, x: number, y: number, size: number, rotation = 0, fill: CanvasColor = "accent", soft: CanvasColor = "accentSoft"): CanvasElement {
   return shapeEl("decor", "sticker", { x: x - size / 2, y: y - size / 2, w: size, h: size }, fill, { glyph: id, borderColor: soft, rotation });
 }
-const star = (x: number, y: number, size: number, fill: CanvasColor, rotation = 0) =>
+export const star = (x: number, y: number, size: number, fill: CanvasColor, rotation = 0) =>
   shapeEl("decor", "star-puffy", { x: x - size / 2, y: y - size / 2, w: size, h: size }, fill, { rotation });
 
 /** Foto da página ou, sem foto, os objetos do nicho posados. */
-function photo(c: SlideContent, box: Frame, o: Partial<CanvasImageEl> = {}): CanvasImageEl {
+export function photo(c: SlideContent, box: Frame, o: Partial<CanvasImageEl> = {}): CanvasImageEl {
   return imageEl("image", c.image ?? "", box, { art: arts(c).join(","), ...o });
 }
 
-function ghost(c: SlideContent, box: Frame, color: CanvasColor = "contrast", opacity = 0.13): CanvasElement {
+export function ghost(c: SlideContent, box: Frame, color: CanvasColor = "contrast", opacity = 0.13): CanvasElement {
   return shapeEl("decor", "ghost-text", box, color, { glyph: headOf(c).toLowerCase().replace(/[{}|*=_]/g, "").slice(0, 60), opacity });
 }
 
-function mesaChrome(ctx: LayoutCtx): CanvasElement[] {
+export function mesaChrome(ctx: LayoutCtx): CanvasElement[] {
   const y = ctx.H - (ctx.aspect === "story" ? 200 : 74);
   return [
     textEl("chrome", "{{handle}}", { x: 72, y, w: 460, h: 36 }, { size: 23, weight: 600, lineHeight: 1.2 }),
@@ -161,13 +164,13 @@ function mesaChrome(ctx: LayoutCtx): CanvasElement[] {
   ];
 }
 
-function eyebrow(c: SlideContent, box: Frame, o: Partial<CanvasTextEl> = {}): CanvasElement[] {
+export function eyebrow(c: SlideContent, box: Frame, o: Partial<CanvasTextEl> = {}): CanvasElement[] {
   if (!c.eyebrow) return [];
   return [textEl("eyebrow", c.eyebrow, box, { size: 26, weight: 700, variant: "pill", hug: true, fill: "surface", align: "center", lineHeight: 1.1, ...o })];
 }
 
 /** Área livre: respeita topo e rodapé do Instagram nos stories. */
-function area(ctx: LayoutCtx): Frame {
+export function area(ctx: LayoutCtx): Frame {
   const top = ctx.aspect === "story" ? 220 : 72;
   const bottom = ctx.aspect === "story" ? 240 : 104;
   return { x: 72, y: top, w: ctx.W - 144, h: ctx.H - top - bottom };

@@ -1,9 +1,10 @@
+import type { StyleFamily } from "./canvas";
 import { nicheById, templateForNiche } from "./niches";
 import type { StarterTemplate, TemplateCategory, TemplateFormatKind } from "./starterTemplates";
 import type { StudioBlockJson } from "./studioTypes";
 
 /**
- * Modelos da Mesa Criativa. Cada um define só a sequência de composições; os textos, as cores, as
+ * Modelos da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
  * fontes e os objetos vêm do nicho com que ele aparece na biblioteca (e de qualquer outro escolhido).
  */
 
@@ -52,14 +53,55 @@ const STORIES: Spec[] = [
   ["story-mesa-agenda", "Story agenda", "Lista do dia na agenda.", "fitness", "checklist", [["list", "mesa-agenda"]]],
 ];
 
-const build = (format: TemplateFormatKind) => ([id, name, description, niche, category, pages]: Spec): StarterTemplate => {
+/** Ateliê e Anos 70 têm paletas próprias: o nicho troca textos e objetos, e as cores do pacote ficam. */
+type PackSpec = [...Spec, palette: string];
+const COSTURA: Record<TemplateFormatKind, PackSpec[]> = {
+  carousel: [
+    ["cos-remendo-guia", "Remendo e fita métrica", "Estrela de jeans na capa e passos com fita métrica.", "creator", "metodo", [["cover", "cos-estrela"], ["step", "cos-regua"], ["step", "cos-etiqueta"], ["list", "cos-botoes"], ["cta", "cos-tag"]], "cos_rosa"],
+    ["cos-colcha-dicas", "Colcha de dicas", "Retalhos na capa, varal de recados e frase no bastidor.", "pet", "checklist", [["cover", "cos-retalhos"], ["list", "cos-varal"], ["step", "cos-regua"], ["quote", "cos-bastidor"], ["cta", "cos-tag"]], "cos_jeans"],
+    ["cos-ziper-troca", "Abre e fecha", "Etiqueta na capa e comparação separada por zíper.", "moda", "correcao", [["cover", "cos-etiqueta"], ["compare", "cos-ziper"], ["step", "cos-regua"], ["list", "cos-botoes"], ["cta", "cos-estrela"]], "cos_caramelo"],
+    ["cos-varal-bastidores", "Varal de bastidores", "Foto no varal, bastidor bordado e colcha no fim.", "confeitaria", "bastidores", [["image", "cos-varal"], ["step", "cos-bastidor"], ["step", "cos-etiqueta"], ["list", "cos-botoes"], ["cta", "cos-retalhos"]], "cos_oliva"],
+    ["cos-tag-lancamento", "Tag de lançamento", "Tag pendurada, zíper e lista de botões.", "estetica", "repertorio", [["cover", "cos-tag"], ["compare", "cos-ziper"], ["list", "cos-varal"], ["quote", "cos-bastidor"], ["cta", "cos-estrela"]], "cos_rosa"],
+  ],
+  single: [
+    ["cos-frase-bastidor", "Frase bordada", "Uma frase no bastidor de madeira.", "psicologia", "engajamento", [["quote", "cos-bastidor"]], "cos_jeans"],
+    ["cos-frase-etiqueta", "Frase na etiqueta", "Um lembrete em etiqueta costurada no jeans.", "fitness", "engajamento", [["quote", "cos-etiqueta"]], "cos_caramelo"],
+    ["cos-lista-botoes", "Lista de botões", "Checklist com um botão por item.", "nutricao", "checklist", [["list", "cos-botoes"]], "cos_oliva"],
+  ],
+  story: [
+    ["story-cos-estrela", "Story remendo", "Chamada dentro da estrela de jeans.", "moda", "engajamento", [["cover", "cos-estrela"]], "cos_oliva"],
+    ["story-cos-varal", "Story varal", "Foto do dia presa no varal.", "arquitetura", "bastidores", [["image", "cos-varal"]], "cos_caramelo"],
+    ["story-cos-tag", "Story tag", "Convite na tag com botão.", "idiomas", "metodo", [["cta", "cos-tag"]], "cos_jeans"],
+  ],
+};
+const SETENTA: Record<TemplateFormatKind, PackSpec[]> = {
+  carousel: [
+    ["set-arcos-guia", "Arcos e listras", "Arco de listras na capa e passos com número gigante.", "arquitetura", "metodo", [["cover", "set-arcos"], ["step", "set-faixas"], ["step", "set-rotulo"], ["list", "set-cardapio"], ["cta", "set-letreiro"]], "set_laranja"],
+    ["set-sol-rotina", "Bom dia, sol", "Raios de sol, disco e cardápio da rotina.", "fitness", "checklist", [["cover", "set-raios"], ["list", "set-cardapio"], ["step", "set-disco"], ["quote", "set-letreiro"], ["cta", "set-arcos"]], "set_noite"],
+    ["set-lado-a-lado-b", "Lado A, lado B", "Capa de disco e comparação em fitas cassete.", "idiomas", "correcao", [["cover", "set-disco"], ["compare", "set-cassete"], ["step", "set-faixas"], ["list", "set-cardapio"], ["cta", "set-raios"]], "set_petroleo"],
+    ["set-tv-bastidores", "Na televisão", "Foto na tela da TV antiga e rótulo em blocos.", "creator", "bastidores", [["image", "set-tv"], ["step", "set-rotulo"], ["step", "set-disco"], ["quote", "set-faixas"], ["cta", "set-letreiro"]], "set_oliva"],
+    ["set-rotulo-classico", "Rótulo clássico", "Blocos de rótulo, cassetes e cardápio.", "contabilidade", "repertorio", [["cover", "set-rotulo"], ["compare", "set-cassete"], ["list", "set-cardapio"], ["step", "set-faixas"], ["cta", "set-arcos"]], "set_laranja"],
+  ],
+  single: [
+    ["set-frase-letreiro", "Frase no letreiro", "Uma frase curta na placa de estrada.", "advocacia", "engajamento", [["quote", "set-letreiro"]], "set_petroleo"],
+    ["set-frase-sol", "Frase com raios", "Uma frase de contorno sobre raios de sol.", "psicologia", "engajamento", [["quote", "set-raios"]], "set_laranja"],
+    ["set-lista-cardapio", "Lista no cardápio", "Checklist como cardápio de lanchonete.", "confeitaria", "checklist", [["list", "set-cardapio"]], "set_oliva"],
+  ],
+  story: [
+    ["story-set-arcos", "Story arcos", "Chamada com arco de listras.", "estetica", "engajamento", [["cover", "set-arcos"]], "set_laranja"],
+    ["story-set-tv", "Story televisão", "Foto do dia na TV antiga.", "pet", "bastidores", [["image", "set-tv"]], "set_noite"],
+    ["story-set-cardapio", "Story cardápio", "Lista do dia como cardápio.", "nutricao", "checklist", [["list", "set-cardapio"]], "set_petroleo"],
+  ],
+};
+
+const build = (format: TemplateFormatKind, family: StyleFamily = "mesa") => ([id, name, description, niche, category, pages, palette]: Spec | PackSpec): StarterTemplate => {
   let step = 0;
   return templateForNiche(
     {
       id, name, description, format, category,
       aspect: format === "story" ? "story" : "carousel",
-      family: "mesa",
-      paletteId: "mesa_creator",
+      family,
+      paletteId: palette ?? "mesa_creator",
       layouts: pages.map(([, layout]) => layout),
       blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)),
     },
@@ -69,5 +111,10 @@ const build = (format: TemplateFormatKind) => ([id, name, description, niche, ca
 
 /** Função porque `starterTemplates.ts` e este arquivo trocam tipos e a biblioteca é montada lá. */
 export function mesaTemplates(): StarterTemplate[] {
-  return [...CAROUSELS.map(build("carousel")), ...SINGLES.map(build("single")), ...STORIES.map(build("story"))];
+  const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, PackSpec[]>) =>
+    (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
+  return [
+    ...CAROUSELS.map(build("carousel")), ...SINGLES.map(build("single")), ...STORIES.map(build("story")),
+    ...pack("costura", COSTURA), ...pack("setenta", SETENTA),
+  ];
 }

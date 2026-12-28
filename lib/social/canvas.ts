@@ -2,7 +2,9 @@ import { SOCIAL_PALETTE_PRESETS } from "./presets";
 import { VECTOR_ILLUSTRATIONS, type VectorAsset } from "./vectorCatalog";
 import { mesaLayouts } from "./mesaLayouts";
 import { nicheObjectById, objectAsIllustration, objectsFor } from "./nicheObjects";
-import { applyTypeSet, typeSetById } from "./typeSets";
+import { costuraLayouts } from "./costuraLayouts";
+import { setentaLayouts } from "./setentaLayouts";
+import { applyTypeSet, FAMILY_TYPE_SET, typeSetById } from "./typeSets";
 import type { SocialPalette, SocialTheme, TemplatePreset } from "./types";
 import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes";
 
@@ -18,7 +20,7 @@ import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "mesa" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -31,6 +33,18 @@ export const STYLE_FAMILIES: ReadonlyArray<{
     label: "Mesa Criativa",
     shortLabel: "Mesa Criativa",
     description: "Objetos de mesa e de nicho em adesivo, crachá, envelope, pasta, player, bloco de notas, selo e fichário, com manchete que mistura fontes. Serve a qualquer assunto.",
+  },
+  {
+    id: "costura",
+    label: "Ateliê",
+    shortLabel: "Ateliê",
+    description: "Jeans, xadrez e feltro costurados: remendo em estrela, etiqueta bordada, bastidor, varal, zíper e botões, com objetos do nicho.",
+  },
+  {
+    id: "setenta",
+    label: "Anos 70",
+    shortLabel: "Anos 70",
+    description: "Listras em arco, raios de sol, disco, televisão, fita cassete, letreiro e cardápio em cores quentes, com letra gorda arredondada.",
   },
   {
     id: "colagem",
@@ -103,7 +117,7 @@ export const STYLE_FAMILIES: ReadonlyArray<{
 export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | "pop" | `#${string}`;
 export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono" | "script";
 export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic" | "gingham";
-export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble" | "words" | "tiles" | "beads";
+export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble" | "words" | "tiles" | "beads" | "contour";
 export type CanvasShadow = "none" | "soft" | "hard" | "note";
 
 export type ContentKey =
@@ -183,13 +197,17 @@ export type CanvasTextEl = ElBase & {
   webFontStyles?: string;
 };
 
-/** Objetos de papelaria da Mesa Criativa: usam `fill` como cor principal e `borderColor` como segunda cor. */
+/** Peças da Mesa Criativa, do Ateliê e do Anos 70: usam `fill` como cor principal e `borderColor` como segunda cor. */
 export type MesaShape =
   | "sticker" | "lanyard" | "envelope-back" | "envelope-front" | "folder" | "star-puffy" | "player" | "pushpin" | "paper-clip"
-  | "binder-rings" | "pocket" | "postage" | "ornament" | "ghost-text" | "barcode" | "punched";
+  | "binder-rings" | "pocket" | "postage" | "ornament" | "ghost-text" | "barcode" | "punched"
+  | "fabric" | "star-patch" | "woven-label" | "hoop" | "measure-tape" | "sew-button" | "zipper" | "hang-tag" | "clothespin" | "needle-thread" | "care-symbols"
+  | "arches" | "sunrays" | "stripe-turn" | "checker" | "vinyl" | "retro-tv" | "cassette" | "bulb-sign" | "scallop";
 export const MESA_SHAPES: readonly MesaShape[] = [
   "sticker", "lanyard", "envelope-back", "envelope-front", "folder", "star-puffy", "player", "pushpin", "paper-clip",
   "binder-rings", "pocket", "postage", "ornament", "ghost-text", "barcode", "punched",
+  "fabric", "star-patch", "woven-label", "hoop", "measure-tape", "sew-button", "zipper", "hang-tag", "clothespin", "needle-thread", "care-symbols",
+  "arches", "sunrays", "stripe-turn", "checker", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop",
 ];
 export const isMesaShape = (shape: string): shape is MesaShape => (MESA_SHAPES as readonly string[]).includes(shape);
 
@@ -3922,7 +3940,7 @@ export const LAYOUTS: LayoutDef[] = [
           font: "serif",
           size: 64,
           weight: 800,
-          color: "primary",
+          color: "contrast",
           align: "center",
           lineHeight: 1,
         }),
@@ -5827,6 +5845,8 @@ export const LAYOUTS: LayoutDef[] = [
     },
   },
   ...mesaLayouts(),
+  ...costuraLayouts(),
+  ...setentaLayouts(),
 ];
 
 const LEGACY_LAYOUT_ALIASES: Record<string, string> = {
@@ -5846,7 +5866,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["mesa", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -5884,7 +5904,7 @@ export function buildSlide(
     background: built.background,
     texture: built.texture,
     content: { ...content },
-    elements: [...applyTypeSet(built.elements, content.typeSet), ...keep],
+    elements: [...applyTypeSet(built.elements, content.typeSet || FAMILY_TYPE_SET[layout.family]), ...keep],
   };
 }
 
@@ -6570,6 +6590,28 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "texto-fantasma", label: "Texto repetido ao fundo", make: a => shapeEl("free", "ghost-text", centerBox(a, 900, 520), "contrast", { glyph: "sua frase aqui", opacity: 0.22 }) },
   { id: "codigo-barras", label: "Código de barras", make: a => shapeEl("free", "barcode", centerBox(a, 300, 90), "contrast") },
   { id: "folha-furada", label: "Folha de caderno", make: a => shapeEl("free", "punched", centerBox(a, 700, 860), "surface", { borderColor: "accentSoft" }) },
+  { id: "tecido-jeans", label: "Retalho de jeans", make: a => shapeEl("free", "fabric", centerBox(a, 620, 460), "accent", { glyph: "jeans+costura", borderColor: "accentSoft", radius: 24 }) },
+  { id: "tecido-xadrez", label: "Retalho xadrez", make: a => shapeEl("free", "fabric", centerBox(a, 620, 460), "surface", { glyph: "xadrez+picote", borderColor: "accent" }) },
+  { id: "remendo-estrela", label: "Remendo em estrela", make: a => shapeEl("free", "star-patch", centerBox(a, 560, 560), "accent", { borderColor: "surface" }) },
+  { id: "etiqueta-bordada", label: "Etiqueta bordada", make: a => shapeEl("free", "woven-label", centerBox(a, 640, 300), "surface", { borderColor: "accent" }) },
+  { id: "bastidor", label: "Bastidor", make: a => shapeEl("free", "hoop", centerBox(a, 620, 657), "surface") },
+  { id: "fita-metrica", label: "Fita métrica", make: a => shapeEl("free", "measure-tape", centerBox(a, 900, 110), "accentSoft") },
+  { id: "botao", label: "Botão", make: a => shapeEl("free", "sew-button", centerBox(a, 130, 130), "accent", { borderColor: "surface" }) },
+  { id: "ziper", label: "Zíper", make: a => shapeEl("free", "zipper", centerBox(a, 130, 800), "accent", { borderColor: "surface" }) },
+  { id: "tag", label: "Tag de roupa", make: a => shapeEl("free", "hang-tag", centerBox(a, 480, 700), "surface", { borderColor: "accent" }) },
+  { id: "pregador", label: "Pregador", make: a => shapeEl("free", "clothespin", centerBox(a, 60, 150), "accent") },
+  { id: "agulha", label: "Agulha e linha", make: a => shapeEl("free", "needle-thread", centerBox(a, 420, 220), "accent") },
+  { id: "lavagem", label: "Símbolos de lavagem", make: a => shapeEl("free", "care-symbols", centerBox(a, 420, 73), "contrast") },
+  { id: "arcos", label: "Arcos em listra", make: a => shapeEl("free", "arches", centerBox(a, 760, 620), "accent") },
+  { id: "raios", label: "Raios de sol", make: a => shapeEl("free", "sunrays", centerBox(a, 900, 900), "accentSoft") },
+  { id: "listra-curva", label: "Listras em curva", make: a => shapeEl("free", "stripe-turn", centerBox(a, 800, 700), "accent") },
+  { id: "quadriculado", label: "Quadriculado", make: a => shapeEl("free", "checker", centerBox(a, 1000, 90), "accent") },
+  { id: "disco", label: "Disco de vinil", make: a => shapeEl("free", "vinyl", centerBox(a, 560, 560), "accent") },
+  { id: "televisao", label: "Televisão antiga", make: a => shapeEl("free", "retro-tv", centerBox(a, 720, 680), "accent") },
+  { id: "cassete", label: "Fita cassete", make: a => shapeEl("free", "cassette", centerBox(a, 700, 420), "accent") },
+  { id: "letreiro", label: "Letreiro de lâmpadas", make: a => shapeEl("free", "bulb-sign", centerBox(a, 780, 520), "accent") },
+  { id: "selo-ondulado", label: "Selo ondulado", make: a => shapeEl("free", "scallop", centerBox(a, 300, 300), "accent", { borderColor: "surface" }) },
+  { id: "letra-contorno", label: "Letra com contorno", make: a => textEl("free", "Feito à mão", centerBox(a, 820, 190), { variant: "contour", font: "script", fill: "surface", color: "pop", size: 130, weight: 400, align: "center", lineHeight: 1.3 }) },
   { id: "palavras-etiqueta", label: "Palavras em etiqueta", make: a => textEl("free", "cada palavra colada", centerBox(a, 760, 280), { variant: "words", fill: "surface", size: 84, weight: 700, align: "center", lineHeight: 1.36 }) },
   { id: "letras-recorte", label: "Letras recortadas", make: a => textEl("free", "RECORTE", centerBox(a, 860, 150), { variant: "tiles", fill: "accent", font: "display", size: 92, weight: 400, upper: true, align: "center", lineHeight: 1.36 }) },
   { id: "micangas", label: "Miçangas", make: a => textEl("free", "AMIZADE", centerBox(a, 760, 120), { variant: "beads", fill: "surface", size: 72, weight: 700, upper: true, align: "center", lineHeight: 1.4 }) },
@@ -6659,6 +6701,16 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
       "objeto", "estrela-fofa", "palavras-etiqueta", "letras-recorte", "micangas", "cordao", "envelope-fundo", "envelope-frente", "pasta", "player",
       "tachinha", "clipe", "argolas", "bolso", "selo-picotado", "bordado", "texto-fantasma", "codigo-barras", "folha-furada",
     ],
+  },
+  {
+    id: "costura",
+    label: "Ateliê",
+    presets: ["tecido-jeans", "tecido-xadrez", "remendo-estrela", "etiqueta-bordada", "bastidor", "fita-metrica", "botao", "ziper", "tag", "pregador", "agulha", "lavagem", "letra-contorno"],
+  },
+  {
+    id: "setenta",
+    label: "Anos 70",
+    presets: ["arcos", "raios", "listra-curva", "quadriculado", "disco", "televisao", "cassete", "letreiro", "selo-ondulado"],
   },
   {
     id: "formas",

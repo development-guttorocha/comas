@@ -274,6 +274,16 @@ function PieceText({ text, el, palette, parentBg, fontSize }: { text: string; el
   );
 }
 
+/** Contorno de adesivo em volta das letras, feito com sombras (sai igual no PNG) e uma sombra curta embaixo. */
+function contourShadow(fontSize: number, color: string): string {
+  const r = Math.max(4, fontSize * 0.055);
+  const ring = Array.from({ length: 20 }, (_, i) => {
+    const t = (i / 20) * Math.PI * 2;
+    return `${(Math.cos(t) * r).toFixed(1)}px ${(Math.sin(t) * r).toFixed(1)}px 0 ${color}`;
+  });
+  return [...ring, `0 ${Math.round(r * 1.9)}px ${Math.round(r * 1.4)}px rgba(20,12,18,0.38)`].join(", ");
+}
+
 /** Largura reservada para a ponta do balão de mensagem. */
 const BUBBLE_TAIL = 24;
 
@@ -1447,6 +1457,14 @@ export default function CanvasSlideView({
       return (
         <div style={{ ...boxStyle, overflow: "visible", justifyContent: "center" }}>
           <PieceText text={resolved} el={el} palette={palette} parentBg={parentBg} fontSize={fontSize} />
+        </div>
+      );
+    }
+
+    if (el.variant === "contour") {
+      return (
+        <div style={{ ...boxStyle, overflow: "visible", textShadow: contourShadow(fontSize, fillHex === "transparent" ? palette.surface : fillHex) }}>
+          <span><RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} /></span>
         </div>
       );
     }

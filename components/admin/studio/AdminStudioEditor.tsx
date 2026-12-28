@@ -1988,6 +1988,7 @@ function StudioInner({
                       { id: "words", label: "Palavras coladas" },
                       { id: "tiles", label: "Letras recortadas" },
                       { id: "beads", label: "Miçangas" },
+                      { id: "contour", label: "Contorno de adesivo" },
                     ] as Array<{ id: TextVariant; label: string }>
                   ).map(v => (
                     <button
@@ -2168,7 +2169,8 @@ function StudioInner({
   );
 
   // Nos pacotes que usam objetos e mistura de fontes, esses controles vêm antes da lista longa de paletas.
-  const lookFirst = layoutById(activeSlide.layoutId).family === "mesa";
+  const lookFamily = layoutById(activeSlide.layoutId).family;
+  const lookFirst = ["mesa", "costura", "setenta"].includes(lookFamily);
   const lookPanel = <LookPanel look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
 
   return (

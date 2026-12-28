@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import { contrastRatio, FONT_STACK, resolveColor, type CanvasColor, type CanvasShapeEl } from "@/lib/social/canvas";
 import { nicheObjectById, type NicheObject, type ObjectTone } from "@/lib/social/nicheObjects";
+import { darkest } from "./darkest";
+import { PackShapeArt } from "./PackShapes";
 import type { SocialPalette } from "@/lib/social/types";
 
 /**
@@ -11,12 +13,6 @@ import type { SocialPalette } from "@/lib/social/types";
 const PAPER = "#FFFDF8";
 const STEEL = "#B9BCC4";
 const fill: CSSProperties = { width: "100%", height: "100%", display: "block", overflow: "visible" };
-
-/** A cor mais escura da paleta, para as peças que pedem tinta (celular, alça, lombada). */
-function darkest(palette: SocialPalette): string {
-  const dark = [palette.primary, palette.accent, palette.muted, palette.background].sort((a, b) => contrastRatio(b, "#FFFFFF") - contrastRatio(a, "#FFFFFF"))[0]!;
-  return contrastRatio(dark, "#FFFFFF") >= 6 ? dark : "#201A1E";
-}
 
 /** Objeto em adesivo recortado: contorno branco em volta e sombra curta. */
 export function ObjectSticker({ object, main, soft, palette, outline = true }: {
@@ -267,6 +263,6 @@ export function MesaShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; pale
       );
     }
     default:
-      return null;
+      return <PackShapeArt el={el} palette={palette} slideBg={slideBg} />;
   }
 }

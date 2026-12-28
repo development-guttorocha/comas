@@ -24,8 +24,13 @@ const DEFAULT_OPACITY: Partial<Record<CanvasShapeEl["shape"], number>> = {
 /** Formas que já vêm com sombra própria (a escolha do painel substitui). */
 const BUILT_IN_SHADOW = new Set<CanvasShapeEl["shape"]>(["receipt", "ticket", "stamp", "torn", "phone", "badge-star"]);
 
-/** Peças da Mesa Criativa desenhadas com duas cores. */
-const SECOND_COLOR = new Set<CanvasShapeEl["shape"]>(["sticker", "lanyard", "pocket", "ornament", "punched"]);
+/** Peças desenhadas com duas cores. */
+const SECOND_COLOR = new Set<CanvasShapeEl["shape"]>([
+  "sticker", "lanyard", "pocket", "ornament", "punched",
+  "fabric", "star-patch", "woven-label", "sew-button", "zipper", "hang-tag", "arches", "stripe-turn", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop",
+]);
+
+const FABRICS = [{ id: "jeans", label: "Jeans" }, { id: "xadrez", label: "Xadrez" }, { id: "poa", label: "Poá" }, { id: "listra", label: "Listra" }, { id: "liso", label: "Liso" }];
 
 const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
   { id: "none", label: "Nenhuma" },
@@ -67,6 +72,21 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
           Texto repetido
           <input style={{ minHeight: 40, padding: "0 10px", border: "1px solid var(--line)", borderRadius: 10, background: "var(--panel)", color: "var(--ink)", font: "inherit", fontSize: 14 }} value={el.glyph ?? ""} maxLength={60} onChange={event => patch({ glyph: event.target.value })} />
         </label>
+      ) : null}
+      {el.shape === "fabric" ? (
+        <div>
+          <span className={st.sectionLabel}>Estampa do tecido</span>
+          <div className={st.pillGrid}>
+            {FABRICS.map(f => {
+              const [current, ...edges] = (el.glyph ?? "liso").split("+");
+              return (
+                <button key={f.id} type="button" className={st.softChip} aria-pressed={current === f.id} onClick={() => patch({ glyph: [f.id, ...edges].join("+") })}>
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       ) : null}
       {isMesaShape(el.shape) && SECOND_COLOR.has(el.shape) ? (
         <ColorField label="Segunda cor" value={el.borderColor ?? "accentSoft"} palette={palette} onChange={v => patch({ borderColor: v ?? "accentSoft" })} />
