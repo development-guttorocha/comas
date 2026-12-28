@@ -85,6 +85,7 @@ import { clipboardTextFor, pasteAction, pastedTextElement, photoBox, photoDropTa
 import { pdfFromJpegs } from "@/lib/social/imagePdf";
 import { slideAiActions } from "@/lib/social/slideAiActions";
 import type { SocialPost, SocialStatus, SocialTheme } from "@/lib/social/types";
+import { LayoutThumb, SlideArt } from "./SlideThumb";
 import CanvasSlideView, { type TextSelectionRange } from "@/components/social/CanvasSlideView";
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
@@ -1755,13 +1756,6 @@ function StudioInner({
     () => layoutsFor(activeSlide.content.kind, modelFamily),
     [activeSlide.content.kind, modelFamily],
   );
-  const previewAlternatives = useMemo(() => {
-    return candidateLayouts.map(l => ({
-      layout: l,
-      slide: { ...applyLayout(activeSlide, l.id, aspect), id: `preview_${l.id}` },
-    }));
-  }, [activeSlide, aspect, candidateLayouts]);
-
   const reviewIssues = useMemo(
     () => reviewStudioCanvas(canvas, palette, aspect, post.caption || ""),
     [canvas, palette, aspect, post.caption],
@@ -1824,7 +1818,6 @@ function StudioInner({
   }
 
   const modelThumbW = 116;
-  const modelThumbScale = modelThumbW / W;
   const stripThumbW = aspect === "story" ? 44 : 58;
   const stripThumbScale = stripThumbW / W;
 
@@ -2725,7 +2718,7 @@ function StudioInner({
                         Página {safeIdx + 1} · atual: {layoutById(activeSlide.layoutId).label}
                       </span>
                       <div className={st.layoutGrid}>
-                        {previewAlternatives.map(({ layout, slide: previewSlide }) => (
+                        {candidateLayouts.map(layout => (
                           <button
                             key={layout.id}
                             type="button"
@@ -2733,27 +2726,16 @@ function StudioInner({
                             aria-pressed={activeSlide.layoutId === layout.id}
                             onClick={() => updateSlideAt(safeIdx, s => applyLayout(s, layout.id, aspect))}
                           >
-                            <div
-                              style={{
-                                width: modelThumbW,
-                                height: Math.round(H * modelThumbScale),
-                                borderRadius: 8,
-                                overflow: "hidden",
-                                pointerEvents: "none",
-                              }}
-                            >
-                              <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${modelThumbScale})` }}>
-                                <CanvasSlideView
-                                  slide={previewSlide}
-                                  index={safeIdx}
-                                  total={slides.length}
-                                  handle={theme.handle}
-                                  palette={palette}
-                                  aspect={aspect}
-                                  theme={theme}
-                                />
-                              </div>
-                            </div>
+                            <LayoutThumb
+                              width={modelThumbW}
+                              layoutId={layout.id}
+                              slide={activeSlide}
+                              index={safeIdx}
+                              total={slides.length}
+                              paletteId={canvas.paletteId}
+                              aspect={aspect}
+                              theme={theme}
+                            />
                             <span className={st.layoutCardName}>{layout.label}</span>
                             {modelFamily === "all" ? (
                               <span style={{ fontSize: 10.5, color: "#787d99", marginTop: -3 }}>
@@ -3789,12 +3771,11 @@ function StudioInner({
                     >
                       <span className={st.slideThumbNum}>{idx + 1}</span>
                       <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${stripThumbScale})`, pointerEvents: "none" }}>
-                        <CanvasSlideView
+                        <SlideArt
                           slide={sl}
                           index={idx}
                           total={slides.length}
-                          handle={theme.handle}
-                          palette={palette}
+                          paletteId={canvas.paletteId}
                           aspect={aspect}
                           theme={theme}
                         />

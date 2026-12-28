@@ -6,4 +6,8 @@
   border-radius: 8px;
   background: var(--field);
   pointer-events: none;
+  /* Fora da tela, o navegador não recalcula nem pinta a arte; dentro, ela não mexe no resto da página. */
+  content-visibility: auto;
 }
+
+.lazy { content-visibility: auto; }

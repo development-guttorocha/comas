@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { cleanFamily, googleFontsCssUrl, parseStyles } from "@/lib/social/webFonts";
+import { cleanFamily, googleFontsCssUrl, nearestWeight, parseStyles } from "@/lib/social/webFonts";
 
 /**
  * Carrega fontes do Google Fonts sob demanda.
@@ -13,54 +13,104 @@ import { cleanFamily, googleFontsCssUrl, parseStyles } from "@/lib/social/webFon
 
 const loaded = new Map<string, Promise<void>>();
 
-async function injectCss(url: string, key: string, rename?: { from: string; to: string }): Promise<void> {
+async function fetchCss(url: string): Promise<string> {
   const res = await fetch(url, { mode: "cors" });
   if (!res.ok) throw new Error(`Google Fonts respondeu ${res.status}`);
-  let css = await res.text();
-  if (rename) {
-    css = css.split(`font-family: '${rename.from}'`).join(`font-family: '${rename.to}'`);
-  }
+  return res.text();
+}
+
+function pasteCss(css: string, key: string) {
   const style = document.createElement("style");
   style.dataset.webFont = key;
   style.textContent = css;
   document.head.appendChild(style);
 }
 
+/** Sem acesso ao CSS por fetch: o <link> comum (a tela fica certa; a exportação usa a reserva). */
+function linkCss(url: string, key: string): Promise<void> {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.crossOrigin = "anonymous";
+  link.href = url;
+  link.dataset.webFont = key;
+  return new Promise<void>(resolve => {
+    link.onload = () => resolve();
+    link.onerror = () => resolve();
+    document.head.appendChild(link);
+  });
+}
+
+/**
+ * Só as folhas CSS das famílias: o navegador baixa cada estilo quando algum texto o usa. Entram
+ * todas juntas, porque cada folha nova faz o navegador refazer o layout da página inteira.
+ */
+function ensureSheets(fonts: Array<{ family: string; styles?: string }>): Promise<void> {
+  const missing = [...new Map(fonts.map(f => [f.family, f])).values()].filter(f => !loaded.has(`sheet:${f.family}`));
+  if (missing.length) {
+    const batch = Promise.all(missing.map(f => fetchCss(googleFontsCssUrl(f.family, f.styles)).catch(() => null))).then(async sheets => {
+      const links: Promise<void>[] = [];
+      sheets.forEach((css, i) => {
+        const { family, styles } = missing[i]!;
+        if (css === null) links.push(linkCss(googleFontsCssUrl(family, styles), family));
+        else pasteCss(css, family);
+      });
+      await Promise.all(links);
+    });
+    for (const f of missing) loaded.set(`sheet:${f.family}`, batch);
+  }
+  return Promise.all(fonts.map(f => loaded.get(`sheet:${f.family}`))).then(() => {});
+}
+
+const settledFaces = new Set<string>();
+
+function ensureFace(family: string, styles: string | undefined, weight: number, italic: boolean): Promise<void> {
+  const key = `face:${family}|${weight}|${italic}`;
+  const existing = loaded.get(key);
+  if (existing) return existing;
+  const p = ensureSheets([{ family, styles }])
+    .then(() => ("fonts" in document ? document.fonts.load(`${italic ? "italic" : "normal"} ${weight} 48px '${family}'`) : []))
+    .catch(() => [])
+    .then(() => { settledFaces.add(key); });
+  loaded.set(key, p);
+  return p;
+}
+
 /** Garante a família inteira (todos os estilos que ela tem) na página. */
 export function ensureWebFont(familyRaw: string, styles?: string): Promise<void> {
   const family = cleanFamily(familyRaw);
   if (!family || typeof document === "undefined") return Promise.resolve();
-  const key = `full:${family}`;
-  const existing = loaded.get(key);
-  if (existing) return existing;
-  const p = (async () => {
-    try {
-      await injectCss(googleFontsCssUrl(family, styles), key);
-    } catch {
-      // Sem acesso ao CSS por fetch: tenta o <link> comum (a tela fica certa; a exportação usa a reserva).
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.crossOrigin = "anonymous";
-      link.href = googleFontsCssUrl(family, styles);
-      link.dataset.webFont = key;
-      await new Promise<void>(resolve => {
-        link.onload = () => resolve();
-        link.onerror = () => resolve();
-        document.head.appendChild(link);
-      });
-    }
-    const parsed = parseStyles(styles);
-    const faces = [
-      ...parsed.normal.map(w => `normal ${w} 48px '${family}'`),
-      ...parsed.italic.map(w => `italic ${w} 48px '${family}'`),
-    ];
-    if ("fonts" in document) {
-      await Promise.all(faces.map(f => document.fonts.load(f).catch(() => [])));
-    }
-  })();
-  loaded.set(key, p);
-  p.catch(() => loaded.delete(key));
-  return p;
+  const parsed = parseStyles(styles);
+  return Promise.all([
+    ...parsed.normal.map(w => ensureFace(family, styles, w, false)),
+    ...parsed.italic.map(w => ensureFace(family, styles, w, true)),
+  ]).then(() => {});
+}
+
+/** Um estilo de uma família: o que um texto de fato usa. */
+export type WebFontFace = { family: string; styles?: string; weight?: number; italic?: boolean };
+
+function exactFace(face: WebFontFace): { family: string; weight: number; italic: boolean } {
+  const parsed = parseStyles(face.styles);
+  const italic = Boolean(face.italic) && parsed.italic.length > 0;
+  return { family: cleanFamily(face.family) ?? "", weight: nearestWeight(italic ? parsed.italic : parsed.normal, face.weight || 400), italic };
+}
+
+/** As fontes destes textos já chegaram (ou falharam)? */
+export function webFacesSettled(faces: WebFontFace[]): boolean {
+  return faces.every(f => {
+    const { family, weight, italic } = exactFace(f);
+    return !family || settledFaces.has(`face:${family}|${weight}|${italic}`);
+  });
+}
+
+/** Baixa só os estilos pedidos: uma capa usa um ou dois, e a família inteira pode passar de dez arquivos. */
+export function ensureWebFaces(faces: WebFontFace[]): Promise<void> {
+  if (typeof document === "undefined") return Promise.resolve();
+  const exact = faces.flatMap(face => {
+    const f = exactFace(face);
+    return f.family ? [{ ...f, styles: face.styles }] : [];
+  });
+  return ensureSheets(exact).then(() => Promise.all(exact.map(f => ensureFace(f.family, f.styles, f.weight, f.italic)))).then(() => {});
 }
 
 /** Nome da família usada só na prévia do seletor (subconjunto com as letras do nome). */
@@ -73,7 +123,9 @@ export function ensureWebFontPreview(familyRaw: string): Promise<void> {
   const key = `preview:${family}`;
   const existing = loaded.get(key);
   if (existing) return existing;
-  const p = injectCss(googleFontsCssUrl(family, undefined, family), key, { from: family, to: previewFamily(family) }).catch(() => {
+  const p = fetchCss(googleFontsCssUrl(family, undefined, family)).then(css => {
+    pasteCss(css.split(`font-family: '${family}'`).join(`font-family: '${previewFamily(family)}'`), key);
+  }).catch(() => {
     loaded.delete(key);
   });
   loaded.set(key, p);
