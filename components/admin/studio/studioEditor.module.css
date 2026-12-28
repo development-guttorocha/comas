@@ -422,13 +422,57 @@
   box-shadow: 0 6px 18px rgb(25 7 1 / 24%);
 }
 
+.publishBtn {
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid #190701;
+  border-radius: 999px;
+  background: #190701;
+  color: #ffffff !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background-color 120ms ease;
+}
+.publishBtn:hover:not(:disabled) { background: #3a1a0e; }
+.publishBtn:focus-visible { outline: 2px solid #190701; outline-offset: 2px; }
+.publishBtn:disabled { opacity: .5; }
+
+.exportFormats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px 8px;
+}
+.exportFormats > span { flex-basis: 100%; font-size: 12px; line-height: 1.4; color: #5e637d; }
+
+/* Aviso de onde a foto arrastada vai cair. */
+.dropHint {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  border: 3px solid #d6006c;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 45%);
+  pointer-events: none;
+}
+.dropHint span {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #190701;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
 .postMenu {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
   z-index: 80;
   width: min(268px, 100%);
-  max-height: min(20rem, 55dvh);
+  max-height: min(27rem, 75dvh);
   overflow: auto;
   overscroll-behavior: contain;
   padding: 8px;
@@ -1338,7 +1382,8 @@
     text-overflow: ellipsis;
   }
   .veedTopRight { flex-wrap: nowrap; gap: 0; }
-  .downloadBtn { padding-inline: 10px; }
+  .downloadBtn, .publishBtn { padding-inline: 10px; font-size: 13px; }
+  .publishBtn { margin-inline-start: 4px; }
   .aspectSelect { font-size: 16px; }
   .postMenu {
     width: min(268px, calc(100dvw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));

@@ -37,6 +37,7 @@ import { useWebFonts } from "./webFontLoader";
 import { DrawOverlay, PathArtwork, type PenMode } from "./FreehandLayer";
 import type { StudioAspect } from "@/lib/social/studioTypes";
 import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
+import { SNAP_SCREEN_PX, snapGuides, snapMove, snapResize, snapTargets, STORY_SAFE, type SnapGuide, type SnapTargets } from "@/lib/social/snapping";
 import type { SocialPalette, SocialTheme } from "@/lib/social/types";
 
 type HandleKind = "move" | "rotate" | "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -1059,6 +1060,8 @@ export default function CanvasSlideView({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const textChanged = useRef(false);
   const [dragging, setDragging] = useState(false);
+  /** Linhas de alinhamento mostradas enquanto o elemento está grudado nelas. */
+  const [guides, setGuides] = useState<SnapGuide[]>([]);
 
   const dragRef = useRef<{
     id: string;
@@ -1070,6 +1073,7 @@ export default function CanvasSlideView({
     moved: boolean;
     groupBase?: CanvasElement[];
     groupIds?: string[];
+    snap: SnapTargets;
   } | null>(null);
 
   const groupResizeRef = useRef<{
@@ -1128,6 +1132,7 @@ export default function CanvasSlideView({
       moved: false,
       groupBase: inGroup ? slide.elements : undefined,
       groupIds: inGroup ? dragIds : undefined,
+      snap: snapTargets(slide.elements, inGroup ? dragIds : [el.id], aspect),
     };
     setDragging(true);
   }
@@ -1141,8 +1146,20 @@ export default function CanvasSlideView({
     const recordHistory = !d.moved;
     d.moved = true;
 
+    // Ctrl/Cmd durante o arrasto solta o elemento das linhas, para ajuste fino.
+    const snapping = !(e.ctrlKey || e.metaKey);
+    const threshold = SNAP_SCREEN_PX / (scale || 1);
+
     if (d.groupBase && d.groupIds && d.kind === "move" && onChangeSelection) {
-      onChangeSelection(moveSelectedElements(d.groupBase, d.groupIds, dx, dy, aspect), recordHistory);
+      const ids = d.groupIds;
+      const start = snapping ? selectedBounds(d.groupBase.filter(el => !el.locked), ids, 1) : null;
+      const snapped = start ? snapMove({ ...start, x: start.x + dx, y: start.y + dy }, d.snap, threshold) : null;
+      const next = moveSelectedElements(
+        d.groupBase, ids, start && snapped ? snapped.x - start.x : dx, start && snapped ? snapped.y - start.y : dy, aspect,
+      );
+      const end = start ? selectedBounds(next.filter(el => !el.locked), ids, 1) : null;
+      setGuides(end ? snapGuides(end, d.snap) : []);
+      onChangeSelection(next, recordHistory);
       return;
     }
 
@@ -1161,7 +1178,10 @@ export default function CanvasSlideView({
 
     if (d.kind === "move") {
       if (d.fullBleed) return;
-      const clamped = clampToMargin({ x: s.x + dx, y: s.y + dy, w: s.w, h: s.h }, aspect);
+      const free = { x: s.x + dx, y: s.y + dy, w: s.w, h: s.h };
+      const rotated = Boolean(s.rotation);
+      const clamped = clampToMargin(snapping ? snapMove(free, d.snap, threshold, rotated) : free, aspect);
+      setGuides(snapping ? snapGuides(clamped, d.snap, { rotated }) : []);
       onChangeElement(d.id, { x: clamped.x, y: clamped.y }, recordHistory);
       return;
     }
@@ -1181,7 +1201,10 @@ export default function CanvasSlideView({
       y = s.y + (s.h - nextH);
       h = nextH;
     }
-    const clamped = clampToMargin({ x, y, w, h }, aspect);
+    // Com o elemento girado, as bordas não são paralelas às linhas.
+    const snapEdges = snapping && !s.rotation;
+    const clamped = clampToMargin(snapEdges ? snapResize({ x, y, w, h }, d.kind, d.snap, threshold, { w: MIN_W, h: MIN_H }) : { x, y, w, h }, aspect);
+    setGuides(snapEdges ? snapGuides(clamped, d.snap, { handle: d.kind }) : []);
     onChangeElement(d.id, clamped, recordHistory);
   }
 
@@ -1192,6 +1215,7 @@ export default function CanvasSlideView({
     const moved = d.moved;
     dragRef.current = null;
     setDragging(false);
+    setGuides([]);
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
     } catch {
@@ -1623,6 +1647,7 @@ export default function CanvasSlideView({
       onPointerCancel={() => {
         dragRef.current = null;
         setDragging(false);
+        setGuides([]);
       }}
       onPointerDown={e => {
         if (!interactive) return;
@@ -1823,15 +1848,37 @@ export default function CanvasSlideView({
           style={{
             position: "absolute",
             left: CANVAS_MARGIN,
-            top: aspect === "story" ? 210 : CANVAS_MARGIN,
+            top: aspect === "story" ? STORY_SAFE.top : CANVAS_MARGIN,
             right: CANVAS_MARGIN,
-            bottom: aspect === "story" ? 240 : CANVAS_MARGIN,
+            bottom: aspect === "story" ? STORY_SAFE.bottom : CANVAS_MARGIN,
             border: `3px dashed ${slideContrast}44`,
             borderRadius: 16,
             pointerEvents: "none",
             zIndex: 999,
           }}
         />
+      ) : null}
+
+      {interactive && guides.length ? (
+        <svg
+          aria-hidden
+          data-snap-guides=""
+          width={W}
+          height={H}
+          viewBox={`0 0 ${W} ${H}`}
+          style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1000 }}
+        >
+          {guides.map(g => {
+            const line = g.axis === "x" ? { x1: g.at, x2: g.at, y1: g.from, y2: g.to } : { x1: g.from, x2: g.to, y1: g.at, y2: g.at };
+            const width = 1.5 / (scale || 1);
+            return (
+              <g key={`${g.axis}${g.at}`}>
+                <line {...line} stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={width * 2.4} />
+                <line {...line} stroke="#D6006C" strokeWidth={width} />
+              </g>
+            );
+          })}
+        </svg>
       ) : null}
     </div>
   );
