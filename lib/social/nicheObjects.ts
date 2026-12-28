@@ -269,3 +269,10 @@ export function objectAsIllustration(id: string | undefined): VectorAsset | unde
     fillMode: "stroke",
   };
 }
+
+/** Objetos que também existem como foto (`public/studio-resources/objetos/<id>.webp`), usados no pacote Ensaio. */
+export const OBJECT_PHOTOS = [
+  "camera", "celular", "calculadora", "moedas", "livro", "fone", "fala", "serum", "creme", "batom", "coracao",
+  "vaso", "maca", "salada", "casa", "esquadro", "balanca", "pasta", "halter", "garrafa", "cupcake", "batedor",
+  "cabide", "bolsa", "patinha", "osso", "dente", "cafe", "lapis", "presente", "oculos", "clipe", "tacha",
+] as const;

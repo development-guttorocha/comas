@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { applyLookToCanvas, canvasFromCompiled, CANVAS_PALETTES, lookOf, readLook, rebuildSlide, stripMarks, type CanvasTextEl } from "./canvas";
 import { compileDocToSlides } from "./compileDoc";
-import { NICHE_OBJECTS, objectsFor } from "./nicheObjects";
-import { GENERAL_NICHE, NICHES, nicheById, readNicheKit, templateForNiche } from "./niches";
+import { measuredWidth } from "./fontMetrics";
+import { NICHE_OBJECTS, OBJECT_PHOTOS, objectsFor } from "./nicheObjects";
+import { GENERAL_NICHE, NICHES, nicheById, nicheStyle, readNicheKit, templateForNiche } from "./niches";
 import { STARTER_TEMPLATES } from "./starterTemplates";
 import { TYPE_SETS } from "./typeSets";
 import { cleanFamily } from "./webFonts";
@@ -37,12 +39,15 @@ test("qualquer modelo, de qualquer pacote, é refeito para qualquer nicho sem so
   }
 });
 
-test("só a Mesa Criativa troca de paleta e fontes com o nicho; sem nicho nada muda", () => {
+test("só o Ensaio e a Mesa Criativa trocam de paleta e fontes com o nicho; sem nicho nada muda", () => {
   const kit = nicheById("nutricao")!;
   const mesa = STARTER_TEMPLATES.find(t => t.family === "mesa")!;
   const rosa = STARTER_TEMPLATES.find(t => t.family === "rosa")!;
   assert.equal(templateForNiche(mesa, kit).paletteId, kit.paletteId);
   assert.equal(templateForNiche(mesa, kit).look?.typeSet, kit.typeSet);
+  const ensaio = templateForNiche(STARTER_TEMPLATES.find(t => t.family === "ensaio")!, kit);
+  assert.equal(ensaio.paletteId, "ens_feira");
+  assert.equal(ensaio.look?.typeSet, "feira");
   assert.equal(templateForNiche(rosa, kit).paletteId, rosa.paletteId);
   assert.equal(templateForNiche(rosa, kit).look?.typeSet, undefined);
   assert.equal(templateForNiche(rosa, null), rosa);
@@ -93,5 +98,31 @@ test("Ateliê e Anos 70 vêm com as fontes do pacote e aceitam outra combinaçã
     assert.ok([...fonts(canvas)].every(f => Object.values(own.fonts).some(x => x.family === f)));
     assert.equal(templateForNiche(t, nicheById("pet")).paletteId, t.paletteId);
     assert.ok([...fonts(applyLookToCanvas(canvas, { typeSet: "bordado" }, "carousel"))].includes("Jersey 10") || family === "costura");
+  }
+});
+
+test("Ensaio: todo objeto de nicho tem foto e cada nicho tem a sua paleta com a sua combinação de fontes", () => {
+  for (const id of [...NICHE_OBJECTS.map(o => o.id), ...OBJECT_PHOTOS]) assert.ok(existsSync(`public/studio-resources/objetos/${id}.webp`), id);
+  const styles = NICHES.map(kit => nicheStyle(kit, "ensaio")!);
+  assert.equal(new Set(styles.map(s => s.paletteId)).size, NICHES.length);
+  assert.equal(new Set(styles.map(s => s.typeSet)).size, NICHES.length);
+  for (const s of styles) {
+    assert.ok(CANVAS_PALETTES.some(p => p.id === s.paletteId), s.paletteId);
+    assert.ok(TYPE_SETS.some(t => t.id === s.typeSet && t.voices), s.typeSet);
+  }
+});
+
+test("Ensaio: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
+  for (const kit of KITS) {
+    for (const base of STARTER_TEMPLATES.filter(t => t.family === "ensaio")) {
+      for (const slide of canvasOf(templateForNiche(base, kit)).slides) {
+        const lines = slide.elements.filter((e): e is CanvasTextEl => e.type === "text" && Boolean(e.measured));
+        assert.ok(lines.length, `${base.id} ${slide.layoutId}`);
+        for (const l of lines) {
+          const em = measuredWidth(l.webFont, l.weight, Boolean(l.italic), l.upper ? l.text.toUpperCase() : l.text, l.letterSpacing ?? 0);
+          assert.ok(em !== null && em * l.size <= l.w * 1.02, `${kit.id} ${slide.layoutId}: ${l.text}`);
+        }
+      }
+    }
   }
 });

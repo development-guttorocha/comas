@@ -6,7 +6,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { blankSlide, canvasFromCompiled, DEFAULT_PALETTE_ID, type StyleFamily } from "@/lib/social/canvas";
 import { compileDocToSlides } from "@/lib/social/compileDoc";
 import { familyTemplates, PACK_FAMILIES, packName, templateWithTitle } from "@/lib/social/familyPreview";
-import { nicheLook, templateForNiche } from "@/lib/social/niches";
+import { nicheLook, nicheStyle, templateForNiche } from "@/lib/social/niches";
 import type { TemplateFormatKind } from "@/lib/social/starterTemplates";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import type { CalendarPost } from "@/lib/social/calendar";
@@ -57,7 +57,7 @@ export default function AdminHomeToday() {
   const [zernio, setZernio] = useState<ZernioAccountsStatus | null>(null);
   const [idea, setIdea] = useState("");
   const [format, setFormat] = useState<TemplateFormatKind>("carousel");
-  const [family, setFamily] = useState<StyleFamily>("mesa");
+  const [family, setFamily] = useState<StyleFamily>("ensaio");
   const niche = useNiche(theme.handle);
   const [busy, setBusy] = useState("");
   const { toast, show, clear } = useToast();
@@ -160,7 +160,7 @@ export default function AdminHomeToday() {
         const res = await fetch("/api/social/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: "studio_doc", idea: text, output: format, styleFamily: family, save: true, look: nicheLook(niche.kit, family), ...(family === "mesa" && niche.kit ? { paletteId: niche.kit.paletteId } : {}) }),
+          body: JSON.stringify({ kind: "studio_doc", idea: text, output: format, styleFamily: family, save: true, look: nicheLook(niche.kit, family), ...(niche.kit ? { paletteId: nicheStyle(niche.kit, family)?.paletteId } : {}) }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Não foi possível criar o post.");

@@ -1,5 +1,6 @@
 "use client";
 
+import { hasObjectPhoto, ObjectCutout } from "@/components/social/EnsaioShapes";
 import { ObjectSticker } from "@/components/social/MesaShapes";
 import { FONT_STACK, type SlideLook } from "@/lib/social/canvas";
 import { NICHE_OBJECTS } from "@/lib/social/nicheObjects";
@@ -12,15 +13,15 @@ import st from "./studioEditor.module.css";
 
 const MAX_OBJECTS = 4;
 
-/** Grade com todos os objetos desenhados, na paleta do post. */
-export function ObjectChoice({ label, chosen, palette, onPick }: { label: string; chosen: readonly string[]; palette: SocialPalette; onPick: (id: string) => void }) {
+/** Grade com todos os objetos: desenhados na paleta do post ou, com `photo`, em foto. */
+export function ObjectChoice({ label, chosen, palette, photo = false, onPick }: { photo?: boolean; label: string; chosen: readonly string[]; palette: SocialPalette; onPick: (id: string) => void }) {
   return (
     <div>
       <span className={st.sectionLabel}>{label}</span>
       <div className={p.objects}>
         {NICHE_OBJECTS.map(o => (
           <button key={o.id} type="button" title={o.label} aria-label={o.label} aria-pressed={chosen.includes(o.id)} onClick={() => onPick(o.id)}>
-            <ObjectSticker object={o} main="accent" soft="accentSoft" palette={palette} />
+            {photo && hasObjectPhoto(o.id) ? <ObjectCutout id={o.id} shadow={false} /> : <ObjectSticker object={o} main="accent" soft="accentSoft" palette={palette} />}
           </button>
         ))}
       </div>
@@ -29,7 +30,7 @@ export function ObjectChoice({ label, chosen, palette, onPick }: { label: string
 }
 
 /** Fontes e objetos do post inteiro: o que, junto com a paleta, leva o mesmo modelo para outro nicho. */
-export function LookPanel({ look, palette, onChange }: { look: SlideLook; palette: SocialPalette; onChange: (look: SlideLook) => void }) {
+export function LookPanel({ look, palette, photo = false, onChange }: { /** Mostra os objetos em foto (pacote Ensaio). */ photo?: boolean; look: SlideLook; palette: SocialPalette; onChange: (look: SlideLook) => void }) {
   useWebFonts(TYPE_SETS.flatMap(t => Object.values(t.fonts).map(f => ({ family: f.family, styles: f.styles }))));
   const chosen = (look.art ?? "").split(",").filter(Boolean);
   const toggle = (id: string) => {
@@ -52,14 +53,14 @@ export function LookPanel({ look, palette, onChange }: { look: SlideLook; palett
                 <span className={p.setName}>{t.label}</span>
                 <span className={p.sample} aria-hidden>
                   {plain ? <span style={{ fontFamily: webFontStack(plain.family, FONT_STACK.serif) }}>Feito </span> : null}
-                  {script ? <span style={{ fontFamily: webFontStack(script.family, FONT_STACK.script), fontSize: `${1.25 * script.scale}em` }}>à mão</span> : null}
+                  {script ? <span style={{ fontFamily: webFontStack(script.family, FONT_STACK.script), fontSize: `${1.25 * script.scale}em`, fontStyle: script.italic ? "italic" : undefined }}>à mão</span> : null}
                 </span>
               </button>
             );
           })}
         </div>
       </div>
-      <ObjectChoice label={`Objetos do nicho (até ${MAX_OBJECTS})`} chosen={chosen} palette={palette} onPick={toggle} />
+      <ObjectChoice photo={photo} label={`Objetos do nicho (até ${MAX_OBJECTS})`} chosen={chosen} palette={palette} onPick={toggle} />
     </>
   );
 }

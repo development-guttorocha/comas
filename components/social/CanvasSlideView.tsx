@@ -26,6 +26,8 @@ import {
 import { isMesaShape, SHAPE_STROKE_WIDTH, variantCharFactor } from "@/lib/social/canvas";
 import { nicheObjectById, type NicheObject } from "@/lib/social/nicheObjects";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
+import { hasObjectPhoto, ObjectCutout, studioWall } from "./EnsaioShapes";
+import { measuredWidth } from "@/lib/social/fontMetrics";
 import { MesaShapeArt, ObjectSticker } from "./MesaShapes";
 import { textureCss } from "@/lib/social/textureCss";
 import { nearestWeight, webFontStack, webFontWeights } from "@/lib/social/webFonts";
@@ -60,6 +62,11 @@ function shadowCss(shadow: CanvasShadow | undefined, fallback?: string): string 
 function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
   if (!plain) return el.size;
+  // Linha medida na fonte real: só encolhe quando o texto passa da caixa, e nunca por estimativa.
+  if (el.measured) {
+    const em = measuredWidth(el.webFont, el.weight, Boolean(el.italic), el.upper ? plain.toUpperCase() : plain, el.letterSpacing ?? 0);
+    if (em && !plain.includes("\n")) return Math.max(16, Math.min(el.size, Math.floor((el.w * 1.02) / em)));
+  }
   const padX =
     el.variant === "note" ? 80 : el.variant === "card" ? 72 : el.variant === "bubble" ? 80 : el.variant === "tarja" || el.variant === "marker" ? 60 : el.variant === "pill" ? 56 : el.variant === "label" ? 44 : el.variant === "highlight" ? 26 : 8;
   const padY =
@@ -951,6 +958,31 @@ function ObjectPhoto({ el, palette, objects, interactive }: { el: CanvasImageEl;
   );
 }
 
+/** Espaço de foto do pacote Ensaio: o objeto do nicho fotografado em estúdio, até a pessoa pôr a foto dela. */
+function StudioPhoto({ el, palette, objects, interactive }: { el: CanvasImageEl; palette: SocialPalette; objects: NicheObject[]; interactive: boolean }) {
+  const { w, h } = el;
+  const full = h > 1200;
+  const bg = resolveColor(full ? "background" : "accentSoft", palette);
+  const onDark = contrastRatio(bg, "#FFFFFF") > 4.5;
+  const [hero, second] = objects.filter(o => hasObjectPhoto(o.id));
+  const big = full ? w * 0.72 : Math.min(w, h) * (h > w ? 0.92 : 0.86);
+  const small = big * 0.56;
+  const at = (x: number, y: number, s: number, r: number): CSSProperties => ({ position: "absolute", left: x - s / 2, top: y - s / 2, width: s, height: s, transform: `rotate(${r}deg)` });
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", borderRadius: el.mask === "circle" || el.mask === "oval" ? "50%" : (el.radius ?? 0), backgroundColor: bg, backgroundImage: studioWall(full ? 0.8 : 0.66), boxShadow: shadowCss(el.shadow) }}>
+      {second && !full && w > h * 0.7 ? <div style={at(w * 0.17, h * 0.6, small, -8)}><ObjectCutout id={second.id} onDark={onDark} /></div> : null}
+      {hero ? <div style={at(w * (full ? 0.57 : 0.54), h * (full ? 0.66 : 0.54), big, 0)}><ObjectCutout id={hero.id} onDark={onDark} /></div> : null}
+      {/* eslint-disable-next-line @next/next/no-img-element -- a arte é exportada em PNG a partir do DOM */}
+      <img src="/studio-resources/luz/janela.webp" alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.45 }} />
+      {interactive ? (
+        <span style={{ position: "absolute", left: "50%", bottom: full ? 130 : 18, transform: "translateX(-50%)", whiteSpace: "nowrap", background: "#190701", color: "#FFFFFF", borderRadius: 999, padding: "10px 22px", fontFamily: FONT_STACK.sans, fontSize: 24, fontWeight: 700 }}>
+          Pôr minha foto
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 export type TextSelectionRange = { elementId: string; start: number; end: number };
 
 export default function CanvasSlideView({
@@ -1318,7 +1350,7 @@ export default function CanvasSlideView({
       textAlign: el.align,
       wordBreak: "break-word",
       whiteSpace: "pre-wrap",
-      textWrap: fontSize >= 48 && !el.list ? "balance" : undefined,
+      textWrap: el.measured && !isEditing ? "nowrap" : fontSize >= 48 && !el.list ? "balance" : undefined,
       fontVariantNumeric: el.role === "chrome" || el.role === "step" ? "tabular-nums" : undefined,
     };
 
@@ -1409,7 +1441,7 @@ export default function CanvasSlideView({
     const boxStyle: CSSProperties = {
       width: "100%",
       height: "100%",
-      overflow: "hidden",
+      overflow: el.measured ? "visible" : "hidden",
       boxSizing: "border-box",
       display: "flex",
       flexDirection: "column",
@@ -1516,6 +1548,7 @@ export default function CanvasSlideView({
 
   function renderImageElement(el: CanvasImageEl) {
     const objects = el.src ? [] : (el.art ?? "").split(",").flatMap(id => nicheObjectById(id) ?? []);
+    if (objects.length && el.artPhoto) return <StudioPhoto el={el} palette={palette} objects={objects} interactive={Boolean(interactive)} />;
     if (objects.length) return <ObjectPhoto el={el} palette={palette} objects={objects} interactive={Boolean(interactive)} />;
     if (!el.src && el.mask) return <MaskedPhotoPlaceholder el={el} palette={palette} interactive={Boolean(interactive)} ink={slideContrast} />;
     if (!el.src) {

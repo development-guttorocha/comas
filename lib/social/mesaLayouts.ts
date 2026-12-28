@@ -34,7 +34,7 @@ export function itemsOf(c: SlideContent): string[] {
 }
 
 /** Largura média da letra que o editor usa para encolher texto (não pode ser menor que a dele). */
-const FIT: Record<CanvasFont, number> = { display: 0.68, hand: 0.48, serif: 0.56, condensed: 0.44, mono: 0.64, sans: 0.55, script: 0.55 };
+export const FIT: Record<CanvasFont, number> = { display: 0.68, hand: 0.48, serif: 0.56, condensed: 0.44, mono: 0.64, sans: 0.55, script: 0.55 };
 
 type Voice = { font: CanvasFont; weight: number; boost: number; italic?: boolean; color?: CanvasColor };
 /** Vozes da manchete misturada: a cada linha, uma letra diferente. */
@@ -47,7 +47,7 @@ const VOICES: Record<"pop" | "revista" | "bloco" | "bordado" | "setenta", Voice[
 };
 
 /** Divide a frase em `n` linhas de comprimento parecido, sem deixar artigo ou preposição pendurado. */
-function balance(text: string, n: number): string[] {
+export function balance(text: string, n: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length <= n) return n >= 3 && words.length > 1 ? words : [text];
   const target = text.length / n;

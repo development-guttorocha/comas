@@ -609,6 +609,78 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
     description: "Milho claro com oliva e tijolo.",
     palette: { background: "#EFE2B8", surface: "#FFF8E3", primary: "#2D2812", accent: "#5D6619", accentSoft: "#E08A3A", muted: "#5E5630", wrong: "#A32A20", right: "#17573F" },
   },
+  {
+    id: "ens_creator",
+    label: "Manteiga, Preto & Ardósia (Ensaio)",
+    description: "Creme de papel com preto e azul-ardósia.",
+    palette: { background: "#F1E7C9", surface: "#FFFBEF", primary: "#1D1B18", accent: "#37506B", accentSoft: "#C9B98A", muted: "#5C5342", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ens_gestao",
+    label: "Papel, Café & Ferrugem (Ensaio)",
+    description: "Papel claro, café, ferrugem e azul-lavado.",
+    palette: { background: "#F4EEE3", surface: "#FFFCF6", primary: "#3F2414", accent: "#A8430C", accentSoft: "#B9C6E6", muted: "#6B5444", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ens_vinil",
+    label: "Verde-garrafa & Rosa (Ensaio)",
+    description: "Verde-garrafa com rosa antigo.",
+    palette: { background: "#1E5445", surface: "#133C31", primary: "#F8F1EA", accent: "#F2B1D1", accentSoft: "#2F6B59", muted: "#CFE0D6", wrong: "#FFC2B8", right: "#BFEBCF" },
+  },
+  {
+    id: "ens_clinica",
+    label: "Vinho & Rosa-pó (Ensaio)",
+    description: "Vinho profundo com rosa-pó.",
+    palette: { background: "#650D1F", surface: "#4A0816", primary: "#FBEAE6", accent: "#F4BBC6", accentSoft: "#8A2B3E", muted: "#E6BFC2", wrong: "#FFC2B8", right: "#BFEBCF" },
+  },
+  {
+    id: "ens_ponto",
+    label: "Malva, Oliva & Bordô (Ensaio)",
+    description: "Malva empoeirado, bordô e oliva seca.",
+    palette: { background: "#D8A9BB", surface: "#F5EFE1", primary: "#48171F", accent: "#5C1420", accentSoft: "#C5C272", muted: "#66303E", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ens_romance",
+    label: "Cinza-papel & Ameixa (Ensaio)",
+    description: "Papel frio, grafite, ameixa e lilás.",
+    palette: { background: "#EAE6E3", surface: "#FBF9F7", primary: "#2B272B", accent: "#6B3F73", accentSoft: "#CBB3D3", muted: "#5D555C", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ens_maquete",
+    label: "Argila & Areia (Ensaio)",
+    description: "Marrom de argila com areia.",
+    palette: { background: "#523C2F", surface: "#382820", primary: "#F5EBDB", accent: "#EACBA2", accentSoft: "#735646", muted: "#DCCAB6", wrong: "#FFC2B8", right: "#BFEBCF" },
+  },
+  {
+    id: "ens_cartorio",
+    label: "Noite & Latão (Ensaio)",
+    description: "Azul-noite, papel e latão.",
+    palette: { background: "#141D2C", surface: "#1F2B3F", primary: "#F3EDE0", accent: "#DDBB7C", accentSoft: "#34435C", muted: "#BFC6D2", wrong: "#FFC2B8", right: "#BFEBCF" },
+  },
+  {
+    id: "ens_quadra",
+    label: "Asfalto & Limão (Ensaio)",
+    description: "Preto de asfalto com limão.",
+    palette: { background: "#17181A", surface: "#26282B", primary: "#F5F2EA", accent: "#D7EC5A", accentSoft: "#3E4146", muted: "#BDBFC2", wrong: "#FFC2B8", right: "#BFEBCF" },
+  },
+  {
+    id: "ens_vitrine",
+    label: "Baunilha & Cereja (Ensaio)",
+    description: "Baunilha com cereja e rosa tostado.",
+    palette: { background: "#F2E2D0", surface: "#FFF8EF", primary: "#45130F", accent: "#8E1B26", accentSoft: "#E5AFA3", muted: "#6F4438", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ens_feira",
+    label: "Sálvia & Terracota (Ensaio)",
+    description: "Sálvia clara, verde-escuro e terracota.",
+    palette: { background: "#DDE1CB", surface: "#F9F8EE", primary: "#1F3327", accent: "#8F3D14", accentSoft: "#BFB2D6", muted: "#4B5B4C", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ens_passeio",
+    label: "Névoa & Couro (Ensaio)",
+    description: "Azul-névoa, couro e mostarda.",
+    palette: { background: "#C9D5D6", surface: "#F8F6F0", primary: "#29221D", accent: "#82431A", accentSoft: "#E2B465", muted: "#4E5352", wrong: "#A32A20", right: "#17573F" },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {

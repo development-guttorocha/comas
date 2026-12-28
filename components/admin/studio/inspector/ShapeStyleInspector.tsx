@@ -22,7 +22,7 @@ const DEFAULT_OPACITY: Partial<Record<CanvasShapeEl["shape"], number>> = {
 };
 
 /** Formas que já vêm com sombra própria (a escolha do painel substitui). */
-const BUILT_IN_SHADOW = new Set<CanvasShapeEl["shape"]>(["receipt", "ticket", "stamp", "torn", "phone", "badge-star"]);
+const BUILT_IN_SHADOW = new Set<CanvasShapeEl["shape"]>(["receipt", "ticket", "stamp", "torn", "phone", "badge-star", "object-photo"]);
 
 /** Peças desenhadas com duas cores. */
 const SECOND_COLOR = new Set<CanvasShapeEl["shape"]>([
@@ -31,6 +31,7 @@ const SECOND_COLOR = new Set<CanvasShapeEl["shape"]>([
 ]);
 
 const FABRICS = [{ id: "jeans", label: "Jeans" }, { id: "xadrez", label: "Xadrez" }, { id: "poa", label: "Poá" }, { id: "listra", label: "Listra" }, { id: "liso", label: "Liso" }];
+const LIGHTS = [{ id: "janela", label: "Janela" }, { id: "folhas", label: "Folhas" }];
 
 const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
   { id: "none", label: "Nenhuma" },
@@ -62,11 +63,22 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
             onChange={v => patch({ borderWidth: v })}
           />
         </>
-      ) : (
+      ) : el.shape === "object-photo" || el.shape === "window-light" ? null : (
         <ColorField label="Cor de preenchimento" value={el.fill} palette={palette} allowNone onChange={v => patch({ fill: v ?? "transparent" })} />
       )}
 
+      {el.shape === "object-photo" ? <ObjectChoice photo label="Objeto" chosen={el.glyph ? [el.glyph] : []} palette={palette} onPick={id => patch({ glyph: id })} /> : null}
       {el.shape === "sticker" ? <ObjectChoice label="Objeto" chosen={el.glyph ? [el.glyph] : []} palette={palette} onPick={id => patch({ glyph: id })} /> : null}
+      {el.shape === "window-light" ? (
+        <div>
+          <span className={st.sectionLabel}>Desenho da luz</span>
+          <div className={st.pillGrid}>
+            {LIGHTS.map(l => (
+              <button key={l.id} type="button" className={st.softChip} aria-pressed={(el.glyph || "janela") === l.id} onClick={() => patch({ glyph: l.id })}>{l.label}</button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {el.shape === "ghost-text" ? (
         <label style={{ display: "grid", gap: 6, fontSize: 11.5, fontWeight: 600 }}>
           Texto repetido

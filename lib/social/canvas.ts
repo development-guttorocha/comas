@@ -2,6 +2,7 @@ import { SOCIAL_PALETTE_PRESETS } from "./presets";
 import { VECTOR_ILLUSTRATIONS, type VectorAsset } from "./vectorCatalog";
 import { mesaLayouts } from "./mesaLayouts";
 import { nicheObjectById, objectAsIllustration, objectsFor } from "./nicheObjects";
+import { ensaioLayouts } from "./ensaioLayouts";
 import { costuraLayouts } from "./costuraLayouts";
 import { setentaLayouts } from "./setentaLayouts";
 import { applyTypeSet, FAMILY_TYPE_SET, typeSetById } from "./typeSets";
@@ -20,7 +21,7 @@ import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -28,6 +29,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "ensaio",
+    label: "Ensaio",
+    shortLabel: "Ensaio",
+    description: "Objetos com cara de foto de estúdio, luz de janela, crachá, comanda, selo, envelope e folha de papel, com manchete apertada que cruza serifa, sem serifa e cursiva. Tom adulto para qualquer nicho.",
+  },
   {
     id: "mesa",
     label: "Mesa Criativa",
@@ -195,6 +202,8 @@ export type CanvasTextEl = ElBase & {
   webFont?: string;
   /** Estilos que a família `webFont` tem no Google Fonts, ex.: "400,400i,700". */
   webFontStyles?: string;
+  /** Linha dimensionada pela largura real da fonte (`fontMetrics.ts`), e não pela largura média da casa. */
+  measured?: boolean;
 };
 
 /** Peças da Mesa Criativa, do Ateliê e do Anos 70: usam `fill` como cor principal e `borderColor` como segunda cor. */
@@ -202,12 +211,14 @@ export type MesaShape =
   | "sticker" | "lanyard" | "envelope-back" | "envelope-front" | "folder" | "star-puffy" | "player" | "pushpin" | "paper-clip"
   | "binder-rings" | "pocket" | "postage" | "ornament" | "ghost-text" | "barcode" | "punched"
   | "fabric" | "star-patch" | "woven-label" | "hoop" | "measure-tape" | "sew-button" | "zipper" | "hang-tag" | "clothespin" | "needle-thread" | "care-symbols"
-  | "arches" | "sunrays" | "stripe-turn" | "checker" | "vinyl" | "retro-tv" | "cassette" | "bulb-sign" | "scallop";
+  | "arches" | "sunrays" | "stripe-turn" | "checker" | "vinyl" | "retro-tv" | "cassette" | "bulb-sign" | "scallop"
+  | "object-photo" | "backdrop" | "window-light" | "plinth";
 export const MESA_SHAPES: readonly MesaShape[] = [
   "sticker", "lanyard", "envelope-back", "envelope-front", "folder", "star-puffy", "player", "pushpin", "paper-clip",
   "binder-rings", "pocket", "postage", "ornament", "ghost-text", "barcode", "punched",
   "fabric", "star-patch", "woven-label", "hoop", "measure-tape", "sew-button", "zipper", "hang-tag", "clothespin", "needle-thread", "care-symbols",
   "arches", "sunrays", "stripe-turn", "checker", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop",
+  "object-photo", "backdrop", "window-light", "plinth",
 ];
 export const isMesaShape = (shape: string): shape is MesaShape => (MESA_SHAPES as readonly string[]).includes(shape);
 
@@ -321,6 +332,8 @@ export type CanvasImageEl = ElBase & {
   mask?: PhotoMask;
   /** Objetos de nicho (ids separados por vírgula) mostrados enquanto não há foto. */
   art?: string;
+  /** Mostra os objetos de `art` como foto (e não como adesivo desenhado). */
+  artPhoto?: boolean;
   /** Textura por cima da foto (só onde há foto): grão de impressão ou retícula. */
   texture?: "grain" | "halftone";
 };
@@ -5844,6 +5857,7 @@ export const LAYOUTS: LayoutDef[] = [
       return { background: "background", texture: "paper", elements: [...els, ...chrome(ctx, "contrast")] };
     },
   },
+  ...ensaioLayouts(),
   ...mesaLayouts(),
   ...costuraLayouts(),
   ...setentaLayouts(),
@@ -5866,7 +5880,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6574,6 +6588,11 @@ const centerBox = (aspect: StudioAspect, w: number, h: number): Frame => {
 };
 
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  { id: "objeto-foto", label: "Objeto em foto", make: a => shapeEl("free", "object-photo", centerBox(a, 460, 460), "accent", { glyph: "camera" }) },
+  { id: "pedestal", label: "Pedestal", make: a => shapeEl("free", "plinth", centerBox(a, 500, 250), "accentSoft") },
+  { id: "luz-janela", label: "Luz de janela", make: a => shapeEl("free", "window-light", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "black", { glyph: "janela", opacity: 0.5 }) },
+  { id: "luz-folhas", label: "Sombra de folhas", make: a => shapeEl("free", "window-light", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "black", { glyph: "folhas", opacity: 0.5 }) },
+  { id: "estudio", label: "Fundo de estúdio", make: a => shapeEl("free", "backdrop", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "background", { glyph: "0.75" }) },
   { id: "objeto", label: "Objeto de nicho", make: a => ({ ...shapeEl("free", "sticker", centerBox(a, 380, 380), "accent", { glyph: "camera", borderColor: "accentSoft" }), rotation: -8 }) },
   { id: "estrela-fofa", label: "Estrela fofa", make: a => ({ ...shapeEl("free", "star-puffy", centerBox(a, 190, 190), "accentSoft"), rotation: 10 }) },
   { id: "cordao", label: "Cordão de crachá", make: a => shapeEl("free", "lanyard", centerBox(a, 300, 460), "accent", { borderColor: "surface" }) },
@@ -6693,6 +6712,11 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
     id: "fotos",
     label: "Fotos",
     presets: ["foto-circulo", "foto-arco", "celular-foto"],
+  },
+  {
+    id: "ensaio",
+    label: "Ensaio",
+    presets: ["objeto-foto", "pedestal", "luz-janela", "luz-folhas", "estudio"],
   },
   {
     id: "mesa",

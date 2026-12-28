@@ -4,7 +4,7 @@ import type { StarterTemplate, TemplateCategory, TemplateFormatKind } from "./st
 import type { StudioBlockJson } from "./studioTypes";
 
 /**
- * Modelos da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
+ * Modelos do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
  * fontes e os objetos vêm do nicho com que ele aparece na biblioteca (e de qualquer outro escolhido).
  */
 
@@ -52,6 +52,40 @@ const STORIES: Spec[] = [
   ["story-mesa-mural", "Story mural", "Foto do dia com polaroides.", "pet", "bastidores", [["image", "mesa-polaroides"]]],
   ["story-mesa-agenda", "Story agenda", "Lista do dia na agenda.", "fitness", "checklist", [["list", "mesa-agenda"]]],
 ];
+
+/** Ensaio: a versão adulta da Mesa Criativa, com paleta e fontes do nicho. */
+const ENSAIO: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["ens-cracha-guia", "Credencial e passo a passo", "Crachá com foto na capa, página de livro e fichário nos passos.", "creator", "metodo", [["cover", "ens-cracha"], ["step", "ens-paragrafo"], ["step", "ens-notas"], ["step", "ens-folha"], ["cta", "ens-cartaz"]]],
+    ["ens-pedestal-rotina", "Peça no pedestal", "Objeto no pedestal, índice da rotina e disco de cor.", "estetica", "checklist", [["cover", "ens-pedestal"], ["list", "ens-lista"], ["step", "ens-folha"], ["quote", "ens-circulo"], ["cta", "ens-envelope"]]],
+    ["ens-recibo-contas", "Recibo aberto", "Folha com clipe, recibo da comparação e agenda do mês.", "contabilidade", "correcao", [["cover", "ens-selo"], ["step", "ens-notas"], ["compare", "ens-comanda"], ["list", "ens-agenda"], ["cta", "ens-pedestal"]]],
+    ["ens-capa-aula", "Capa de revista", "Foto na página inteira, duas metades e tiras de papel.", "idiomas", "repertorio", [["cover", "ens-capa"], ["compare", "ens-metades"], ["step", "ens-circulo"], ["quote", "ens-recortes"], ["cta", "ens-cartaz"]]],
+    ["ens-carta-pausa", "Carta sem pressa", "Envelope na capa, folha com clipe e selo postal.", "psicologia", "engajamento", [["cover", "ens-envelope"], ["step", "ens-notas"], ["step", "ens-paragrafo"], ["quote", "ens-selo"], ["cta", "ens-circulo"]]],
+    ["ens-guarda-roupa", "Editorial de estilo", "Foto grande, índice de peças e duas metades.", "moda", "bastidores", [["image", "ens-capa"], ["list", "ens-lista"], ["compare", "ens-metades"], ["quote", "ens-circulo"], ["cta", "ens-selo"]]],
+    ["ens-prancha-projeto", "Prancha de projeto", "Selo na capa, fichário aberto e recibo de materiais.", "arquitetura", "bastidores", [["cover", "ens-selo"], ["step", "ens-folha"], ["step", "ens-pedestal"], ["list", "ens-comanda"], ["cta", "ens-capa"]]],
+    ["ens-dossie-guia", "Dossiê", "Crachá, comparação em fichário e lista com clipe.", "advocacia", "repertorio", [["cover", "ens-recortes"], ["compare", "ens-folha"], ["list", "ens-notas"], ["step", "ens-paragrafo"], ["cta", "ens-cracha"]]],
+    ["ens-placar-treino", "Placar do treino", "Cartaz condensado, agenda da semana e recibo.", "fitness", "metodo", [["cover", "ens-cartaz"], ["list", "ens-agenda"], ["step", "ens-circulo"], ["compare", "ens-comanda"], ["cta", "ens-pedestal"]]],
+    ["ens-balcao-receita", "Balcão de confeitaria", "Bolo na capa, recibo do pedido e envelope no fim.", "confeitaria", "bastidores", [["cover", "ens-capa"], ["list", "ens-comanda"], ["step", "ens-folha"], ["image", "ens-selo"], ["cta", "ens-envelope"]]],
+    ["ens-feira-semana", "Feira da semana", "Tiras de papel, índice e página de livro.", "nutricao", "checklist", [["cover", "ens-recortes"], ["list", "ens-lista"], ["step", "ens-paragrafo"], ["compare", "ens-metades"], ["cta", "ens-circulo"]]],
+    ["ens-passeio-cuidados", "Caderno de cuidados", "Folha com clipe, agenda e crachá no convite.", "pet", "checklist", [["cover", "ens-pedestal"], ["step", "ens-notas"], ["list", "ens-agenda"], ["step", "ens-folha"], ["cta", "ens-cracha"]]],
+  ],
+  single: [
+    ["ens-frase-tiras", "Frase em tiras", "Uma frase em tiras de papel recortadas.", "advocacia", "engajamento", [["quote", "ens-recortes"]]],
+    ["ens-frase-disco", "Frase no disco", "Uma frase maior que o disco de cor.", "estetica", "engajamento", [["quote", "ens-circulo"]]],
+    ["ens-frase-cartao", "Frase no cartão", "Um lembrete saindo do envelope.", "psicologia", "engajamento", [["quote", "ens-envelope"]]],
+    ["ens-frase-cartaz", "Frase em cartaz", "Frase enorme na cor de destaque.", "fitness", "engajamento", [["quote", "ens-cartaz"]]],
+    ["ens-lista-recibo", "Lista no recibo", "Checklist como recibo de balcão.", "confeitaria", "checklist", [["list", "ens-comanda"]]],
+    ["ens-lista-indice", "Lista em índice", "Checklist como índice de revista.", "arquitetura", "checklist", [["list", "ens-lista"]]],
+  ],
+  story: [
+    ["story-ens-capa", "Story capa", "Foto na página inteira com manchete.", "moda", "bastidores", [["image", "ens-capa"]]],
+    ["story-ens-cracha", "Story credencial", "Apresentação com crachá e cordão.", "creator", "bastidores", [["cover", "ens-cracha"]]],
+    ["story-ens-pedestal", "Story pedestal", "Chamada com o objeto no pedestal.", "estetica", "engajamento", [["cover", "ens-pedestal"]]],
+    ["story-ens-agenda", "Story agenda", "Lista do dia na página de agenda.", "contabilidade", "checklist", [["list", "ens-agenda"]]],
+    ["story-ens-selo", "Story selo", "Foto do dia num selo postal.", "pet", "bastidores", [["image", "ens-selo"]]],
+    ["story-ens-cartaz", "Story cartaz", "Convite com botão e objetos no rodapé.", "idiomas", "metodo", [["cta", "ens-cartaz"]]],
+  ],
+};
 
 /** Ateliê e Anos 70 têm paletas próprias: o nicho troca textos e objetos, e as cores do pacote ficam. */
 type PackSpec = [...Spec, palette: string];
@@ -111,9 +145,10 @@ const build = (format: TemplateFormatKind, family: StyleFamily = "mesa") => ([id
 
 /** Função porque `starterTemplates.ts` e este arquivo trocam tipos e a biblioteca é montada lá. */
 export function mesaTemplates(): StarterTemplate[] {
-  const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, PackSpec[]>) =>
+  const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...pack("ensaio", ENSAIO),
     ...CAROUSELS.map(build("carousel")), ...SINGLES.map(build("single")), ...STORIES.map(build("story")),
     ...pack("costura", COSTURA), ...pack("setenta", SETENTA),
   ];

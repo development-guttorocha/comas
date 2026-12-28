@@ -164,16 +164,40 @@ export const NICHES: readonly NicheKit[] = [
 const ALL = [GENERAL_NICHE, ...NICHES];
 export const nicheById = (id: string | undefined | null): NicheKit | undefined => (id ? ALL.find(n => n.id === id) : undefined);
 
+/** No Ensaio, cada paleta da Mesa Criativa tem uma irmã mais fechada, com a sua combinação de fontes. */
+const ENSAIO_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "ens_creator", typeSet: "diario" },
+  mesa_contabil: { paletteId: "ens_gestao", typeSet: "gestao" },
+  mesa_idiomas: { paletteId: "ens_vinil", typeSet: "vinil" },
+  mesa_estetica: { paletteId: "ens_clinica", typeSet: "clinica" },
+  mesa_psico: { paletteId: "ens_ponto", typeSet: "ponto" },
+  mesa_nutri: { paletteId: "ens_feira", typeSet: "feira" },
+  mesa_arquitetura: { paletteId: "ens_maquete", typeSet: "maquete" },
+  mesa_direito: { paletteId: "ens_cartorio", typeSet: "cartorio" },
+  mesa_fitness: { paletteId: "ens_quadra", typeSet: "quadra" },
+  mesa_doce: { paletteId: "ens_vitrine", typeSet: "vitrine" },
+  mesa_moda: { paletteId: "ens_romance", typeSet: "romance" },
+  mesa_pet: { paletteId: "ens_passeio", typeSet: "passeio" },
+};
+
+/** Paleta e fontes que o nicho usa nos pacotes que mudam de cara com ele; null nos que têm cara própria. */
+export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; typeSet: string } | null {
+  if (family === "mesa") return { paletteId: kit.paletteId, typeSet: kit.typeSet };
+  if (family === "ensaio") return ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!;
+  return null;
+}
+
 /** Objetos e fontes do nicho para o canvas. As fontes só entram no pacote que foi desenhado para trocá-las. */
 export function nicheLook(kit: NicheKit | null | undefined, family: string): SlideLook {
   if (!kit) return {};
-  return { art: kit.objects.join(","), ...(family === "mesa" ? { typeSet: kit.typeSet } : {}) };
+  const style = nicheStyle(kit, family);
+  return { art: kit.objects.join(","), ...(style ? { typeSet: style.typeSet } : {}) };
 }
 
 const hashOf = (s: string) => [...s].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 /**
- * O mesmo modelo com os textos, os objetos e (na Mesa Criativa) a paleta e as fontes do nicho.
+ * O mesmo modelo com os textos, os objetos e (no Ensaio e na Mesa Criativa) a paleta e as fontes do nicho.
  * Número de páginas, composição e campos vazios de propósito ficam iguais; as fotos não mudam.
  */
 export function templateForNiche(template: StarterTemplate, kit: NicheKit | null | undefined): StarterTemplate {
@@ -229,7 +253,8 @@ export function templateForNiche(template: StarterTemplate, kit: NicheKit | null
         return block;
     }
   });
-  return { ...template, blocks, look: nicheLook(kit, template.family), ...(template.family === "mesa" ? { paletteId: kit.paletteId } : {}) };
+  const style = nicheStyle(kit, template.family);
+  return { ...template, blocks, look: nicheLook(kit, template.family), ...(style ? { paletteId: style.paletteId } : {}) };
 }
 
 /* ---------------------------------------------------------------- nicho escrito pela IA */

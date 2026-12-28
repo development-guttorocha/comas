@@ -3,9 +3,10 @@ import { STYLE_FAMILIES } from "./canvas";
 import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
 
 /** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
-export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
 
 export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  ensaio: { name: "Ensaio", blurb: "Objetos fotografados do seu nicho, luz de janela, papel e manchete que cruza serifa, sem serifa e cursiva." },
   mesa: { name: "Mesa Criativa", blurb: "Crachá, envelope, pasta, player e selo com objetos do seu nicho em adesivo e manchete que mistura fontes." },
   costura: { name: "Ateliê", blurb: "Jeans, xadrez, remendo em estrela, etiqueta bordada e bastidor, com objetos do seu nicho costurados na página." },
   setenta: { name: "Anos 70", blurb: "Arcos, raios de sol, disco, televisão e letreiro em cores quentes, com letra gorda arredondada." },

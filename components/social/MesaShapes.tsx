@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { contrastRatio, FONT_STACK, resolveColor, type CanvasColor, type CanvasShapeEl } from "@/lib/social/canvas";
 import { nicheObjectById, type NicheObject, type ObjectTone } from "@/lib/social/nicheObjects";
 import { darkest } from "./darkest";
+import { EnsaioShapeArt } from "./EnsaioShapes";
 import { PackShapeArt } from "./PackShapes";
 import type { SocialPalette } from "@/lib/social/types";
 
@@ -108,6 +109,11 @@ export function MesaShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; pale
         </div>
       );
     }
+    case "object-photo":
+    case "backdrop":
+    case "window-light":
+    case "plinth":
+      return <EnsaioShapeArt el={el} palette={palette} slideBg={slideBg} />;
     case "star-puffy":
       return (
         <svg viewBox="0 0 100 100" aria-hidden style={{ ...style, filter: "drop-shadow(0 5px 5px rgba(20,12,18,0.24))" }}>
