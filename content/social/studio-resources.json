@@ -8,7 +8,7 @@
     },
     "photos": {
       "label": "Fotos",
-      "provider": "Wikimedia Commons",
+      "provider": "Wikimedia Commons e StockSnap",
       "license": "CC0",
       "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
     },
@@ -189,6 +189,656 @@
       "height": 960,
       "author": "Pixel.la Free Stock Photos",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Coffee-desk-laptop-notebook_(24244320481).jpg"
+    },
+    {
+      "id": "cena-geral-1",
+      "label": "Trabalho com café e notebook",
+      "keywords": "fundo trabalho mesa",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/woman-laptop-UVKZ3BIDYE"
+    },
+    {
+      "id": "cena-geral-2",
+      "label": "Caneca branca e caneta",
+      "keywords": "fundo trabalho mesa",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/coffee-pen-2XLHY4WPE8"
+    },
+    {
+      "id": "cena-geral-3",
+      "label": "Flores em fundo escuro",
+      "keywords": "fundo trabalho mesa",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/flower-table-ROCXMTFLUF"
+    },
+    {
+      "id": "cena-geral-4",
+      "label": "Mesa com caderno e tulipas",
+      "keywords": "fundo trabalho mesa",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/laptop-flowers-W6SSVDCTXI"
+    },
+    {
+      "id": "cena-geral-5",
+      "label": "Xícara sobre livros",
+      "keywords": "fundo trabalho mesa",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/teacup-saucer-FP8JHTBPDL"
+    },
+    {
+      "id": "cena-creator-1",
+      "label": "Câmera no tripé",
+      "keywords": "fundo conteúdo criador vídeo",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/camera-tripod-LAYS8FQZWO"
+    },
+    {
+      "id": "cena-creator-2",
+      "label": "Mãos no celular",
+      "keywords": "fundo conteúdo criador vídeo",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/browsing-smartphone-1D6BIVXGCK"
+    },
+    {
+      "id": "cena-creator-3",
+      "label": "Gravação com microfone",
+      "keywords": "fundo conteúdo criador vídeo",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/recording-studio-1KWAKXJW1J"
+    },
+    {
+      "id": "cena-creator-4",
+      "label": "Câmera antiga",
+      "keywords": "fundo conteúdo criador vídeo",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/vintage-camera-E1DD3UUBIO"
+    },
+    {
+      "id": "cena-creator-5",
+      "label": "Voz no estúdio",
+      "keywords": "fundo conteúdo criador vídeo",
+      "category": "photos",
+      "width": 960,
+      "height": 1342,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/recording-studio-QAHLFKE8GR"
+    },
+    {
+      "id": "cena-contabilidade-1",
+      "label": "Mesa de mármore com notebook",
+      "keywords": "fundo contabilidade finanças escritório",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/laptop-phone-XX4UWO23MR"
+    },
+    {
+      "id": "cena-contabilidade-2",
+      "label": "Prédios ao entardecer",
+      "keywords": "fundo contabilidade finanças escritório",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/business-skyscraper-ZDUJ7AJIQ2"
+    },
+    {
+      "id": "cena-contabilidade-3",
+      "label": "Fachada em preto e branco",
+      "keywords": "fundo contabilidade finanças escritório",
+      "category": "photos",
+      "width": 960,
+      "height": 1281,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/modern-building-KXOA0AVNOE"
+    },
+    {
+      "id": "cena-contabilidade-4",
+      "label": "Atendimento no notebook",
+      "keywords": "fundo contabilidade finanças escritório",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/computer-laptop-UB4RZ1RKPI"
+    },
+    {
+      "id": "cena-contabilidade-5",
+      "label": "Prédio de vidro à noite",
+      "keywords": "fundo contabilidade finanças escritório",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/city-building-9PIB6CQX17"
+    },
+    {
+      "id": "cena-idiomas-1",
+      "label": "Rua de cidade antiga",
+      "keywords": "fundo idiomas viagem cidade",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/street-city-VD2OUBNZVD"
+    },
+    {
+      "id": "cena-idiomas-2",
+      "label": "Rua estreita e casas brancas",
+      "keywords": "fundo idiomas viagem cidade",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/street-architecture-YALETRSLHN"
+    },
+    {
+      "id": "cena-idiomas-3",
+      "label": "Leitura com café",
+      "keywords": "fundo idiomas viagem cidade",
+      "category": "photos",
+      "width": 960,
+      "height": 1438,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/woman-reading-WTRVLCCXMU"
+    },
+    {
+      "id": "cena-idiomas-4",
+      "label": "Castelo de pedra",
+      "keywords": "fundo idiomas viagem cidade",
+      "category": "photos",
+      "width": 960,
+      "height": 1337,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/architecture-stone-BZABQRQQRX"
+    },
+    {
+      "id": "cena-idiomas-5",
+      "label": "Roda-gigante à noite",
+      "keywords": "fundo idiomas viagem cidade",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/night-terrace-X4YS7BWRV2"
+    },
+    {
+      "id": "cena-estetica-1",
+      "label": "Mãos com orquídea",
+      "keywords": "fundo estética beleza spa",
+      "category": "photos",
+      "width": 960,
+      "height": 1438,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/hands-spa-HOCHOH7BHJ"
+    },
+    {
+      "id": "cena-estetica-2",
+      "label": "Pedras e orquídeas",
+      "keywords": "fundo estética beleza spa",
+      "category": "photos",
+      "width": 960,
+      "height": 1438,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/flatlay-spa-2HEUUNACGX"
+    },
+    {
+      "id": "cena-estetica-3",
+      "label": "Maquiagem em fundo escuro",
+      "keywords": "fundo estética beleza spa",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/makeup-flatlay-J2R3UTFJVN"
+    },
+    {
+      "id": "cena-estetica-4",
+      "label": "Vela e orquídea",
+      "keywords": "fundo estética beleza spa",
+      "category": "photos",
+      "width": 960,
+      "height": 1438,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/spa-concept-QXVBJSHBKP"
+    },
+    {
+      "id": "cena-estetica-5",
+      "label": "Espelho de mão",
+      "keywords": "fundo estética beleza spa",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/woman-makeup-6MPJMM8QPE"
+    },
+    {
+      "id": "cena-psicologia-1",
+      "label": "Cadeira em sala vazia",
+      "keywords": "fundo psicologia calma casa",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/empty-chair-FA9DQJTALM"
+    },
+    {
+      "id": "cena-psicologia-2",
+      "label": "Poltrona de couro",
+      "keywords": "fundo psicologia calma casa",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/interior-chair-E3PW2UR6AE"
+    },
+    {
+      "id": "cena-psicologia-3",
+      "label": "Planta em cesto",
+      "keywords": "fundo psicologia calma casa",
+      "category": "photos",
+      "width": 960,
+      "height": 1438,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/home-plant-GR6HPCTOTT"
+    },
+    {
+      "id": "cena-psicologia-4",
+      "label": "Flores perto da janela",
+      "keywords": "fundo psicologia calma casa",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/flowers-vase-XAXO85NK3L"
+    },
+    {
+      "id": "cena-psicologia-5",
+      "label": "Pausa diante do mar",
+      "keywords": "fundo psicologia calma casa",
+      "category": "photos",
+      "width": 960,
+      "height": 1438,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/woman-meditating-EWIPFTTJIW"
+    },
+    {
+      "id": "cena-nutricao-1",
+      "label": "Legumes no pote",
+      "keywords": "fundo nutrição comida saudável",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/healthy-vegetables-SQDCO7KFIP"
+    },
+    {
+      "id": "cena-nutricao-2",
+      "label": "Ervas e alho",
+      "keywords": "fundo nutrição comida saudável",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/fresh-ingredients-Z0ARDWBQJH"
+    },
+    {
+      "id": "cena-nutricao-3",
+      "label": "Rabanetes frescos",
+      "keywords": "fundo nutrição comida saudável",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/vegetables-cooking-PPYZZJ9OXK"
+    },
+    {
+      "id": "cena-nutricao-4",
+      "label": "Frutas e suco",
+      "keywords": "fundo nutrição comida saudável",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/healthy-fruit-BA6TKGUFLV"
+    },
+    {
+      "id": "cena-nutricao-5",
+      "label": "Kiwi, limão e abacate",
+      "keywords": "fundo nutrição comida saudável",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/healthy-kiwi-HHXDCVCD7H"
+    },
+    {
+      "id": "cena-arquitetura-1",
+      "label": "Sala com parede de concreto",
+      "keywords": "fundo arquitetura interiores casa",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/modern-interior-YED8JWCWVB"
+    },
+    {
+      "id": "cena-arquitetura-2",
+      "label": "Escada vista de cima",
+      "keywords": "fundo arquitetura interiores casa",
+      "category": "photos",
+      "width": 960,
+      "height": 1438,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/spiral-staircase-KJEJIIZRWD"
+    },
+    {
+      "id": "cena-arquitetura-3",
+      "label": "Cozinha clara",
+      "keywords": "fundo arquitetura interiores casa",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/kitchen-interior-3ZX53UFU8B"
+    },
+    {
+      "id": "cena-arquitetura-4",
+      "label": "Fachada curva e céu",
+      "keywords": "fundo arquitetura interiores casa",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/building-architecture-FFCNJ3BDFC"
+    },
+    {
+      "id": "cena-arquitetura-5",
+      "label": "Mesa junto à janela",
+      "keywords": "fundo arquitetura interiores casa",
+      "category": "photos",
+      "width": 960,
+      "height": 1438,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/minimalist-interior-6HFG9L6JGC"
+    },
+    {
+      "id": "cena-advocacia-1",
+      "label": "Colunas de pedra",
+      "keywords": "fundo advocacia direito jurídico",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/columns-city-CNT7Q5XSXT"
+    },
+    {
+      "id": "cena-advocacia-2",
+      "label": "Terno e gravata",
+      "keywords": "fundo advocacia direito jurídico",
+      "category": "photos",
+      "width": 960,
+      "height": 1344,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/man-suit-YXILCH8OVI"
+    },
+    {
+      "id": "cena-advocacia-3",
+      "label": "Fachada com colunas",
+      "keywords": "fundo advocacia direito jurídico",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/exterior-columns-SY7CHOLKIS"
+    },
+    {
+      "id": "cena-advocacia-4",
+      "label": "Reunião à mesa",
+      "keywords": "fundo advocacia direito jurídico",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/women-meeting-8KB2HJOQAB"
+    },
+    {
+      "id": "cena-advocacia-5",
+      "label": "Coluna vista de baixo",
+      "keywords": "fundo advocacia direito jurídico",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/columns-design-M6NWJIYPZB"
+    },
+    {
+      "id": "cena-fitness-1",
+      "label": "Corrida na escadaria",
+      "keywords": "fundo treino academia corrida",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/male-running-WVZKGKYMCR"
+    },
+    {
+      "id": "cena-fitness-2",
+      "label": "Alongamento no parque",
+      "keywords": "fundo treino academia corrida",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/arm-stretch-1R1KQNBK9W"
+    },
+    {
+      "id": "cena-fitness-3",
+      "label": "Tempo no relógio",
+      "keywords": "fundo treino academia corrida",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/watch-fitness-XGFP0BFYZD"
+    },
+    {
+      "id": "cena-fitness-4",
+      "label": "Alongamento lateral",
+      "keywords": "fundo treino academia corrida",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/stretching-exercises-VAWS0U6NQE"
+    },
+    {
+      "id": "cena-fitness-5",
+      "label": "Pausa para água",
+      "keywords": "fundo treino academia corrida",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/female-fitness-ITO286W3JD"
+    },
+    {
+      "id": "cena-confeitaria-1",
+      "label": "Fatia de bolo e café",
+      "keywords": "fundo confeitaria doce bolo",
+      "category": "photos",
+      "width": 960,
+      "height": 1438,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/cake-dessert-6092Y7YOQ8"
+    },
+    {
+      "id": "cena-confeitaria-2",
+      "label": "Chocolate e especiarias",
+      "keywords": "fundo confeitaria doce bolo",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/chocolate-dessert-E13OMJRUFZ"
+    },
+    {
+      "id": "cena-confeitaria-3",
+      "label": "Torta de merengue",
+      "keywords": "fundo confeitaria doce bolo",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/pie-dessert-4NVN2HAVHV"
+    },
+    {
+      "id": "cena-confeitaria-4",
+      "label": "Farinha e ovo",
+      "keywords": "fundo confeitaria doce bolo",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/egg-home-XUYLWE1J0D"
+    },
+    {
+      "id": "cena-confeitaria-5",
+      "label": "Sobremesa no pote",
+      "keywords": "fundo confeitaria doce bolo",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/homemade-snack-BZCXM8TOHY"
+    },
+    {
+      "id": "cena-moda-1",
+      "label": "Retrato em preto e branco",
+      "keywords": "fundo moda estilo roupa",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/woman-monochrome-QRLFWA479L"
+    },
+    {
+      "id": "cena-moda-2",
+      "label": "Máquina de costura",
+      "keywords": "fundo moda estilo roupa",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/sewing-machine-7ULBJPUFYB"
+    },
+    {
+      "id": "cena-moda-3",
+      "label": "Casaco preto na rua",
+      "keywords": "fundo moda estilo roupa",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/woman-standing-RWB4VPUXPT"
+    },
+    {
+      "id": "cena-moda-4",
+      "label": "Peças e acessórios",
+      "keywords": "fundo moda estilo roupa",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/fashion-computer-YBT4XWHMZC"
+    },
+    {
+      "id": "cena-moda-5",
+      "label": "Bolsa de mão e jeans",
+      "keywords": "fundo moda estilo roupa",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/woman-hand-LCPTSTDLI7"
+    },
+    {
+      "id": "cena-pet-1",
+      "label": "Cachorro entre flores",
+      "keywords": "fundo pet cachorro",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/dog-puppy-S7MVXDAAI7"
+    },
+    {
+      "id": "cena-pet-2",
+      "label": "Cachorro no campo",
+      "keywords": "fundo pet cachorro",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/dog-pet-1SL1WXQQWB"
+    },
+    {
+      "id": "cena-pet-3",
+      "label": "Cachorro olhando para cima",
+      "keywords": "fundo pet cachorro",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/dog-puppy-TLNCY9HZP0"
+    },
+    {
+      "id": "cena-pet-4",
+      "label": "Abraço no cachorro",
+      "keywords": "fundo pet cachorro",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/smilingdog-dog-VKVXXGZONA"
+    },
+    {
+      "id": "cena-pet-5",
+      "label": "Cachorro no sofá",
+      "keywords": "fundo pet cachorro",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Via StockSnap",
+      "sourceUrl": "https://stocksnap.io/photo/man-dog-DC2DD4IPSW"
     },
     {
       "id": "reading-side",

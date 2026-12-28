@@ -11,6 +11,7 @@ import {
   FONT_WEIGHTS,
   parseMarks,
   renderFont,
+  photoIsDarkAt,
   resolveColor,
   stripMarks,
   type CanvasColor,
@@ -23,8 +24,13 @@ import {
   type CanvasSlide,
   type CanvasTextEl,
 } from "@/lib/social/canvas";
-import { SHAPE_STROKE_WIDTH } from "@/lib/social/canvas";
+import { isMesaShape, SHAPE_STROKE_WIDTH, variantCharFactor } from "@/lib/social/canvas";
+import { nicheObjectById, type NicheObject } from "@/lib/social/nicheObjects";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
+import { hasObjectPhoto, ObjectCutout, studioWall } from "./EnsaioShapes";
+import { lineMetrics, measuredWidth } from "@/lib/social/fontMetrics";
+import { InkPhoto } from "./InkShapes";
+import { MesaShapeArt, ObjectSticker } from "./MesaShapes";
 import { textureCss } from "@/lib/social/textureCss";
 import { nearestWeight, webFontStack, webFontWeights } from "@/lib/social/webFonts";
 import { useWebFonts } from "./webFontLoader";
@@ -58,13 +64,18 @@ function shadowCss(shadow: CanvasShadow | undefined, fallback?: string): string 
 function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
   if (!plain) return el.size;
+  // Linha medida na fonte real: só encolhe quando o texto passa da caixa, e nunca por estimativa.
+  if (el.measured) {
+    const em = measuredWidth(el.webFont, el.weight, Boolean(el.italic), el.upper ? plain.toUpperCase() : plain, el.letterSpacing ?? 0);
+    if (em && !plain.includes("\n")) return Math.max(16, Math.min(el.size, Math.floor((el.w * 1.02) / em)));
+  }
   const padX =
     el.variant === "note" ? 80 : el.variant === "card" ? 72 : el.variant === "bubble" ? 80 : el.variant === "tarja" || el.variant === "marker" ? 60 : el.variant === "pill" ? 56 : el.variant === "label" ? 44 : el.variant === "highlight" ? 26 : 8;
   const padY =
     el.variant === "note" ? 76 : el.variant === "card" ? 56 : el.variant === "bubble" ? 48 : el.variant === "tarja" ? 38 : el.variant === "marker" ? 42 : el.variant === "pill" ? 24 : el.variant === "label" ? 24 : el.variant === "highlight" ? 12 : 6;
   const baseFactor =
     el.font === "display" ? 0.68 : el.font === "hand" ? 0.48 : el.font === "serif" ? 0.56 : el.font === "condensed" ? 0.44 : el.font === "mono" ? 0.64 : 0.55;
-  const charFactor = Math.max(0.2, (el.upper ? baseFactor + 0.06 : baseFactor) + (el.letterSpacing ?? 0));
+  const charFactor = variantCharFactor(el.variant, Math.max(0.2, (el.upper ? baseFactor + 0.06 : baseFactor) + (el.letterSpacing ?? 0)));
   const listIndent = el.list ? el.size * 1.15 : 0;
   const availW = Math.max(100, el.w - padX - listIndent);
   const availH = Math.max(32, el.h - padY);
@@ -125,7 +136,7 @@ function resolveParentSurface(
     if (under.type === "shape" && (under.shape === "rect" || under.shape === "circle") && (under.opacity ?? 1) >= 0.85) {
       const hex = resolveColor(under.fill, palette, bg);
       if (hex !== "transparent") bg = hex;
-    } else if (under.type === "image" && under.src && (under.overlay ?? 0) >= 0.25) {
+    } else if (under.type === "image" && photoIsDarkAt(under, cx, cy)) {
       bg = "#120E1A";
     }
   }
@@ -218,6 +229,83 @@ function RichRuns({
         );
       })}
     </>
+  );
+}
+
+/** Inclinação e altura de cada peça colada (determinística, para a exportação sair igual à tela). */
+const PIECE_TILT = [-5, 3, -2, 6, -4, 2, 5, -3];
+
+/**
+ * Texto montado em peças: uma etiqueta por palavra (`words`), papel recortado por letra (`tiles`)
+ * ou miçanga por letra (`beads`). As cores das peças saem da paleta e a letra sempre contrasta.
+ */
+function PieceText({ text, el, palette, parentBg, fontSize }: { text: string; el: CanvasTextEl; palette: SocialPalette; parentBg: string; fontSize: number }) {
+  const main = resolveColor(el.fill ?? "accent", palette, parentBg);
+  const colors =
+    el.variant === "words"
+      ? [main]
+      : el.variant === "beads"
+        ? [main, "#FFFDF8", main, "#FFFDF8"]
+        : [main, palette.surface, palette.accentSoft, palette.primary].filter((c, i, all) => all.indexOf(c) === i && contrastRatio(c, parentBg) >= 1.12);
+  const pool = colors.length ? colors : [main];
+  const justify = el.align === "center" ? "center" : el.align === "right" ? "flex-end" : "flex-start";
+  let k = 0;
+  const piece = (chars: string, css: CSSProperties) => {
+    const i = k++;
+    const bg = pool[i % pool.length]!;
+    const ink = el.color === "contrast" || pool.length > 1 ? resolveColor("contrast", palette, bg) : resolveColor(el.color, palette, bg);
+    return (
+      <span key={i} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, lineHeight: 1, background: bg, color: ink, ...css, transform: `rotate(${PIECE_TILT[i % PIECE_TILT.length]! * (el.variant === "words" ? 0.45 : 1)}deg)` }}>
+        {chars}
+      </span>
+    );
+  };
+  return (
+    <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: `${Math.round(fontSize * 0.12)}px` }}>
+      {stripMarks(text).split("\n").filter(l => l.trim()).map((line, li) => (
+        <div key={li} style={{ display: "flex", flexWrap: "wrap", justifyContent: justify, gap: el.variant === "words" ? `${Math.round(fontSize * 0.13)}px ${Math.round(fontSize * 0.1)}px` : `${Math.round(fontSize * 0.14)}px ${Math.round(fontSize * 0.42)}px` }}>
+          {line.trim().split(/\s+/).map((word, wi) =>
+            el.variant === "words" ? (
+              piece(word, { padding: "0.13em 0.24em 0.17em", borderRadius: "0.1em", boxShadow: "0 5px 10px rgba(18,14,26,0.16)" })
+            ) : (
+              <span key={wi} style={{ display: "inline-flex", gap: el.variant === "beads" ? 2 : `${Math.round(fontSize * 0.05)}px` }}>
+                {[...word].map(ch =>
+                  piece(ch, el.variant === "beads"
+                    ? { width: "1.1em", height: "1.1em", fontSize: `${Math.round(fontSize * 0.98)}px`, borderRadius: "36%", boxShadow: "inset -4px -6px 9px rgba(18,14,26,0.2), inset 4px 5px 7px rgba(255,255,255,0.65), 0 5px 8px rgba(18,14,26,0.22)" }
+                    : { width: "1em", height: "1.16em", borderRadius: 3, boxShadow: "0 4px 8px rgba(18,14,26,0.2)" }),
+                )}
+              </span>
+            ),
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Contorno de adesivo em volta das letras, feito com sombras (sai igual no PNG) e uma sombra curta embaixo. */
+function contourShadow(fontSize: number, color: string): string {
+  const r = Math.max(4, fontSize * 0.055);
+  const ring = Array.from({ length: 20 }, (_, i) => {
+    const t = (i / 20) * Math.PI * 2;
+    return `${(Math.cos(t) * r).toFixed(1)}px ${(Math.sin(t) * r).toFixed(1)}px 0 ${color}`;
+  });
+  return [...ring, `0 ${Math.round(r * 1.9)}px ${Math.round(r * 1.4)}px rgba(20,12,18,0.38)`].join(", ");
+}
+
+/** Letra capitular de três linhas: o topo alinha com a primeira linha e a base com a terceira. */
+function DropCap({ el, letter, fontSize, fontFamily, color }: { el: CanvasTextEl; letter: string; fontSize: number; fontFamily: string; color: string }) {
+  const family = el.dropCap?.family;
+  const weight = el.dropCap?.weight ?? el.weight;
+  const line = fontSize * (el.lineHeight ?? 1.2);
+  const m = lineMetrics(family ?? el.webFont, weight, false);
+  const size = (2 * line + fontSize * 0.7) / m.cap;
+  const box = 3 * line;
+  const top = 2 * line + line / 2 + fontSize * 0.35 - (box / 2 + ((m.asc - m.desc) / 2) * size);
+  return (
+    <span style={{ float: "left", position: "relative", top, height: box, lineHeight: `${box}px`, fontSize: size, fontWeight: weight, fontFamily: family ? webFontStack(family, fontFamily) : fontFamily, letterSpacing: 0, color, marginRight: fontSize * 0.28 }}>
+      {letter}
+    </span>
   );
 }
 
@@ -462,6 +550,7 @@ function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palett
       </svg>
     );
   }
+  if (isMesaShape(el.shape)) return <MesaShapeArt el={el} palette={palette} slideBg={slideBg} />;
   const doodle = DOODLES[el.shape];
   if (doodle) {
     return (
@@ -861,6 +950,57 @@ function IconArtwork({ el, palette, slideBg }: { el: CanvasIconEl; palette: Soci
   );
 }
 
+/** Espaço de foto ainda sem foto: os objetos do nicho posados sobre um fundo da paleta. */
+function ObjectPhoto({ el, palette, objects, interactive }: { el: CanvasImageEl; palette: SocialPalette; objects: NicheObject[]; interactive: boolean }) {
+  const free = el.fit === "contain";
+  const bg = resolveColor("accentSoft", palette);
+  const border = el.borderWidth ? `${el.borderWidth}px solid ${resolveColor(el.borderColor ?? "white", palette)}` : undefined;
+  const side = Math.min(el.w, el.h);
+  const [hero, ...rest] = objects;
+  const big = side * (free ? 0.98 : rest.length ? 0.7 : 0.78);
+  const small = side * 0.36;
+  const at = (x: number, y: number, s: number, r: number): CSSProperties => ({ position: "absolute", left: x - s / 2, top: y - s / 2, width: s, height: s, transform: `rotate(${r}deg)` });
+  const { w, h } = el;
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%", boxSizing: "border-box", overflow: free ? "visible" : "hidden", borderRadius: el.mask === "circle" || el.mask === "oval" ? "50%" : (el.radius ?? 0), background: free ? undefined : bg, border, boxShadow: free ? undefined : shadowCss(el.shadow) }}>
+      {free ? null : <div style={{ position: "absolute", left: "-20%", right: "-20%", top: "64%", bottom: "-40%", background: "rgba(20,12,18,0.09)", borderRadius: "50% 50% 0 0 / 22% 22% 0 0" }} />}
+      {rest[0] && !free ? <div style={at(w * 0.2, h * 0.28, small, -14)}><ObjectSticker object={rest[0]} main="primary" soft="accent" palette={palette} /></div> : null}
+      {rest[1] && !free ? <div style={at(w * 0.82, h * 0.26, small * 0.92, 12)}><ObjectSticker object={rest[1]} main="accent" soft="surface" palette={palette} /></div> : null}
+      <div style={at(w * 0.5, h * (free ? 0.5 : 0.57), big, -5)}><ObjectSticker object={hero!} main="accent" soft={free ? "accentSoft" : "surface"} palette={palette} /></div>
+      {interactive ? (
+        <span style={{ position: "absolute", left: "50%", bottom: 18, transform: "translateX(-50%)", whiteSpace: "nowrap", background: "#190701", color: "#FFFFFF", borderRadius: 999, padding: "10px 22px", fontFamily: FONT_STACK.sans, fontSize: 24, fontWeight: 700 }}>
+          Pôr minha foto
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Espaço de foto do pacote Ensaio: o objeto do nicho fotografado em estúdio, até a pessoa pôr a foto dela. */
+function StudioPhoto({ el, palette, objects, interactive }: { el: CanvasImageEl; palette: SocialPalette; objects: NicheObject[]; interactive: boolean }) {
+  const { w, h } = el;
+  const full = h > 1200;
+  const bg = resolveColor(el.artWall ?? (full ? "background" : "accentSoft"), palette);
+  const onDark = contrastRatio(bg, "#FFFFFF") > 4.5;
+  const [hero, second] = objects.filter(o => hasObjectPhoto(o.id));
+  const big = full ? w * 0.72 : Math.min(w, h) * (h > w ? 0.92 : 0.86);
+  const small = big * 0.56;
+  const at = (x: number, y: number, s: number, r: number): CSSProperties => ({ position: "absolute", left: x - s / 2, top: y - s / 2, width: s, height: s, transform: `rotate(${r}deg)` });
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", borderRadius: el.mask === "circle" || el.mask === "oval" ? "50%" : (el.radius ?? 0), backgroundColor: bg, backgroundImage: studioWall(el.artWall ? 1.2 : full ? 0.8 : 0.66), boxShadow: shadowCss(el.shadow) }}>
+      {second && !full && w > h * 0.7 ? <div style={at(w * 0.17, h * 0.6, small, -8)}><ObjectCutout id={second.id} onDark={onDark} /></div> : null}
+      {hero ? <div style={at(w * (full ? 0.57 : 0.54), h * (full && !el.artWall ? 0.66 : full ? 0.43 : 0.54), big, 0)}><ObjectCutout id={hero.id} onDark={onDark} /></div> : null}
+      {/* eslint-disable-next-line @next/next/no-img-element -- a arte é exportada em PNG a partir do DOM */}
+      <img src="/studio-resources/luz/janela.webp" alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.45 }} />
+      {interactive ? (
+        <span style={{ position: "absolute", left: "50%", bottom: full && el.artWall ? "47%" : full ? 130 : 18, transform: "translateX(-50%)", whiteSpace: "nowrap", background: "#190701", color: "#FFFFFF", borderRadius: 999, padding: "10px 22px", fontFamily: FONT_STACK.sans, fontSize: 24, fontWeight: 700 }}>
+          Pôr minha foto
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 export type TextSelectionRange = { elementId: string; start: number; end: number };
 
 export default function CanvasSlideView({
@@ -1228,7 +1368,7 @@ export default function CanvasSlideView({
       textAlign: el.align,
       wordBreak: "break-word",
       whiteSpace: "pre-wrap",
-      textWrap: fontSize >= 48 && !el.list ? "balance" : undefined,
+      textWrap: el.measured && !isEditing ? "nowrap" : fontSize >= 48 && !el.list ? "balance" : undefined,
       fontVariantNumeric: el.role === "chrome" || el.role === "step" ? "tabular-nums" : undefined,
     };
 
@@ -1319,7 +1459,7 @@ export default function CanvasSlideView({
     const boxStyle: CSSProperties = {
       width: "100%",
       height: "100%",
-      overflow: "hidden",
+      overflow: el.measured ? "visible" : "hidden",
       boxSizing: "border-box",
       display: "flex",
       flexDirection: "column",
@@ -1363,6 +1503,22 @@ export default function CanvasSlideView({
       );
     }
 
+    if (el.variant === "words" || el.variant === "tiles" || el.variant === "beads") {
+      return (
+        <div style={{ ...boxStyle, overflow: "visible", justifyContent: "center" }}>
+          <PieceText text={resolved} el={el} palette={palette} parentBg={parentBg} fontSize={fontSize} />
+        </div>
+      );
+    }
+
+    if (el.variant === "contour") {
+      return (
+        <div style={{ ...boxStyle, overflow: "visible", textShadow: contourShadow(fontSize, fillHex === "transparent" ? palette.surface : fillHex) }}>
+          <span><RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} /></span>
+        </div>
+      );
+    }
+
     if (el.variant === "highlight") {
       return (
         <div style={{ ...boxStyle, display: "block", padding: "6px 12px" }}>
@@ -1382,11 +1538,13 @@ export default function CanvasSlideView({
       );
     }
 
+    const cap = el.dropCap && el.variant === "plain" ? /^\p{L}/u.exec(resolved)?.[0] : undefined;
     const body = (
       <div style={boxStyle}>
         <span>
+          {cap ? <DropCap el={el} letter={cap} fontSize={fontSize} fontFamily={typographyStyle.fontFamily as string} color={runColor("pop")} /> : null}
           {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
-          <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
+          <RichRuns text={cap ? resolved.slice(cap.length).trimStart() : resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
         </span>
         {el.variant === "note" ? (
           <span
@@ -1409,6 +1567,10 @@ export default function CanvasSlideView({
   }
 
   function renderImageElement(el: CanvasImageEl) {
+    const objects = el.src ? [] : (el.art ?? "").split(",").flatMap(id => nicheObjectById(id) ?? []);
+    if (objects.length && el.artInk) return <InkPhoto el={el} palette={palette} objects={objects} interactive={Boolean(interactive)} />;
+    if (objects.length && el.artPhoto) return <StudioPhoto el={el} palette={palette} objects={objects} interactive={Boolean(interactive)} />;
+    if (objects.length) return <ObjectPhoto el={el} palette={palette} objects={objects} interactive={Boolean(interactive)} />;
     if (!el.src && el.mask) return <MaskedPhotoPlaceholder el={el} palette={palette} interactive={Boolean(interactive)} ink={slideContrast} />;
     if (!el.src) {
       if (!interactive) {

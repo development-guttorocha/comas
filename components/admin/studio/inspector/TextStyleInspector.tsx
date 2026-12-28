@@ -41,7 +41,7 @@ const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
 ];
 
 /** Variantes com caixa desenhada (fundo, contorno e sombra fazem efeito). */
-const BOX_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "marker", "label", "highlight", "bubble"]);
+const BOX_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "marker", "label", "highlight", "bubble", "words", "tiles", "beads", "contour"]);
 /** Variantes em que o contorno aparece. */
 const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label", "bubble"]);
 
@@ -149,6 +149,11 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
           >
             Itálico
           </button>
+          {el.variant === "plain" && !el.measured && !el.list ? (
+            <button type="button" className={st.softChip} aria-pressed={Boolean(el.dropCap)} onClick={() => patch({ dropCap: el.dropCap ? undefined : {} })}>
+              Letra capitular
+            </button>
+          ) : null}
         </div>
       </div>
 

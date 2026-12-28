@@ -1,4 +1,5 @@
-import type { StyleFamily } from "./canvas";
+import type { SlideLook, StyleFamily } from "./canvas";
+import { mesaTemplates } from "./mesaTemplates";
 import type { StudioAspect, StudioBlockJson } from "./studioTypes";
 
 export type TemplateFormatKind = "carousel" | "single" | "story";
@@ -22,6 +23,8 @@ export type StarterTemplate = {
   /** Layout fixo de cada página (mesma ordem dos blocos); sem ele, o estúdio escolhe dentro da família. */
   layouts?: string[];
   blocks: StudioBlockJson[];
+  /** Objetos de nicho e combinação de fontes com que o modelo é montado. */
+  look?: SlideLook;
 };
 
 export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
@@ -1705,4 +1708,5 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
       { type: "socialImage", props: {"eyebrow": "AO VIVO", "title": "Hoje tem correção", "caption": "Mande a sua até as 18h", "imageUrl": ""} },
     ],
   },
+  ...mesaTemplates(),
 ];

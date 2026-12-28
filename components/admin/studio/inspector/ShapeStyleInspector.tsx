@@ -1,10 +1,11 @@
 "use client";
 
 import type { CanvasShadow, CanvasShapeEl } from "@/lib/social/canvas";
-import { SHAPE_STROKE_WIDTH, shapeStrokeKind, shapeStrokeWidth } from "@/lib/social/canvas";
+import { isMesaShape, SHAPE_STROKE_WIDTH, shapeStrokeKind, shapeStrokeWidth } from "@/lib/social/canvas";
 import type { SocialPalette } from "@/lib/social/types";
 import st from "../studioEditor.module.css";
 import { ColorField } from "./ColorField";
+import { ObjectChoice } from "../LookPanel";
 
 export type ShapeInspectorProps = {
   el: CanvasShapeEl;
@@ -21,7 +22,17 @@ const DEFAULT_OPACITY: Partial<Record<CanvasShapeEl["shape"], number>> = {
 };
 
 /** Formas que já vêm com sombra própria (a escolha do painel substitui). */
-const BUILT_IN_SHADOW = new Set<CanvasShapeEl["shape"]>(["receipt", "ticket", "stamp", "torn", "phone", "badge-star"]);
+const BUILT_IN_SHADOW = new Set<CanvasShapeEl["shape"]>(["receipt", "ticket", "stamp", "torn", "phone", "badge-star", "object-photo"]);
+
+/** Peças desenhadas com duas cores. */
+const SECOND_COLOR = new Set<CanvasShapeEl["shape"]>([
+  "sticker", "lanyard", "pocket", "ornament", "punched",
+  "fabric", "star-patch", "woven-label", "sew-button", "zipper", "hang-tag", "arches", "stripe-turn", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop",
+]);
+
+const FABRICS = [{ id: "jeans", label: "Jeans" }, { id: "xadrez", label: "Xadrez" }, { id: "poa", label: "Poá" }, { id: "listra", label: "Listra" }, { id: "liso", label: "Liso" }];
+const FADES = [{ id: "baixo", label: "Embaixo" }, { id: "cima", label: "Em cima" }, { id: "centro", label: "No centro" }];
+const LIGHTS = [{ id: "janela", label: "Janela" }, { id: "folhas", label: "Folhas" }];
 
 const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
   { id: "none", label: "Nenhuma" },
@@ -53,9 +64,56 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
             onChange={v => patch({ borderWidth: v })}
           />
         </>
-      ) : (
+      ) : el.shape === "object-photo" || el.shape === "window-light" ? null : (
         <ColorField label="Cor de preenchimento" value={el.fill} palette={palette} allowNone onChange={v => patch({ fill: v ?? "transparent" })} />
       )}
+
+      {el.shape === "object-photo" || el.shape === "ink-object" ? <ObjectChoice photo label="Objeto" chosen={el.glyph ? [el.glyph] : []} palette={palette} onPick={id => patch({ glyph: id })} /> : null}
+      {el.shape === "sticker" ? <ObjectChoice label="Objeto" chosen={el.glyph ? [el.glyph] : []} palette={palette} onPick={id => patch({ glyph: id })} /> : null}
+      {el.shape === "dot-fade" ? (
+        <div>
+          <span className={st.sectionLabel}>Pontos mais cheios</span>
+          <div className={st.pillGrid}>
+            {FADES.map(f => (
+              <button key={f.id} type="button" className={st.softChip} aria-pressed={(el.glyph || "baixo") === f.id} onClick={() => patch({ glyph: f.id })}>{f.label}</button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {el.shape === "window-light" ? (
+        <div>
+          <span className={st.sectionLabel}>Desenho da luz</span>
+          <div className={st.pillGrid}>
+            {LIGHTS.map(l => (
+              <button key={l.id} type="button" className={st.softChip} aria-pressed={(el.glyph || "janela") === l.id} onClick={() => patch({ glyph: l.id })}>{l.label}</button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {el.shape === "ghost-text" ? (
+        <label style={{ display: "grid", gap: 6, fontSize: 11.5, fontWeight: 600 }}>
+          Texto repetido
+          <input style={{ minHeight: 40, padding: "0 10px", border: "1px solid var(--line)", borderRadius: 10, background: "var(--panel)", color: "var(--ink)", font: "inherit", fontSize: 14 }} value={el.glyph ?? ""} maxLength={60} onChange={event => patch({ glyph: event.target.value })} />
+        </label>
+      ) : null}
+      {el.shape === "fabric" ? (
+        <div>
+          <span className={st.sectionLabel}>Estampa do tecido</span>
+          <div className={st.pillGrid}>
+            {FABRICS.map(f => {
+              const [current, ...edges] = (el.glyph ?? "liso").split("+");
+              return (
+                <button key={f.id} type="button" className={st.softChip} aria-pressed={current === f.id} onClick={() => patch({ glyph: [f.id, ...edges].join("+") })}>
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+      {isMesaShape(el.shape) && SECOND_COLOR.has(el.shape) ? (
+        <ColorField label="Segunda cor" value={el.borderColor ?? "accentSoft"} palette={palette} onChange={v => patch({ borderColor: v ?? "accentSoft" })} />
+      ) : null}
 
       {kind === "outline" ? (
         <>

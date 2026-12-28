@@ -3,6 +3,7 @@ import { readForm, UploadError } from "@/lib/admin/form";
 import {
   extractSeedFromImage,
   extractSeedFromUrl,
+  generateNicheKit,
   generateSocialDraft,
   generateSocialReelDraft,
   generateStudioDocument,
@@ -12,7 +13,7 @@ import {
   type StudioOutputKind,
 } from "@/lib/social/ai";
 import { requestWorkspaceId } from "@/lib/workspaces/request";
-import { STYLE_FAMILIES, type SlideContent, type StyleFamily } from "@/lib/social/canvas";
+import { readLook, STYLE_FAMILIES, type SlideContent, type SlideLook, type StyleFamily } from "@/lib/social/canvas";
 import { uploadSocialMedia } from "@/lib/social/media";
 import { saveSocialPost } from "@/lib/social/store";
 import type { ArtDirection } from "@/lib/social/studioTypes";
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
   }
 
   const body = (await request.json().catch(() => null)) as {
-    kind?: "reel" | "carousel" | "studio_doc" | "studio_variations" | "slide_rewrite" | "seed_url";
+    kind?: "reel" | "carousel" | "studio_doc" | "studio_variations" | "slide_rewrite" | "seed_url" | "niche_kit";
     idea?: string;
     url?: string;
     notes?: string;
@@ -86,12 +87,19 @@ export async function POST(request: NextRequest) {
     slideCount?: number;
     save?: boolean;
     styleFamily?: StyleFamily;
+    look?: SlideLook;
   } | null;
 
   try {
     if (body?.kind === "seed_url") {
       const seed = await extractSeedFromUrl(body.url ?? "");
       return NextResponse.json({ seed });
+    }
+
+    if (body?.kind === "niche_kit") {
+      const niche = (body.idea ?? "").trim().slice(0, 60);
+      if (niche.length < 3) return NextResponse.json({ error: "Escreva qual é o nicho." }, { status: 400 });
+      return NextResponse.json({ niche: await generateNicheKit(niche) });
     }
 
     if (body?.kind === "slide_rewrite") {
@@ -139,6 +147,7 @@ export async function POST(request: NextRequest) {
         output: body.output,
         paletteId: body.paletteId,
         styleFamily: STYLE_FAMILIES.some(f => f.id === body.styleFamily) ? body.styleFamily : undefined,
+        look: readLook(body.look),
       });
       if (body.save) await saveSocialPost(ws, post);
       return NextResponse.json({

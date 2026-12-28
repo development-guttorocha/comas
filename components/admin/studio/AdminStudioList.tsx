@@ -31,6 +31,7 @@ import {
 } from "@/lib/social/types";
 import CanvasSlideView from "@/components/social/CanvasSlideView";
 import { TemplateThumb } from "./SlideThumb";
+import { useNiche } from "./useNiche";
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
@@ -93,6 +94,7 @@ export default function AdminStudioList() {
   const [customTemplates, setCustomTemplates] = useState<CustomStudioTemplate[]>([]);
   const [postAspectFilter, setPostAspectFilter] = useState<"all" | "carousel" | "story">("all");
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
+  const niche = useNiche(theme.handle);
   const [aiProvider, setAiProvider] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [busyLabel, setBusyLabel] = useState("");
@@ -810,7 +812,7 @@ export default function AdminStudioList() {
                 return template ? (
                   <li key={family}>
                     <Link href={`/admin/modelos#pacote-${family}`} className={st.packStripItem}>
-                      <TemplateThumb template={template} theme={theme} />
+                      <TemplateThumb template={template} theme={theme} niche={niche.kit} />
                       <span>{packName(family)}</span>
                     </Link>
                   </li>

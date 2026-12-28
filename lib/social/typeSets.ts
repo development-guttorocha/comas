@@ -1,0 +1,204 @@
+import type { CanvasElement, CanvasFont, StyleFamily } from "./canvas";
+
+/**
+ * Combinações de fontes para o post inteiro: cada uma troca as fontes da casa por famílias do
+ * Google Fonts da mesma função (sem serifa, serifa, cursiva…). `scale` compensa a largura média de
+ * cada família em relação à fonte da casa, para o texto continuar cabendo na mesma caixa.
+ */
+type SetFont = { family: string; styles: string; scale: number; italic?: boolean };
+/** Uma linha da manchete: `sticker` põe contorno e sombra na letra. */
+export type LineVoice = { font: CanvasFont; weight: number; boost?: number; upper?: boolean; sticker?: boolean };
+/** Papéis da manchete: a letra principal, a de contraste e a de destaque (cursiva ou itálico). */
+export type LineVoices = { main: LineVoice; alt: LineVoice; accent: LineVoice };
+export type TypeSet = { id: string; label: string; hint: string; fonts: Partial<Record<CanvasFont, SetFont>>; voices?: LineVoices; /** Letra do nome da revista na capa. */ mast?: LineVoice };
+
+const INTER: SetFont = { family: "Inter Tight", styles: "300,400,500,600,700,800", scale: 1.04 };
+const HOST: SetFont = { family: "Host Grotesk", styles: "300,400,500,600,700", scale: 0.93 };
+const FAMI: SetFont = { family: "Familjen Grotesk", styles: "400,500,600,700", scale: 1.01 };
+const JOST: SetFont = { family: "Jost", styles: "300,400,500,600,700", scale: 1.04 };
+
+export const TYPE_SETS: readonly TypeSet[] = [
+  {
+    id: "neo", label: "Neo", hint: "Sem serifa justa com pincel retrô",
+    fonts: { sans: INTER, script: { family: "Yellowtail", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+  },
+  {
+    id: "vogue", label: "Revista", hint: "Serifa fina com caligrafia",
+    fonts: { sans: INTER, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 }, script: { family: "Pinyon Script", styles: "400", scale: 0.84 }, display: { family: "Gloock", styles: "400", scale: 1.16 } },
+  },
+  {
+    id: "autoral", label: "Autoral", hint: "Serifa macia com letra de caneta",
+    fonts: { serif: { family: "Young Serif", styles: "400", scale: 0.94 }, sans: INTER, script: { family: "Reenie Beanie", styles: "400", scale: 1.12 }, hand: { family: "Reenie Beanie", styles: "400", scale: 1.1 } },
+  },
+  {
+    id: "retro", label: "Retrô", hint: "Serifa cheia com letreiro",
+    fonts: { serif: { family: "Gloock", styles: "400", scale: 0.98 }, sans: { family: "Bricolage Grotesque", styles: "300,400,500,600,700,800", scale: 1.02 }, script: { family: "Lobster", styles: "400", scale: 0.86 } },
+  },
+  {
+    id: "doce", label: "Doce", hint: "Letreiro arredondado e serifa macia",
+    fonts: { serif: { family: "Young Serif", styles: "400", scale: 0.94 }, sans: { family: "Bricolage Grotesque", styles: "300,400,500,600,700,800", scale: 1.02 }, script: { family: "Shrikhand", styles: "400", scale: 0.68 } },
+  },
+  {
+    id: "bordado", label: "Bordado", hint: "Letra de pixel com caligrafia solta",
+    fonts: { serif: { family: "Jersey 10", styles: "400", scale: 1.3 }, sans: INTER, display: { family: "Jersey 10", styles: "400", scale: 1.5 }, script: { family: "Oooh Baby", styles: "400", scale: 0.96 } },
+  },
+  {
+    id: "forte", label: "Forte", hint: "Bloco pesado com pincel",
+    fonts: { sans: { family: "Bricolage Grotesque", styles: "300,400,500,600,700,800", scale: 1.02 }, serif: { family: "Shrikhand", styles: "400", scale: 0.86 }, script: { family: "Yellowtail", styles: "400", scale: 1.02 } },
+  },
+  {
+    id: "costura", label: "Ateliê", hint: "Letreiro cheio com sem serifa redonda",
+    fonts: { sans: { family: "Fredoka", styles: "300,400,500,600,700", scale: 1.04 }, script: { family: "Leckerli One", styles: "400", scale: 0.86 }, serif: { family: "Young Serif", styles: "400", scale: 0.94 }, display: { family: "Fredoka", styles: "300,400,500,600,700", scale: 1.16 } },
+  },
+  {
+    id: "setenta", label: "Anos 70", hint: "Letra gorda arredondada",
+    fonts: { display: { family: "Caprasimo", styles: "400", scale: 1.1 }, script: { family: "Shrikhand", styles: "400", scale: 0.68 }, sans: { family: "Figtree", styles: "300,400,500,600,700,800", scale: 1 }, serif: { family: "Caprasimo", styles: "400", scale: 0.92 } },
+  },
+  {
+    id: "diario", label: "Diário", hint: "Serifa estreita, sem serifa pesada e letra de caderno",
+    fonts: { serif: { family: "Libre Caslon Condensed", styles: "400,500,600,700", scale: 1.06 }, sans: INTER, script: { family: "La Belle Aurore", styles: "400", scale: 0.83 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "sans", weight: 800 }, accent: { font: "script", weight: 400, boost: 1.1 } },
+  },
+  {
+    id: "gestao", label: "Gestão", hint: "Sem serifa justa com letra de caneta",
+    fonts: { serif: { family: "Libre Caslon Condensed", styles: "400,500,600,700", scale: 1.06 }, sans: INTER, script: { family: "Nothing You Could Do", styles: "400", scale: 0.67 } },
+    voices: { main: { font: "sans", weight: 800 }, alt: { font: "sans", weight: 400 }, accent: { font: "script", weight: 400, boost: 0.95 } },
+  },
+  {
+    id: "vinil", label: "Vinil", hint: "Serifa firme com pincel de capa de disco",
+    fonts: { serif: { family: "Gupter", styles: "400,500,700", scale: 1 }, sans: INTER, script: { family: "Yellowtail", styles: "400", scale: 1 } },
+    voices: { main: { font: "serif", weight: 700 }, alt: { font: "serif", weight: 700 }, accent: { font: "script", weight: 400, boost: 1.15, sticker: true } },
+  },
+  {
+    id: "clinica", label: "Clínica", hint: "Serifa alta e fina com o itálico da mesma família",
+    fonts: { serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 }, sans: INTER, script: { family: "Instrument Serif", styles: "400,400i", scale: 0.93, italic: true } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "sans", weight: 300, boost: 0.62 }, accent: { font: "script", weight: 400, boost: 1 } },
+  },
+  {
+    id: "ponto", label: "Ponto", hint: "Letra de ponto com itálico de livro antigo",
+    fonts: { serif: { family: "Handjet", styles: "300,400,500,600,700", scale: 1.2 }, sans: INTER, script: { family: "IM Fell DW Pica", styles: "400,400i", scale: 0.94, italic: true } },
+    voices: { main: { font: "serif", weight: 500, upper: true }, alt: { font: "sans", weight: 800 }, accent: { font: "script", weight: 400, boost: 1.3 } },
+  },
+  {
+    id: "romance", label: "Romance", hint: "Serifa estreita de alto contraste com caligrafia",
+    fonts: { serif: { family: "Imbue", styles: "300,400,500,600,700", scale: 1.33 }, sans: INTER, script: { family: "Mea Culpa", styles: "400", scale: 1.27 } },
+    voices: { main: { font: "serif", weight: 500 }, alt: { font: "serif", weight: 500 }, accent: { font: "script", weight: 400, boost: 1.2 } },
+  },
+  {
+    id: "maquete", label: "Maquete", hint: "Grotesca de prancha com cursiva de linha",
+    fonts: { serif: { ...HOST, scale: 0.84 }, sans: HOST, script: { family: "Sacramento", styles: "400", scale: 1.12 } },
+    voices: { main: { font: "sans", weight: 700, upper: true }, alt: { font: "sans", weight: 300, upper: true }, accent: { font: "script", weight: 400, boost: 1.25 } },
+  },
+  {
+    id: "cartorio", label: "Cartório", hint: "Serifa clássica com itálico de tipografia antiga",
+    fonts: { serif: { family: "Playfair", styles: "400,500,600,700,400i", scale: 0.94 }, sans: INTER, script: { family: "IM Fell DW Pica", styles: "400,400i", scale: 0.94, italic: true } },
+    voices: { main: { font: "serif", weight: 500 }, alt: { font: "serif", weight: 500 }, accent: { font: "script", weight: 400, boost: 1.05 } },
+  },
+  {
+    id: "quadra", label: "Quadra", hint: "Condensada de placar com pincel rápido",
+    fonts: { serif: { family: "Special Gothic Condensed One", styles: "400", scale: 1.22 }, sans: INTER, script: { family: "Mr Dafoe", styles: "400", scale: 0.94 } },
+    voices: { main: { font: "serif", weight: 400, upper: true }, alt: { font: "serif", weight: 400, upper: true }, accent: { font: "script", weight: 400, boost: 0.95 } },
+  },
+  {
+    id: "vitrine", label: "Vitrine", hint: "Serifa gorda de vitrine com cursiva fina",
+    fonts: { serif: { family: "Bigshot One", styles: "400", scale: 0.93 }, sans: INTER, script: { family: "Meow Script", styles: "400", scale: 1.13 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 400, boost: 1.3 } },
+  },
+  {
+    id: "feira", label: "Feira", hint: "Serifa com volteios e pincel leve",
+    fonts: { serif: { family: "Elsie Swash Caps", styles: "400,900", scale: 0.91 }, sans: INTER, script: { family: "Vujahday Script", styles: "400", scale: 0.92 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "sans", weight: 800 }, accent: { font: "script", weight: 400, boost: 1.15 } },
+  },
+  {
+    id: "passeio", label: "Passeio", hint: "Grotesca macia, serifa cheia e cursiva solta",
+    fonts: { serif: { family: "DM Serif Display", styles: "400,400i", scale: 0.91 }, sans: FAMI, script: { family: "Caramel", styles: "400", scale: 1.31 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "sans", weight: 700 }, accent: { font: "script", weight: 400, boost: 1.45 } },
+  },
+  {
+    id: "prelo", label: "Prelo", hint: "Condensada de jornal com itálico de leitura",
+    fonts: { serif: { family: "League Gothic", styles: "400", scale: 1.5 }, sans: INTER, script: { family: "Newsreader", styles: "300,400,500,600,700,400i,500i", scale: 0.86, italic: true } },
+    voices: { main: { font: "serif", weight: 400, upper: true }, alt: { font: "serif", weight: 400, upper: true }, accent: { font: "script", weight: 500 } },
+  },
+  {
+    id: "linotipo", label: "Linotipo", hint: "Didone pesada com o itálico fino",
+    fonts: { serif: { family: "Abril Fatface", styles: "400", scale: 0.94 }, sans: INTER, script: { family: "Bodoni Moda", styles: "400,500,600,700,400i,500i", scale: 0.84, italic: true } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 500 } },
+  },
+  {
+    id: "lambe", label: "Lambe", hint: "Egípcia de cartaz com condensada e itálico",
+    fonts: { serif: { family: "Alfa Slab One", styles: "400", scale: 0.84 }, condensed: { family: "League Gothic", styles: "400", scale: 1.1 }, sans: INTER, script: { family: "Fraunces", styles: "300,400,500,600,700,400i,500i", scale: 0.84, italic: true } },
+    voices: { main: { font: "serif", weight: 400, upper: true }, alt: { font: "condensed", weight: 400, upper: true }, accent: { font: "script", weight: 500 } },
+  },
+  {
+    id: "estencil", label: "Estêncil", hint: "Estêncil condensado com itálico de livro didático",
+    fonts: { serif: { family: "Big Shoulders Stencil", styles: "400,500,600,700,800,900", scale: 1.1 }, sans: HOST, script: { family: "Old Standard TT", styles: "400,700,400i", scale: 0.88, italic: true } },
+    voices: { main: { font: "serif", weight: 800, upper: true }, alt: { font: "serif", weight: 800, upper: true }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "sanfona", label: "Sanfona", hint: "A mesma grotesca, larguíssima e apertada, com itálico fino",
+    fonts: { serif: { family: "Special Gothic Expanded One", styles: "400", scale: 0.76 }, condensed: { family: "Special Gothic Condensed One", styles: "400", scale: 1 }, sans: INTER, script: { family: "Instrument Serif", styles: "400,400i", scale: 0.93, italic: true } },
+    voices: { main: { font: "condensed", weight: 400, upper: true }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "letreiro", label: "Letreiro", hint: "Serifa larga de fachada com bloco pesado",
+    fonts: { serif: { family: "Chonburi", styles: "400", scale: 0.86 }, condensed: { family: "Anton", styles: "400", scale: 0.95 }, sans: FAMI, script: { family: "Cormorant", styles: "400,500,600,700,500i,600i", scale: 1, italic: true } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "condensed", weight: 400, upper: true }, accent: { font: "script", weight: 600 } },
+  },
+  {
+    id: "capa", label: "Capa", hint: "Didone de revista de moda, reta e itálica",
+    fonts: { serif: { family: "Bodoni Moda", styles: "400,500,600,700,800,400i,500i", scale: 0.94 }, sans: JOST, script: { family: "Bodoni Moda", styles: "400,500,600,700,800,400i,500i", scale: 0.84, italic: true } },
+    voices: { main: { font: "serif", weight: 500 }, alt: { font: "serif", weight: 500 }, accent: { font: "script", weight: 500 } },
+    mast: { font: "serif", weight: 800 },
+  },
+  {
+    id: "gazeta", label: "Gazeta", hint: "Serifa de alto contraste com itálico da mesma família",
+    fonts: { serif: { family: "Playfair Display", styles: "400,500,600,700,800,900,400i,500i", scale: 0.95 }, sans: INTER, script: { family: "Playfair Display", styles: "400,500,600,700,800,900,400i,500i", scale: 0.86, italic: true } },
+    voices: { main: { font: "serif", weight: 700 }, alt: { font: "serif", weight: 700 }, accent: { font: "script", weight: 500 } },
+    mast: { font: "serif", weight: 900 },
+  },
+  {
+    id: "almanaque", label: "Almanaque", hint: "Serifa macia e encorpada com itálico solto",
+    fonts: { serif: { family: "Fraunces", styles: "300,400,500,600,700,800,400i,500i", scale: 0.88 }, sans: HOST, script: { family: "Fraunces", styles: "300,400,500,600,700,800,400i,500i", scale: 0.84, italic: true } },
+    voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "script", weight: 500 } },
+    mast: { font: "serif", weight: 800 },
+  },
+  {
+    id: "tabloide", label: "Tabloide", hint: "Condensada pesada com itálico de livro",
+    fonts: { serif: { family: "Big Shoulders Display", styles: "400,500,600,700,800,900", scale: 1.1 }, sans: INTER, script: { family: "Libre Caslon Text", styles: "400,700,400i", scale: 0.8, italic: true } },
+    voices: { main: { font: "serif", weight: 900, upper: true }, alt: { font: "serif", weight: 900, upper: true }, accent: { font: "script", weight: 400 } },
+    mast: { font: "serif", weight: 900 },
+  },
+  {
+    id: "resenha", label: "Resenha", hint: "Serifa escura de resenha com itálico de leitura",
+    fonts: { serif: { family: "Gloock", styles: "400", scale: 0.9 }, sans: FAMI, script: { family: "Gelasio", styles: "400,500,600,700,400i,500i", scale: 0.84, italic: true } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 500 } },
+    mast: { font: "serif", weight: 400 },
+  },
+  {
+    id: "galeria", label: "Galeria", hint: "Grotesca firme com itálico fino",
+    fonts: { serif: { family: "Familjen Grotesk", styles: "400,500,600,700", scale: 0.93 }, sans: HOST, script: { family: "Instrument Serif", styles: "400,400i", scale: 0.93, italic: true } },
+    voices: { main: { font: "serif", weight: 700 }, alt: { font: "serif", weight: 700 }, accent: { font: "script", weight: 400 } },
+    mast: { font: "serif", weight: 700 },
+  },
+];
+
+/** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao" };
+
+export const typeSetById = (id: string | undefined): TypeSet | undefined => (id ? TYPE_SETS.find(t => t.id === id) : undefined);
+
+/** Aplica a combinação aos textos montados pelo layout. Fonte escolhida pela pessoa não muda. */
+export function applyTypeSet(elements: CanvasElement[], id: string | undefined): CanvasElement[] {
+  const set = typeSetById(id);
+  if (!set) return elements;
+  return elements.map(el => {
+    if (el.type !== "text" || el.webFont || el.fontPicked) return el;
+    const f = set.fonts[el.font];
+    if (!f) return el;
+    const size = Math.round(el.size * f.scale);
+    // Linha única de manchete: a letra menor continua centrada onde a original estava.
+    const lh = el.lineHeight ?? 1.2;
+    const oneLine = el.part !== undefined && el.variant === "plain" && el.h < el.size * lh * 1.5;
+    return { ...el, webFont: f.family, webFontStyles: f.styles, size, ...(f.italic ? { italic: true } : {}), ...(oneLine ? { y: el.y + Math.round(((el.size - size) * lh) / 2) } : {}) };
+  });
+}

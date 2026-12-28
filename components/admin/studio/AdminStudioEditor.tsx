@@ -18,7 +18,9 @@ import {
   BRAND_PALETTE_ID,
   CANVAS_PALETTES,
   CANVAS_SIZE,
+  applyLookToCanvas,
   canvasFromCompiled,
+  lookOf,
   cloneSlide,
   contrastRatio,
   DEFAULT_PALETTE_ID,
@@ -90,6 +92,7 @@ import { canvasFontFor, nearestWeight, webFontWeights } from "@/lib/social/webFo
 import { SlicedHeadlineField } from "./SlicedHeadlineField";
 import { ColorField } from "./inspector/ColorField";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
+import { LookPanel } from "./LookPanel";
 import { ShapeStyleInspector, Slider } from "./inspector/ShapeStyleInspector";
 import { PathStyleInspector } from "./inspector/PathStyleInspector";
 import { DEFAULT_PEN, PenToolbar, penMode, type PenSettings } from "./PenToolbar";
@@ -172,6 +175,7 @@ const TEXTURES: Array<{ id: CanvasTexture; label: string }> = [
   { id: "grain", label: "Grão de impressão" },
   { id: "halftone", label: "Retícula" },
   { id: "plastic", label: "Plástico amassado" },
+  { id: "gingham", label: "Xadrez" },
   { id: "none", label: "Liso" },
 ];
 
@@ -289,7 +293,7 @@ const DOCK_ITEMS: Array<{ id: DockTool; label: string; title: string; icon: Reac
   {
     id: "cores",
     label: "Cores",
-    title: "Cores e fundo",
+    title: "Cores, fontes e objetos",
     icon: (
       <DockIcon>
         <circle cx="12" cy="12" r="8.5" />
@@ -1375,7 +1379,7 @@ function StudioInner({
       show("Escreva algum conteúdo antes de atualizar as páginas.");
       return;
     }
-    const rebuilt = canvasFromCompiled(compiled, aspect, canvas.paletteId);
+    const rebuilt = canvasFromCompiled(compiled, aspect, canvas.paletteId, 0, "all", undefined, lookOf(canvas));
     commitCanvas(rebuilt, { syncBlocks: false });
     setPendingBlocks(null);
     show(`${rebuilt.slides.length} páginas atualizadas!`, "good");
@@ -1603,8 +1607,8 @@ function StudioInner({
   }
 
   function addPage() {
-    const added = blankSlide(aspect, remixLayoutId(activeSlide));
-    commitCanvas({ ...canvas, slides: [...slides, added] });
+    const added = applyLookToCanvas({ ...canvas, slides: [blankSlide(aspect, remixLayoutId(activeSlide))] }, lookOf(canvas), aspect);
+    commitCanvas({ ...canvas, slides: [...slides, ...added.slides] });
     goToPage(slides.length);
   }
 
@@ -1981,6 +1985,10 @@ function StudioInner({
                       { id: "label", label: "Etiqueta" },
                       { id: "highlight", label: "Destaque" },
                       { id: "bubble", label: "Balão de mensagem" },
+                      { id: "words", label: "Palavras coladas" },
+                      { id: "tiles", label: "Letras recortadas" },
+                      { id: "beads", label: "Miçangas" },
+                      { id: "contour", label: "Contorno de adesivo" },
                     ] as Array<{ id: TextVariant; label: string }>
                   ).map(v => (
                     <button
@@ -2159,6 +2167,11 @@ function StudioInner({
       ) : null}
     </>
   );
+
+  // Nos pacotes que usam objetos e mistura de fontes, esses controles vêm antes da lista longa de paletas.
+  const lookFamily = layoutById(activeSlide.layoutId).family;
+  const lookFirst = ["respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
+  const lookPanel = <LookPanel photo={lookFamily === "respiro" || lookFamily === "cena" || lookFamily === "revista" || lookFamily === "ensaio" || lookFamily === "tiragem"} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
 
   return (
     <>
@@ -2858,6 +2871,7 @@ function StudioInner({
                 {/* 5. ABA CORES */}
                 {activeTool === "cores" ? (
                   <>
+                    {lookFirst ? lookPanel : null}
                     <div>
                       <span className={st.sectionLabel}>Combinação de cores do post inteiro</span>
                       <div className={st.paletteList}>
@@ -2892,6 +2906,8 @@ function StudioInner({
                         ))}
                       </div>
                     </div>
+
+                    {lookFirst ? null : lookPanel}
 
                     <div>
                       <span className={st.sectionLabel}>Fundo só desta página</span>

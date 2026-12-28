@@ -10,6 +10,7 @@ import {
   CANVAS_SIZE,
   canvasFromCompiled,
   clampToMargin,
+  photoIsDarkAt,
   contrastRatio,
   ELEMENT_PRESETS,
   layoutById,
@@ -198,8 +199,8 @@ test("parseMarks and resolveColor handle highlights and all @textoemciclo palett
   assert.notEqual(remixed, "manchete");
 });
 
-test("LAYOUTS covers all 11 graphic style families (colagem, poster, zine, duo, numerada, rosa, datilo, editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
-  const families: StyleFamily[] = ["colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo", "editorial", "minimal", "pop", "jornal"];
+test("LAYOUTS covers all 19 graphic style families (respiro, cena, revista, tiragem, ensaio, mesa, costura, setenta, colagem, poster, zine, duo, numerada, rosa, datilo, editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
+  const families: StyleFamily[] = ["respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo", "editorial", "minimal", "pop", "jornal"];
   assert.ok(LAYOUTS.length >= 24, `expected >= 24 layouts, got ${LAYOUTS.length}`);
   assert.deepEqual(
     STYLE_FAMILIES.map(f => f.id),
@@ -253,7 +254,7 @@ test("every non-decorative text element across all 24 layouts and 10 palettes me
           if (under.type === "shape" && (under.shape === "rect" || under.shape === "circle") && (under.opacity ?? 1) >= 0.85) {
             const shapeHex = resolveColor(under.fill, pal, parentBg);
             if (shapeHex !== "transparent") parentBg = shapeHex;
-          } else if (under.type === "image" && under.src && (under.overlay ?? 0) >= 0.25) {
+          } else if (under.type === "image" && photoIsDarkAt(under, cx, cy)) {
             parentBg = "#16121F";
           }
         }
@@ -420,7 +421,7 @@ test("no layout overflows canvas bounds, card containers, or footer chrome even 
 });
 
 test("painel de elementos expõe todas as formas, com grupos válidos", async () => {
-  const { ELEMENT_DOCK_GROUPS, shapeStrokeKind, shapeStrokeWidth } = await import("./canvas");
+  const { ELEMENT_DOCK_GROUPS, MESA_SHAPES, shapeStrokeKind, shapeStrokeWidth } = await import("./canvas");
   const shapes = [
     "rect", "circle", "line", "arrow", "tape", "underline", "frame", "notebook-margin", "badge-star", "quote-mark",
     "burst", "asterisk", "scribble", "squiggle", "crown", "bolt", "strike",
@@ -428,6 +429,7 @@ test("painel de elementos expõe todas as formas, com grupos válidos", async ()
     "receipt", "ticket", "stamp", "dashed",
     "asterisk-bold", "glyph-grid", "ripples",
     "hatch", "star-sketch", "zigzag", "chart-arrow",
+    ...MESA_SHAPES,
   ] as const;
   const grouped = new Set(ELEMENT_DOCK_GROUPS.flatMap(g => g.presets));
   const byId = new Map(ELEMENT_PRESETS.map(p => [p.id, p]));

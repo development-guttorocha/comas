@@ -45,6 +45,11 @@ export function textureCss(texture: CanvasTexture, ink: string): CSSProperties {
         backgroundImage: `${grain}, linear-gradient(118deg, transparent 0%, rgba(255,255,255,0.32) 9%, transparent 16%, transparent 34%, rgba(255,255,255,0.22) 41%, transparent 47%, transparent 62%, rgba(255,255,255,0.3) 68%, transparent 73%), linear-gradient(32deg, transparent 0%, rgba(0,0,0,0.08) 18%, transparent 26%, rgba(255,255,255,0.26) 44%, transparent 52%, rgba(0,0,0,0.07) 70%, transparent 80%), linear-gradient(160deg, transparent 20%, rgba(255,255,255,0.18) 30%, transparent 36%, transparent 70%, rgba(255,255,255,0.2) 78%, transparent 84%)`,
         backgroundSize: `${tile}, 100% 100%, 100% 100%, 100% 100%`,
       };
+    case "gingham":
+      return {
+        backgroundImage: `linear-gradient(to right, ${ink}1C 50%, transparent 50%), linear-gradient(to bottom, ${ink}1C 50%, transparent 50%)`,
+        backgroundSize: "108px 108px",
+      };
     case "halftone":
       return {
         backgroundImage: `${grain}, radial-gradient(${ink}24 2.2px, transparent 2.6px)`,

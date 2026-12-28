@@ -1,5 +1,16 @@
 import { SOCIAL_PALETTE_PRESETS } from "./presets";
 import { VECTOR_ILLUSTRATIONS, type VectorAsset } from "./vectorCatalog";
+import { mesaLayouts } from "./mesaLayouts";
+import { nicheObjectById, objectAsIllustration, objectsFor } from "./nicheObjects";
+import { ensaioLayouts } from "./ensaioLayouts";
+import { cenaLayouts } from "./cenaLayouts";
+import { respiroLayouts } from "./respiroLayouts";
+import { revistaLayouts } from "./revistaLayouts";
+import { sceneUrls } from "./scenePhotos";
+import { tiragemLayouts } from "./tiragemLayouts";
+import { costuraLayouts } from "./costuraLayouts";
+import { setentaLayouts } from "./setentaLayouts";
+import { applyTypeSet, FAMILY_TYPE_SET, typeSetById } from "./typeSets";
 import type { SocialPalette, SocialTheme, TemplatePreset } from "./types";
 import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes";
 
@@ -15,7 +26,7 @@ import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -23,6 +34,54 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "respiro",
+    label: "Respiro",
+    shortLabel: "Respiro",
+    description: "Margens largas, um só destaque por página e muito espaço entre os blocos. Foto dentro da margem, cartão sobre foto, objeto único, lista e frase. Tom calmo e adulto, com títulos de até seis palavras e textos curtos.",
+  },
+  {
+    id: "cena",
+    label: "Cena",
+    shortLabel: "Cena",
+    description: "Foto do nicho na página inteira, com sombra só no lado do texto. Manchete grande, cartaz de filme, coluna lateral, lista e ficha de papel sobre a foto. Tom adulto e fotográfico, com frases curtas.",
+  },
+  {
+    id: "revista",
+    label: "Revista",
+    shortLabel: "Revista",
+    description: "Capa de banca com o assunto do nicho no lugar do nome da revista, objeto em foto de estúdio por cima do título e páginas internas de matéria, sumário, citação e contracapa. Tom adulto e editorial, com espaço para texto mais longo.",
+  },
+  {
+    id: "tiragem",
+    label: "Tiragem",
+    shortLabel: "Tiragem",
+    description: "Cartaz impresso em poucas tintas: objeto do nicho em retícula com a cor fora de registro, marcas de corte, blocos chapados e letra de cartaz que enche a página. Tom adulto e gráfico para qualquer nicho.",
+  },
+  {
+    id: "ensaio",
+    label: "Ensaio",
+    shortLabel: "Ensaio",
+    description: "Objetos com cara de foto de estúdio, luz de janela, crachá, comanda, selo, envelope e folha de papel, com manchete apertada que cruza serifa, sem serifa e cursiva. Tom adulto para qualquer nicho.",
+  },
+  {
+    id: "mesa",
+    label: "Mesa Criativa",
+    shortLabel: "Mesa Criativa",
+    description: "Objetos de mesa e de nicho em adesivo, crachá, envelope, pasta, player, bloco de notas, selo e fichário, com manchete que mistura fontes. Serve a qualquer assunto.",
+  },
+  {
+    id: "costura",
+    label: "Ateliê",
+    shortLabel: "Ateliê",
+    description: "Jeans, xadrez e feltro costurados: remendo em estrela, etiqueta bordada, bastidor, varal, zíper e botões, com objetos do nicho.",
+  },
+  {
+    id: "setenta",
+    label: "Anos 70",
+    shortLabel: "Anos 70",
+    description: "Listras em arco, raios de sol, disco, televisão, fita cassete, letreiro e cardápio em cores quentes, com letra gorda arredondada.",
+  },
   {
     id: "colagem",
     label: "Colagem Editorial",
@@ -91,10 +150,10 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   },
 ];
 
-export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | `#${string}`;
+export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | "pop" | `#${string}`;
 export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono" | "script";
-export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic";
-export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble";
+export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic" | "gingham";
+export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble" | "words" | "tiles" | "beads" | "contour";
 export type CanvasShadow = "none" | "soft" | "hard" | "note";
 
 export type ContentKey =
@@ -102,7 +161,17 @@ export type ContentKey =
   | "note" | "quote" | "author" | "step" | "items" | "cta" | "image";
 export type CanvasRole = ContentKey | "chrome" | "decor" | "free";
 export type SlideKind = "cover" | "before_after" | "step" | "checklist" | "quote" | "image" | "cta" | "free";
-export type SlideContent = Partial<Record<ContentKey, string>> & { kind: SlideKind };
+export type SlideContent = Partial<Record<ContentKey, string>> & {
+  kind: SlideKind;
+  /** Objetos de nicho da página (ids de `nicheObjects.ts` separados por vírgula). */
+  art?: string;
+  /** Combinação de fontes da página (id de `typeSets.ts`). Vazio = fontes da casa. */
+  typeSet?: string;
+  /** Fotos de exemplo do nicho (ids de `scenePhotos.ts` separados por vírgula), uma por página. */
+  photos?: string;
+};
+/** O que acompanha o conteúdo sem ser texto: objetos de nicho e combinação de fontes. */
+export type SlideLook = Pick<SlideContent, "art" | "typeSet" | "photos">;
 
 type ElBase = {
   id: string;
@@ -164,7 +233,29 @@ export type CanvasTextEl = ElBase & {
   webFont?: string;
   /** Estilos que a família `webFont` tem no Google Fonts, ex.: "400,400i,700". */
   webFontStyles?: string;
+  /** Linha dimensionada pela largura real da fonte (`fontMetrics.ts`), e não pela largura média da casa. */
+  measured?: boolean;
+  /** Letra capitular: a primeira letra do texto ocupa três linhas. `family` vazio usa a fonte do próprio texto. */
+  dropCap?: { family?: string; weight?: number };
 };
+
+/** Peças da Mesa Criativa, do Ateliê e do Anos 70: usam `fill` como cor principal e `borderColor` como segunda cor. */
+export type MesaShape =
+  | "sticker" | "lanyard" | "envelope-back" | "envelope-front" | "folder" | "star-puffy" | "player" | "pushpin" | "paper-clip"
+  | "binder-rings" | "pocket" | "postage" | "ornament" | "ghost-text" | "barcode" | "punched"
+  | "fabric" | "star-patch" | "woven-label" | "hoop" | "measure-tape" | "sew-button" | "zipper" | "hang-tag" | "clothespin" | "needle-thread" | "care-symbols"
+  | "arches" | "sunrays" | "stripe-turn" | "checker" | "vinyl" | "retro-tv" | "cassette" | "bulb-sign" | "scallop"
+  | "object-photo" | "backdrop" | "window-light" | "plinth"
+  | "ink-object" | "dot-fade" | "crop-marks" | "ink-bar";
+export const MESA_SHAPES: readonly MesaShape[] = [
+  "sticker", "lanyard", "envelope-back", "envelope-front", "folder", "star-puffy", "player", "pushpin", "paper-clip",
+  "binder-rings", "pocket", "postage", "ornament", "ghost-text", "barcode", "punched",
+  "fabric", "star-patch", "woven-label", "hoop", "measure-tape", "sew-button", "zipper", "hang-tag", "clothespin", "needle-thread", "care-symbols",
+  "arches", "sunrays", "stripe-turn", "checker", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop",
+  "object-photo", "backdrop", "window-light", "plinth",
+  "ink-object", "dot-fade", "crop-marks", "ink-bar",
+];
+export const isMesaShape = (shape: string): shape is MesaShape => (MESA_SHAPES as readonly string[]).includes(shape);
 
 export type CanvasShapeEl = ElBase & {
   type: "shape";
@@ -175,9 +266,13 @@ export type CanvasShapeEl = ElBase & {
     | "receipt" | "ticket" | "stamp" | "dashed"
     | "asterisk-bold" | "glyph-grid" | "ripples"
     | "hatch" | "star-sketch" | "zigzag" | "chart-arrow"
-    | "flames" | "hands" | "beam";
+    | "flames" | "hands" | "beam"
+    | MesaShape;
   fill: CanvasColor;
-  /** Caractere repetido pelo padrão `glyph-grid` (ex.: "*", "?", "$"). */
+  /**
+   * Caractere repetido pelo padrão `glyph-grid` (ex.: "*", "?", "$"), palavra repetida em `ghost-text`
+   * ou id do objeto desenhado em `sticker` (ver `nicheObjects.ts`).
+   */
   glyph?: string;
   radius?: number;
   opacity?: number;
@@ -222,7 +317,7 @@ const STROKE_SHAPES = new Set<CanvasShapeEl["shape"]>([
   "line",
   "dashed",
 ]);
-const PLAIN_SHAPES = new Set<CanvasShapeEl["shape"]>(["pixels", "blob", "tape", "glyph-grid", "beam"]);
+const PLAIN_SHAPES = new Set<CanvasShapeEl["shape"]>(["pixels", "blob", "tape", "glyph-grid", "beam", ...MESA_SHAPES]);
 
 export function shapeStrokeKind(shape: CanvasShapeEl["shape"]): ShapeStrokeKind {
   if (STROKE_SHAPES.has(shape)) return "stroke";
@@ -257,6 +352,8 @@ export type CanvasImageEl = ElBase & {
   zoom?: number;
   /** Escurecimento por cima da foto, 0–0.9. */
   overlay?: number;
+  /** Sombra só no lado do texto: pé, alto, os dois ou coluna da esquerda. */
+  shade?: PhotoShade;
   /** Opacidade da foto, 0–1 (padrão 1). */
   opacity?: number;
   radius?: number;
@@ -270,9 +367,33 @@ export type CanvasImageEl = ElBase & {
    * e, se houver, `borderWidth` como espessura.
    */
   mask?: PhotoMask;
+  /** Objetos de nicho (ids separados por vírgula) mostrados enquanto não há foto. */
+  art?: string;
+  /** Mostra os objetos de `art` como foto (e não como adesivo desenhado). */
+  artPhoto?: boolean;
+  /** Cor da parede do estúdio atrás do objeto de `art` (padrão: um tom claro da paleta). */
+  artWall?: CanvasColor;
+  /** Mostra os objetos de `art` impressos em retícula. */
+  artInk?: boolean;
   /** Textura por cima da foto (só onde há foto): grão de impressão ou retícula. */
   texture?: "grain" | "halftone";
 };
+
+export type PhotoShade = "bottom" | "top" | "ends" | "left" | "head" | "foot";
+
+/** Onde a sombra já garante leitura de texto claro, em fração da foto (`x`, `y` do centro do texto). */
+export function photoIsDarkAt(img: Pick<CanvasImageEl, "src" | "overlay" | "shade" | "x" | "y" | "w" | "h">, cx: number, cy: number): boolean {
+  if (!img.src) return false;
+  if ((img.overlay ?? 0) >= 0.25) return true;
+  const x = (cx - img.x) / img.w;
+  const y = (cy - img.y) / img.h;
+  if (img.shade === "left") return x <= 0.6;
+  if (img.shade === "head") return y <= 0.26;
+  if (img.shade === "foot") return y >= 0.88;
+  if (img.shade === "bottom") return y >= 0.54 || y <= 0.13;
+  if (img.shade === "top") return y <= 0.38 || y >= 0.84;
+  return img.shade === "ends" && (y >= 0.54 || y <= 0.36);
+}
 
 export type PhotoMask = "circle" | "oval" | "arch" | "blob" | "torn" | "star" | "burst" | "heart" | "phone";
 
@@ -403,7 +524,7 @@ const FIXED: Record<string, string> = {
 /**
  * Resolve um token de cor. `contrast` escolhe automaticamente a tinta da marca (`primary`),
  * tinta editorial escura (`#120E1A`) ou branco (`#FFFFFF`), garantindo contraste WCAG AA >= 4.5:1
- * contra qualquer cor de fundo (`behind`).
+ * contra qualquer cor de fundo (`behind`). `pop` faz o mesmo com a cor mais viva da paleta.
  */
 export function resolveColor(token: CanvasColor | undefined, palette: SocialPalette, behind?: string): string {
   if (!token) return "transparent";
@@ -416,6 +537,12 @@ export function resolveColor(token: CanvasColor | undefined, palette: SocialPale
     const cWhite = contrastRatio("#FFFFFF", bg);
     if (cWhite >= cDeep) return "#FFFFFF";
     return cBlack >= 4.55 ? FIXED.black! : "#08060E";
+  }
+  if (token === "pop") {
+    // A cor mais viva da paleta que ainda se lê sobre o fundo; sem nenhuma, a tinta de contraste.
+    const bg = behind && behind !== "transparent" ? behind : palette.background;
+    const vivid = [palette.accent, palette.accentSoft, palette.surface].find(c => contrastRatio(c, bg) >= 4.5);
+    return vivid ?? resolveColor("contrast", palette, bg);
   }
   if (token in FIXED) return FIXED[token]!;
   return palette[token as keyof SocialPalette] ?? "transparent";
@@ -535,6 +662,11 @@ export function iconEl(
   };
 }
 
+/** Letras em peças (recorte, miçanga) e palavras em etiqueta ocupam mais largura do que a letra solta. */
+export function variantCharFactor(variant: TextVariant, factor: number): number {
+  return variant === "tiles" ? 1.08 : variant === "beads" ? 1.14 : variant === "words" ? factor + 0.16 : factor;
+}
+
 /**
  * Estima a altura óptica real de um bloco de texto levando em conta largura útil,
  * família tipográfica, caixa-alta, listas e preenchimento interno da variante.
@@ -582,7 +714,7 @@ export function measureTextHeight(
     }
     if (chars > 0) baseFactor = weighted / chars;
   }
-  const charFactor = Math.max(0.2, (opts.upper ? baseFactor + 0.06 : baseFactor) + (opts.letterSpacing ?? 0));
+  const charFactor = variantCharFactor(variant, Math.max(0.2, (opts.upper ? baseFactor + 0.06 : baseFactor) + (opts.letterSpacing ?? 0)));
   const listIndent = opts.list ? opts.size * 1.15 : 0;
   const availW = Math.max(110, opts.w - padX - listIndent);
   const maxChars = Math.max(5, Math.floor(availW / (opts.size * charFactor)));
@@ -629,7 +761,7 @@ export type LayoutDef = {
   build: (c: SlideContent, ctx: LayoutCtx) => LayoutResult;
 };
 
-const first = (...values: Array<string | undefined>) => values.find(v => v && v.trim())?.trim() ?? "";
+export const first = (...values: Array<string | undefined>) => values.find(v => v && v.trim())?.trim() ?? "";
 const mainText = (c: SlideContent) => first(c.title, c.quote, c.body, c.items);
 const supportText = (c: SlideContent) => {
   const used = mainText(c);
@@ -650,7 +782,11 @@ function chrome(ctx: LayoutCtx, color: CanvasColor = "contrast"): CanvasElement[
 }
 
 /** Escolhe um objeto desenhado do catálogo que combine com o texto (ou um fixo pelo tamanho do texto). */
-export function pickIllustration(text: string): VectorAsset {
+export function pickIllustration(text: string, nicheArt?: string): VectorAsset {
+  if (nicheArt) {
+    const own = objectAsIllustration(objectsFor(nicheArt, text, 1)[0]);
+    if (own) return own;
+  }
   const words = text
     .toLowerCase()
     .normalize("NFD")
@@ -682,7 +818,7 @@ function colagemChrome(ctx: LayoutCtx): CanvasElement[] {
 }
 
 /** Quebra uma lista (uma ideia por linha), tirando marcadores. */
-const listLines = (text: string) =>
+export const listLines = (text: string) =>
   text
     .split("\n")
     .map(t => t.replace(/^[•\-–✓]\s*/, "").trim())
@@ -765,7 +901,7 @@ function numVisual(els: CanvasElement[], c: SlideContent, vb: Frame) {
     els.push(imageEl("image", c.image ?? "", vb, { tone: "bw", fit: "contain" }));
     return;
   }
-  const art = pickIllustration(`${first(c.title, c.quote, c.body)} ${c.subtitle ?? ""}`);
+  const art = pickIllustration(`${first(c.title, c.quote, c.body)} ${c.subtitle ?? ""}`, c.art);
   const s = Math.min(vb.w, vb.h);
   els.push(iconEl("decor", art.id, art.paths, { x: vb.x + Math.round((vb.w - s) / 2), y: vb.y + vb.h - s, w: s, h: s }, { color: "contrast", accentColor: "surface", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.4 }));
 }
@@ -799,8 +935,8 @@ function markLongest(text: string): string {
 }
 
 /** Sem foto: ilustração em traço preto sobre quadrado ou círculo cinza, no lugar do retrato P&B. */
-function datArt(els: CanvasElement[], text: string, box: Frame, round = false): void {
-  const art = pickIllustration(text);
+function datArt(els: CanvasElement[], text: string, box: Frame, round = false, nicheArt?: string): void {
+  const art = pickIllustration(text, nicheArt);
   els.push(shapeEl("decor", round ? "circle" : "rect", box, "surface", { radius: round ? undefined : 2 }));
   const pad = Math.round(box.w * 0.2);
   els.push(iconEl("decor", art.id, art.paths, { x: box.x + pad, y: box.y + pad, w: box.w - pad * 2, h: box.h - pad * 2 }, { color: "primary", accentColor: "muted", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3 }));
@@ -808,7 +944,7 @@ function datArt(els: CanvasElement[], text: string, box: Frame, round = false): 
 
 const WEAK_TAIL = /^(o|a|os|as|de|da|do|dos|das|em|na|no|nos|nas|um|uma|e|é|com|por|sem)$/i;
 
-function splitChunks(text: string, maxChars: number, maxChunks: number): string[] {
+export function splitChunks(text: string, maxChars: number, maxChunks: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   const out: string[] = [];
   let cur: string[] = [];
@@ -1550,7 +1686,7 @@ export const LAYOUTS: LayoutDef[] = [
       const titleText = first(c.title, c.quote) || "Qualquer pessoa pode escrever bem";
       const chunks = splitChunks(titleText, 20, 3);
       const sub = first(c.subtitle, c.body, c.author);
-      const art = pickIllustration(`${titleText} ${c.eyebrow ?? ""}`);
+      const art = pickIllustration(`${titleText} ${c.eyebrow ?? ""}`, c.art);
       const artSize = Math.round(Math.min(W * 0.52, f.h * 0.4));
       const artX = Math.round(W / 2 - artSize / 2 + W * 0.08);
       const artY = f.y + 40;
@@ -1736,7 +1872,7 @@ export const LAYOUTS: LayoutDef[] = [
       const els: CanvasElement[] = [];
       const head = first(c.title, c.quote, c.body) || "Questione o seu lado.";
       const num = c.step ? `${c.step.replace(/^0/, "")}.` : "";
-      const art = pickIllustration(`${head} ${c.eyebrow ?? ""} ${c.body ?? ""}`);
+      const art = pickIllustration(`${head} ${c.eyebrow ?? ""} ${c.body ?? ""}`, c.art);
       const size = head.length > 60 ? 62 : head.length > 30 ? 76 : 92;
       const tw = Math.round(f.w * 0.78);
       const th = measureTextHeight(`${num} ${head}`, { w: tw, size, font: "display", upper: true, lineHeight: 1.0, minH: 100, maxH: Math.round(f.h * 0.45) });
@@ -1803,7 +1939,7 @@ export const LAYOUTS: LayoutDef[] = [
       } else {
         const head = first(c.title, c.quote, c.body) || "Ideia central";
         stack(boxA, first(c.eyebrow, c.step ? `Passo ${c.step}` : undefined) || undefined, c.eyebrow ? "eyebrow" : "step", head, c.title ? "title" : c.quote ? "quote" : "body", head.length > 50 ? 54 : 68, "display");
-        const art = pickIllustration(head);
+        const art = pickIllustration(head, c.art);
         const s = Math.round(Math.min(boxB.w, boxB.h) * 0.9);
         els.push(iconEl("decor", art.id, art.paths, { x: Math.round(boxB.x + (boxB.w - s) / 2), y: Math.round(boxB.y + (boxB.h - s) / 2), w: s, h: s }, { color: "contrast", accentColor: "surface", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.4 }));
         const sub = first(c.subtitle, c.body !== head ? c.body : undefined, c.note);
@@ -1859,7 +1995,7 @@ export const LAYOUTS: LayoutDef[] = [
         els.push(textEl(c.items ? "items" : c.subtitle ? "subtitle" : "body", tag, { x, y, w, h: 64 }, { part: i, size: 24, weight: 800, upper: true, variant: "pill", fill: fills[i % fills.length], borderWidth: 2, borderColor: "black", align: "center", lineHeight: 1 }));
         x += w + 14;
       });
-      const art = pickIllustration(head);
+      const art = pickIllustration(head, c.art);
       const s = Math.round(W * 0.42);
       els.push(iconEl("decor", art.id, art.paths, { x: W - s - 20, y: f.y + f.h - s - 20, w: s, h: s }, { color: "contrast", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.4, opacity: 0.9 }));
       const date = first(c.cta, c.note, c.step);
@@ -2093,7 +2229,7 @@ export const LAYOUTS: LayoutDef[] = [
         els.push(imageEl("image", c.image ?? "", photoBox, { radius: 0 }));
       } else {
         els.push(shapeEl("decor", "rect", photoBox, "accentSoft", { radius: 0 }));
-        const art = pickIllustration(`${head} ${caption}`);
+        const art = pickIllustration(`${head} ${caption}`, c.art);
         els.push(iconEl("decor", art.id, art.paths, { x: photoBox.x + 30, y: photoBox.y + 30, w: photo - 60, h: photo - 60 }, { color: "contrast", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.4 }));
       }
       els.push({ ...shapeEl("decor", "tape", { x: px + Math.round(pw / 2) - 100, y: py - 30, w: 200, h: 58 }, "accentSoft", { opacity: 0.85 }), rotation: 5 });
@@ -2248,7 +2384,7 @@ export const LAYOUTS: LayoutDef[] = [
       const sx = cx + cw - 50 - sw;
       const sy = cy + 44;
       els.push(shapeEl("decor", "stamp", { x: sx, y: sy, w: sw, h: 200 }, "accent"));
-      const art = pickIllustration(`${head} ${message}`);
+      const art = pickIllustration(`${head} ${message}`, c.art);
       els.push(iconEl("decor", art.id, art.paths, { x: sx + 22, y: sy + 26, w: sw - 44, h: 148 }, { color: "contrast", accentColor: "surface", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.2 }));
       els.push(shapeEl("decor", "circle", { x: sx - 140, y: sy + 30, w: 130, h: 130 }, "transparent", { borderWidth: 4, borderColor: "black", opacity: 0.45 }));
       els.push({ ...shapeEl("decor", "squiggle", { x: sx - 190, y: sy + 60, w: 260, h: 70 }, "black", { opacity: 0.5 }), rotation: -8 });
@@ -2309,7 +2445,7 @@ export const LAYOUTS: LayoutDef[] = [
         els.push(textEl("decor", g, { x: bx, y: wy + 17, w: 46, h: 44 }, { font: "mono", size: 26, weight: 700, align: "center", lineHeight: 1.6 }));
       });
       let y = wy + barH + 50;
-      const art = pickIllustration(`${head} ${bodyText}`);
+      const art = pickIllustration(`${head} ${bodyText}`, c.art);
       els.push(iconEl("decor", art.id, art.paths, { x: wx + pad - 10, y, w: artH, h: artH }, { color: "contrast", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.4 }));
       y += artH + 30;
       els.push(textEl(c.title ? "title" : "quote", head, { x: wx + pad, y, w: iw, h: headH }, { font: "display", size, weight: 400, lineHeight: 1.0, markColor: "accentSoft" }));
@@ -2462,7 +2598,7 @@ export const LAYOUTS: LayoutDef[] = [
       if (c.image || c.kind === "image") {
         els.push(imageEl("image", c.image ?? "", photo, { tone: "duo", duoLight: "accentSoft", duoDark: "primary" }));
       } else {
-        const art = pickIllustration(head);
+        const art = pickIllustration(head, c.art);
         els.push(iconEl("decor", art.id, art.paths, { x: -60, y: photo.y + 40, w: photo.w + 60, h: photo.w + 60 }, { color: "white", accentColor: "white", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 2.4 }));
       }
       if (c.eyebrow) els.push(textEl("eyebrow", c.eyebrow, { x: f.x - 30, y: f.y - 40, w: Math.round(f.w * 0.6), h: 60 }, { size: 46, weight: 300, upper: true, lineHeight: 1.1 }));
@@ -2491,7 +2627,7 @@ export const LAYOUTS: LayoutDef[] = [
       const els: CanvasElement[] = [];
       const head = first(c.title, c.quote, c.body) || "Todo marketing é neuro";
       const role: ContentKey = c.title ? "title" : c.quote ? "quote" : "body";
-      const art = pickIllustration(`${head} ${c.eyebrow ?? ""} ${c.subtitle ?? ""}`);
+      const art = pickIllustration(`${head} ${c.eyebrow ?? ""} ${c.subtitle ?? ""}`, c.art);
       const s = Math.round(W * 0.92);
       els.push(iconEl("decor", art.id, art.paths, { x: -Math.round(W * 0.08), y: f.y + 20, w: s, h: s }, { color: "white", accentColor: "white", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 2.2 }));
       if (c.eyebrow) els.push(textEl("eyebrow", c.eyebrow, { x: Math.round(W * 0.36), y: f.y - 40, w: Math.round(f.w * 0.6), h: 60 }, { size: 46, weight: 300, upper: true, lineHeight: 1.1 }));
@@ -2635,7 +2771,7 @@ export const LAYOUTS: LayoutDef[] = [
         els.push(imageEl("image", c.image ?? "", { x: px, y: py, w: pw, h: ph }, { tone: "bw" }));
       } else {
         els.push(shapeEl("decor", "circle", { x: px + 40, y: py + 30, w: pw - 80, h: pw - 80 }, "surface"));
-        const art = pickIllustration(first(c.title, c.quote, c.subtitle));
+        const art = pickIllustration(first(c.title, c.quote, c.subtitle), c.art);
         els.push(iconEl("decor", art.id, art.paths, { x: px + 90, y: py + 80, w: pw - 180, h: pw - 180 }, { color: "primary", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3 }));
       }
       const word = c.eyebrow || "Entrevista";
@@ -2829,7 +2965,7 @@ export const LAYOUTS: LayoutDef[] = [
       if (c.image || c.kind === "image") {
         els.push(imageEl("image", c.image ?? "", { x: 0, y: 0, w: W, h: H }, { tone: "bw", overlay: 0.25 }));
       } else {
-        const art = pickIllustration(first(c.title, c.quote, c.body));
+        const art = pickIllustration(first(c.title, c.quote, c.body), c.art);
         els.push(shapeEl("decor", "circle", { x: Math.round(W * 0.2), y: Math.round(H * 0.34), w: Math.round(W * 0.7), h: Math.round(W * 0.7) }, "accent"));
         els.push(iconEl("decor", art.id, art.paths, { x: Math.round(W * 0.16), y: Math.round(H * 0.3), w: Math.round(W * 0.78), h: Math.round(W * 0.78) }, { color: "contrast", accentColor: "surface", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.2 }));
       }
@@ -2863,7 +2999,7 @@ export const LAYOUTS: LayoutDef[] = [
       const vb = numVisualBox(ctx, top, 0.78, "center");
       const cd = Math.round(Math.min(vb.w, vb.h) * 0.92);
       els.push(shapeEl("decor", "circle", { x: vb.x + Math.round((vb.w - cd) / 2) + 40, y: vb.y + vb.h - cd - 10, w: cd, h: cd }, "accent"));
-      const art = pickIllustration(`${first(c.title, c.quote, c.body)} ${c.subtitle ?? ""}`);
+      const art = pickIllustration(`${first(c.title, c.quote, c.body)} ${c.subtitle ?? ""}`, c.art);
       const s = Math.min(vb.w, vb.h);
       els.push(iconEl("decor", art.id, art.paths, { x: vb.x + Math.round((vb.w - s) / 2), y: vb.y + Math.round((vb.h - s) / 2), w: s, h: s }, { color: "contrast", accentColor: "surface", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.4 }));
       els.push(shapeEl("decor", "sparkle", { x: W - 200, y: Math.round(H * 0.4), w: 90, h: 90 }, "contrast"));
@@ -2914,7 +3050,7 @@ export const LAYOUTS: LayoutDef[] = [
         els.push({ ...imageEl("image", c.image ?? "", inner, { tone: "bw" }), rotation: -5 });
       } else {
         els.push({ ...shapeEl("decor", "rect", inner, "accentSoft", { radius: 0 }), rotation: -5 });
-        const art = pickIllustration(first(c.title, c.quote, c.body));
+        const art = pickIllustration(first(c.title, c.quote, c.body), c.art);
         const s = Math.min(inner.w, inner.h) - 40;
         els.push({ ...iconEl("decor", art.id, art.paths, { x: inner.x + Math.round((inner.w - s) / 2), y: inner.y + 20, w: s, h: s }, { color: "contrast", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3.2 }), rotation: -5 });
       }
@@ -2977,7 +3113,7 @@ export const LAYOUTS: LayoutDef[] = [
       els.push(shapeEl("decor", "phone", { x: phoneX, y: phoneY, w: phoneW, h: H - phoneY + 200 }, "primary"));
       els.push(shapeEl("decor", "rect", { x: phoneX + 18, y: phoneY + 18, w: phoneW - 36, h: H - phoneY + 160 }, "surface", { radius: 40 }));
       els.push(shapeEl("decor", "sparkle", { x: phoneX - 70, y: phoneY - 30, w: 64, h: 64 }, "accent"));
-      const pArt = pickIllustration(head);
+      const pArt = pickIllustration(head, c.art);
       const pa = phoneW - 120;
       els.push(iconEl("decor", pArt.id, pArt.paths, { x: phoneX + 50, y: phoneY + 90, w: pa, h: pa }, { color: "primary", accentColor: "accent", accentPaths: pArt.accentPaths, viewBox: pArt.viewBox, strokeWidth: 3 }));
       els.push(shapeEl("decor", "rect", { x: phoneX + 50, y: phoneY + 110 + pa, w: pa, h: 22 }, "accentSoft", { radius: 11 }));
@@ -3099,7 +3235,7 @@ export const LAYOUTS: LayoutDef[] = [
         const iy = Math.max(Math.round(H * 0.18), f.y + th + 30);
         els.push(imageEl("image", c.image ?? "", { x: 0, y: iy, w: W, h: H - iy }, {}));
       } else {
-        const art = pickIllustration(first(c.title, c.quote));
+        const art = pickIllustration(first(c.title, c.quote), c.art);
         const s = Math.round(W * 0.78);
         els.push(shapeEl("decor", "circle", { x: Math.round((W - s) / 2), y: Math.round(H * 0.4), w: s, h: s }, "accentSoft"));
         els.push(iconEl("decor", art.id, art.paths, { x: Math.round((W - s) / 2) + 60, y: Math.round(H * 0.4) + 60, w: s - 120, h: s - 120 }, { color: "primary", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3 }));
@@ -3136,7 +3272,7 @@ export const LAYOUTS: LayoutDef[] = [
       if (c.image || c.kind === "image") {
         els.push(imageEl("image", c.image ?? "", vb, { fit: "contain" }));
       } else {
-        const art = pickIllustration(head);
+        const art = pickIllustration(head, c.art);
         const s = Math.min(vb.w, vb.h);
         els.push(shapeEl("decor", "circle", { x: vb.x + Math.round((vb.w - s) / 2), y: vb.y, w: s, h: s }, "accentSoft"));
         els.push(iconEl("decor", art.id, art.paths, { x: vb.x + Math.round((vb.w - s) / 2) + 40, y: vb.y + 40, w: s - 80, h: s - 80 }, { color: "primary", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3 }));
@@ -3220,7 +3356,7 @@ export const LAYOUTS: LayoutDef[] = [
       const vb: Frame = { x: Math.round(W * 0.18), y: vy, w: Math.round(W * 0.64), h: H - (ctx.aspect === "story" ? 250 : 130) - vy };
       if (c.image || c.kind === "image") els.push(imageEl("image", c.image ?? "", vb, { fit: "contain" }));
       else {
-        const art = pickIllustration(head);
+        const art = pickIllustration(head, c.art);
         const s = Math.min(vb.w, vb.h);
         els.push(iconEl("decor", art.id, art.paths, { x: vb.x + Math.round((vb.w - s) / 2), y: vb.y, w: s, h: s }, { color: "primary", accentColor: "accent", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3 }));
       }
@@ -3372,7 +3508,7 @@ export const LAYOUTS: LayoutDef[] = [
       }
       const px = f.x + 10;
       if (c.image || c.kind === "image") els.push(imageEl("image", c.image ?? "", { x: px, y: py, w: pw, h: pw }, { tone: "bw" }));
-      else datArt(els, first(q), { x: px, y: py, w: pw, h: pw });
+      else datArt(els, first(q), { x: px, y: py, w: pw, h: pw }, false, c.art);
       els.push({ ...shapeEl("decor", "crown", { x: px + Math.round(pw * 0.14), y: py - Math.round(pw * 0.3), w: Math.round(pw * 0.72), h: Math.round(pw * 0.46) }, "accent", { borderWidth: 7 }), rotation: -6 });
       const who = first(c.author, c.subtitle, c.body);
       if (who) {
@@ -3490,7 +3626,7 @@ export const LAYOUTS: LayoutDef[] = [
       const withPhoto = Boolean(c.image) || c.kind === "image";
       if (withPhoto) els.push(imageEl("image", c.image ?? "", { x: 0, y: 0, w: W, h: H }, { tone: "bw", overlay: 0.3 }));
       else {
-        const art = pickIllustration(first(c.title, c.subtitle));
+        const art = pickIllustration(first(c.title, c.subtitle), c.art);
         const s = Math.round(W * 0.62);
         els.push(iconEl("decor", art.id, art.paths, { x: Math.round((W - s) / 2), y: Math.round(H * 0.42), w: s, h: s }, { color: "background", accentColor: "background", accentPaths: art.accentPaths, viewBox: art.viewBox, strokeWidth: 3 }));
       }
@@ -3522,7 +3658,7 @@ export const LAYOUTS: LayoutDef[] = [
       const py = f.y + 10;
       els.push(shapeEl("decor", "circle", { x: px - 24, y: py - 24, w: pw + 48, h: pw + 48 }, "surface"));
       if (c.image || c.kind === "image") els.push(imageEl("image", c.image ?? "", { x: px, y: py, w: pw, h: pw }, { tone: "bw", radius: Math.round(pw / 2) }));
-      else datArt(els, first(c.quote, c.title), { x: px, y: py, w: pw, h: pw }, true);
+      else datArt(els, first(c.quote, c.title), { x: px, y: py, w: pw, h: pw }, true, c.art);
       const by = py + Math.round(pw * 0.7);
       const bh = Math.round((f.y + f.h - by) * 0.72);
       els.push({ ...shapeEl("decor", "bolt", { x: px + Math.round(pw * 0.6), y: by, w: 150, h: bh }, "accent", { borderWidth: 9 }), rotation: -8 });
@@ -3622,7 +3758,7 @@ export const LAYOUTS: LayoutDef[] = [
       const cy = Math.round(qy + qh / 2 - s / 2);
       els.push(shapeEl("decor", "circle", { x: cx - 20, y: cy - 20, w: s + 40, h: s + 40 }, "surface"));
       if (c.image || c.kind === "image") els.push(imageEl("image", c.image ?? "", { x: cx, y: cy, w: s, h: s }, { tone: "bw", radius: Math.round(s / 2) }));
-      else datArt(els, q, { x: cx, y: cy, w: s, h: s }, true);
+      else datArt(els, q, { x: cx, y: cy, w: s, h: s }, true, c.art);
       els.push({ ...shapeEl("decor", "asterisk", { x: cx + Math.round(s * 0.62), y: cy - 10, w: 130, h: 130 }, "accent"), rotation: 12 });
       els.push(textEl(c.quote ? "quote" : "title", q, { x: f.x, y: qy, w: qw, h: qh }, { font: "mono", size: qs, weight: 400, italic: true, lineHeight: 1.4 }));
       const who = first(c.author, c.subtitle, c.body);
@@ -3874,7 +4010,7 @@ export const LAYOUTS: LayoutDef[] = [
           font: "serif",
           size: 64,
           weight: 800,
-          color: "primary",
+          color: "contrast",
           align: "center",
           lineHeight: 1,
         }),
@@ -5778,6 +5914,14 @@ export const LAYOUTS: LayoutDef[] = [
       return { background: "background", texture: "paper", elements: [...els, ...chrome(ctx, "contrast")] };
     },
   },
+  ...respiroLayouts(),
+  ...cenaLayouts(),
+  ...revistaLayouts(),
+  ...tiragemLayouts(),
+  ...ensaioLayouts(),
+  ...mesaLayouts(),
+  ...costuraLayouts(),
+  ...setentaLayouts(),
 ];
 
 const LEGACY_LAYOUT_ALIASES: Record<string, string> = {
@@ -5797,7 +5941,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -5835,7 +5979,7 @@ export function buildSlide(
     background: built.background,
     texture: built.texture,
     content: { ...content },
-    elements: [...built.elements, ...keep],
+    elements: [...applyTypeSet(built.elements, content.typeSet || FAMILY_TYPE_SET[layout.family]), ...keep],
   };
 }
 
@@ -6168,6 +6312,44 @@ function cleanContent(c: SlideContent): SlideContent {
   return out;
 }
 
+/** Junta objetos de nicho e fontes ao conteúdo; valores vazios não entram. */
+export function withLook(content: SlideContent, look: SlideLook | undefined): SlideContent {
+  const out: SlideContent = { ...content };
+  if (look?.art) out.art = look.art;
+  if (look?.typeSet) out.typeSet = look.typeSet;
+  if (look?.photos) out.photos = look.photos;
+  return out;
+}
+
+/** Objetos e fontes em uso no post (da primeira página que os tem), para remontar sem perdê-los. */
+export function lookOf(canvas: StudioCanvas | null | undefined): SlideLook {
+  const art = canvas?.slides.find(s => s.content.art)?.content.art;
+  const typeSet = canvas?.slides.find(s => s.content.typeSet)?.content.typeSet;
+  const photos = canvas?.slides.find(s => s.content.photos)?.content.photos;
+  return { ...(art ? { art } : {}), ...(typeSet ? { typeSet } : {}), ...(photos ? { photos } : {}) };
+}
+
+/** Lê objetos e fontes vindos de fora, ficando só com ids que existem. */
+export function readLook(raw: unknown): SlideLook {
+  const v = (raw && typeof raw === "object" ? raw : {}) as { art?: unknown; typeSet?: unknown; photos?: unknown };
+  const art = typeof v.art === "string" ? v.art.split(",").filter(id => nicheObjectById(id)).slice(0, 4).join(",") : "";
+  const photos = typeof v.photos === "string" ? v.photos.split(",").filter(id => sceneUrls(id).length).slice(0, 8).join(",") : "";
+  return { ...(art ? { art } : {}), ...(typeof v.typeSet === "string" && typeSetById(v.typeSet) ? { typeSet: v.typeSet } : {}), ...(photos ? { photos } : {}) };
+}
+
+/** Troca objetos e/ou fontes do post inteiro, mantendo textos, fotos e edições. */
+export function applyLookToCanvas(canvas: StudioCanvas, look: SlideLook, aspect: StudioAspect): StudioCanvas {
+  return {
+    ...canvas,
+    slides: canvas.slides.map(raw => {
+      const content = { ...syncContent(raw).content };
+      if ("art" in look) content.art = look.art || undefined;
+      if ("typeSet" in look) content.typeSet = look.typeSet || undefined;
+      return rebuildSlide(raw, { layoutId: raw.layoutId, fromAspect: aspect, toAspect: aspect, content });
+    }),
+  };
+}
+
 const IMAGE_REQUIRED_LAYOUTS = new Set(["foto-tarja", "foto-dividida", "foto-cheia", "split-vertical"]);
 
 /**
@@ -6179,13 +6361,16 @@ export function slidesFromCompiled(
   aspect: StudioAspect,
   seed = 0,
   family: StyleFamily | "all" = "all",
+  look: SlideLook = {},
 ): CanvasSlide[] {
   let prev = "";
   const usage = new Map<string, number>();
   const familyPool = family === "all" ? LAYOUTS : LAYOUTS.filter(l => l.family === family);
 
+  const photos = sceneUrls(look.photos);
   return compiled.map((s, i) => {
-    const content = cleanContent(compiledToContent(s));
+    const content = withLook(cleanContent(compiledToContent(s)), look);
+    if (photos.length && !content.image) content.image = photos[i % photos.length];
     const needsImage = (id: string) => IMAGE_REQUIRED_LAYOUTS.has(id) && !content.image;
     const fitKind = familyPool.filter(l => l.kinds.includes(content.kind) && l.id !== prev);
     const fitNoImg = fitKind.filter(l => !needsImage(l.id));
@@ -6281,8 +6466,9 @@ export function canvasFromCompiled(
   seed = 0,
   family: StyleFamily | "all" = "all",
   layouts?: ReadonlyArray<string | undefined>,
+  look?: SlideLook,
 ): StudioCanvas {
-  const slides = slidesFromCompiled(compiled, aspect, seed, family).map((slide, i) => {
+  const slides = slidesFromCompiled(compiled, aspect, seed, family, look).map((slide, i) => {
     const pinned = layouts?.[i];
     return pinned && LAYOUTS.some(l => l.id === pinned) ? buildSlide(slide.content, pinned, aspect, [], slide.id) : slide;
   });
@@ -6468,6 +6654,56 @@ const centerBox = (aspect: StudioAspect, w: number, h: number): Frame => {
 };
 
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  { id: "objeto-reticula", label: "Objeto em retícula", make: a => shapeEl("free", "ink-object", centerBox(a, 520, 520), "accent", { glyph: "camera" }) },
+  { id: "reticula", label: "Degradê de pontos", make: a => shapeEl("free", "dot-fade", centerBox(a, 800, 420), "accent", { glyph: "baixo" }) },
+  { id: "marcas-corte", label: "Marcas de corte", make: a => shapeEl("free", "crop-marks", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "contrast") },
+  { id: "barra-tintas", label: "Barra de tintas", make: a => shapeEl("free", "ink-bar", centerBox(a, 220, 40), "accent") },
+  { id: "objeto-foto", label: "Objeto em foto", make: a => shapeEl("free", "object-photo", centerBox(a, 460, 460), "accent", { glyph: "camera" }) },
+  { id: "pedestal", label: "Pedestal", make: a => shapeEl("free", "plinth", centerBox(a, 500, 250), "accentSoft") },
+  { id: "luz-janela", label: "Luz de janela", make: a => shapeEl("free", "window-light", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "black", { glyph: "janela", opacity: 0.5 }) },
+  { id: "luz-folhas", label: "Sombra de folhas", make: a => shapeEl("free", "window-light", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "black", { glyph: "folhas", opacity: 0.5 }) },
+  { id: "estudio", label: "Fundo de estúdio", make: a => shapeEl("free", "backdrop", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "background", { glyph: "0.75" }) },
+  { id: "objeto", label: "Objeto de nicho", make: a => ({ ...shapeEl("free", "sticker", centerBox(a, 380, 380), "accent", { glyph: "camera", borderColor: "accentSoft" }), rotation: -8 }) },
+  { id: "estrela-fofa", label: "Estrela fofa", make: a => ({ ...shapeEl("free", "star-puffy", centerBox(a, 190, 190), "accentSoft"), rotation: 10 }) },
+  { id: "cordao", label: "Cordão de crachá", make: a => shapeEl("free", "lanyard", centerBox(a, 300, 460), "accent", { borderColor: "surface" }) },
+  { id: "envelope-fundo", label: "Envelope (fundo)", make: a => shapeEl("free", "envelope-back", centerBox(a, 820, 760), "accent") },
+  { id: "envelope-frente", label: "Envelope (frente)", make: a => shapeEl("free", "envelope-front", centerBox(a, 820, 480), "accent", { borderColor: "accentSoft" }) },
+  { id: "pasta", label: "Pasta", make: a => shapeEl("free", "folder", centerBox(a, 780, 560), "accent") },
+  { id: "player", label: "Player de música", make: a => shapeEl("free", "player", centerBox(a, 640, 190), "accent") },
+  { id: "tachinha", label: "Tachinha", make: a => shapeEl("free", "pushpin", centerBox(a, 90, 110), "accent") },
+  { id: "clipe", label: "Clipe de papel", make: a => ({ ...shapeEl("free", "paper-clip", centerBox(a, 84, 200), "accent"), rotation: 12 }) },
+  { id: "argolas", label: "Argolas de fichário", make: a => shapeEl("free", "binder-rings", centerBox(a, 120, 760), "muted") },
+  { id: "bolso", label: "Bolso costurado", make: a => shapeEl("free", "pocket", centerBox(a, 720, 640), "accent", { borderColor: "accentSoft" }) },
+  { id: "selo-picotado", label: "Selo picotado", make: a => shapeEl("free", "postage", centerBox(a, 560, 700), "surface") },
+  { id: "bordado", label: "Bordado ponto-cruz", make: a => shapeEl("free", "ornament", centerBox(a, 320, 320), "accent", { borderColor: "accentSoft" }) },
+  { id: "texto-fantasma", label: "Texto repetido ao fundo", make: a => shapeEl("free", "ghost-text", centerBox(a, 900, 520), "contrast", { glyph: "sua frase aqui", opacity: 0.22 }) },
+  { id: "codigo-barras", label: "Código de barras", make: a => shapeEl("free", "barcode", centerBox(a, 300, 90), "contrast") },
+  { id: "folha-furada", label: "Folha de caderno", make: a => shapeEl("free", "punched", centerBox(a, 700, 860), "surface", { borderColor: "accentSoft" }) },
+  { id: "tecido-jeans", label: "Retalho de jeans", make: a => shapeEl("free", "fabric", centerBox(a, 620, 460), "accent", { glyph: "jeans+costura", borderColor: "accentSoft", radius: 24 }) },
+  { id: "tecido-xadrez", label: "Retalho xadrez", make: a => shapeEl("free", "fabric", centerBox(a, 620, 460), "surface", { glyph: "xadrez+picote", borderColor: "accent" }) },
+  { id: "remendo-estrela", label: "Remendo em estrela", make: a => shapeEl("free", "star-patch", centerBox(a, 560, 560), "accent", { borderColor: "surface" }) },
+  { id: "etiqueta-bordada", label: "Etiqueta bordada", make: a => shapeEl("free", "woven-label", centerBox(a, 640, 300), "surface", { borderColor: "accent" }) },
+  { id: "bastidor", label: "Bastidor", make: a => shapeEl("free", "hoop", centerBox(a, 620, 657), "surface") },
+  { id: "fita-metrica", label: "Fita métrica", make: a => shapeEl("free", "measure-tape", centerBox(a, 900, 110), "accentSoft") },
+  { id: "botao", label: "Botão", make: a => shapeEl("free", "sew-button", centerBox(a, 130, 130), "accent", { borderColor: "surface" }) },
+  { id: "ziper", label: "Zíper", make: a => shapeEl("free", "zipper", centerBox(a, 130, 800), "accent", { borderColor: "surface" }) },
+  { id: "tag", label: "Tag de roupa", make: a => shapeEl("free", "hang-tag", centerBox(a, 480, 700), "surface", { borderColor: "accent" }) },
+  { id: "pregador", label: "Pregador", make: a => shapeEl("free", "clothespin", centerBox(a, 60, 150), "accent") },
+  { id: "agulha", label: "Agulha e linha", make: a => shapeEl("free", "needle-thread", centerBox(a, 420, 220), "accent") },
+  { id: "lavagem", label: "Símbolos de lavagem", make: a => shapeEl("free", "care-symbols", centerBox(a, 420, 73), "contrast") },
+  { id: "arcos", label: "Arcos em listra", make: a => shapeEl("free", "arches", centerBox(a, 760, 620), "accent") },
+  { id: "raios", label: "Raios de sol", make: a => shapeEl("free", "sunrays", centerBox(a, 900, 900), "accentSoft") },
+  { id: "listra-curva", label: "Listras em curva", make: a => shapeEl("free", "stripe-turn", centerBox(a, 800, 700), "accent") },
+  { id: "quadriculado", label: "Quadriculado", make: a => shapeEl("free", "checker", centerBox(a, 1000, 90), "accent") },
+  { id: "disco", label: "Disco de vinil", make: a => shapeEl("free", "vinyl", centerBox(a, 560, 560), "accent") },
+  { id: "televisao", label: "Televisão antiga", make: a => shapeEl("free", "retro-tv", centerBox(a, 720, 680), "accent") },
+  { id: "cassete", label: "Fita cassete", make: a => shapeEl("free", "cassette", centerBox(a, 700, 420), "accent") },
+  { id: "letreiro", label: "Letreiro de lâmpadas", make: a => shapeEl("free", "bulb-sign", centerBox(a, 780, 520), "accent") },
+  { id: "selo-ondulado", label: "Selo ondulado", make: a => shapeEl("free", "scallop", centerBox(a, 300, 300), "accent", { borderColor: "surface" }) },
+  { id: "letra-contorno", label: "Letra com contorno", make: a => textEl("free", "Feito à mão", centerBox(a, 820, 190), { variant: "contour", font: "script", fill: "surface", color: "pop", size: 130, weight: 400, align: "center", lineHeight: 1.3 }) },
+  { id: "palavras-etiqueta", label: "Palavras em etiqueta", make: a => textEl("free", "cada palavra colada", centerBox(a, 760, 280), { variant: "words", fill: "surface", size: 84, weight: 700, align: "center", lineHeight: 1.36 }) },
+  { id: "letras-recorte", label: "Letras recortadas", make: a => textEl("free", "RECORTE", centerBox(a, 860, 150), { variant: "tiles", fill: "accent", font: "display", size: 92, weight: 400, upper: true, align: "center", lineHeight: 1.36 }) },
+  { id: "micangas", label: "Miçangas", make: a => textEl("free", "AMIZADE", centerBox(a, 760, 120), { variant: "beads", fill: "surface", size: 72, weight: 700, upper: true, align: "center", lineHeight: 1.4 }) },
   { id: "texto", label: "Texto", make: a => textEl("free", "Novo texto", centerBox(a, 640, 140), { size: 48, weight: 600, color: "contrast" }) },
   { id: "titulo", label: "Título serifado", make: a => textEl("free", "Título", centerBox(a, 800, 200), { font: "serif", size: 88, weight: 800, color: "contrast", lineHeight: 1.04 }) },
   { id: "pilula", label: "Pílula", make: a => textEl("free", "DESTAQUE", centerBox(a, 360, 64), { variant: "pill", hug: true, fill: "accent", color: "contrast", size: 26, weight: 700, upper: true, align: "center", lineHeight: 1 }) },
@@ -6546,6 +6782,34 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
     id: "fotos",
     label: "Fotos",
     presets: ["foto-circulo", "foto-arco", "celular-foto"],
+  },
+  {
+    id: "tiragem",
+    label: "Tiragem",
+    presets: ["objeto-reticula", "reticula", "marcas-corte", "barra-tintas"],
+  },
+  {
+    id: "ensaio",
+    label: "Ensaio",
+    presets: ["objeto-foto", "pedestal", "luz-janela", "luz-folhas", "estudio"],
+  },
+  {
+    id: "mesa",
+    label: "Mesa criativa",
+    presets: [
+      "objeto", "estrela-fofa", "palavras-etiqueta", "letras-recorte", "micangas", "cordao", "envelope-fundo", "envelope-frente", "pasta", "player",
+      "tachinha", "clipe", "argolas", "bolso", "selo-picotado", "bordado", "texto-fantasma", "codigo-barras", "folha-furada",
+    ],
+  },
+  {
+    id: "costura",
+    label: "Ateliê",
+    presets: ["tecido-jeans", "tecido-xadrez", "remendo-estrela", "etiqueta-bordada", "bastidor", "fita-metrica", "botao", "ziper", "tag", "pregador", "agulha", "lavagem", "letra-contorno"],
+  },
+  {
+    id: "setenta",
+    label: "Anos 70",
+    presets: ["arcos", "raios", "listra-curva", "quadriculado", "disco", "televisao", "cassete", "letreiro", "selo-ondulado"],
   },
   {
     id: "formas",

@@ -1,0 +1,293 @@
+import type { StyleFamily } from "./canvas";
+import { nicheById, templateForNiche } from "./niches";
+import type { StarterTemplate, TemplateCategory, TemplateFormatKind } from "./starterTemplates";
+import type { StudioBlockJson } from "./studioTypes";
+
+/**
+ * Modelos do Respiro, da Cena, da Revista, da Tiragem, do Ensaio, da Mesa Criativa, do Ateliê e do Anos 70. Cada um define só a sequência de composições; os textos, as cores, as
+ * fontes e os objetos vêm do nicho com que ele aparece na biblioteca (e de qualquer outro escolhido).
+ */
+
+type Page = "cover" | "step" | "compare" | "list" | "quote" | "image" | "cta";
+
+/** Campos preenchidos com um marcador: `templateForNiche` troca pelo texto do nicho. */
+function page(kind: Page, n: number): StudioBlockJson {
+  const x = "…";
+  switch (kind) {
+    case "cover": return { type: "socialCover", props: { eyebrow: x, title: x, subtitle: x, cta: "" } };
+    case "step": return { type: "socialStep", props: { stepNumber: String(n).padStart(2, "0"), eyebrow: "", title: x, body: x, tip: x } };
+    case "compare": return { type: "socialBeforeAfter", props: { eyebrow: x, title: x, wrongLabel: x, wrongText: x, rightLabel: x, rightText: x, note: x } };
+    case "list": return { type: "socialChecklist", props: { eyebrow: x, title: x, itemsJson: "[]", footerNote: x } };
+    case "quote": return { type: "socialQuote", props: { eyebrow: x, quote: x, author: x } };
+    case "image": return { type: "socialImage", props: { eyebrow: x, title: x, caption: x, imageUrl: "" } };
+    case "cta": return { type: "socialCta", props: { eyebrow: "", title: x, body: x, buttonLabel: x } };
+  }
+}
+
+type Spec = [id: string, name: string, description: string, niche: string, category: TemplateCategory, pages: Array<[kind: Page, layout: string]>];
+
+const CAROUSELS: Spec[] = [
+  ["mesa-cracha-guia", "Crachá e passo a passo", "Crachá na capa, folha de caderno e fichário nos passos.", "creator", "metodo", [["cover", "mesa-cracha"], ["step", "mesa-caderneta"], ["step", "mesa-playlist"], ["step", "mesa-fichario"], ["cta", "mesa-pedestal"]]],
+  ["mesa-pasta-contas", "Pasta aberta", "Papéis saindo da pasta, comparação em fichário e agenda.", "contabilidade", "correcao", [["cover", "mesa-pasta"], ["step", "mesa-notas"], ["compare", "mesa-fichario"], ["list", "mesa-agenda"], ["cta", "mesa-bolso"]]],
+  ["mesa-playlist-aula", "Playlist da semana", "Player de música, círculo gigante e quatro caixas.", "idiomas", "metodo", [["cover", "mesa-playlist"], ["compare", "mesa-comanda"], ["step", "mesa-circulo"], ["list", "mesa-topicos"], ["cta", "mesa-letras"]]],
+  ["mesa-revista-rotina", "Capa de revista", "Objeto gigante na capa, selo postal e lista em agenda.", "estetica", "checklist", [["cover", "mesa-capa-foto"], ["list", "mesa-agenda"], ["step", "mesa-caderneta"], ["quote", "mesa-selo"], ["cta", "mesa-cracha"]]],
+  ["mesa-carta-conversa", "Carta aberta", "Envelope com carta, bloco de notas e frase em círculo.", "psicologia", "engajamento", [["cover", "mesa-envelope"], ["step", "mesa-notas"], ["compare", "mesa-topicos"], ["quote", "mesa-circulo"], ["cta", "mesa-polaroides"]]],
+  ["mesa-feira-lista", "Lista de balcão", "Bolso costurado na capa, comanda e quatro caixas.", "nutricao", "checklist", [["cover", "mesa-bolso"], ["list", "mesa-comanda"], ["step", "mesa-pasta"], ["compare", "mesa-fichario"], ["cta", "mesa-circulo"]]],
+  ["mesa-projeto-mural", "Mural de referências", "Polaroides, folha de caderno e pedestal.", "arquitetura", "bastidores", [["image", "mesa-polaroides"], ["step", "mesa-caderneta"], ["step", "mesa-circulo"], ["list", "mesa-topicos"], ["cta", "mesa-pedestal"]]],
+  ["mesa-selo-guia", "Selo e contrato", "Selo picotado, fichário e lista em bloco de notas.", "advocacia", "repertorio", [["cover", "mesa-selo"], ["compare", "mesa-fichario"], ["list", "mesa-notas"], ["quote", "mesa-envelope"], ["cta", "mesa-cracha"]]],
+  ["mesa-letras-treino", "Letras coladas", "Letras recortadas, comanda de treino e pedestal.", "fitness", "metodo", [["cover", "mesa-letras"], ["list", "mesa-comanda"], ["step", "mesa-playlist"], ["compare", "mesa-topicos"], ["cta", "mesa-bolso"]]],
+  ["mesa-doce-pedestal", "Vitrine", "Objeto no pedestal, folha de receita e polaroides.", "confeitaria", "bastidores", [["cover", "mesa-pedestal"], ["step", "mesa-caderneta"], ["image", "mesa-polaroides"], ["list", "mesa-agenda"], ["cta", "mesa-letras"]]],
+];
+const SINGLES: Spec[] = [
+  ["mesa-frase-selo", "Frase em selo", "Uma frase curta num selo postal.", "pet", "engajamento", [["quote", "mesa-selo"]]],
+  ["mesa-frase-circulo", "Frase em círculo", "Uma frase grande no centro da página.", "moda", "engajamento", [["quote", "mesa-circulo"]]],
+  ["mesa-frase-carta", "Frase no envelope", "Um lembrete saindo do envelope.", "psicologia", "engajamento", [["quote", "mesa-envelope"]]],
+  ["mesa-lista-comanda", "Lista na comanda", "Checklist rápido como pedido de balcão.", "confeitaria", "checklist", [["list", "mesa-comanda"]]],
+  ["mesa-lista-caixas", "Quatro caixas", "Quatro tópicos com um objeto em cada.", "nutricao", "checklist", [["list", "mesa-topicos"]]],
+];
+const STORIES: Spec[] = [
+  ["story-mesa-cracha", "Story crachá", "Apresentação com crachá e cordão.", "moda", "bastidores", [["cover", "mesa-cracha"]]],
+  ["story-mesa-notas", "Story bloco de notas", "Um passo escrito no app de notas.", "creator", "metodo", [["step", "mesa-notas"]]],
+  ["story-mesa-player", "Story player", "O assunto do dia como música tocando.", "idiomas", "engajamento", [["cover", "mesa-playlist"]]],
+  ["story-mesa-mural", "Story mural", "Foto do dia com polaroides.", "pet", "bastidores", [["image", "mesa-polaroides"]]],
+  ["story-mesa-agenda", "Story agenda", "Lista do dia na agenda.", "fitness", "checklist", [["list", "mesa-agenda"]]],
+];
+
+/** Respiro: margens largas e um destaque por página. As páginas alternam foto, objeto, papel e só texto. */
+const RESPIRO: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["res-calma-guia", "Guia com calma", "Um objeto na capa, páginas de texto e convite no centro.", "estetica", "metodo", [["cover", "res-objeto"], ["step", "res-texto"], ["step", "res-folha"], ["quote", "res-frase"], ["cta", "res-convite"]]],
+    ["res-cartao-conversa", "Conversa no cartão", "Cartão de papel sobre a foto e lista com folga.", "contabilidade", "checklist", [["cover", "res-cartao"], ["step", "res-texto"], ["compare", "res-lados"], ["list", "res-lista"], ["cta", "res-moldura"]]],
+    ["res-arco-retrato", "Retrato em arco", "Foto em arco na capa, frase e folha com clipe.", "psicologia", "engajamento", [["cover", "res-arco"], ["quote", "res-frase"], ["step", "res-folha"], ["step", "res-texto"], ["cta", "res-cartao"]]],
+    ["res-galeria-obra", "Galeria de projeto", "Fotos dentro da margem, como em portfólio.", "arquitetura", "bastidores", [["image", "res-janela"], ["step", "res-texto"], ["image", "res-foto"], ["compare", "res-lados"], ["cta", "res-convite"]]],
+    ["res-trio-essencial", "Três essenciais", "Três quadros na capa e um item por página.", "moda", "repertorio", [["cover", "res-trio"], ["step", "res-folha"], ["image", "res-arco"], ["list", "res-lista"], ["cta", "res-objeto"]]],
+    ["res-passe-partout", "Passe-partout", "Moldura de cor, papel e um objeto pequeno.", "advocacia", "correcao", [["cover", "res-moldura"], ["compare", "res-lados"], ["step", "res-texto"], ["list", "res-folha"], ["cta", "res-frase"]]],
+    ["res-mesa-leve", "Mesa leve", "Foto limpa na capa, lista e comparação.", "nutricao", "checklist", [["cover", "res-foto"], ["list", "res-lista"], ["step", "res-texto"], ["compare", "res-lados"], ["cta", "res-arco"]]],
+    ["res-receita-curta", "Receita curta", "Foto e título, passos em folha e convite.", "confeitaria", "metodo", [["cover", "res-janela"], ["step", "res-folha"], ["step", "res-texto"], ["quote", "res-moldura"], ["cta", "res-convite"]]],
+    ["res-treino-direto", "Treino direto", "Frase na capa e passos sem distração.", "fitness", "metodo", [["cover", "res-frase"], ["step", "res-texto"], ["step", "res-trio"], ["list", "res-lista"], ["cta", "res-objeto"]]],
+    ["res-diario-criador", "Diário de criação", "Folha com clipe na capa, foto e lista.", "creator", "bastidores", [["cover", "res-folha"], ["image", "res-janela"], ["step", "res-texto"], ["list", "res-lista"], ["cta", "res-cartao"]]],
+    ["res-aula-leve", "Aula leve", "Objeto na capa, comparação e frase para salvar.", "idiomas", "correcao", [["cover", "res-objeto"], ["compare", "res-lados"], ["step", "res-folha"], ["quote", "res-frase"], ["cta", "res-convite"]]],
+    ["res-cuidado-pet", "Cuidado do dia", "Foto em arco, lista e texto com folga.", "pet", "checklist", [["cover", "res-arco"], ["step", "res-texto"], ["list", "res-lista"], ["image", "res-foto"], ["cta", "res-moldura"]]],
+  ],
+  single: [
+    ["res-frase-so", "Só a frase", "Uma frase numa página de cor.", "psicologia", "engajamento", [["quote", "res-frase"]]],
+    ["res-frase-cartao", "Frase no cartão", "Uma frase em cartão sobre a foto.", "moda", "engajamento", [["quote", "res-cartao"]]],
+    ["res-foto-margem", "Foto com margem", "Foto e legenda como em portfólio.", "arquitetura", "bastidores", [["image", "res-janela"]]],
+    ["res-lista-limpa", "Lista limpa", "Checklist curto com fios finos.", "nutricao", "checklist", [["list", "res-lista"]]],
+    ["res-dois-cartoes", "Dois cartões", "Comparação em dois cartões.", "contabilidade", "correcao", [["compare", "res-lados"]]],
+    ["res-convite-redondo", "Convite com retrato", "Retrato redondo, chamada e botão.", "estetica", "engajamento", [["cta", "res-convite"]]],
+  ],
+  story: [
+    ["story-res-objeto", "Story objeto", "Título e um objeto, com espaço em volta.", "confeitaria", "engajamento", [["cover", "res-objeto"]]],
+    ["story-res-cartao", "Story cartão", "Frase em cartão sobre a foto.", "creator", "engajamento", [["quote", "res-cartao"]]],
+    ["story-res-arco", "Story retrato", "Foto em arco com título embaixo.", "pet", "bastidores", [["image", "res-arco"]]],
+    ["story-res-lista", "Story lista limpa", "Lista curta com folga.", "fitness", "checklist", [["list", "res-lista"]]],
+    ["story-res-frase", "Story só a frase", "Uma frase numa página de cor.", "advocacia", "engajamento", [["quote", "res-frase"]]],
+    ["story-res-convite", "Story convite com retrato", "Retrato redondo, chamada e botão.", "idiomas", "metodo", [["cta", "res-convite"]]],
+  ],
+};
+
+/** Cena: foto do nicho na página inteira, uma por página. */
+const CENA: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["cena-moda-look", "Editorial de moda", "Foto cheia na capa, coluna lateral e frase.", "moda", "repertorio", [["cover", "cena-abertura"], ["step", "cena-coluna"], ["list", "cena-lista"], ["quote", "cena-frase"], ["cta", "cena-ficha"]]],
+    ["cena-prato-dia", "Mesa posta", "Título no alto da foto, lista e ficha de papel.", "nutricao", "checklist", [["cover", "cena-ceu"], ["list", "cena-ficha"], ["step", "cena-numero"], ["compare", "cena-comparar"], ["cta", "cena-faixa"]]],
+    ["cena-obra-pronta", "Projeto entregue", "Cartaz de filme na capa e passos sobre a foto.", "arquitetura", "bastidores", [["image", "cena-filme"], ["step", "cena-coluna"], ["step", "cena-faixa"], ["image", "cena-legenda"], ["cta", "cena-abertura"]]],
+    ["cena-treino-serie", "Série de treino", "Passo a passo com número grande sobre a foto.", "fitness", "metodo", [["cover", "cena-abertura"], ["step", "cena-numero"], ["step", "cena-coluna"], ["step", "cena-numero"], ["cta", "cena-frase"]]],
+    ["cena-pele-rotina", "Ritual de cuidado", "Meia foto, meia cor e lista em ficha.", "estetica", "metodo", [["cover", "cena-faixa"], ["step", "cena-ficha"], ["step", "cena-coluna"], ["list", "cena-lista"], ["cta", "cena-filme"]]],
+    ["cena-forno-aberto", "Direto da cozinha", "Legendas em tarja e passos na foto.", "confeitaria", "bastidores", [["image", "cena-legenda"], ["step", "cena-numero"], ["step", "cena-faixa"], ["list", "cena-ficha"], ["cta", "cena-ceu"]]],
+    ["cena-escuta-pausa", "Pausa do dia", "Frase cheia na capa e texto em coluna.", "psicologia", "engajamento", [["cover", "cena-frase"], ["step", "cena-coluna"], ["compare", "cena-comparar"], ["quote", "cena-filme"], ["cta", "cena-ficha"]]],
+    ["cena-caso-guia", "Guia do escritório", "Cartaz sóbrio, comparação e lista.", "advocacia", "correcao", [["cover", "cena-filme"], ["compare", "cena-comparar"], ["step", "cena-ficha"], ["list", "cena-lista"], ["cta", "cena-abertura"]]],
+    ["cena-passeio-dia", "Dia de passeio", "Título no céu da foto e legendas.", "pet", "checklist", [["cover", "cena-ceu"], ["image", "cena-legenda"], ["list", "cena-ficha"], ["step", "cena-faixa"], ["cta", "cena-abertura"]]],
+    ["cena-set-gravacao", "Por trás da câmera", "Capa com foto cheia, passos e lista.", "creator", "bastidores", [["cover", "cena-abertura"], ["step", "cena-faixa"], ["step", "cena-numero"], ["list", "cena-lista"], ["cta", "cena-coluna"]]],
+  ],
+  single: [
+    ["cena-frase-cheia", "Frase na foto", "Uma frase ocupando a foto inteira.", "psicologia", "engajamento", [["quote", "cena-frase"]]],
+    ["cena-frase-cartaz", "Frase de cartaz", "Uma frase centralizada como cartaz de filme.", "moda", "engajamento", [["quote", "cena-filme"]]],
+    ["cena-foto-legenda", "Foto com legenda", "Foto do dia com legenda em tarja.", "pet", "bastidores", [["image", "cena-legenda"]]],
+    ["cena-lista-foto", "Lista na foto", "Checklist rápido sobre a foto.", "contabilidade", "checklist", [["list", "cena-lista"]]],
+    ["cena-dois-lados", "Dois lados na foto", "Comparação em dois quadros.", "idiomas", "correcao", [["compare", "cena-comparar"]]],
+    ["cena-convite", "Convite na foto", "Convite com botão sobre a foto.", "estetica", "engajamento", [["cta", "cena-abertura"]]],
+  ],
+  story: [
+    ["story-cena-abertura", "Story foto cheia", "Chamada grande no pé da foto.", "arquitetura", "engajamento", [["cover", "cena-abertura"]]],
+    ["story-cena-frase", "Story frase", "Frase do dia ocupando a foto.", "fitness", "engajamento", [["quote", "cena-frase"]]],
+    ["story-cena-legenda", "Story legenda", "Bastidor com legenda em tarja.", "confeitaria", "bastidores", [["image", "cena-legenda"]]],
+    ["story-cena-lista", "Story lista", "Lista do dia sobre a foto.", "nutricao", "checklist", [["list", "cena-lista"]]],
+    ["story-cena-passo", "Story passo", "Um passo em coluna ao lado da foto.", "creator", "metodo", [["step", "cena-coluna"]]],
+    ["story-cena-convite", "Story convite", "Convite em ficha de papel.", "advocacia", "metodo", [["cta", "cena-ficha"]]],
+  ],
+};
+
+/** Revista: capa de banca e páginas internas, com a cor de capa e as fontes do nicho. */
+const REVISTA: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["rev-banca-estilo", "Edição especial", "Capa de banca, sumário e matéria com letra capitular.", "moda", "repertorio", [["cover", "rev-banca"], ["list", "rev-sumario"], ["step", "rev-materia"], ["quote", "rev-citacao"], ["cta", "rev-contracapa"]]],
+    ["rev-prato-semana", "Edição da semana", "Capa com o nome da revista, lista de serviço e coluna.", "nutricao", "checklist", [["cover", "rev-banca"], ["list", "rev-servico"], ["step", "rev-coluna"], ["compare", "rev-confronto"], ["cta", "rev-foto"]]],
+    ["rev-projeto-capa", "Revista de projeto", "Capa branca com foto, abertura de matéria e contracapa.", "arquitetura", "bastidores", [["image", "rev-moldura"], ["step", "rev-abertura"], ["step", "rev-materia"], ["list", "rev-sumario"], ["cta", "rev-contracapa"]]],
+    ["rev-pele-guia", "Guia de beleza", "Capa branca, passo em página de matéria e frase.", "estetica", "metodo", [["cover", "rev-moldura"], ["step", "rev-materia"], ["step", "rev-abertura"], ["quote", "rev-foto"], ["cta", "rev-titulo"]]],
+    ["rev-dossie-capa", "Dossiê da edição", "Capa só de letra, comparação lado a lado e coluna.", "advocacia", "correcao", [["cover", "rev-titulo"], ["compare", "rev-confronto"], ["step", "rev-coluna"], ["list", "rev-sumario"], ["cta", "rev-contracapa"]]],
+    ["rev-treino-edicao", "Edição de treino", "Título de banca condensado, passos com número grande.", "fitness", "metodo", [["cover", "rev-banca"], ["step", "rev-abertura"], ["step", "rev-materia"], ["list", "rev-servico"], ["cta", "rev-titulo"]]],
+    ["rev-conversa-coluna", "Coluna da semana", "Capa de letra, coluna assinada e citação de página inteira.", "psicologia", "engajamento", [["cover", "rev-titulo"], ["step", "rev-coluna"], ["step", "rev-materia"], ["quote", "rev-citacao"], ["cta", "rev-banca"]]],
+    ["rev-forno-edicao", "Caderno de receitas", "Foto na página inteira, serviço e abertura de matéria.", "confeitaria", "bastidores", [["image", "rev-foto"], ["list", "rev-servico"], ["step", "rev-abertura"], ["quote", "rev-citacao"], ["cta", "rev-contracapa"]]],
+    ["rev-caixa-mes", "Edição de fechamento", "Capa branca, sumário do mês e comparação.", "contabilidade", "correcao", [["cover", "rev-moldura"], ["list", "rev-sumario"], ["compare", "rev-confronto"], ["step", "rev-materia"], ["cta", "rev-banca"]]],
+    ["rev-tutor-edicao", "Revista do tutor", "Capa de banca, coluna e lista de cuidados.", "pet", "checklist", [["cover", "rev-banca"], ["step", "rev-coluna"], ["list", "rev-servico"], ["step", "rev-abertura"], ["cta", "rev-foto"]]],
+  ],
+  single: [
+    ["rev-frase-citacao", "Citação de página", "Uma frase entre aspas gigantes.", "psicologia", "engajamento", [["quote", "rev-citacao"]]],
+    ["rev-frase-capa", "Frase de capa", "Uma frase enchendo a capa da revista.", "creator", "engajamento", [["quote", "rev-titulo"]]],
+    ["rev-frase-foto", "Frase na foto", "Uma frase no quadro de legenda sobre a foto.", "estetica", "engajamento", [["quote", "rev-foto"]]],
+    ["rev-lista-sumario", "Lista em sumário", "Checklist como sumário numerado.", "idiomas", "checklist", [["list", "rev-sumario"]]],
+    ["rev-lista-servico", "Lista de serviço", "Checklist com o objeto na coluna de cor.", "confeitaria", "checklist", [["list", "rev-servico"]]],
+    ["rev-comparacao", "Duas páginas", "Comparação em página dupla.", "fitness", "correcao", [["compare", "rev-confronto"]]],
+  ],
+  story: [
+    ["story-rev-banca", "Story capa de banca", "Capa de revista com o objeto sobre o título.", "moda", "engajamento", [["cover", "rev-banca"]]],
+    ["story-rev-foto", "Story foto de capa", "Foto na página inteira com legenda.", "pet", "bastidores", [["image", "rev-foto"]]],
+    ["story-rev-sumario", "Story sumário", "Lista do dia como sumário.", "contabilidade", "checklist", [["list", "rev-sumario"]]],
+    ["story-rev-materia", "Story matéria", "Um passo em página de matéria.", "arquitetura", "metodo", [["step", "rev-materia"]]],
+    ["story-rev-citacao", "Story citação", "Frase do dia entre aspas.", "advocacia", "engajamento", [["quote", "rev-citacao"]]],
+    ["story-rev-contracapa", "Story contracapa", "Convite com botão e objeto.", "idiomas", "metodo", [["cta", "rev-contracapa"]]],
+  ],
+};
+
+/** Tiragem: cartaz impresso em poucas tintas, com o par de cores e as fontes do nicho. */
+const TIRAGEM: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["tir-cartaz-guia", "Cartaz e pranchas", "Objeto gigante na capa, numerais e prancha de manual.", "creator", "metodo", [["cover", "tir-cartaz"], ["step", "tir-numero"], ["step", "tir-ficha"], ["step", "tir-numero"], ["cta", "tir-corte"]]],
+    ["tir-prova-ideias", "Prova de cor", "Quatro combinações de tinta na capa e faixas de cor.", "moda", "repertorio", [["cover", "tir-prova"], ["list", "tir-faixas"], ["step", "tir-ficha"], ["quote", "tir-sol"], ["cta", "tir-modulos"]]],
+    ["tir-negativo-erros", "Positivo e negativo", "Comparação partida ao meio e folheto dobrado.", "contabilidade", "correcao", [["cover", "tir-corte"], ["compare", "tir-negativo"], ["step", "tir-numero"], ["list", "tir-bula"], ["cta", "tir-cartaz"]]],
+    ["tir-lambe-conversa", "Muro de cartazes", "Lambe-lambe na capa e frase em disco impresso.", "psicologia", "engajamento", [["cover", "tir-lambe"], ["step", "tir-bula"], ["compare", "tir-faixas"], ["quote", "tir-sol"], ["cta", "tir-prova"]]],
+    ["tir-manual-obra", "Manual do projeto", "Pranchas de figura e folheto com a lista.", "arquitetura", "bastidores", [["cover", "tir-modulos"], ["step", "tir-ficha"], ["step", "tir-numero"], ["list", "tir-bula"], ["cta", "tir-cliche"]]],
+    ["tir-foto-bastidor", "Foto em retícula", "Foto em duas tintas na capa e módulos de cor.", "confeitaria", "bastidores", [["image", "tir-cliche"], ["list", "tir-modulos"], ["step", "tir-ficha"], ["quote", "tir-lambe"], ["cta", "tir-corte"]]],
+    ["tir-disco-semana", "Disco da semana", "Disco de tinta na capa e lista em faixas.", "nutricao", "checklist", [["cover", "tir-sol"], ["list", "tir-faixas"], ["step", "tir-bula"], ["compare", "tir-negativo"], ["cta", "tir-modulos"]]],
+    ["tir-treino-cartaz", "Cartaz de treino", "Capa na cor de destaque, módulos e numerais.", "fitness", "metodo", [["cover", "tir-corte"], ["step", "tir-numero"], ["list", "tir-modulos"], ["compare", "tir-negativo"], ["cta", "tir-lambe"]]],
+    ["tir-folheto-direitos", "Folheto de bolso", "Folheto dobrado, prancha e comparação em faixas.", "advocacia", "repertorio", [["cover", "tir-cartaz"], ["list", "tir-bula"], ["compare", "tir-faixas"], ["step", "tir-ficha"], ["cta", "tir-sol"]]],
+    ["tir-rotina-frasco", "Rotina impressa", "Prova de cor, numerais e folheto da rotina.", "estetica", "checklist", [["cover", "tir-prova"], ["step", "tir-numero"], ["list", "tir-bula"], ["quote", "tir-lambe"], ["cta", "tir-cartaz"]]],
+  ],
+  single: [
+    ["tir-frase-lambe", "Frase no lambe", "Uma frase no cartaz colado por cima.", "psicologia", "engajamento", [["quote", "tir-lambe"]]],
+    ["tir-frase-disco", "Frase no disco impresso", "Uma frase enorme sobre o disco de tinta.", "nutricao", "engajamento", [["quote", "tir-sol"]]],
+    ["tir-frase-corte", "Frase fora da página", "Frase no fundo de cor com o objeto cortado.", "fitness", "engajamento", [["quote", "tir-corte"]]],
+    ["tir-lista-faixas", "Lista em faixas", "Checklist em faixas de cor de ponta a ponta.", "pet", "checklist", [["list", "tir-faixas"]]],
+    ["tir-lista-modulos", "Lista em módulos", "Quatro itens em blocos de cor.", "arquitetura", "checklist", [["list", "tir-modulos"]]],
+    ["tir-comparacao", "Um lado e o outro", "Comparação em positivo e negativo.", "idiomas", "correcao", [["compare", "tir-negativo"]]],
+  ],
+  story: [
+    ["story-tir-cartaz", "Story cartaz impresso", "Objeto gigante em retícula com a manchete.", "idiomas", "engajamento", [["cover", "tir-cartaz"]]],
+    ["story-tir-prova", "Story prova de cor", "Quatro combinações de tinta e uma chamada.", "estetica", "bastidores", [["cover", "tir-prova"]]],
+    ["story-tir-foto", "Story foto em retícula", "Foto do dia em duas tintas.", "moda", "bastidores", [["image", "tir-cliche"]]],
+    ["story-tir-lambe", "Story lambe-lambe", "Frase no muro de cartazes.", "advocacia", "engajamento", [["quote", "tir-lambe"]]],
+    ["story-tir-faixas", "Story em faixas", "Lista do dia em faixas de cor.", "confeitaria", "checklist", [["list", "tir-faixas"]]],
+    ["story-tir-corte", "Story convite", "Convite com botão e objeto cortado pela borda.", "pet", "metodo", [["cta", "tir-corte"]]],
+  ],
+};
+
+/** Ensaio: a versão adulta da Mesa Criativa, com paleta e fontes do nicho. */
+const ENSAIO: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["ens-cracha-guia", "Credencial e passo a passo", "Crachá com foto na capa, página de livro e fichário nos passos.", "creator", "metodo", [["cover", "ens-cracha"], ["step", "ens-paragrafo"], ["step", "ens-notas"], ["step", "ens-folha"], ["cta", "ens-cartaz"]]],
+    ["ens-pedestal-rotina", "Peça no pedestal", "Objeto no pedestal, índice da rotina e disco de cor.", "estetica", "checklist", [["cover", "ens-pedestal"], ["list", "ens-lista"], ["step", "ens-folha"], ["quote", "ens-circulo"], ["cta", "ens-envelope"]]],
+    ["ens-recibo-contas", "Recibo aberto", "Folha com clipe, recibo da comparação e agenda do mês.", "contabilidade", "correcao", [["cover", "ens-selo"], ["step", "ens-notas"], ["compare", "ens-comanda"], ["list", "ens-agenda"], ["cta", "ens-pedestal"]]],
+    ["ens-capa-aula", "Capa de revista", "Foto na página inteira, duas metades e tiras de papel.", "idiomas", "repertorio", [["cover", "ens-capa"], ["compare", "ens-metades"], ["step", "ens-circulo"], ["quote", "ens-recortes"], ["cta", "ens-cartaz"]]],
+    ["ens-carta-pausa", "Carta sem pressa", "Envelope na capa, folha com clipe e selo postal.", "psicologia", "engajamento", [["cover", "ens-envelope"], ["step", "ens-notas"], ["step", "ens-paragrafo"], ["quote", "ens-selo"], ["cta", "ens-circulo"]]],
+    ["ens-guarda-roupa", "Editorial de estilo", "Foto grande, índice de peças e duas metades.", "moda", "bastidores", [["image", "ens-capa"], ["list", "ens-lista"], ["compare", "ens-metades"], ["quote", "ens-circulo"], ["cta", "ens-selo"]]],
+    ["ens-prancha-projeto", "Prancha de projeto", "Selo na capa, fichário aberto e recibo de materiais.", "arquitetura", "bastidores", [["cover", "ens-selo"], ["step", "ens-folha"], ["step", "ens-pedestal"], ["list", "ens-comanda"], ["cta", "ens-capa"]]],
+    ["ens-dossie-guia", "Dossiê", "Crachá, comparação em fichário e lista com clipe.", "advocacia", "repertorio", [["cover", "ens-recortes"], ["compare", "ens-folha"], ["list", "ens-notas"], ["step", "ens-paragrafo"], ["cta", "ens-cracha"]]],
+    ["ens-placar-treino", "Placar do treino", "Cartaz condensado, agenda da semana e recibo.", "fitness", "metodo", [["cover", "ens-cartaz"], ["list", "ens-agenda"], ["step", "ens-circulo"], ["compare", "ens-comanda"], ["cta", "ens-pedestal"]]],
+    ["ens-balcao-receita", "Balcão de confeitaria", "Bolo na capa, recibo do pedido e envelope no fim.", "confeitaria", "bastidores", [["cover", "ens-capa"], ["list", "ens-comanda"], ["step", "ens-folha"], ["image", "ens-selo"], ["cta", "ens-envelope"]]],
+    ["ens-feira-semana", "Feira da semana", "Tiras de papel, índice e página de livro.", "nutricao", "checklist", [["cover", "ens-recortes"], ["list", "ens-lista"], ["step", "ens-paragrafo"], ["compare", "ens-metades"], ["cta", "ens-circulo"]]],
+    ["ens-passeio-cuidados", "Caderno de cuidados", "Folha com clipe, agenda e crachá no convite.", "pet", "checklist", [["cover", "ens-pedestal"], ["step", "ens-notas"], ["list", "ens-agenda"], ["step", "ens-folha"], ["cta", "ens-cracha"]]],
+  ],
+  single: [
+    ["ens-frase-tiras", "Frase em tiras", "Uma frase em tiras de papel recortadas.", "advocacia", "engajamento", [["quote", "ens-recortes"]]],
+    ["ens-frase-disco", "Frase no disco", "Uma frase maior que o disco de cor.", "estetica", "engajamento", [["quote", "ens-circulo"]]],
+    ["ens-frase-cartao", "Frase no cartão", "Um lembrete saindo do envelope.", "psicologia", "engajamento", [["quote", "ens-envelope"]]],
+    ["ens-frase-cartaz", "Frase em cartaz", "Frase enorme na cor de destaque.", "fitness", "engajamento", [["quote", "ens-cartaz"]]],
+    ["ens-lista-recibo", "Lista no recibo", "Checklist como recibo de balcão.", "confeitaria", "checklist", [["list", "ens-comanda"]]],
+    ["ens-lista-indice", "Lista em índice", "Checklist como índice de revista.", "arquitetura", "checklist", [["list", "ens-lista"]]],
+  ],
+  story: [
+    ["story-ens-capa", "Story capa", "Foto na página inteira com manchete.", "moda", "bastidores", [["image", "ens-capa"]]],
+    ["story-ens-cracha", "Story credencial", "Apresentação com crachá e cordão.", "creator", "bastidores", [["cover", "ens-cracha"]]],
+    ["story-ens-pedestal", "Story pedestal", "Chamada com o objeto no pedestal.", "estetica", "engajamento", [["cover", "ens-pedestal"]]],
+    ["story-ens-agenda", "Story agenda", "Lista do dia na página de agenda.", "contabilidade", "checklist", [["list", "ens-agenda"]]],
+    ["story-ens-selo", "Story selo", "Foto do dia num selo postal.", "pet", "bastidores", [["image", "ens-selo"]]],
+    ["story-ens-cartaz", "Story cartaz", "Convite com botão e objetos no rodapé.", "idiomas", "metodo", [["cta", "ens-cartaz"]]],
+  ],
+};
+
+/** Ateliê e Anos 70 têm paletas próprias: o nicho troca textos e objetos, e as cores do pacote ficam. */
+type PackSpec = [...Spec, palette: string];
+const COSTURA: Record<TemplateFormatKind, PackSpec[]> = {
+  carousel: [
+    ["cos-remendo-guia", "Remendo e fita métrica", "Estrela de jeans na capa e passos com fita métrica.", "creator", "metodo", [["cover", "cos-estrela"], ["step", "cos-regua"], ["step", "cos-etiqueta"], ["list", "cos-botoes"], ["cta", "cos-tag"]], "cos_rosa"],
+    ["cos-colcha-dicas", "Colcha de dicas", "Retalhos na capa, varal de recados e frase no bastidor.", "pet", "checklist", [["cover", "cos-retalhos"], ["list", "cos-varal"], ["step", "cos-regua"], ["quote", "cos-bastidor"], ["cta", "cos-tag"]], "cos_jeans"],
+    ["cos-ziper-troca", "Abre e fecha", "Etiqueta na capa e comparação separada por zíper.", "moda", "correcao", [["cover", "cos-etiqueta"], ["compare", "cos-ziper"], ["step", "cos-regua"], ["list", "cos-botoes"], ["cta", "cos-estrela"]], "cos_caramelo"],
+    ["cos-varal-bastidores", "Varal de bastidores", "Foto no varal, bastidor bordado e colcha no fim.", "confeitaria", "bastidores", [["image", "cos-varal"], ["step", "cos-bastidor"], ["step", "cos-etiqueta"], ["list", "cos-botoes"], ["cta", "cos-retalhos"]], "cos_oliva"],
+    ["cos-tag-lancamento", "Tag de lançamento", "Tag pendurada, zíper e lista de botões.", "estetica", "repertorio", [["cover", "cos-tag"], ["compare", "cos-ziper"], ["list", "cos-varal"], ["quote", "cos-bastidor"], ["cta", "cos-estrela"]], "cos_rosa"],
+  ],
+  single: [
+    ["cos-frase-bastidor", "Frase bordada", "Uma frase no bastidor de madeira.", "psicologia", "engajamento", [["quote", "cos-bastidor"]], "cos_jeans"],
+    ["cos-frase-etiqueta", "Frase na etiqueta", "Um lembrete em etiqueta costurada no jeans.", "fitness", "engajamento", [["quote", "cos-etiqueta"]], "cos_caramelo"],
+    ["cos-lista-botoes", "Lista de botões", "Checklist com um botão por item.", "nutricao", "checklist", [["list", "cos-botoes"]], "cos_oliva"],
+  ],
+  story: [
+    ["story-cos-estrela", "Story remendo", "Chamada dentro da estrela de jeans.", "moda", "engajamento", [["cover", "cos-estrela"]], "cos_oliva"],
+    ["story-cos-varal", "Story varal", "Foto do dia presa no varal.", "arquitetura", "bastidores", [["image", "cos-varal"]], "cos_caramelo"],
+    ["story-cos-tag", "Story tag", "Convite na tag com botão.", "idiomas", "metodo", [["cta", "cos-tag"]], "cos_jeans"],
+  ],
+};
+const SETENTA: Record<TemplateFormatKind, PackSpec[]> = {
+  carousel: [
+    ["set-arcos-guia", "Arcos e listras", "Arco de listras na capa e passos com número gigante.", "arquitetura", "metodo", [["cover", "set-arcos"], ["step", "set-faixas"], ["step", "set-rotulo"], ["list", "set-cardapio"], ["cta", "set-letreiro"]], "set_laranja"],
+    ["set-sol-rotina", "Bom dia, sol", "Raios de sol, disco e cardápio da rotina.", "fitness", "checklist", [["cover", "set-raios"], ["list", "set-cardapio"], ["step", "set-disco"], ["quote", "set-letreiro"], ["cta", "set-arcos"]], "set_noite"],
+    ["set-lado-a-lado-b", "Lado A, lado B", "Capa de disco e comparação em fitas cassete.", "idiomas", "correcao", [["cover", "set-disco"], ["compare", "set-cassete"], ["step", "set-faixas"], ["list", "set-cardapio"], ["cta", "set-raios"]], "set_petroleo"],
+    ["set-tv-bastidores", "Na televisão", "Foto na tela da TV antiga e rótulo em blocos.", "creator", "bastidores", [["image", "set-tv"], ["step", "set-rotulo"], ["step", "set-disco"], ["quote", "set-faixas"], ["cta", "set-letreiro"]], "set_oliva"],
+    ["set-rotulo-classico", "Rótulo clássico", "Blocos de rótulo, cassetes e cardápio.", "contabilidade", "repertorio", [["cover", "set-rotulo"], ["compare", "set-cassete"], ["list", "set-cardapio"], ["step", "set-faixas"], ["cta", "set-arcos"]], "set_laranja"],
+  ],
+  single: [
+    ["set-frase-letreiro", "Frase no letreiro", "Uma frase curta na placa de estrada.", "advocacia", "engajamento", [["quote", "set-letreiro"]], "set_petroleo"],
+    ["set-frase-sol", "Frase com raios", "Uma frase de contorno sobre raios de sol.", "psicologia", "engajamento", [["quote", "set-raios"]], "set_laranja"],
+    ["set-lista-cardapio", "Lista no cardápio", "Checklist como cardápio de lanchonete.", "confeitaria", "checklist", [["list", "set-cardapio"]], "set_oliva"],
+  ],
+  story: [
+    ["story-set-arcos", "Story arcos", "Chamada com arco de listras.", "estetica", "engajamento", [["cover", "set-arcos"]], "set_laranja"],
+    ["story-set-tv", "Story televisão", "Foto do dia na TV antiga.", "pet", "bastidores", [["image", "set-tv"]], "set_noite"],
+    ["story-set-cardapio", "Story cardápio", "Lista do dia como cardápio.", "nutricao", "checklist", [["list", "set-cardapio"]], "set_petroleo"],
+  ],
+};
+
+/** Na Revista, na Cena e no Respiro toda página leva o nome da seção, e a capa do carrossel tem a chamada para passar. */
+const magazine = (b: StudioBlockJson, format: TemplateFormatKind): StudioBlockJson =>
+  ({ ...b, props: { ...b.props, eyebrow: "…", ...(b.type === "socialCover" && format === "carousel" ? { cta: "…" } : {}) } });
+
+const build = (format: TemplateFormatKind, family: StyleFamily = "mesa") => ([id, name, description, niche, category, pages, palette]: Spec | PackSpec): StarterTemplate => {
+  let step = 0;
+  return templateForNiche(
+    {
+      id, name, description, format, category,
+      aspect: format === "story" ? "story" : "carousel",
+      family,
+      paletteId: palette ?? "mesa_creator",
+      layouts: pages.map(([, layout]) => layout),
+      blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)).map(b => (family === "revista" || family === "cena" ? magazine(b, format) : family === "respiro" ? magazine(b, "single") : b)),
+    },
+    nicheById(niche)!,
+  );
+};
+
+/** Função porque `starterTemplates.ts` e este arquivo trocam tipos e a biblioteca é montada lá. */
+export function mesaTemplates(): StarterTemplate[] {
+  const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
+    (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
+  return [
+    ...pack("respiro", RESPIRO),
+    ...pack("cena", CENA),
+    ...pack("revista", REVISTA),
+    ...pack("tiragem", TIRAGEM),
+    ...pack("ensaio", ENSAIO),
+    ...CAROUSELS.map(build("carousel")), ...SINGLES.map(build("single")), ...STORIES.map(build("story")),
+    ...pack("costura", COSTURA), ...pack("setenta", SETENTA),
+  ];
+}

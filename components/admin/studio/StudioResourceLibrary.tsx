@@ -504,7 +504,7 @@ export default function StudioResourceLibrary({
           ) : null}
 
           <p className={st.source} style={{ marginTop: 4 }}>
-            <strong>Seleção local instantânea (Wikimedia CC0):</strong>
+            <strong>Seleção local instantânea (fotos CC0):</strong>
           </p>
           <ul className={`${st.grid} ${st.gridWide}`} aria-label="Fotos locais curadas">
             {curatedPhotos.map(asset => {
