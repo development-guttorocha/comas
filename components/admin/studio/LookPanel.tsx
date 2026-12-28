@@ -4,7 +4,7 @@ import { hasObjectPhoto, ObjectCutout } from "@/components/social/EnsaioShapes";
 import { ObjectSticker } from "@/components/social/MesaShapes";
 import { FONT_STACK, type SlideLook } from "@/lib/social/canvas";
 import { NICHE_OBJECTS } from "@/lib/social/nicheObjects";
-import { TYPE_SETS } from "@/lib/social/typeSets";
+import { isBrandTypeSet, TYPE_SETS, typeSetById } from "@/lib/social/typeSets";
 import type { SocialPalette } from "@/lib/social/types";
 import { webFontStack } from "@/lib/social/webFonts";
 import { useWebFonts } from "@/components/social/webFontLoader";
@@ -30,8 +30,9 @@ export function ObjectChoice({ label, chosen, palette, photo = false, onPick }: 
 }
 
 /** Fontes e objetos do post inteiro: o que, junto com a paleta, leva o mesmo modelo para outro nicho. */
-export function LookPanel({ look, palette, photo = false, onChange }: { /** Mostra os objetos em foto (pacote Ensaio). */ photo?: boolean; look: SlideLook; palette: SocialPalette; onChange: (look: SlideLook) => void }) {
+export function LookPanel({ look, palette, photo = false, brandSet, onChange }: { /** Id das fontes da marca (`brandTypeSetId`), quando ela tem fontes. */ brandSet?: string; /** Mostra os objetos em foto (pacote Ensaio). */ photo?: boolean; look: SlideLook; palette: SocialPalette; onChange: (look: SlideLook) => void }) {
   useWebFonts(TYPE_SETS.flatMap(t => Object.values(t.fonts).map(f => ({ family: f.family, styles: f.styles }))));
+  const brand = typeSetById(brandSet ?? (isBrandTypeSet(look.typeSet) ? look.typeSet : undefined));
   const chosen = (look.art ?? "").split(",").filter(Boolean);
   const toggle = (id: string) => {
     const next = chosen.includes(id) ? chosen.filter(x => x !== id) : [...chosen, id].slice(-MAX_OBJECTS);
@@ -45,7 +46,7 @@ export function LookPanel({ look, palette, photo = false, onChange }: { /** Most
           <button type="button" className={st.paletteCard} aria-pressed={!look.typeSet} onClick={() => onChange({ typeSet: "" })}>
             <span className={p.setName}>Fontes do modelo</span>
           </button>
-          {TYPE_SETS.map(t => {
+          {[...(brand ? [brand] : []), ...TYPE_SETS].map(t => {
             const plain = t.fonts.serif ?? t.fonts.sans;
             const script = t.fonts.script;
             return (

@@ -7,7 +7,12 @@ import type { SocialTheme } from "@/lib/social/types";
 import type { FieldDef, Values } from "@/lib/admin/fields";
 import { buildWhatsAppUrl, validateWhatsAppNumber } from "@/lib/site/whatsapp";
 import CanvasSlideView from "@/components/social/CanvasSlideView";
+import Link from "next/link";
+import { themeFonts } from "@/lib/social/brandLook";
+import { brandTypeSetId } from "@/lib/social/typeSets";
 import AdminShell from "./AdminShell";
+import { uploadLogo } from "./brand/brandClient";
+import { FontsField, LogoField } from "./brand/BrandKit";
 import { Toast, useToast } from "./client";
 import { Fields } from "./Fields";
 import { useLeaveGuard } from "./useLeaveGuard";
@@ -26,7 +31,7 @@ const BRAND_FIELDS: FieldDef[] = [
   },
   {
     key: "displayFont",
-    label: "Tipografia dos títulos",
+    label: "Títulos do estilo Clássico",
     type: "select",
     defaultLabel: "Serifada editorial",
     options: [
@@ -57,6 +62,8 @@ const PALETTE_FIELDS: FieldDef[] = [
 
 /** Estilos mostrados na prévia: os pacotes atuais do Estúdio e o clássico, onde vale a fonte dos títulos. */
 const PREVIEW_STYLES: ReadonlyArray<{ id: StyleFamily; label: string }> = [
+  { id: "respiro", label: "Respiro" },
+  { id: "tiragem", label: "Tiragem" },
   { id: "colagem", label: "Colagem" },
   { id: "poster", label: "Pôster" },
   { id: "numerada", label: "Numerada" },
@@ -166,6 +173,7 @@ export default function AdminSocialBrand() {
   };
   const whatsappCheck = validateWhatsAppNumber(theme.whatsappNumber);
 
+  const fonts = useMemo(() => themeFonts({ fonts: theme.fonts }), [theme.fonts]);
   const sampleSlide = useMemo(
     () =>
       buildSlide(
@@ -175,11 +183,12 @@ export default function AdminSocialBrand() {
           title: "Como suas cores aparecem no Estúdio",
           subtitle: theme.tagline || "Prévia fiel de tipografia, paleta e rodapé.",
           cta: "deslize →",
+          ...(fonts ? { typeSet: brandTypeSetId(fonts) } : {}),
         },
         layoutsFor("cover", previewStyle)[0]?.id ?? "manchete",
         "carousel",
       ),
-    [theme.tagline, previewStyle],
+    [theme.tagline, previewStyle, fonts],
   );
 
   const { width: W, height: H } = CANVAS_SIZE.carousel;
@@ -205,6 +214,10 @@ export default function AdminSocialBrand() {
                 tagline: t.tagline,
                 whatsappNumber: t.whatsappNumber,
                 aiPersona: t.aiPersona,
+                logo: t.logo,
+                signature: t.signature,
+                niche: t.niche,
+                welcomedAt: t.welcomedAt,
               }));
               setDirty(true);
             }}
@@ -264,6 +277,35 @@ export default function AdminSocialBrand() {
                     Sem número configurado: os botões de WhatsApp das páginas do Site ficam ocultos até informar um número válido.
                   </p>
                 )}
+              </div>
+
+              <div className={c.group}>
+                <h2>Logo e fontes nos posts</h2>
+                <Link href="/admin/boas-vindas" className={styles.button} style={{ justifySelf: "start" }}>Montar a partir do site ou do logo</Link>
+                <LogoField
+                  logo={theme.logo ?? null}
+                  signature={theme.logo ? (theme.signature ?? "both") : "handle"}
+                  onLogo={logo => {
+                    if (!logo) {
+                      setTheme(t => ({ ...t, logo: null, signature: "handle" }));
+                      setDirty(true);
+                      return;
+                    }
+                    uploadLogo(logo)
+                      .then(saved => {
+                        setTheme(t => ({ ...t, logo: saved, signature: t.signature && t.signature !== "handle" ? t.signature : "both" }));
+                        setDirty(true);
+                      })
+                      .catch(show);
+                  }}
+                  onSignature={signature => { setTheme(t => ({ ...t, signature })); setDirty(true); }}
+                  onError={show}
+                />
+                <FontsField fonts={theme.fonts ?? null} onChange={fonts => { setTheme(t => ({ ...t, fonts })); setDirty(true); }} onError={show} />
+                <label className={styles.switchRow}>
+                  <span>Posts novos já nascem com as cores e fontes da marca</span>
+                  <input type="checkbox" className={styles.switch} checked={theme.useInPosts === true} onChange={e => { const on = e.target.checked; setTheme(t => ({ ...t, useInPosts: on })); setDirty(true); }} />
+                </label>
               </div>
 
               <div className={c.group}>
@@ -391,8 +433,8 @@ export default function AdminSocialBrand() {
               </div>
             </div>
             <p className={styles.hint} style={{ margin: 0 }}>
-              Ao salvar, a paleta <strong>Minha Marca</strong> e o rodapé ficam ativos imediatamente no Estúdio. A tipografia dos títulos vale
-              para o estilo Clássico; os outros estilos usam as fontes do próprio pacote.
+              Ao salvar, a paleta <strong>Minha Marca</strong> e o rodapé ficam ativos imediatamente no Estúdio. As fontes da marca valem
+              para todos os estilos nos posts novos. Sem elas, cada estilo usa as próprias fontes.
             </p>
           </div>
         </aside>

@@ -1,5 +1,6 @@
 "use client";
 
+import { brandLook, brandStyle } from "@/lib/social/brandLook";
 import { copyStudioPost } from "@/lib/social/copyPost";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -94,7 +95,7 @@ export default function AdminStudioList() {
   const [customTemplates, setCustomTemplates] = useState<CustomStudioTemplate[]>([]);
   const [postAspectFilter, setPostAspectFilter] = useState<"all" | StudioAspect>("all");
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
-  const niche = useNiche(theme.handle);
+  const niche = useNiche(theme.handle, theme.niche);
   const [aiProvider, setAiProvider] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [busyLabel, setBusyLabel] = useState("");
@@ -387,6 +388,8 @@ export default function AdminStudioList() {
             idea: idea.trim(),
             preset,
             output: outputs[0],
+            look: brandLook(undefined, theme),
+            paletteId: brandStyle(theme)?.paletteId,
             save: true,
           }),
         });

@@ -2,14 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useState } from "react";
-import { canvasFromCompiled } from "@/lib/social/canvas";
-import { compileDocToSlides } from "@/lib/social/compileDoc";
+import { templateForBrand } from "@/lib/social/brandLook";
 import { familyTemplates, PACK_FAMILIES, PACK_INFO, packName, templateWithTitle } from "@/lib/social/familyPreview";
 import { templateForNiche } from "@/lib/social/niches";
+import { postFromTemplate } from "@/lib/social/postFromTemplate";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import type { StarterTemplate, TemplateFormatKind } from "@/lib/social/starterTemplates";
-import type { SocialPost, SocialTheme } from "@/lib/social/types";
+import type { SocialTheme } from "@/lib/social/types";
 import AdminShell from "../AdminShell";
+import { BrandSwitch } from "../brand/BrandSwitch";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
 import NichePicker from "./NichePicker";
@@ -34,42 +35,26 @@ const ROW = 5;
 export default function AdminTemplatePacks() {
   const router = useRouter();
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
+  const [brandReady, setBrandReady] = useState(false);
   const [format, setFormat] = useState<TemplateFormatKind>("carousel");
   const [title, setTitle] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState("");
   const { toast, show, clear } = useToast();
-  const niche = useNiche(theme.handle);
+  const niche = useNiche(theme.handle, theme.niche);
   const previewTitle = useDeferredValue(title.trim());
 
   useEffect(() => {
     api<{ theme?: SocialTheme }>("/api/social/posts")
-      .then(data => { if (data.theme) setTheme(data.theme); })
+      .then(data => { if (data.theme) { setTheme(data.theme); setBrandReady(data.theme.useInPosts === true); } })
       .catch(() => {});
   }, []);
 
   async function use(base: StarterTemplate) {
-    const template = templateWithTitle(templateForNiche(base, niche.kit), title);
+    const template = templateForBrand(templateWithTitle(templateForNiche(base, niche.kit), title), theme);
     setBusy(`Preparando ${base.name.toLowerCase()}…`);
     try {
-      const now = new Date().toISOString();
-      const aspect = template.aspect || "carousel";
-      const post: SocialPost = {
-        id: `studio_${Date.now().toString(36)}`,
-        title: title.trim() || template.name,
-        format: "studio_doc",
-        status: "draft_ai",
-        slides: [],
-        studioDoc: {
-          artDirection: "editorial",
-          aspect,
-          blocks: template.blocks,
-          canvas: canvasFromCompiled(compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family, template.layouts, template.look),
-        },
-        caption: "",
-        createdAt: now,
-        updatedAt: now,
-      };
+      const post = postFromTemplate(template, title);
       const res = await fetch("/api/social/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -100,6 +85,7 @@ export default function AdminTemplatePacks() {
           </header>
 
           <NichePicker niche={niche} onError={show} />
+          <BrandSwitch theme={theme} ready={brandReady} onChange={setTheme} />
 
           <label className={m.titleField}>
             <span>Seu título</span>

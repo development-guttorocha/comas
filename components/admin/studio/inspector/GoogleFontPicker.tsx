@@ -13,7 +13,7 @@ import st from "../studioEditor.module.css";
 
 let catalogPromise: Promise<WebFontEntry[]> | null = null;
 
-function loadCatalog(): Promise<WebFontEntry[]> {
+export function loadCatalog(): Promise<WebFontEntry[]> {
   if (!catalogPromise) {
     catalogPromise = fetch("/api/social/fonts", { cache: "force-cache" })
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))

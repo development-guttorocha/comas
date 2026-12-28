@@ -1,4 +1,6 @@
 import type { CanvasElement, CanvasFont, StyleFamily } from "./canvas";
+import { registerFontMeasure, type FontMeasure } from "./fontMetrics";
+import { cleanFamily, formatStyles, nearestWeight, parseStyles, webFontWeights } from "./webFonts";
 
 /**
  * Combinações de fontes para o post inteiro: cada uma troca as fontes da casa por famílias do
@@ -185,7 +187,72 @@ export const TYPE_SETS: readonly TypeSet[] = [
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
 export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao" };
 
-export const typeSetById = (id: string | undefined): TypeSet | undefined => (id ? TYPE_SETS.find(t => t.id === id) : undefined);
+/* ---------------------------------------------------------------- fontes da marca */
+
+/** Uma fonte da marca: a família do Google Fonts, os estilos e as medidas tiradas no navegador. */
+export type BrandFont = { family: string; styles: string; measure: FontMeasure };
+export type BrandFonts = { title: BrandFont; body: BrandFont };
+
+const BRAND_PREFIX = "marca:";
+const MEASURE_KEYS = ["em", "asc", "desc", "cap", "x", "drop"] as const;
+/** Limites de uma fonte de verdade; fora deles a medida falhou. */
+const MEASURE_LIMITS: Record<(typeof MEASURE_KEYS)[number], [number, number]> = { em: [0.15, 1.1], asc: [0.5, 1.8], desc: [0.05, 0.9], cap: [0.4, 1.1], x: [0.25, 0.9], drop: [0.05, 0.6] };
+
+/** Confere uma fonte vinda do navegador ou do banco; null quando não dá para usar. */
+export function readBrandFont(raw: unknown): BrandFont | null {
+  const v = (raw && typeof raw === "object" ? raw : {}) as { family?: unknown; styles?: unknown; measure?: Record<string, unknown> };
+  const family = cleanFamily(v.family);
+  if (!family || !v.measure || typeof v.measure !== "object") return null;
+  const measure = {} as FontMeasure;
+  for (const key of MEASURE_KEYS) {
+    const n = Number(v.measure[key]);
+    const [min, max] = MEASURE_LIMITS[key];
+    if (!Number.isFinite(n) || n < min || n > max) return null;
+    measure[key] = Math.round(n * 100) / 100;
+  }
+  return { family, styles: formatStyles(parseStyles(typeof v.styles === "string" ? v.styles : "400")), measure };
+}
+
+const packFont = (f: BrandFont) => `${f.family}~${f.styles}~${MEASURE_KEYS.map(k => Math.round(f.measure[k] * 100)).join(".")}`;
+const unpackFont = (raw: string | undefined): BrandFont | null => {
+  const [family, styles, nums] = (raw ?? "").split("~");
+  const values = (nums ?? "").split(".").map(n => Number(n) / 100);
+  return readBrandFont({ family, styles, measure: Object.fromEntries(MEASURE_KEYS.map((k, i) => [k, values[i]])) });
+};
+
+/** O id leva as fontes dentro dele: o post continua igual mesmo se a marca trocar de fonte depois. */
+export const brandTypeSetId = (fonts: BrandFonts) => `${BRAND_PREFIX}${packFont(fonts.title)}|${packFont(fonts.body)}`;
+export const isBrandTypeSet = (id: string | undefined) => Boolean(id?.startsWith(BRAND_PREFIX));
+
+/** Largura média das fontes da casa em cada função, para a fonte da marca ocupar o mesmo espaço. */
+const HOUSE_EM = { serif: 0.43, sans: 0.476, display: 0.56, condensed: 0.38, script: 0.38, mono: 0.6 } as const;
+const brandCache = new Map<string, TypeSet>();
+
+function brandTypeSet(id: string): TypeSet | undefined {
+  const known = brandCache.get(id);
+  if (known) return known;
+  const [a, b] = id.slice(BRAND_PREFIX.length).split("|");
+  const title = unpackFont(a);
+  const body = unpackFont(b);
+  if (!title || !body) return undefined;
+  registerFontMeasure(body.family, body.measure);
+  registerFontMeasure(title.family, title.measure);
+  const slot = (f: BrandFont, role: keyof typeof HOUSE_EM): SetFont => ({
+    family: f.family, styles: f.styles, scale: Math.min(1.4, Math.max(0.6, Math.round((HOUSE_EM[role] / f.measure.em) * 100) / 100)),
+  });
+  const strong: LineVoice = { font: "serif", weight: nearestWeight(webFontWeights(title.styles), 700) };
+  const set: TypeSet = {
+    id, label: "Fontes da marca", hint: `${title.family} e ${body.family}`,
+    fonts: { serif: slot(title, "serif"), display: slot(title, "display"), condensed: slot(title, "condensed"), script: slot(title, "script"), sans: slot(body, "sans"), mono: slot(body, "mono") },
+    voices: { main: strong, alt: strong, accent: strong },
+    mast: strong,
+  };
+  if (brandCache.size > 60) brandCache.clear();
+  brandCache.set(id, set);
+  return set;
+}
+
+export const typeSetById = (id: string | undefined): TypeSet | undefined => (!id ? undefined : isBrandTypeSet(id) ? brandTypeSet(id) : TYPE_SETS.find(t => t.id === id));
 
 /** Aplica a combinação aos textos montados pelo layout. Fonte escolhida pela pessoa não muda. */
 export function applyTypeSet(elements: CanvasElement[], id: string | undefined): CanvasElement[] {

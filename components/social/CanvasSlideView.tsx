@@ -28,7 +28,8 @@ import { isMesaShape, SHAPE_STROKE_WIDTH, variantCharFactor } from "@/lib/social
 import { nicheObjectById, type NicheObject } from "@/lib/social/nicheObjects";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
 import { hasObjectPhoto, ObjectCutout, studioWall } from "./EnsaioShapes";
-import { lineMetrics, measuredWidth } from "@/lib/social/fontMetrics";
+import { hasExactWidths, lineMetrics, measuredWidth } from "@/lib/social/fontMetrics";
+import { logoTone, signatureOf } from "@/lib/social/brandLook";
 import { InkPhoto } from "./InkShapes";
 import { MesaShapeArt, ObjectSticker } from "./MesaShapes";
 import { textureCss } from "@/lib/social/textureCss";
@@ -61,13 +62,25 @@ function shadowCss(shadow: CanvasShadow | undefined, fallback?: string): string 
   return fallback;
 }
 
+let ruler: CanvasRenderingContext2D | null | undefined;
+/** Largura exata, em corpos, de uma fonte fora da tabela (as da marca); null antes de ela carregar. */
+function liveWidth(el: CanvasTextEl, text: string): number | null {
+  if (!el.webFont || typeof document === "undefined") return null;
+  if (ruler === undefined) ruler = document.createElement("canvas").getContext("2d");
+  const font = `${el.italic ? "italic " : ""}${nearestWeight(webFontWeights(el.webFontStyles), el.weight || 400)} 100px '${el.webFont}'`;
+  if (!ruler || !document.fonts.check(font)) return null;
+  ruler.font = font;
+  return ruler.measureText(text).width / 100 + text.length * (el.letterSpacing ?? 0);
+}
+
 /** Gently shrinks font size when text grows longer than its box, avoiding clipping or overlap. */
 function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
   if (!plain) return el.size;
   // Linha medida na fonte real: só encolhe quando o texto passa da caixa, e nunca por estimativa.
   if (el.measured) {
-    const em = measuredWidth(el.webFont, el.weight, Boolean(el.italic), el.upper ? plain.toUpperCase() : plain, el.letterSpacing ?? 0);
+    const shown = el.upper ? plain.toUpperCase() : plain;
+    const em = (hasExactWidths(el.webFont, el.weight, Boolean(el.italic)) ? null : liveWidth(el, shown)) ?? measuredWidth(el.webFont, el.weight, Boolean(el.italic), shown, el.letterSpacing ?? 0);
     if (em && !plain.includes("\n")) return Math.max(16, Math.min(el.size, Math.floor((el.w * 1.02) / em)));
   }
   const padX =
@@ -1035,7 +1048,7 @@ export default function CanvasSlideView({
   handle: string;
   palette: SocialPalette;
   aspect: StudioAspect;
-  theme?: Pick<SocialTheme, "displayFont" | "showSlideNumbers" | "showFooterHandle"> | null;
+  theme?: Pick<SocialTheme, "displayFont" | "showSlideNumbers" | "showFooterHandle" | "logo" | "signature"> | null;
   scale?: number;
   interactive?: boolean;
   selectedElementId?: string | null;
@@ -1271,14 +1284,37 @@ export default function CanvasSlideView({
       if (el.text.includes("{{handle}}") && theme?.showFooterHandle === false) return null;
       if (el.text.includes("{{counter}}") && theme?.showSlideNumbers === false) return null;
     }
-    const resolved = fillPlaceholders(el.text, { handle, index, total });
-    if (!interactive && el.role === "chrome" && !resolved.trim()) return null;
+    const signature = el.role === "chrome" && el.text.includes("{{handle}}") ? signatureOf(theme) : null;
+    const resolved = fillPlaceholders(el.text, { handle: signature && !signature.handle ? "" : handle, index, total });
+    if (!interactive && el.role === "chrome" && !resolved.trim() && !signature?.logo) return null;
 
     const parentBg = resolveParentSurface(slide.elements, zIdx, el, palette, slideBg);
     const fillHex = el.fill ? resolveColor(el.fill, palette, parentBg) : "transparent";
     const behind = fillHex !== "transparent" ? fillHex : parentBg;
     const textHex = resolveColor(el.color, palette, behind);
     const borderHex = el.borderWidth ? resolveColor(el.borderColor ?? "black", palette, parentBg) : undefined;
+
+    const tone = signature?.logo ? logoTone(signature.logo.ink, behind) : "own";
+    const logoMark = signature?.logo ? (
+      // eslint-disable-next-line @next/next/no-img-element -- a arte é exportada como imagem; o otimizador do Next não entra aqui
+      <img
+        src={signature.logo.src}
+        alt=""
+        draggable={false}
+        style={{
+          display: "inline-block",
+          verticalAlign: "middle",
+          // Símbolo quadrado aparece maior que logotipo comprido, para os dois terem o mesmo peso.
+          height: signature.logo.ratio > 2.2 ? "1.5em" : "2.1em",
+          width: "auto",
+          maxWidth: "9em",
+          objectFit: "contain",
+          margin: `-0.7em ${resolved.trim() ? "0.5em" : "0"} -0.7em 0`,
+          borderRadius: signature.logo.ink ? 0 : "0.35em",
+          filter: tone === "white" ? "brightness(0) invert(1)" : tone === "black" ? "brightness(0)" : undefined,
+        }}
+      />
+    ) : null;
 
     // Highlight color: warm mustard marker on light and dark surfaces; invert only on yellow/mustard fills
     const onYellow = ["#e5b314", "#f8e07a", "#f5bd1f"].includes(behind.toLowerCase());
@@ -1452,7 +1488,7 @@ export default function CanvasSlideView({
               width: "fit-content",
               maxWidth: "100%",
               maxHeight: "100%",
-              overflow: "hidden",
+              overflow: logoMark ? "visible" : "hidden",
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
@@ -1461,6 +1497,7 @@ export default function CanvasSlideView({
             }}
           >
             <span>
+              {logoMark}
               {el.prefix ? <span style={{ marginRight: 6 }}>{el.prefix}</span> : null}
               <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
             </span>
@@ -1483,7 +1520,7 @@ export default function CanvasSlideView({
     const boxStyle: CSSProperties = {
       width: "100%",
       height: "100%",
-      overflow: el.measured ? "visible" : "hidden",
+      overflow: el.measured || logoMark ? "visible" : "hidden",
       boxSizing: "border-box",
       display: "flex",
       flexDirection: "column",
@@ -1567,6 +1604,7 @@ export default function CanvasSlideView({
       <div style={boxStyle}>
         <span>
           {cap ? <DropCap el={el} letter={cap} fontSize={fontSize} fontFamily={typographyStyle.fontFamily as string} color={runColor("pop")} /> : null}
+          {logoMark}
           {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
           <RichRuns text={cap ? resolved.slice(cap.length).trimStart() : resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
         </span>

@@ -99,6 +99,8 @@ import { SlicedHeadlineField } from "./SlicedHeadlineField";
 import { ColorField } from "./inspector/ColorField";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
 import { LookPanel } from "./LookPanel";
+import { themeFonts } from "@/lib/social/brandLook";
+import { brandTypeSetId } from "@/lib/social/typeSets";
 import { ShapeStyleInspector, Slider } from "./inspector/ShapeStyleInspector";
 import { PathStyleInspector } from "./inspector/PathStyleInspector";
 import { DEFAULT_PEN, PenToolbar, penMode, type PenSettings } from "./PenToolbar";
@@ -2302,7 +2304,8 @@ function StudioInner({
   // Nos pacotes que usam objetos e mistura de fontes, esses controles vêm antes da lista longa de paletas.
   const lookFamily = layoutById(activeSlide.layoutId).family;
   const lookFirst = ["respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
-  const lookPanel = <LookPanel photo={lookFamily === "respiro" || lookFamily === "cena" || lookFamily === "revista" || lookFamily === "ensaio" || lookFamily === "tiragem"} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
+  const brandFonts = themeFonts(theme);
+  const lookPanel = <LookPanel brandSet={brandFonts ? brandTypeSetId(brandFonts) : undefined} photo={lookFamily === "respiro" || lookFamily === "cena" || lookFamily === "revista" || lookFamily === "ensaio" || lookFamily === "tiragem"} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
 
   return (
     <>

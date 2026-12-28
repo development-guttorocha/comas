@@ -4,7 +4,7 @@ import {
 } from "./canvas";
 import { lineMetrics, measuredWidth } from "./fontMetrics";
 import { FIT, area, arts, balance, headOf, headRole, itemsOf, para, photo, supportOf, tilt } from "./mesaLayouts";
-import { typeSetById, type LineVoice, type LineVoices } from "./typeSets";
+import { isBrandTypeSet, typeSetById, type LineVoice, type LineVoices } from "./typeSets";
 
 /**
  * Ensaio: a versão adulta da Mesa Criativa. Os mesmos objetos de mesa e de nicho, agora com cara de
@@ -51,8 +51,10 @@ function withMarks(l: Line): Line {
 }
 
 /** Distância entre a base de uma linha e o topo da próxima; negativa quando a cursiva monta na vizinha. */
-function gapBetween(a: Line, sa: number, b: Line, sb: number): number {
+function gapBetween(a: Line, sa: number, b: Line, sb: number, brand: boolean): number {
   const small = Math.min(sa, sb);
+  // Com as fontes da marca o destaque é a mesma letra das outras linhas: montar uma na outra vira borrão.
+  if (brand) return a.down * sa + small * 0.13;
   // Letra com contorno ocupa mais: a linha de baixo desce um pouco para continuar legível.
   if (a.accent) return a.down * sa * 0.85 + small * (a.voice.sticker ? 0.14 : 0.03);
   if (b.accent) return a.down * sa * 0.6 + small * 0.03;
@@ -66,6 +68,7 @@ function gapBetween(a: Line, sa: number, b: Line, sb: number): number {
 export function tightHeadline(els: CanvasElement[], c: SlideContent, box: Frame, o: HeadOpts = {}): number {
   const set = typeSetById(c.typeSet) ?? typeSetById("gestao");
   const voices = set?.voices ?? DEFAULT_VOICES;
+  const brand = isBrandTypeSet(c.typeSet);
   const text = headOf(c).replace(/\s+/g, " ").trim();
   const words = text.split(" ").length;
   const max = o.max ?? 330;
@@ -81,7 +84,7 @@ export function tightHeadline(els: CanvasElement[], c: SlideContent, box: Frame,
     const stack = (sz: number[]) => {
       let y = roof(lines[0]!, sz[0]!);
       const tops = lines.map((l, i) => {
-        if (i) y += gapBetween(lines[i - 1]!, sz[i - 1]!, l, sz[i]!) + roof(l, sz[i]!) + (o.leading ?? 0) * Math.min(sz[i - 1]!, sz[i]!);
+        if (i) y += gapBetween(lines[i - 1]!, sz[i - 1]!, l, sz[i]!, brand) + roof(l, sz[i]!) + (o.leading ?? 0) * Math.min(sz[i - 1]!, sz[i]!);
         const top = y;
         y += l.up * sz[i]!;
         return top;
