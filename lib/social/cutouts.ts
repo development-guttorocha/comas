@@ -1,4 +1,5 @@
 import type { SlideContent } from "./canvas";
+import { ideaUrls, isIdeaScene } from "./ideias";
 import { sceneUrls, scenesOf } from "./scenePhotos";
 
 /**
@@ -45,10 +46,10 @@ export const cutUrls = (ids: string | undefined | null): string[] =>
   (ids ?? "").split(",").map(id => id.trim()).filter(isCut).map(id => `${DIR}${id.slice(PREFIX.length)}.webp`);
 
 /** Id que a lista de exemplo aceita: foto do catálogo ou recorte. */
-export const isExampleId = (id: string): boolean => isCut(id) || sceneUrls(id).length > 0;
+export const isExampleId = (id: string): boolean => isCut(id) || ideaUrls(id).length > 0 || sceneUrls(id).length > 0;
 
 const isExampleScene = (src: string) => src.startsWith("/studio-resources/photos/cena-");
-export const isExampleCut = (src: string) => src.startsWith(DIR);
+export const isExampleCut = (src: string) => src.startsWith(DIR) || isIdeaScene(src);
 
 /** A foto da página no papel pedido. Foto da pessoa nunca é trocada; a de exemplo vira o par dela na outra lista. */
 function example(c: SlideContent, wanted: string[], other: string[], keep: (src: string) => boolean): string {

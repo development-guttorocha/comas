@@ -5,11 +5,13 @@ import { nicheObjectById, objectAsIllustration, objectsFor } from "./nicheObject
 import { ensaioLayouts } from "./ensaioLayouts";
 import { cenaLayouts } from "./cenaLayouts";
 import { letraLayouts } from "./letraLayouts";
+import { ideiaLayouts } from "./ideiaLayouts";
 import { muralLayouts } from "./muralLayouts";
 import { rasgoLayouts } from "./rasgoLayouts";
 import { respiroLayouts } from "./respiroLayouts";
 import { revistaLayouts } from "./revistaLayouts";
 import { isExampleId } from "./cutouts";
+import { ideaUrls } from "./ideias";
 import { sceneUrls } from "./scenePhotos";
 import { tiragemLayouts } from "./tiragemLayouts";
 import { costuraLayouts } from "./costuraLayouts";
@@ -30,7 +32,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -38,6 +40,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "ideia",
+    label: "Ideia em Cena",
+    shortLabel: "Ideia em Cena",
+    description: "Uma frase com tensão e uma cena 3D que prova a frase. A cena conta uma história: a bola diante de uma escada sem um degrau, a queda, o vão, o degrau encaixado e a bola no topo. Escreva sobre a etapa que foi pulada no assunto e como voltar a ela, com títulos de até oito palavras que o leitor reconheça em si e textos de uma ou duas frases.",
+  },
   {
     id: "letra",
     label: "Letra à Mão",
@@ -5941,6 +5949,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...ideiaLayouts(),
   ...muralLayouts(),
   ...respiroLayouts(),
   ...cenaLayouts(),
@@ -5969,7 +5978,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6436,7 +6445,8 @@ export function slidesFromCompiled(
   const usage = new Map<string, number>();
   const familyPool = family === "all" ? LAYOUTS : LAYOUTS.filter(l => l.family === family);
 
-  const photos = sceneUrls(look.photos);
+  // As cenas de uma história já vêm na ordem das páginas; as fotos de exemplo giram.
+  const photos = [...ideaUrls(look.photos), ...sceneUrls(look.photos)];
   return compiled.map((s, i) => {
     const content = withLook(cleanContent(compiledToContent(s)), look);
     if (photos.length && !content.image) content.image = photos[i % photos.length];

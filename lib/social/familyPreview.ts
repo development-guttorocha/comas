@@ -3,9 +3,10 @@ import { STYLE_FAMILIES } from "./canvas";
 import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
 
 /** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
-export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
 
 export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  ideia: { name: "Ideia em Cena", blurb: "Uma frase que cutuca e uma cena 3D que prova a frase. O objeto muda de página em página e conta a história até o fim." },
   letra: { name: "Letra à Mão", blurb: "Título desenhado em arco sobre cor chapada, com gente em preto e branco contornada e riscos de caneta. Nasceu para educação e serve a qualquer nicho." },
   rasgo: { name: "Papel Rasgado", blurb: "Manchete em tiras de papel, pessoa recortada numa cor só e recados à mão. Bom para erro comum, passo a passo e rotina de estudo." },
   mural: { name: "Mural", blurb: "Mosaico de fotos em fundo escuro, título grosso e páginas de fichário, site e lista com miniaturas." },

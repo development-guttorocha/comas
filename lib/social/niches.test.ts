@@ -7,6 +7,7 @@ import { measuredWidth } from "./fontMetrics";
 import { NICHE_OBJECTS, OBJECT_PHOTOS, objectsFor } from "./nicheObjects";
 import { GENERAL_NICHE, NICHES, nicheById, nicheStyle, readNicheKit, templateForNiche } from "./niches";
 import { CUTOUTS, cutsAndScenes, cutUrls } from "./cutouts";
+import { IDEA_COVERS, IDEAS, IDEA_SCENES, ideaUrls } from "./ideias";
 import { sceneUrls, scenesOf } from "./scenePhotos";
 import { STARTER_TEMPLATES } from "./starterTemplates";
 import { TYPE_SETS } from "./typeSets";
@@ -130,7 +131,7 @@ test("Tiragem e Revista: cada nicho tem a sua paleta e uma combinação de fonte
 
 test("Pacotes com manchete medida: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
   for (const kit of KITS) {
-    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena", "respiro", "letra", "rasgo", "mural"].includes(t.family))) {
+    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena", "respiro", "letra", "rasgo", "mural", "ideia"].includes(t.family))) {
       for (const slide of canvasOf(templateForNiche(base, kit)).slides) {
         const lines = slide.elements.filter((e): e is CanvasTextEl => e.type === "text" && Boolean(e.measured));
         assert.ok(lines.length, `${base.id} ${slide.layoutId}`);
@@ -166,5 +167,21 @@ test("Letra à Mão, Papel Rasgado e Mural: todo nicho tem recortes, cenas, pale
       const t = STARTER_TEMPLATES.find(x => x.family === family && x.format === "carousel")!;
       assert.equal(templateForNiche(t, kit).paletteId, s.paletteId);
     }
+  }
+});
+
+test("Ideia em Cena: toda cena existe, todo nicho tem a sua frase e a cor fica com a história", () => {
+  for (const url of ideaUrls(IDEA_SCENES.join(","))) assert.ok(existsSync(`public${url}`), url);
+  for (const idea of IDEAS) {
+    assert.ok(CANVAS_PALETTES.some(p => p.id === idea.paletteId), idea.paletteId);
+    assert.ok(TYPE_SETS.some(t => t.id === idea.typeSet && t.voices), idea.typeSet);
+    assert.deepEqual(Object.keys(IDEA_COVERS[idea.id]).sort(), KITS.map(k => k.id).sort(), idea.id);
+  }
+  for (const base of STARTER_TEMPLATES.filter(t => t.family === "ideia")) {
+    const pet = templateForNiche(base, nicheById("pet"));
+    assert.equal(pet.paletteId, base.paletteId);
+    assert.equal(pet.look?.photos, base.look?.photos);
+    // Uma cena por página, na ordem da história.
+    assert.deepEqual(canvasOf(pet).slides.map(s => s.content.image), ideaUrls(pet.look!.photos).slice(0, pet.blocks.length), base.id);
   }
 });

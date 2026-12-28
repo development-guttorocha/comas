@@ -212,10 +212,65 @@ export const TYPE_SETS: readonly TypeSet[] = [
     fonts: { sans: { family: "Rethink Sans", styles: "400,500,600,700,800,400i", scale: 0.98 } },
     voices: { main: { font: "sans", weight: 800 }, alt: { font: "sans", weight: 800 }, accent: { font: "sans", weight: 800 } },
   },
+  {
+    id: "degrau", label: "Degrau", hint: "Condensada pesada de cartaz, uma voz só",
+    fonts: { serif: { family: "Big Shoulders Display", styles: "400,500,600,700,800,900", scale: 1.1 }, sans: INTER },
+    voices: { main: { font: "serif", weight: 900, upper: true }, alt: { font: "serif", weight: 900, upper: true }, accent: { font: "serif", weight: 900, upper: true } },
+  },
+  {
+    id: "marcador", label: "Marcador", hint: "Grotesca condensada e firme, uma voz só",
+    fonts: { serif: { family: "Special Gothic Condensed One", styles: "400", scale: 1 }, sans: HOST },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
+    id: "apostila", label: "Apostila", hint: "Serifa escura de livro, uma voz só",
+    fonts: { serif: { family: "Gloock", styles: "400", scale: 0.9 }, sans: FAMI },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
+    id: "conversa", label: "Conversa", hint: "Serifa fina com um itálico falado",
+    fonts: { serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.1 }, sans: INTER, script: { family: "Instrument Serif", styles: "400,400i", scale: 0.93, italic: true } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "fio", label: "Fio", hint: "Grotesca redonda e contínua, uma voz só",
+    fonts: { serif: { family: "Rethink Sans", styles: "400,500,600,700,800", scale: 0.98 }, sans: HOST },
+    voices: { main: { font: "serif", weight: 800 }, alt: { font: "serif", weight: 800 }, accent: { font: "serif", weight: 800 } },
+  },
+  {
+    id: "confeito", label: "Confeito", hint: "Serifa de vitrine, cheia e macia",
+    fonts: { serif: { family: "DM Serif Display", styles: "400,400i", scale: 0.91 }, sans: FAMI },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
+    id: "rascunho", label: "Rascunho", hint: "Serifa macia de caderno, uma voz só",
+    fonts: { serif: { family: "Fraunces", styles: "300,400,500,600,700,800,400i,500i", scale: 0.88 }, sans: HOST },
+    voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "serif", weight: 600 } },
+  },
+  {
+    id: "faisca", label: "Faísca", hint: "Condensada alta de caixa de fósforo",
+    fonts: { serif: { family: "League Gothic", styles: "400", scale: 1.5 }, sans: INTER },
+    voices: { main: { font: "serif", weight: 400, upper: true }, alt: { font: "serif", weight: 400, upper: true }, accent: { font: "serif", weight: 400, upper: true } },
+  },
+  {
+    id: "leitura", label: "Leitura", hint: "Serifa de alto contraste para ler de perto",
+    fonts: { serif: { family: "Playfair Display", styles: "400,500,600,700,800,900,400i,500i", scale: 0.95 }, sans: INTER },
+    voices: { main: { font: "serif", weight: 700 }, alt: { font: "serif", weight: 700 }, accent: { font: "serif", weight: 700 } },
+  },
+  {
+    id: "obra", label: "Obra", hint: "Egípcia de bloco, pesada",
+    fonts: { serif: { family: "Alfa Slab One", styles: "400", scale: 0.84 }, sans: INTER },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
+    id: "abertura", label: "Abertura", hint: "Grotesca larga e segura",
+    fonts: { serif: { family: "Special Gothic Expanded One", styles: "400", scale: 0.76 }, sans: INTER },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
+  },
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 
