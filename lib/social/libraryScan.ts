@@ -11,8 +11,17 @@ import { ALL_VECTOR_ASSETS } from "./vectorCatalog";
  * resultado pronto em `objectLibrary.ts`.
  */
 
+/** Texto escrito dentro da peça: tem espaço, barra ou maiúscula. */
+const isWriting = (glyph: string) => /[\s/*\p{Lu}]/u.test(glyph);
 /** Nestas formas o `glyph` é uma palavra, um número ou uma semente, não um desenho diferente. */
-const FREE_GLYPH = new Set<string>(["ghost-text", "glyph-grid", "ribbon-wave", "ribbon-front", "ribbon-back", "scrap", "backdrop"]);
+const FREE_GLYPH = new Set<string>([
+  "glyph-grid", "ribbon-back", "scrap", "backdrop",
+  // Se o exemplo do painel já vem com uma frase, a forma é de escrever.
+  ...ELEMENT_PRESETS.flatMap(p => {
+    const el = p.make("carousel");
+    return el.type === "shape" && isWriting(el.glyph ?? "") ? [el.shape] : [];
+  }),
+]);
 /** Objetos de nicho: a biblioteca já lista um por um. */
 const OBJECT_SHAPES = new Set<string>(["sticker", "object-photo", "ink-object"]);
 const OBJECT_IDS = new Set<string>([...NICHE_OBJECTS.map(o => o.id), ...OBJECT_PHOTOS]);
@@ -23,7 +32,7 @@ export function pieceKeys(el: CanvasElement): string[] {
   if (el.type === "shape") {
     if (OBJECT_SHAPES.has(el.shape) && OBJECT_IDS.has(el.glyph ?? "")) return [];
     // O acabamento da borda do tecido (`+costura`, `+picote`) não é outra peça.
-    const glyph = FREE_GLYPH.has(el.shape) ? "" : (el.glyph ?? "").split("+")[0];
+    const glyph = FREE_GLYPH.has(el.shape) || isWriting(el.glyph ?? "") ? "" : (el.glyph ?? "").split("+")[0];
     return [glyph ? `${el.shape}:${glyph}` : el.shape];
   }
   if (el.type === "text") {
