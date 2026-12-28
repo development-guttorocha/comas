@@ -1,4 +1,9 @@
+import type { LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
+import { get as httpGet, type IncomingMessage } from "node:http";
+import { get as httpsGet } from "node:https";
+import type { LookupFunction } from "node:net";
+import { createBrotliDecompress, createGunzip } from "node:zlib";
 import { isSafePublicHttpUrl } from "./ai";
 import { normalizeHex, rankColors, vividness } from "./brandLook";
 import { cleanFamily } from "./webFonts";
@@ -29,36 +34,69 @@ export function siteUrl(raw: string): string | null {
   return isSafePublicHttpUrl(full) ? new URL(full).toString() : null;
 }
 
-async function assertPublic(url: string) {
+/** Endereços do nome, todos públicos. Quem conecta usa exatamente estes, sem perguntar ao DNS de novo. */
+export async function publicAddresses(url: string, resolve = (host: string) => lookup(host, { all: true })): Promise<LookupAddress[]> {
   if (!isSafePublicHttpUrl(url)) throw new Error("Endereço não permitido.");
-  // O nome também não pode apontar para um endereço interno.
-  const found = await lookup(new URL(url).hostname.replace(/^\[|\]$/g, ""), { all: true }).catch(() => []);
+  const found = await resolve(new URL(url).hostname.replace(/^\[|\]$/g, "")).catch(() => []);
   if (!found.length) throw new Error("Não encontrei esse site. Confira o endereço.");
   if (found.some(a => !isSafePublicHttpUrl(`http://${a.family === 6 ? `[${a.address}]` : a.address}/`))) throw new Error("Endereço não permitido.");
+  return found;
+}
+
+/**
+ * Abre o endereço conectando só nos IPs recebidos. Com `fetch`, o nome seria resolvido outra vez na conexão
+ * e poderia apontar para a rede interna depois da conferência. O nome original segue no Host e no certificado.
+ */
+export function openPinned(url: string, addresses: LookupAddress[], headers: Record<string, string>): Promise<IncomingMessage> {
+  const pinned: LookupFunction = (_host, options, done) => {
+    if (options.all) done(null, addresses);
+    else done(null, addresses[0]!.address, addresses[0]!.family);
+  };
+  return new Promise((ok, fail) => {
+    const get = url.startsWith("https:") ? httpsGet : httpGet;
+    get(url, { agent: false, lookup: pinned, signal: AbortSignal.timeout(10_000), headers: { ...headers, "Accept-Encoding": "gzip, br" } }, ok).on("error", fail);
+  });
+}
+
+/** Lê até o limite, contado depois de descompactar. */
+export async function readLimited(res: IncomingMessage, limit: number): Promise<Buffer> {
+  const encoding = (res.headers["content-encoding"] ?? "").toLowerCase();
+  const unzip = encoding === "br" ? createBrotliDecompress() : /^(x-)?gzip$/.test(encoding) ? createGunzip() : null;
+  const stream = unzip ? res.on("error", err => unzip.destroy(err)).pipe(unzip) : res;
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    for await (const chunk of stream) {
+      chunks.push(chunk as Buffer);
+      size += (chunk as Buffer).length;
+      if (size >= limit) break;
+    }
+  } finally {
+    res.destroy();
+  }
+  return Buffer.concat(chunks);
 }
 
 async function safeGet(start: string, accept: string, limit: number): Promise<{ url: string; type: string; body: Buffer }> {
   let url = start;
   for (let hop = 0; hop < 5; hop++) {
-    await assertPublic(url);
-    const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(10_000), headers: { Accept: accept, "Accept-Language": "pt-BR,pt;q=0.9", "User-Agent": "Mozilla/5.0 (compatible; izibizi/1.0)" } });
-    const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
-    if (next) { await res.body?.cancel(); url = new URL(next, url).toString(); continue; }
-    if (!res.ok) { await res.body?.cancel(); throw new Error(`O site não deixou a página ser lida (erro ${res.status}).`); }
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    const reader = res.body?.getReader();
-    while (reader) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      size += value.length;
-      if (size >= limit) { await reader.cancel(); break; }
+    const addresses = await publicAddresses(url);
+    try {
+      const res = await openPinned(url, addresses, { Accept: accept, "Accept-Language": "pt-BR,pt;q=0.9", "User-Agent": "Mozilla/5.0 (compatible; izibizi/1.0)" });
+      const status = res.statusCode ?? 0;
+      const next = status >= 300 && status < 400 ? res.headers.location : undefined;
+      if (next) { res.destroy(); url = new URL(next, url).toString(); continue; }
+      if (status < 200 || status >= 300) { res.destroy(); throw new SiteError(`O site não deixou a página ser lida (erro ${status}).`); }
+      return { url, type: (res.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase(), body: await readLimited(res, limit) };
+    } catch (err) {
+      throw err instanceof SiteError ? err : new Error("Não consegui abrir esse site. Confira o endereço ou envie o logo.");
     }
-    return { url, type: (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase(), body: Buffer.concat(chunks) };
   }
   throw new Error("O site redireciona vezes demais.");
 }
+
+/** Falha com mensagem pronta para a pessoa, diferente dos erros de rede. */
+class SiteError extends Error {}
 
 const ENTITIES: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " " };
 const decode = (s: string) =>
@@ -188,9 +226,7 @@ export async function readSiteBrand(rawUrl: string): Promise<SiteBrand & { logo:
   if (/(^|\.)(instagram|facebook|tiktok|linkedin)\.com$/i.test(new URL(start).hostname)) {
     throw new Error("As redes sociais não deixam ler o perfil. Envie o logo ou use o endereço do seu site.");
   }
-  const page = await safeGet(start, "text/html,application/xhtml+xml", PAGE_LIMIT).catch(err => {
-    throw err instanceof Error && !/fetch failed|aborted|timeout/i.test(err.message) ? err : new Error("Não consegui abrir esse site. Confira o endereço ou envie o logo.");
-  });
+  const page = await safeGet(start, "text/html,application/xhtml+xml", PAGE_LIMIT);
   if (page.type && !/html/.test(page.type)) throw new Error("Esse endereço não é uma página. Use a página inicial do site.");
   const html = page.body.toString("utf8");
   const sheets = await Promise.all(stylesheets(html, page.url).slice(0, 4).map(u => safeGet(u, "text/css", CSS_LIMIT).then(r => r.body.toString("utf8")).catch(() => "")));

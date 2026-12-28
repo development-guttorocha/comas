@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { parseSiteBrand, readSiteBrand, siteUrl, stylesheets } from "./brandSite";
+import { gzipSync } from "node:zlib";
+import { openPinned, parseSiteBrand, publicAddresses, readLimited, readSiteBrand, siteUrl, stylesheets } from "./brandSite";
 
 const HTML = `<!doctype html><html><head><title>Início | Ana Souza Nutrição</title>
 <meta name="description" content="Nutrição sem terrorismo &amp; com comida de verdade">
@@ -30,4 +33,31 @@ test("aceita endereço sem https e recusa rede interna e redes sociais", async (
   for (const bad of ["", "@ana", "localhost", "http://127.0.0.1/", "http://169.254.169.254/latest", "file:///etc/passwd", "10.0.0.1"]) assert.equal(siteUrl(bad), null, bad);
   await assert.rejects(readSiteBrand("instagram.com/ana"), /redes sociais/);
   await assert.rejects(readSiteBrand("http://192.168.0.1"), /endereço do site/);
+});
+
+test("recusa nome que aponta para a rede interna, mesmo misturado com um IP público", async () => {
+  const to = (...list: string[]) => async () => list.map(address => ({ address, family: address.includes(":") ? 6 : 4 }));
+  for (const inside of ["127.0.0.1", "10.0.0.5", "169.254.169.254", "::1", "::ffff:127.0.0.1", "fd00::1"]) {
+    await assert.rejects(publicAddresses("https://troca.com.br/", to("93.184.216.34", inside)), /não permitido/, inside);
+  }
+  assert.equal((await publicAddresses("https://troca.com.br/", to("93.184.216.34"))).length, 1);
+});
+
+test("conecta só no IP já conferido, sem resolver o nome de novo, e mantém o Host", async () => {
+  const server = createServer((req, res) => {
+    res.writeHead(200, { "Content-Type": "text/html", "Content-Encoding": "gzip" });
+    res.end(gzipSync(`${req.headers.host} ${"a".repeat(5000)}`));
+  });
+  await new Promise<void>(ok => server.listen(0, "127.0.0.1", ok));
+  try {
+    const { port } = server.address() as AddressInfo;
+    // O domínio .invalid nunca existe no DNS: só chega ao servidor quem usa o endereço recebido.
+    const open = () => openPinned(`http://marca.invalid:${port}/`, [{ address: "127.0.0.1", family: 4 }], {});
+    const body = (await readLimited(await open(), 100_000)).toString();
+    assert.ok(body.startsWith(`marca.invalid:${port} aaa`));
+    assert.equal(body.length, `marca.invalid:${port} `.length + 5000);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });
