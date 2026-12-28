@@ -77,6 +77,52 @@ function Ribbon({ el, color, palette }: { el: CanvasShapeEl; color: string; pale
   );
 }
 
+/** Etiqueta de tecido com pesponto e uma palavra que cabe na largura. */
+function Patch({ el, color, palette }: { el: CanvasShapeEl; color: string; palette: SocialPalette }): ReactElement {
+  const { w, h } = el;
+  const oval = el.shape === "patch-oval";
+  const ink = resolveColor(el.borderColor ?? "contrast", palette, color);
+  const word = (el.glyph ?? "").trim();
+  const size = Math.min(h * (oval ? 0.3 : 0.42), (w * (oval ? 0.72 : 0.8)) / Math.max(1, word.length * 0.56));
+  const ring = (i: number, o: object) => (oval ? <ellipse cx={w / 2} cy={h / 2} rx={w / 2 - i} ry={h / 2 - i} {...o} /> : <rect x={i} y={i} width={w - 2 * i} height={h - 2 * i} rx={Math.max(3, 14 - i / 2)} {...o} />);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} aria-hidden style={{ width: "100%", height: "100%", display: "block", overflow: "visible", opacity: el.opacity ?? 1, filter: "drop-shadow(0px 7px 8px rgba(18,14,26,0.28))" }}>
+      {ring(0, { fill: color })}
+      {ring(3, { fill: "none", stroke: "#FFFFFF", strokeOpacity: 0.22, strokeWidth: 3 })}
+      {ring(14, { fill: "none", stroke: ink, strokeWidth: 4, strokeDasharray: "13 9", strokeLinecap: "round" })}
+      <text x={w / 2} y={h / 2} dy={size * 0.34} textAnchor="middle" fill={ink} fontSize={size} fontWeight={700} style={{ fontFamily: FONT_STACK.sans }}>{word}</text>
+    </svg>
+  );
+}
+
+/** Menu de contexto: itens separados por "/", o escolhido começa com "*" e leva o cursor. */
+function Menu({ el, color, palette }: { el: CanvasShapeEl; color: string; palette: SocialPalette }): ReactElement {
+  const { w, h } = el;
+  const items = (el.glyph || "Copiar/Colar/*Criar do zero").split("/").map(t => t.trim()).filter(Boolean).slice(0, 7);
+  const on = Math.max(0, items.findIndex(t => t.startsWith("*")));
+  const pad = 16;
+  const row = (h - pad * 2) / items.length;
+  const size = Math.min(row * 0.46, (w - 90) / Math.max(...items.map(t => t.length * 0.56)));
+  const hot = resolveColor(el.borderColor ?? "accent", palette, color);
+  const cy = pad + row * (on + 0.62);
+  const k = Math.max(1, row / 62);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} aria-hidden style={{ width: "100%", height: "100%", display: "block", overflow: "visible", opacity: el.opacity ?? 1 }}>
+      <rect width={w} height={h} rx={22} fill={color} style={{ filter: "drop-shadow(0px 16px 22px rgba(18,14,26,0.3))" }} />
+      {items.map((t, i) => {
+        const fill = i === on ? hot : color;
+        return (
+          <g key={i}>
+            {i === on ? <rect x={10} y={pad + row * i} width={w - 20} height={row} rx={12} fill={hot} /> : null}
+            <text x={34} y={pad + row * (i + 0.5)} dy={size * 0.34} fill={resolveColor("contrast", palette, fill)} fillOpacity={i === on ? 1 : 0.72} fontSize={size} fontWeight={i === on ? 700 : 500} style={{ fontFamily: FONT_STACK.sans }}>{t.replace(/^\*/, "")}</text>
+          </g>
+        );
+      })}
+      <path transform={`translate(${w - 62} ${cy}) scale(${k})`} d="M0 0 V46 L11 36 L19 54 L28 50 L20 33 H35 Z" fill="#17161B" stroke="#FFFFFF" strokeWidth={4} strokeLinejoin="round" style={{ filter: "drop-shadow(0px 4px 4px rgba(18,14,26,0.35))" }} />
+    </svg>
+  );
+}
+
 export function RecorteShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
   const { w, h } = el;
   const color = resolveColor(el.fill, palette, slideBg);
@@ -88,6 +134,21 @@ export function RecorteShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; p
     case "ribbon-front":
     case "ribbon-back":
       return <Ribbon el={el} color={color} palette={palette} />;
+    case "patch-oval":
+    case "patch-tag":
+      return <Patch el={el} color={color} palette={palette} />;
+    case "menu":
+      return <Menu el={el} color={color} palette={palette} />;
+    case "select-frame": {
+      const line = el.borderWidth ?? 4;
+      const k = Math.max(16, line * 5);
+      return (
+        <svg {...box} style={style}>
+          <rect width={w} height={h} fill="none" stroke={color} strokeWidth={line} />
+          {[0, 0.5, 1].flatMap(px => [0, 0.5, 1].map(py => (px === 0.5 && py === 0.5 ? null : <rect key={`${px}${py}`} x={w * px - k / 2} y={h * py - k / 2} width={k} height={k} fill="#FFFFFF" stroke={color} strokeWidth={line} />)))}
+        </svg>
+      );
+    }
     case "veil":
       return <div aria-hidden style={{ width: "100%", height: "100%", opacity: el.opacity ?? 1, ...veilCss((el.glyph as VeilKind) || "weave", color) }} />;
     case "scrap":

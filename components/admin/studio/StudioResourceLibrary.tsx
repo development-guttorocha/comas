@@ -4,8 +4,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { studioResources, studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { ResourceCollectionsState } from "@/lib/social/resourceCollections";
-import { SCENE_RESOURCES } from "@/lib/social/sceneResources";
+import { OBJECT_GROUPS, OBJECT_LIBRARY, type LibraryObject } from "@/lib/social/objectLibrary";
 import type { StockProvider } from "@/lib/social/stockPhotos";
+import type { SocialPalette } from "@/lib/social/types";
 import {
   ALL_VECTOR_ASSETS,
   VECTOR_GRAPHICS,
@@ -15,20 +16,24 @@ import {
 } from "@/lib/social/vectorCatalog";
 import { api } from "../client";
 import { SearchIcon } from "../icons";
+import { ObjectPreview } from "./ObjectPreview";
 import { useStockPhotos } from "./useStockPhotos";
 import styles from "../admin.module.css";
 import st from "./studioResources.module.css";
 
-type ResourceTab = "scenes" | "icons" | "graphics" | "illustrations" | "photos" | "favorites";
+type ResourceTab = "objects" | "icons" | "graphics" | "illustrations" | "photos" | "favorites";
 
 const TABS: Array<{ id: ResourceTab; label: string }> = [
-  { id: "scenes", label: `Cenas 3D (${SCENE_RESOURCES.length})` },
+  { id: "objects", label: `Objetos (${OBJECT_LIBRARY.length})` },
   { id: "icons", label: `Ícones (${VECTOR_ICONS.length})` },
   { id: "graphics", label: `Grafismos (${VECTOR_GRAPHICS.length})` },
   { id: "illustrations", label: `Ilustrações (${VECTOR_ILLUSTRATIONS.length + 6})` },
   { id: "photos", label: "Fotos" },
   { id: "favorites", label: "★ Favoritos" },
 ];
+
+/** Quantos objetos a aba desenha de uma vez; o resto entra pelo botão, para a lista poder crescer. */
+const OBJECT_PAGE = 24;
 
 const ICON_GROUPS = ["Todos", "Estudo", "Organização", "Ideias", "Comunicação", "Sinais", "Pessoas", "Cultura", "Dados"];
 
@@ -73,15 +78,23 @@ export function VectorPreview({ asset }: { asset: VectorAsset }) {
 
 export default function StudioResourceLibrary({
   onInsert,
+  onInsertObject,
+  palette,
+  slideBg,
   onInsertVector,
   onInsertStockUrl,
 }: {
   onInsert: (asset: StudioResource) => void;
+  onInsertObject: (object: LibraryObject) => void;
+  palette: SocialPalette;
+  slideBg: string;
   onInsertVector?: (asset: VectorAsset) => void;
   onInsertStockUrl?: (url: string, label: string) => void;
 }) {
-  const [tab, setTab] = useState<ResourceTab>("scenes");
+  const [tab, setTab] = useState<ResourceTab>("objects");
   const [iconGroup, setIconGroup] = useState("Todos");
+  const [objectGroup, setObjectGroup] = useState("Todos");
+  const [objectLimit, setObjectLimit] = useState(OBJECT_PAGE);
   const [query, setQuery] = useState("");
   const [collections, setCollections] = useState<ResourceCollectionsState>({ favorites: [], recents: [], collections: [] });
 
@@ -174,9 +187,13 @@ export default function StudioResourceLibrary({
     [collections.favorites],
   );
 
-  const scenes = useMemo(
-    () => SCENE_RESOURCES.filter(a => terms.every(term => normalize(`${a.label} ${a.keywords}`).includes(term))),
-    [terms],
+  const objects = useMemo(
+    () => OBJECT_LIBRARY.filter(o => (objectGroup === "Todos" || o.group === objectGroup) && terms.every(term => normalize(`${o.label} ${o.keywords}`).includes(term))),
+    [objectGroup, terms],
+  );
+  const favoriteObjects = useMemo(
+    () => OBJECT_LIBRARY.filter(o => collections.favorites.includes(`obj_${o.id}`)),
+    [collections.favorites],
   );
 
   async function runStockSearch(searchTerm: string, provider: StockProvider | "all" = stockProvider) {
@@ -194,6 +211,36 @@ export default function StudioResourceLibrary({
   function handleCuratedClick(asset: StudioResource) {
     trackRecent(`cur_${asset.id}`);
     onInsert(asset);
+  }
+
+  function objectItem(object: LibraryObject) {
+    const favId = `obj_${object.id}`;
+    const fav = collections.favorites.includes(favId);
+    return (
+      <li key={favId} className={st.item}>
+        <button
+          type="button"
+          className={st.favBtn}
+          aria-pressed={fav}
+          aria-label={fav ? `Remover ${object.label} dos favoritos` : `Favoritar ${object.label}`}
+          onClick={() => toggleFavorite(favId)}
+        >
+          {fav ? "★" : "☆"}
+        </button>
+        <button
+          type="button"
+          className={st.asset}
+          aria-label={`Adicionar ${object.label} à arte`}
+          onClick={() => {
+            trackRecent(favId);
+            onInsertObject(object);
+          }}
+        >
+          <ObjectPreview object={object} palette={palette} slideBg={slideBg} />
+          <span>{object.label}</span>
+        </button>
+      </li>
+    );
   }
 
   return (
@@ -223,33 +270,48 @@ export default function StudioResourceLibrary({
                 ? "Buscar entre 154 ícones (ex: livro, tempo, seta)…"
                 : tab === "graphics"
                   ? "Buscar grafismos (ex: grifo, seta, círculo)…"
-                  : tab === "scenes"
-                    ? "Buscar cenas (ex: porta, sono, tempo)…"
+                  : tab === "objects"
+                    ? "Buscar objetos (ex: porta, café, cachorro)…"
                     : "Buscar ilustrações (ex: café, planta, mesa)…"
             }
             value={query}
-            onChange={event => setQuery(event.target.value)}
+            onChange={event => {
+              setQuery(event.target.value);
+              setObjectLimit(OBJECT_PAGE);
+            }}
           />
         </label>
       ) : null}
 
-      {tab === "scenes" ? (
+      {tab === "objects" ? (
         <>
-          <p className={st.source}>Objetos em 3D com o fundo transparente. Combine com uma fita de palavras ou com o tratamento Carimbo.</p>
-          {scenes.length ? (
-            <ul className={`${st.grid} ${st.gridWide}`} aria-label="Cenas 3D">
-              {scenes.map(asset => (
-                <li key={asset.id} className={st.item}>
-                  <button type="button" className={st.asset} aria-label={`Adicionar cena ${asset.label} à arte`} onClick={() => onInsert(asset)}>
-                    <img src={studioResourceUrl(asset)} alt="" loading="lazy" decoding="async" />
-                    <span>{asset.label}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <div className={st.subChips} role="group" aria-label="Tipo de objeto">
+            {["Todos", ...OBJECT_GROUPS].map(g => (
+              <button
+                key={g}
+                type="button"
+                className={st.subChip}
+                aria-pressed={objectGroup === g}
+                onClick={() => {
+                  setObjectGroup(g);
+                  setObjectLimit(OBJECT_PAGE);
+                }}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
+          <p className={st.source}>Todos os objetos dos modelos, soltos e com o fundo transparente. Adesivos e retículas mudam de cor com a sua paleta.</p>
+          {objects.length ? (
+            <ul className={`${st.grid} ${st.gridWide}`} aria-label="Objetos">{objects.slice(0, objectLimit).map(objectItem)}</ul>
           ) : (
-            <p className={styles.hint} role="status">Nenhuma cena encontrada para essa busca.</p>
+            <p className={styles.hint} role="status">Nenhum objeto encontrado para essa busca.</p>
           )}
+          {objects.length > objectLimit ? (
+            <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setObjectLimit(n => n + OBJECT_PAGE)}>
+              Mostrar mais ({objects.length - objectLimit})
+            </button>
+          ) : null}
         </>
       ) : null}
 
@@ -541,14 +603,15 @@ export default function StudioResourceLibrary({
       {tab === "favorites" ? (
         <>
           <p className={st.source}>
-            Seus ícones, grafismos e ilustrações favoritos ficam salvos na sua conta para reencontrar em segundos.
+            Seus objetos, ícones, grafismos e ilustrações favoritos ficam salvos na sua conta para reencontrar em segundos.
           </p>
-          {favoriteVectors.length === 0 && favoriteCurated.length === 0 ? (
+          {favoriteVectors.length + favoriteCurated.length + favoriteObjects.length === 0 ? (
             <p className={styles.hint} role="status">
-              Toque na estrela (☆) de qualquer ícone, grafismo, ilustração ou foto para guardar aqui.
+              Toque na estrela (☆) de qualquer objeto, ícone, grafismo, ilustração ou foto para guardar aqui.
             </p>
           ) : (
             <ul className={`${st.grid} ${st.gridWide}`} aria-label="Recursos favoritos">
+              {favoriteObjects.map(objectItem)}
               {favoriteVectors.map(asset => (
                 <li key={asset.id} className={st.item}>
                   <button

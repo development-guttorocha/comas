@@ -31,6 +31,13 @@ These defaults are optimized for AI coding agents (and humans) working on apps t
 - After changing the admin, uploads, API routes, case pages or the reel, run the `testador` agent (`.claude/agents/testador.md`) with what changed and the flow to try, and report its result. Do not report a change as done while a check fails.
 - Admin routes read uploads only through `readForm` in `lib/admin/form.ts`, never `request.formData()`: every admin route passes through `proxy.ts`, which cuts bodies past `experimental.proxyClientMaxBodySize` in `next.config.ts` (keep it equal to `UPLOAD_LIMIT_MB`).
 
+## Biblioteca de objetos do editor
+
+- Todo objeto entra sozinho na aba Objetos e na busca do editor. `scripts/biblioteca/gerar.ts` roda em `npm run dev`, `npm test`, `npm run build` e à mão com `npm run biblioteca`, e grava `content/social/biblioteca.json` (não edite; faça commit dele).
+- Objeto novo em imagem: um `.webp` com fundo transparente em `public/studio-resources/<pasta>/`. Pasta nova vira um grupo novo. Imagem sem transparência fica de fora e o comando avisa quais foram.
+- Forma, texto ou tratamento de foto novo que um modelo usa: entra pela varredura dos modelos (`lib/social/libraryScan.ts`) se ainda não estiver em `ELEMENT_PRESETS`.
+- O nome sai do arquivo. Para um nome melhor em português, use `content/social/biblioteca-nomes.json`.
+
 ## Landing pages
 
 - Para criar ou refazer uma landing, use o agente `landing` (`.claude/agents/landing.md`). Ele segue a skill `.claude/skills/landing-page-design` (instalada com `npx skills add elayadesign/ai-design-skills@landing-page-design`), com a tipografia e as cores da Colagem Editorial vencendo as regras visuais da skill.

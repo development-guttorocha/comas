@@ -19,6 +19,10 @@ const NAMES: Record<IdeaId, { words: string; labels: readonly string[] }> = {
   trav: { words: "sono cama pedra peso cansaco insonia psicologia", labels: ["Pedras no travesseiro", "Pedra com etiqueta", "Pedras separadas", "Travesseiro e uma pedra", "Travesseiro livre"] },
   cabeca: { words: "mente pensamento ansiedade psicologia terapia perfil no fio", labels: ["Cabeça com nó", "Fio saindo da cabeça", "Fio pela metade", "Cabeça e fio enrolado", "Cabeça tranquila"] },
   porta: { words: "limite muro entrada casa psicologia nao", labels: ["Muro sem porta", "Muro com porta", "Porta com maçaneta", "Porta aberta", "Porta aberta com visita"] },
+  micanga: { words: "micanga conta colar pulseira bijuteria artesanal letra fio", labels: ["Miçangas soltas", "Prato de miçangas", "Agulha e conta", "Pulseira pela metade", "Pulseira pronta"] },
+  cromo: { words: "estrela cromada metal copia original brilho barro", labels: ["Estrela entre cópias", "Cópias que murcham", "Estrela de barro", "Estrela e gotas cromadas", "Estrela no pedestal"] },
+  abas: { words: "navegador janela computador cursor foco internet", labels: ["Fila de janelas", "Janelas caindo", "Duas janelas", "Janela com linha marcada", "Janela deitada"] },
+  vitrine: { words: "loja fachada negocio comercio porta toldo", labels: ["Loja fechada", "Porta subindo", "Loja sem placa", "Loja com toldo", "Loja aberta com plantas"] },
 };
 
 export const SCENE_RESOURCES: readonly StudioResource[] = [...IDEAS].reverse().flatMap(idea =>

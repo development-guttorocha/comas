@@ -427,12 +427,172 @@ def porta_4(): muro(); folha(112); bola(1.3, -1.7, CORAL); box(0, -1.0, .03, 1.5
 def porta_5(): muro(); folha(112); bola(.45, -1.75, CORAL); bola(1.6, -2.0, '#8fb3d9', .36); box(0, -1.0, .03, 1.5, .8, .06, mat('#b4472c', .95, bump=.5, bscale=60), .02); return P_CAM
 
 
-TODAS = [f'{n}_{i}' for n in ('marca', 'escada', 'torre', 'gaiola', 'novelo', 'relogio', 'papel', 'fosforo', 'boneca', 'trav', 'cabeca', 'porta') for i in range(1, 6)] + ['lupa', 'tijolos', 'chaves', 'cadeiras']
+# ------------------------------------------------------------------ Mão de Gente: miçangas
+MIC = ['#e9532f', '#f2b632', '#2f7d6b', '#ef9db5', '#2e55c9']
+def conta(x, y, z=0, c='#f8f6f1', r=.3, ch=None, rot=(0, 0, 0)):
+    """Miçanga achatada de lado ou de frente; com letra, igual às do alfabeto."""
+    k = new(); lathe([(0, 0), (.72, 0), (.89, .06), (.98, .18), (1, .33), (.96, .48), (.86, .6), (.73, .66), (0, .66)], mat(c, .2, coat=.8, sub=.1))
+    if ch:
+        t = D.curves.new('t', 'FONT'); t.body = ch; t.size = 1.45; t.align_x = 'CENTER'; t.extrude = .01; t.offset = .035; o = link(D.objects.new('t', t)); t.materials.append(mat('#17161b', .3)); o.location = (0, -.5, .67)
+    return G(k, (x, y, z), rot, r)
+def bolinha(x, y, c, r=.2, z=None): return sph(x, y, r if z is None else z, r, mat(c, .2, coat=.8))
+def solta(n, seed, rx, ry, evita=0):
+    random.seed(seed); feito = []
+    while len(feito) < n:
+        x, y = random.uniform(-rx, rx), random.uniform(-ry, ry)
+        if (x/rx)**2 + (y/ry)**2 > 1 or math.hypot(x, y*1.2) < evita or any(math.hypot(x-a, y-b) < .56 for a, b in feito): continue
+        i = len(feito); feito.append((x, y))
+        if i % 3: bolinha(x, y, MIC[i % 5], random.uniform(.17, .23))
+        else: conta(x, y, 0, ch='MEUSA'[i//3 % 5], r=.29, rot=(0, 0, random.uniform(-50, 50)))
+def linha_fio(P, r=.032): return tube([(x, y, z) for x, y, z in P], r, mat('#d9402f', .6))
+MI_CAM = ((0, -4.6, 9), (0, 0, 0))
+def micanga_1():
+    linha_fio([(-3.6, 1.1, .1), (-2.6, 1.6, .15), (-1.5, 1.2, .2), (-.6, 1.5, .2), (.2, 1.1, .1), (.8, 1.5, .05)]); linha_fio([(1.6, .9, .05), (2.2, 1.4, .1), (3.0, 1.0, .1), (3.7, 1.5, .05)])
+    for x, y, c in ((-2.6, 1.55, 0), (-2.18, 1.47, 1), (-1.76, 1.3, 3)): bolinha(x, y, MIC[c], .21)
+    random.seed(3); pts = [(-2.9, -.3), (-1.7, .1), (-.7, .35), (.35, .1), (1.4, .1), (2.6, -.1), (-2.2, -1.2), (-1.0, -.7), (.2, -.9), (1.2, -.8), (2.2, -1.1), (-.4, -1.8), (.9, -1.9), (-1.5, -2.0)]
+    for i, (x, y) in enumerate(pts):
+        if i % 2: conta(x, y, 0, ch='MEUSA'[i//2 % 5], r=.33, rot=(0, 0, random.uniform(-60, 60)))
+        else: bolinha(x, y, MIC[i//2 % 5], .23)
+    return MI_CAM
+def micanga_2():
+    lathe([(0, .06), (1.6, .06), (2.1, .3), (2.35, .75), (2.45, .75), (2.2, .2), (1.6, 0), (0, 0)], mat('#2f7d6b', .25, coat=.8)); random.seed(5); n = 0
+    for z, R0, q in ((.32, 1.7, 26), (.62, 1.35, 18), (.9, .8, 9)):
+        for i in range(q):
+            a = i*2.39996; r = R0*math.sqrt((i+.5)/q); x, y = r*math.cos(a), r*math.sin(a); n += 1
+            if n % 4: bolinha(x, y, MIC[n % 5], .24, z)
+            else: conta(x, y, z - .02, ch='MEUSA'[n//4 % 5], r=.33, rot=(random.uniform(-14, 14), random.uniform(-14, 14), random.uniform(-60, 60)))
+    bolinha(2.9, -1.2, MIC[0], .24); conta(-2.8, -1.3, ch='U', r=.33, rot=(0, 0, 20)); return ((0, -5.5, 7.5), (0, 0, 0))
+def micanga_3():
+    P = [(-3.4, -.4, .05), (-2.6, .5, .08), (-1.5, .1, .15), (-.4, .35, .3), (.3, .3, .3)]; linha_fio(P)
+    tube([(.3, .3, .3), (1.6, .3, .3), (3.1, .3, .3)], .055, mat('#d9dbe0', .12, 1), taper=[1, .9, .1])
+    o = conta(1.0, .3, .3, c=MIC[0], r=.44, rot=(0, 90, 0)); o.location = (.85, .3, .3)
+    for i, (x, c) in enumerate(((-1.4, '#f8f6f1'), (-.4, '#f8f6f1'), (.6, '#f8f6f1'))): conta(x, -1.2, ch='MEU'[i], r=.4, rot=(0, 0, (-8, 6, -4)[i]))
+    bolinha(1.6, -1.15, MIC[1], .26); bolinha(2.3, -1.2, MIC[4], .26); return MI_CAM
+def pulseira(n, total=24, R0=2.0, letras='MEU'):
+    pos = lambda i: (R0*1.12*math.cos(-math.pi/2 + (i - total/2 + .5)*2*math.pi/total), R0*.92*math.sin(-math.pi/2 + (i - total/2 + .5)*2*math.pi/total))
+    m = total//2; ks = range(total) if n >= total else range(m - n//2, m - n//2 + n)
+    for i in ks:
+        x, y = pos(i); j = i - (m - 2)
+        if 0 <= j < 3: conta(x, y, .02, ch=letras[j], r=.32, rot=(0, 0, (i - m + .5)*360/total*.5))
+        else: bolinha(x, y, MIC[i % 5], .255, .26)
+    return pos
+def micanga_4():
+    pos = pulseira(13); a, b = pos(5.4), pos(18.4); linha_fio([(a[0], a[1], .25), (a[0] - .3, a[1] + .8, .2), (a[0] + .4, a[1] + 1.7, .1), (a[0] - .2, a[1] + 2.4, .05)]); linha_fio([(b[0], b[1], .25), (b[0] + .4, b[1] + .7, .2), (b[0] - .1, b[1] + 1.5, .1), (b[0] + .5, b[1] + 2.2, .05)])
+    return MI_CAM
+def micanga_5(): pulseira(24); return MI_CAM
+
+# ------------------------------------------------------------------ Mão de Gente: estrela cromada
+CROMO = lambda: mat('#e9ecf2', .06, 1)
+BARRO = lambda c='#c9c2b6': mat(c, .9, bump=.35, bscale=7)
+def inflada(contorno, m, alt=.5, loc=(0, 0, 0), rot=(0, 0, 0), s=1, murcha=0):
+    """Balão a partir do raio em cada ângulo."""
+    n, q = 180, 26; vs = [(0, 0, alt), (0, 0, -alt)]; f = []
+    for lado in (1, -1):
+        for j in range(1, q + 1):
+            u = j/q
+            for i in range(n):
+                a = 2*math.pi*i/n; r = contorno(a)*math.sin(u*math.pi/2); z = lado*alt*math.cos(u*math.pi/2)**.8*(.72 + .28*contorno(a)); z -= murcha*.12*math.sin(5*a + 3*u)*math.sin(u*math.pi); vs.append((r*math.cos(a), r*math.sin(a), z))
+    for l in (0, 1):
+        b = 2 + l*n*q
+        for i in range(n):
+            t = (l, b + i, b + (i+1) % n); f.append(t if l == 0 else t[::-1])
+            for j in range(q - 1):
+                g = (b + j*n + i, b + (j+1)*n + i, b + (j+1)*n + (i+1) % n, b + j*n + (i+1) % n); f.append(g if l == 0 else g[::-1])
+    o = mesh(vs, f, m); w = o.modifiers.new('w', 'WELD'); w.merge_threshold = .002; o.location = loc; o.rotation_euler = [R(x) for x in rot]; o.scale = (s, s, s); return o
+def cinco(a): t = (a - math.pi/2) % (2*math.pi/5) - math.pi/5; return .56 + .47*(abs(t)/(math.pi/5))**1.45
+def quatro(a): t = (a - math.pi/2) % (math.pi/2) - math.pi/4; return .24 + .8*(abs(t)/(math.pi/4))**2.6
+def estrela(m, x=0, y=0, z=1.0, s=1, rz=0, alt=.42, incl=82, murcha=0): return inflada(cinco, m, alt, (x, y, z*s), (incl, 0, rz), s, murcha)
+CR_CAM = ((-2.4, -14, 5), (0, 0, 0))
+def cromo_1():
+    for i, x in enumerate((-3.6, -1.95, 1.95, 3.6)): estrela(BARRO(), x, .2, .82, 1, -6)
+    estrela(CROMO(), 0, -.5, .84, 1.35, -6); return CR_CAM
+def cromo_2():
+    estrela(CROMO(), -3.3, 0, .84, 1.3, -6); estrela(BARRO('#b9bcc4'), -.7, .1, .82, 1.05, -6, .3, 78, .5); estrela(BARRO('#c0b9ae'), 1.6, .1, .6, .95, 8, .2, 48, 1); estrela(BARRO(), 3.6, -.3, .16, .9, 20, .13, 4, 1); return CR_CAM
+def cromo_3():
+    sph(-2.2, .2, .95, 1.0, BARRO('#e9532f'), (1, .95, .92)); estrela(BARRO('#e9532f'), .9, -.2, .84, 1.35, -6)
+    for x, y, r in ((-.7, -1.3, .24), (2.6, -1.0, .3), (3.1, -.3, .17)): sph(x, y, r*.9, r, BARRO('#e9532f'), (1.1, 1, .9))
+    return CR_CAM
+def cromo_4():
+    estrela(CROMO(), 0, 0, .84, 2.0, -8, .44)
+    for x, y, z, r in ((-2.9, -.6, .42, .42), (2.7, -.8, .3, .3), (3.4, .2, .5, .5), (-3.5, .3, .2, .2)): sph(x, y, z, r, CROMO())
+    return CR_CAM
+def cromo_5():
+    cyl(0, 0, .55, 1.45, 1.1, mat('#e9532f', .6), .05); cyl(0, 0, 1.3, 1.1, .4, mat('#f3e9d6', .6), .04); o = estrela(CROMO(), 0, 0, 0, 1.55, -8, .44); o.location.z = 1.5 + 1.3; return CR_CAM
+
+# ------------------------------------------------------------------ Mão de Gente: abas abertas
+def janela(loc=(0, 0, 0), rot=(0, 0, 0), c='#f5efe2', barra='#2e55c9', w=3.2, h=2.3, linhas=3, foco=None):
+    """Janela de navegador em pé: a base fica na origem."""
+    k = new(); poly([[(x, y + h/2) for x, y in rrect(w, h, .16)]], .07, mat(c, .45, coat=.3), .02, (0, 0, 0), (90, 0, 0)); t = .42
+    poly([[(x, y + h - t/2 - .03) for x, y in rrect(w - .06, t, .13)]], .02, mat(barra, .4, coat=.4), .01, (0, -.09, 0), (90, 0, 0))
+    for i, q in enumerate(('#e9532f', '#f2b632', '#f5efe2')): sph(-w/2 + .28 + i*.25, -.13, h - t/2 - .03, .08, mat(q, .3, coat=.6))
+    for i in range(linhas):
+        L = (w - .7)*(1, .82, .55, .9)[i % 4]; poly([[(x - (w - .7 - L)/2, y + h - .85 - i*.36) for x, y in rrect(L, .16, .07)]], .012, mat(foco if foco and i == 1 else '#cfc6b4', .7), .005, (0, -.085, 0), (90, 0, 0))
+    return G(k, loc, rot)
+def cursor(loc, rot=(90, 0, 0), s=1.0, c='#17161b'):
+    P = [(0, 0), (0, -1.5), (.36, -1.18), (.6, -1.72), (.86, -1.6), (.62, -1.08), (1.1, -1.04)]; k = new(); poly([P], .13, mat(c, .2, coat=.8), .06); poly([[(x*1.0 + .0, y) for x, y in P]], .03, mat('#ffffff', .4), .1, (0, 0, 0)); return G(k, loc, rot, s)
+AB_CAM = ((-4.2, -15, 4.6), (0, 0, 0)); CORES_AB = ['#2e55c9', '#e9532f', '#2f7d6b', '#f2b632', '#ef9db5']
+def abas_1():
+    random.seed(4)
+    for i in range(9): janela((-1.5 + i*.34 + random.uniform(-.1, .1), 2.6 - i*.62, .02), (random.uniform(-7, 2), random.uniform(-3, 3), random.uniform(-9, 9)), barra=CORES_AB[i % 5], linhas=3)
+    cursor((2.3, -3.1, 1.9)); return AB_CAM
+def abas_2():
+    janela((-1.0, .9, 0), (-2, 0, -4), barra=CORES_AB[2]); janela((.5, -.1, 0), (0, 0, 3), barra=CORES_AB[0])
+    for i, (x, y, a) in enumerate(((-3.6, -.6, 24), (3.5, .4, -16))): janela((x, y, .1 + i*.02), (-90, 0, a), barra=CORES_AB[1 + 2*i])
+    cursor((-.78, -.6, 2.02), s=.9); return AB_CAM
+def abas_3(): janela((-1.9, .3, 0), (0, 0, 10), barra=CORES_AB[1], linhas=4); janela((1.9, 0, 0), (0, 0, -8), barra=CORES_AB[0], linhas=2); return AB_CAM
+def abas_4(): janela((0, 0, 0), (0, 0, -4), barra=CORES_AB[1], w=3.9, h=2.9, linhas=4, foco='#f2b632'); cursor((1.0, -.55, 1.5)); return AB_CAM
+def abas_5(): janela((-.3, .3, .1), (-90, 0, 14), barra=CORES_AB[2], w=3.4, h=2.5, linhas=2); cursor((.6, -.2, .36), (0, 0, -20), 1.1); return ((-1.5, -8, 8), (0, 0, 0))
+
+# ------------------------------------------------------------------ Mão de Gente: a vitrine
+def loja(porta=1.0, toldo=False, luz=0, placa=False, plantas=False):
+    """`porta`: quanto da porta de aço está abaixada (1 = fechada)."""
+    p = mat('#e9532f', .75, bump=.1); e = .3; W, H, P = 4.4, 3.9, 2.0; v, a = 3.3, 2.55
+    box(-(W + v)/4, 0, H/2, (W - v)/2, P, H, p, .03); box((W + v)/4, 0, H/2, (W - v)/2, P, H, p, .03); box(0, 0, a + (H - a)/2, v + .02, P, H - a, p, .02); box(0, P/2 - .1, a/2, v, .2, a, mat('#f3dcae', .8, emit=luz), 0)
+    box(0, -.02, H + .08, W + .3, P + .3, .18, mat('#f5efe2', .6), .03); box(0, -.3, .06, W + .5, P + 1.0, .12, mat('#cfc6b4', .8), .02)
+    if porta < 1:
+        box(-.75, .1, .6, 1.3, .7, .95, mat('#2f7d6b', .5), .03); sph(-.95, 0, 1.32, .25, mat('#f2b632', .25, coat=.7)); cyl(-.4, 0, 1.32, .16, .5, mat('#ef9db5', .3, coat=.6), .03); box(.85, .3, 1.45, 1.2, .5, .08, mat('#f5efe2', .5), .01)
+        for i, q in enumerate(('#2e55c9', '#e9532f', '#f5efe2')): cyl(.5 + i*.36, .25, 1.74, .13, .5, mat(q, .3, coat=.6), .03)
+        box(.85, .3, .75, 1.2, .5, .08, mat('#f5efe2', .5), .01); sph(.7, .2, 1.0, .22, mat('#e9532f', .3, coat=.6)); sph(1.15, .2, .98, .2, mat('#2f7d6b', .3, coat=.6))
+    n = max(1, round(a*porta/.17)) if porta > 0 else 1; ac = mat('#b9bec6', .38, .55)
+    for i in range(n): cyl(0, -.8, a - .09 - i*.17, .095, v - .02, ac, .005, (0, 90, 0))
+    if porta < 1: box(0, -.8, a - n*.17 - .05, v, .16, .12, mat('#17161b', .4), .02)
+    if toldo:
+        k = new(); q = 11; l = (W + .1)/q
+        for i in range(q): box(-W/2 - .05 + l*(i + .5), -.62, 0, l + .003, 1.35, .07, mat('#f5efe2' if i % 2 else '#2f7d6b', .7), .01); cyl(-W/2 - .05 + l*(i + .5), -1.29, -.02, l/2, .07, mat('#f5efe2' if i % 2 else '#2f7d6b', .7), .005)
+        G(k, (0, -.95, 3.1), (24, 0, 0))
+    if placa: poly([rrect(2.3, .74, .37)], .06, mat('#f5efe2', .4, coat=.4), .02, (0, -1.06, 3.46), (90, 0, 0)); inflada(cinco, CROMO(), .3, (0, -1.2, 3.46), (90, 0, 0), .3); [sph(x, -1.14, 3.46, .08, mat('#e9532f', .3, coat=.6)) for x in (-.8, -.52, .52, .8)]
+    if plantas:
+        for x in (-2.75, 2.75):
+            lathe([(0, 0), (.3, 0), (.42, .62), (.36, .62), (.3, .55), (0, .55)], mat('#f5efe2', .5), (x, -1.0, .02)); random.seed(int(x*10))
+            for i in range(26): t = random.uniform(0, 6.28); r = random.uniform(.05, .45); sph(x + r*math.cos(t), -1.0 + r*math.sin(t), .8 + random.uniform(0, .75)*(1 - r), .17, mat(random.choice(('#2f7d6b', '#3f9179', '#256656')), .6), (1, 1, .8))
+VI_CAM = ((-5.4, -15, 4.2), (0, 0, 0))
+def vitrine_1(): loja(1); return VI_CAM
+def vitrine_2(): loja(.5, luz=.5); return VI_CAM
+def vitrine_3(): loja(.06, luz=.6); return VI_CAM
+def vitrine_4(): loja(.06, True, .7, True); return VI_CAM
+def vitrine_5(): loja(.06, True, .8, True, True); return VI_CAM
+
+# ------------------------------------------------------------------ peças avulsas cromadas
+def estrela_cromada(): estrela(CROMO(), 0, 0, 1, 1, -10, .44); return CR_CAM
+def brilho_cromado(): inflada(quatro, CROMO(), .26, (0, 0, 1.05), (84, 0, -10)); return CR_CAM
+def no_cromado():
+    P = [((2 + math.cos(3*t))*math.cos(2*t)*.62, (2 + math.cos(3*t))*math.sin(2*t)*.62, math.sin(3*t)*.62 + 1.0) for t in [i*2*math.pi/60 for i in range(60)]]; tube(P, .38, CROMO(), True); return ((-2, -10, 7), (0, 0, 0))
+def onda_cromada(): tube([(-3 + i*.5, .0, 1.1 + .75*math.sin(i*1.05)) for i in range(13)], .3, CROMO()); return CR_CAM
+def flor_cromada(): inflada(lambda a: .74 + .26*math.cos(5*(a - math.pi/2)), CROMO(), .4, (0, 0, 1), (82, 0, -10)); sph(0, -.42, 1.06, .24, mat('#f2b632', .25, coat=.7)); return CR_CAM
+def cursor_preto(): cursor((0, 0, 1.75)); return AB_CAM
+CROMADAS = ('cromo', 'estrela', 'brilho', 'no_', 'onda', 'flor')
+AVULSAS = ['estrela_cromada', 'brilho_cromado', 'no_cromado', 'onda_cromada', 'flor_cromada', 'cursor_preto']
+
+
+TODAS = [f'{n}_{i}' for n in ('marca', 'escada', 'torre', 'gaiola', 'novelo', 'relogio', 'papel', 'fosforo', 'boneca', 'trav', 'cabeca', 'porta', 'micanga', 'cromo', 'abas', 'vitrine') for i in range(1, 6)] + ['lupa', 'tijolos', 'chaves', 'cadeiras']
 def go(name, out, side, spp):
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; f, _ = globals()[name]()
     s.render.engine = 'CYCLES'; c = s.cycles; c.device = 'CPU'; c.samples = spp; c.use_denoising = True; c.adaptive_threshold = .03; c.max_bounces = 6; s.render.film_transparent = True
     s.view_settings.view_transform = 'Khronos PBR Neutral'; s.view_settings.exposure = -.1
     wd = D.worlds.new('w'); s.world = wd; wd.use_nodes = True; n = wd.node_tree.nodes; b = n.get('Background') or n.new('ShaderNodeBackground'); b.inputs[0].default_value = (.93, .96, 1, 1); b.inputs[1].default_value = .75; o = n.get('World Output') or n.new('ShaderNodeOutputWorld'); wd.node_tree.links.new(b.outputs[0], o.inputs[0])
+    if name.startswith(CROMADAS):  # faixas claras e escuras que só o metal enxerga: sem elas o cromado fica cinza
+        N = wd.node_tree; l = N.links; co = n.new('ShaderNodeTexCoord'); w = n.new('ShaderNodeTexWave'); w.bands_direction = 'Z'; w.inputs['Scale'].default_value = .55; w.inputs['Distortion'].default_value = 5; w.inputs['Detail'].default_value = 1; l.new(co.outputs['Generated'], w.inputs['Vector'])
+        r = n.new('ShaderNodeValToRGB'); e = r.color_ramp.elements; e[0].position = .25; e[0].color = (.02, .025, .04, 1); e[1].position = .62; e[1].color = (1.3, 1.35, 1.5, 1); l.new(w.outputs['Fac'], r.inputs['Fac']); b2 = n.new('ShaderNodeBackground'); l.new(r.outputs[0], b2.inputs[0]); mx = n.new('ShaderNodeMixShader'); lp = n.new('ShaderNodeLightPath'); l.new(lp.outputs['Is Glossy Ray'], mx.inputs[0]); l.new(b.outputs[0], mx.inputs[1]); l.new(b2.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], o.inputs[0])
     L = D.lights.new('s', 'SUN'); L.energy = 3.1; L.angle = .06; L.color = (1, .95, .88); link(D.objects.new('s', L)).rotation_euler = Vector((-1, -.25, 1.25)).to_track_quat('Z', 'Y').to_euler()
     bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); pts = []
     for ob in D.objects:
