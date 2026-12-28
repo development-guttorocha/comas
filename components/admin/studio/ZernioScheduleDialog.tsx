@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CloseIcon, SparkIcon } from "../icons";
+import { ASPECT_DIMENSIONS, canScheduleAspect, type StudioAspect } from "@/lib/social/studioTypes";
 import styles from "../admin.module.css";
 
 type ZernioAccountsResponse = {
@@ -25,6 +26,7 @@ export default function ZernioScheduleDialog({
   postId,
   initialCaption,
   slideCount,
+  aspect,
   onExportBlobs,
   onScheduled,
   onClose,
@@ -33,6 +35,7 @@ export default function ZernioScheduleDialog({
   postId: string;
   initialCaption: string;
   slideCount: number;
+  aspect: StudioAspect;
   onExportBlobs: () => Promise<Blob[]>;
   onScheduled: (plannedDate: string) => void;
   onClose: () => void;
@@ -46,7 +49,7 @@ export default function ZernioScheduleDialog({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !canScheduleAspect(aspect)) return;
     setCaption(initialCaption);
     setError("");
     setLoading(true);
@@ -62,7 +65,7 @@ export default function ZernioScheduleDialog({
       })
       .catch(() => setStatus(null))
       .finally(() => setLoading(false));
-  }, [open, initialCaption]);
+  }, [open, initialCaption, aspect]);
 
   if (!open) return null;
 
@@ -160,7 +163,16 @@ export default function ZernioScheduleDialog({
         </div>
 
         <div style={{ padding: "16px 18px 20px", display: "grid", gap: 14 }}>
-          {loading ? (
+          {!canScheduleAspect(aspect) ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <p style={{ margin: 0, fontSize: 14 }}>
+                {aspect === "story"
+                  ? "Ainda não publicamos Stories direto daqui. Use Baixar e poste pelo aplicativo do Instagram."
+                  : `O Instagram só aceita ${ASPECT_DIMENSIONS[aspect].label} pelo aplicativo. Use Baixar e poste por lá, ou crie uma versão 4:5 em Opções do post, Criar em vários formatos.`}
+              </p>
+              <button type="button" className={styles.button} style={{ justifySelf: "start" }} onClick={onClose}>Entendi</button>
+            </div>
+          ) : loading ? (
             <p className={styles.hint} role="status" style={{ margin: 0 }}>Verificando contas conectadas…</p>
           ) : !canSchedule ? (
             <div style={{ display: "grid", gap: 10 }}>

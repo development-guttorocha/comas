@@ -70,7 +70,10 @@ import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { VectorAsset } from "@/lib/social/vectorCatalog";
 import {
+  ASPECT_DIMENSIONS,
+  readAspect,
   STARTER_STUDIO_DOC,
+  STUDIO_ASPECTS,
   type StudioAspect,
   type StudioBlockJson,
   type StudioDocumentData,
@@ -124,6 +127,7 @@ import {
 import { MediaProvider, useMediaPicker } from "../MediaPicker";
 import MuapiGeneratorDialog from "../MuapiGeneratorDialog";
 import Skeleton from "../Skeleton";
+import FormatVersionsDialog from "./FormatVersionsDialog";
 import ZernioScheduleDialog from "./ZernioScheduleDialog";
 import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
@@ -137,6 +141,9 @@ const SocialDocEditor = dynamic(() => import("./SocialDocEditor"), {
   ssr: false,
   loading: () => <Skeleton kind="text" label="Abrindo texto completo" />,
 });
+
+/** O que o desfazer guarda: a arte e o formato, porque trocar o formato remonta a arte. */
+type HistoryEntry = { canvas: StudioCanvas; aspect: StudioAspect };
 
 type DockTool = "adicionar" | "modelos" | "texto" | "camadas" | "cores" | "roteiro" | "ia";
 type ExportFormat = "png" | "jpg" | "pdf";
@@ -334,7 +341,7 @@ function ensureCanvas(doc: StudioDocumentData): StudioCanvas {
   const compiled = compileDocToSlides(doc.blocks?.length ? doc.blocks : STARTER_STUDIO_DOC.blocks);
   return canvasFromCompiled(
     compiled.length ? compiled : compileDocToSlides(STARTER_STUDIO_DOC.blocks),
-    doc.aspect || "carousel",
+    readAspect(doc.aspect),
     DEFAULT_PALETTE_ID,
   );
 }
@@ -429,6 +436,7 @@ function StudioInner({
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [zernioOpen, setZernioOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
+  const [formatsOpen, setFormatsOpen] = useState(false);
   const [versions, setVersions] = useState<PostVersionSnapshot[]>([]);
   const [versionsLoading, setVersionsLoading] = useState(false);
 
@@ -462,8 +470,8 @@ function StudioInner({
   const [zoom, setZoom] = useState(1);
 
   // Undo / Redo stacks
-  const [past, setPast] = useState<StudioCanvas[]>([]);
-  const [future, setFuture] = useState<StudioCanvas[]>([]);
+  const [past, setPast] = useState<HistoryEntry[]>([]);
+  const [future, setFuture] = useState<HistoryEntry[]>([]);
 
   // Media library inside "Fotos" tab + AI state
   const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
@@ -502,7 +510,7 @@ function StudioInner({
     () => post.studioDoc ?? STARTER_STUDIO_DOC,
     [post.studioDoc],
   );
-  const aspect: StudioAspect = studioDoc.aspect || "carousel";
+  const aspect = readAspect(studioDoc.aspect);
   const canvas: StudioCanvas = useMemo(() => ensureCanvas(studioDoc), [studioDoc]);
   const palette = useMemo(() => paletteById(canvas.paletteId, theme), [canvas.paletteId, theme]);
   const slides = canvas.slides;
@@ -593,14 +601,14 @@ function StudioInner({
   }, []);
 
   const commitCanvas = useCallback(
-    (nextCanvas: StudioCanvas, { recordHistory = true, syncBlocks = true, coalesceKey }: { recordHistory?: boolean; syncBlocks?: boolean; coalesceKey?: string } = {}) => {
+    (nextCanvas: StudioCanvas, { recordHistory = true, syncBlocks = true, coalesceKey, nextAspect }: { nextAspect?: StudioAspect; recordHistory?: boolean; syncBlocks?: boolean; coalesceKey?: string } = {}) => {
       if (recordHistory) {
         const now = Date.now();
         const gesture = historyGestureRef.current;
         const merge = shouldCoalesce(historyMarkRef.current, coalesceKey, now, gesture.id, gesture.held);
         historyMarkRef.current = coalesceKey ? { key: coalesceKey, at: now, gesture: gesture.id } : null;
         if (!merge) {
-          setPast(prev => [...prev.slice(-(HISTORY_LIMIT - 1)), canvas]);
+          setPast(prev => [...prev.slice(-(HISTORY_LIMIT - 1)), { canvas, aspect }]);
           setFuture([]);
         }
       }
@@ -611,6 +619,7 @@ function StudioInner({
           ...prev,
           studioDoc: {
             ...baseDoc,
+            ...(nextAspect ? { aspect: nextAspect } : {}),
             canvas: nextCanvas,
             blocks: syncBlocks ? blocksFromCanvas(nextCanvas) : baseDoc.blocks,
           },
@@ -618,7 +627,7 @@ function StudioInner({
       });
       markDirty();
     },
-    [canvas, markDirty, setPost],
+    [canvas, aspect, markDirty, setPost],
   );
 
   const updateSlideAt = useCallback(
@@ -639,18 +648,18 @@ function StudioInner({
     if (!prev) return;
     historyMarkRef.current = null;
     setPast(p => p.slice(0, -1));
-    setFuture(f => [canvas, ...f.slice(0, HISTORY_LIMIT - 1)]);
-    commitCanvas(prev, { recordHistory: false });
-  }, [past, canvas, commitCanvas]);
+    setFuture(f => [{ canvas, aspect }, ...f.slice(0, HISTORY_LIMIT - 1)]);
+    commitCanvas(prev.canvas, { recordHistory: false, nextAspect: prev.aspect });
+  }, [past, canvas, aspect, commitCanvas]);
 
   const handleRedo = useCallback(() => {
     const next = future[0];
     if (!next) return;
     historyMarkRef.current = null;
     setFuture(f => f.slice(1));
-    setPast(p => [...p.slice(-(HISTORY_LIMIT - 1)), canvas]);
-    commitCanvas(next, { recordHistory: false });
-  }, [future, canvas, commitCanvas]);
+    setPast(p => [...p.slice(-(HISTORY_LIMIT - 1)), { canvas, aspect }]);
+    commitCanvas(next.canvas, { recordHistory: false, nextAspect: next.aspect });
+  }, [future, canvas, aspect, commitCanvas]);
 
   /** Patch genérico de um elemento da página ativa (usado pelos inspectors em ./inspector). */
   const patchSelectedElement = useCallback(
@@ -972,7 +981,9 @@ function StudioInner({
 
   function handleAspectChange(nextAspect: StudioAspect) {
     if (nextAspect === aspect) return;
-    setPast(p => [...p.slice(-(HISTORY_LIMIT - 1)), canvas]);
+    historyMarkRef.current = null;
+    setPast(p => [...p.slice(-(HISTORY_LIMIT - 1)), { canvas, aspect }]);
+    setFuture([]);
     const reflowed = reflowCanvas(canvas, aspect, nextAspect);
     setPost(prev =>
       prev
@@ -1227,33 +1238,21 @@ function StudioInner({
     }
   }
 
-  async function duplicateAsOtherAspect() {
-    setOpenMenu(null);
-    const nextAspect: StudioAspect = aspect === "carousel" ? "story" : "carousel";
-    const label = nextAspect === "story" ? "Story 9:16" : "Carrossel 4:5";
-    setBusyLabel(`Criando versão ${label}…`);
-    try {
-      const now = new Date().toISOString();
-      const syncedCanvas: StudioCanvas = { ...canvas, slides: canvas.slides.map(syncContent) };
-      const adaptedCanvas = reflowCanvas(syncedCanvas, aspect, nextAspect);
-      const copy: SocialPost = {
-        ...copyStudioPost(post, label, now),
-        studioDoc: {
-          ...studioDoc,
-          aspect: nextAspect,
-          canvas: adaptedCanvas,
-          blocks: blocksFromCanvas(adaptedCanvas),
-        },
-      };
-      const res = await api<{ post: SocialPost }>("/api/social/posts", {
-        method: "POST",
-        body: { post: copy },
-      });
-      router.push(`/admin/estudio/${encodeURIComponent(res.post?.id || copy.id)}`);
-    } catch (err) {
-      show(err);
-      setBusyLabel("");
-    }
+  /** Copia o post para outro formato e devolve o id do novo. */
+  async function createVersion(nextAspect: StudioAspect): Promise<string> {
+    const syncedCanvas: StudioCanvas = { ...canvas, slides: canvas.slides.map(syncContent) };
+    const adaptedCanvas = reflowCanvas(syncedCanvas, aspect, nextAspect);
+    const copy: SocialPost = {
+      ...copyStudioPost(post, ASPECT_DIMENSIONS[nextAspect].label, new Date().toISOString()),
+      studioDoc: {
+        ...studioDoc,
+        aspect: nextAspect,
+        canvas: adaptedCanvas,
+        blocks: blocksFromCanvas(adaptedCanvas),
+      },
+    };
+    const res = await api<{ post: SocialPost }>("/api/social/posts", { method: "POST", body: { post: copy } });
+    return res.post?.id || copy.id;
   }
 
   /** Envia as imagens uma a uma e devolve os endereços salvos na biblioteca. */
@@ -2349,8 +2348,7 @@ function StudioInner({
 
           <div ref={postActionsRef} className={st.veedTopRight}>
             <select className={`${st.aspectSelect} ${st.desktopOnly}`} aria-label="Formato do post" value={aspect} onChange={e => handleAspectChange(e.target.value as StudioAspect)}>
-              <option value="carousel">Post 4:5</option>
-              <option value="story">Stories</option>
+              {STUDIO_ASPECTS.map(a => <option key={a} value={a}>{ASPECT_DIMENSIONS[a].label}</option>)}
             </select>
 
             <button
@@ -2391,8 +2389,7 @@ function StudioInner({
               <label className={`${st.mobileOnly} ${st.mobileFormat}`}>
                 Formato do post
                 <select className={st.aspectSelect} value={aspect} onChange={event => handleAspectChange(event.target.value as StudioAspect)}>
-                  <option value="carousel">Post 4:5</option>
-                  <option value="story">Stories</option>
+                  {STUDIO_ASPECTS.map(a => <option key={a} value={a}>{ASPECT_DIMENSIONS[a].label}</option>)}
                 </select>
               </label>
               <button type="button" className={st.downloadItem} disabled={saving || !dirty || postUnavailable || Boolean(busyLabel)} onClick={() => {
@@ -2403,8 +2400,11 @@ function StudioInner({
               <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => void saveAsCustomTemplate()}>
                 Salvar como Meu Modelo
               </button>
-              <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => void duplicateAsOtherAspect()}>
-                {aspect === "carousel" ? "Criar versão Story (9:16)" : "Criar versão Carrossel (4:5)"}
+              <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => {
+                setOpenMenu(null);
+                setFormatsOpen(true);
+              }}>
+                Criar em vários formatos
               </button>
               <button type="button" className={st.downloadItem} onClick={() => void openVersionHistory()}>
                 Histórico de versões
@@ -3831,7 +3831,7 @@ function StudioInner({
         </footer>
       </div>
 
-      {/* Palco invisível em resolução real (1080×1350 / 1080×1920) montado sob demanda para exportar PNG / ZIP */}
+      {/* Palco invisível em resolução real (1080 px de largura) montado sob demanda para exportar PNG / ZIP */}
       {exportMounted ? (
         <div style={{ position: "fixed", left: -99999, top: 0, pointerEvents: "none" }} aria-hidden>
           {slides.map((sl, i) => (
@@ -3894,12 +3894,17 @@ function StudioInner({
         postId={post.id}
         initialCaption={post.caption || ""}
         slideCount={slides.length}
+        aspect={aspect}
         onExportBlobs={exportSlideBlobs}
         onScheduled={plannedDate => {
           show(`Post agendado no Instagram para ${plannedDate}!`, "good");
         }}
         onClose={() => setZernioOpen(false)}
       />
+      {formatsOpen ? <FormatVersionsDialog current={aspect} onCreate={createVersion} onClose={() => {
+        setFormatsOpen(false);
+        optionsButtonRef.current?.focus();
+      }} /> : null}
       {versionsOpen ? (
         <div
           role="dialog"

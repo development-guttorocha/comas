@@ -6,7 +6,7 @@ import { compileDocToSlides } from "@/lib/social/compileDoc";
 import { templateWithTitle } from "@/lib/social/familyPreview";
 import { templateForNiche, type NicheKit } from "@/lib/social/niches";
 import type { StarterTemplate } from "@/lib/social/starterTemplates";
-import type { StudioAspect } from "@/lib/social/studioTypes";
+import { readAspect, type StudioAspect } from "@/lib/social/studioTypes";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
 import CanvasSlideView from "@/components/social/CanvasSlideView";
 import st from "./slideThumb.module.css";
@@ -71,7 +71,7 @@ export function TemplateThumb({ template: base, theme, title, niche }: { templat
 /** A primeira página de um post salvo; sem arte, um quadro vazio do mesmo tamanho. */
 export function PostThumb({ post, theme }: { post: SocialPost; theme: SocialTheme }) {
   const canvas = readCanvas(post.studioDoc?.canvas);
-  const aspect: StudioAspect = post.studioDoc?.aspect === "story" ? "story" : "carousel";
+  const aspect = readAspect(post.studioDoc?.aspect);
   const first = canvas?.slides[0];
   if (!canvas || !first) {
     const { width: W, height: H } = CANVAS_SIZE[aspect];

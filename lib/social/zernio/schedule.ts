@@ -14,7 +14,8 @@ async function prepareImage(file: File): Promise<ImageUpload> {
     const { data, info } = await image.autoOrient().toFormat(format === "jpeg" ? "jpeg" : "png")
       .toBuffer({ resolveWithObject: true });
     const ratio = info.width / info.height;
-    if (data.length > 8_000_000 || ratio < 9 / 16 || ratio > 1.91) throw new IntegrationError("invalid_images");
+    // O feed do Instagram aceita, pela API, de 4:5 a 1.91:1 (com folga para arredondamento).
+    if (data.length > 8_000_000 || ratio < 0.795 || ratio > 1.92) throw new IntegrationError("invalid_images");
     return { bytes: data, contentType: format === "jpeg" ? "image/jpeg" : "image/png" };
   } catch {
     throw new IntegrationError("invalid_images");
