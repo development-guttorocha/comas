@@ -379,6 +379,37 @@ const IDEIA: Record<TemplateFormatKind, IdeaSpec[]> = {
     ["story-ide-virada", "Story antes e depois", "O papel amassado e o papel que voou.", "enem", "correcao", "papel", [["compare", "ide-virada", 1]]],
   ],
 };
+/** Mão de Gente: cada modelo saiu da leitura de uma referência de 2027. */
+const GENTE: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["mao-pulseira", "Do solto ao fio", "Miçangas soltas voltam para o fio e viram pulseira.", "moda", "engajamento", "micanga", [["cover", "mao-cobre", 1], ["step", "mao-pe", 2], ["step", "mao-moldura", 3], ["step", "mao-palco", 4], ["list", "mao-lista", 2], ["cta", "mao-explosao", 5]]],
+    ["mao-estrela", "A original e as cópias", "Uma estrela cromada entre cópias de barro que vão murchando.", "creator", "engajamento", "cromo", [["cover", "mao-cobre", 1], ["step", "mao-foco", 2], ["step", "mao-pe", 3], ["step", "mao-palco", 4], ["list", "mao-lista", 4], ["cta", "mao-explosao", 5]]],
+    ["mao-abas", "Abas demais", "Uma fila de janelas se fecha até sobrar uma linha.", "enem", "metodo", "abas", [["cover", "mao-cobre", 1], ["step", "mao-pe", 2], ["step", "mao-moldura", 3], ["step", "mao-palco", 4], ["list", "mao-lista", 4], ["cta", "mao-palco", 5]]],
+    ["mao-loja", "A porta da loja", "A porta de aço sobe, a placa aparece e a loja abre.", "geral", "metodo", "vitrine", [["cover", "mao-cobre", 1], ["step", "mao-pe", 2], ["step", "mao-palco", 3], ["step", "mao-pe", 4], ["list", "mao-lista", 5], ["cta", "mao-palco", 5]]],
+  ],
+  single: [
+    ["mao-copiar-colar", "Copiar, colar ou criar", "Menu aberto sobre a estrela, com a opção certa escolhida.", "creator", "engajamento", "cromo", [["quote", "mao-copia", 1]]],
+    ["mao-frase-gasta", "Frase com tinta gasta", "Uma frase em degraus, com cara de carimbo antigo.", "confeitaria", "engajamento", "micanga", [["quote", "mao-tinta", 5]]],
+    ["mao-aberto-fechado", "Fechado e aberto", "A mesma loja em dois estados, lado a lado.", "arquitetura", "correcao", "vitrine", [["compare", "mao-antes", 1]]],
+  ],
+  story: [
+    ["story-mao-pulseira", "Story pulseira", "A palavra em miçangas e a pulseira pronta.", "moda", "engajamento", "micanga", [["quote", "mao-fio", 5]], 1],
+    ["story-mao-abas", "Story abas", "Menu aberto sobre a fila de janelas.", "concursos", "engajamento", "abas", [["quote", "mao-copia", 1]]],
+    ["story-mao-loja", "Story loja aberta", "Título que enche a tela e a loja com a luz acesa.", "geral", "repertorio", "vitrine", [["quote", "mao-cobre", 5]]],
+  ],
+};
+const GENTE_FOTO: Record<TemplateFormatKind, PackSpec[]> = {
+  carousel: [
+    ["mao-retrato", "Foto com miçangas", "Sua foto na capa com uma palavra em miçangas, depois um cartão por página.", "fitness", "bastidores", [["cover", "mao-micanga"], ["step", "mao-cartao"], ["quote", "mao-micanga"], ["list", "mao-lista"], ["cta", "mao-cartao"]], "gen_vermelhao"],
+  ],
+  single: [
+    ["mao-foto-micanga", "Palavra na foto", "Uma foto sua, luz vazada e uma palavra em miçangas.", "confeitaria", "engajamento", [["cover", "mao-micanga"]], "gen_chiclete"],
+    ["mao-foto-cartao", "Foto com cartão", "Foto na página inteira com um cartão pequeno e uma etiqueta costurada.", "arquitetura", "repertorio", [["quote", "mao-cartao"]], "gen_toldo"],
+  ],
+  story: [
+    ["story-mao-foto", "Story foto e miçangas", "Foto na tela inteira com a palavra em miçangas.", "pet", "bastidores", [["quote", "mao-micanga"]], "gen_cobalto"],
+  ],
+};
 const DENTRO: Record<TemplateFormatKind, IdeaSpec[]> = {
   carousel: [
     ["dnt-bonecas", "Uma dentro da outra", "Bonecas de encaixe se abrem até a menor, com uma palavra correndo em volta.", "psicologia", "engajamento", "boneca", [["cover", "dnt-fita", 1], ["step", "dnt-pe", 2], ["step", "dnt-recados", 3], ["step", "dnt-carimbo", 4], ["list", "dnt-lista", 3], ["cta", "dnt-palco", 5]]],
@@ -420,7 +451,7 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
       paletteId: "",
       layouts: pages.map(([, layout]) => layout),
       blocks: pages.map(([kind]) => page(kind, 0)),
-      idea: { id: idea, scenes: pages.map(([, , scene]) => scene), ...(["ide-virada", "dnt-metade"].includes(pages[0]![1]) ? { turn: ["escada", "boneca"].includes(idea) ? 5 : 4 } : {}), ...(phrase ? { phrase } : {}) },
+      idea: { id: idea, scenes: pages.map(([, , scene]) => scene), ...(["ide-virada", "dnt-metade", "mao-antes"].includes(pages[0]![1]) ? { turn: ["escada", "boneca", "vitrine"].includes(idea) ? 5 : 4 } : {}), ...(phrase ? { phrase } : {}) },
     },
     nicheById(niche)!,
   );
@@ -430,6 +461,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => [...GENTE[format].map(buildIdea(format, "gente")), ...GENTE_FOTO[format].map(build(format, "gente"))]),
     ...(["carousel", "single", "story"] as const).flatMap(format => [...DENTRO[format].map(buildIdea(format, "dentro")), ...DENTRO_FOTO[format].map(build(format, "dentro"))]),
     ...(["carousel", "single", "story"] as const).flatMap(format => IDEIA[format].map(buildIdea(format))),
     ...pack("letra", LETRA),

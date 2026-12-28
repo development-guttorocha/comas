@@ -213,6 +213,26 @@ export const TYPE_SETS: readonly TypeSet[] = [
     voices: { main: { font: "sans", weight: 800 }, alt: { font: "sans", weight: 800 }, accent: { font: "sans", weight: 800 } },
   },
   {
+    id: "fiada", label: "Fiada", hint: "Grotesca apertada com uma serifa itálica no meio",
+    fonts: { serif: { family: "Rethink Sans", styles: "400,500,600,700,800", scale: 1 }, sans: { family: "Rethink Sans", styles: "400,500,600,700,800", scale: 1 }, script: { family: "Instrument Serif", styles: "400,400i", scale: 1.16, italic: true } },
+    voices: { main: { font: "serif", weight: 800 }, alt: { font: "script", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "larga", label: "Larga e estreita", hint: "Uma linha larga, outra estreita e alta",
+    fonts: { serif: { family: "Unbounded", styles: "400,500,600,700,800,900", scale: 0.84 }, sans: HOST, display: { family: "Antonio", styles: "400,500,600,700", scale: 1.12 } },
+    voices: { main: { font: "serif", weight: 800, upper: true }, alt: { font: "display", weight: 700, upper: true }, accent: { font: "display", weight: 700, upper: true } },
+  },
+  {
+    id: "janela", label: "Janela", hint: "Geométrica firme com uma linha de pixel",
+    fonts: { serif: { family: "Sora", styles: "400,500,600,700,800", scale: 0.92 }, sans: { family: "Sora", styles: "400,500,600,700,800", scale: 0.94 }, display: { family: "Jersey 10", styles: "400", scale: 1.4 } },
+    voices: { main: { font: "serif", weight: 800 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "fachada", label: "Fachada", hint: "Letra de placa com uma linha serifada",
+    fonts: { serif: { family: "Bricolage Grotesque", styles: "400,500,600,700,800", scale: 1.04 }, sans: HOST, display: { family: "Young Serif", styles: "400", scale: 0.98 } },
+    voices: { main: { font: "serif", weight: 800 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
     id: "encaixe", label: "Encaixe", hint: "Gorda e recortada, como letra de cartaz japonês",
     fonts: { serif: { family: "Dela Gothic One", styles: "400", scale: 0.86 }, sans: HOST },
     voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
