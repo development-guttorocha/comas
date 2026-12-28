@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { domToPng } from "modern-screenshot";
+import { domToJpeg, domToPng } from "modern-screenshot";
 import JSZip from "jszip";
 import type { MediaFile } from "@/lib/admin/caseStore";
 import {
@@ -76,6 +76,9 @@ import {
 import { reviewStudioCanvas } from "@/lib/social/studioReview";
 import type { PostVersionSnapshot } from "@/lib/social/versions";
 import { copyStudioPost } from "@/lib/social/copyPost";
+import { clipboardTextFor, pasteAction, pastedTextElement, photoBox, photoDropTarget } from "@/lib/social/externalPaste";
+import { pdfFromJpegs } from "@/lib/social/imagePdf";
+import { slideAiActions } from "@/lib/social/slideAiActions";
 import type { SocialPost, SocialStatus, SocialTheme } from "@/lib/social/types";
 import CanvasSlideView, { type TextSelectionRange } from "@/components/social/CanvasSlideView";
 import AdminShell from "../AdminShell";
@@ -122,6 +125,7 @@ import ZernioScheduleDialog from "./ZernioScheduleDialog";
 import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
+import AddPanel, { ADD_SEARCH_ID, type AddTab } from "./AddPanel";
 import StudioResourceLibrary from "./StudioResourceLibrary";
 import { ElementPresetThumb } from "./ElementPresetThumb";
 import EditorBackgroundRemoval from "./EditorBackgroundRemoval";
@@ -131,38 +135,25 @@ const SocialDocEditor = dynamic(() => import("./SocialDocEditor"), {
   loading: () => <Skeleton kind="text" label="Abrindo texto completo" />,
 });
 
-type DockTool = "modelos" | "texto" | "elementos" | "camadas" | "fotos" | "recursos" | "cores" | "roteiro" | "ia";
+type DockTool = "adicionar" | "modelos" | "texto" | "camadas" | "cores" | "roteiro" | "ia";
+type ExportFormat = "png" | "jpg" | "pdf";
 type StudioPanel = DockTool | "propriedades" | "mais";
 type RoteiroSubTab = "paginas" | "completo" | "legenda";
 type EditorMenu = "options" | "download" | "page";
 const compactEditor = "(max-width: 700px), (max-width: 950px) and (max-height: 540px) and (pointer: coarse)";
 const inspectorRail = "(min-width: 1024px)";
-const extraMobileTools = new Set<DockTool>(["recursos", "cores", "roteiro", "ia"]);
+const extraMobileTools = new Set<DockTool>(["roteiro", "ia"]);
 
 const STICKER_EMOJIS = ["✍️", "💡", "📌", "🎯", "📚", "❤️", "⭐", "🤔"];
 
-const AI_ACTIONS = [
-  {
-    title: "Deixar mais curto",
-    desc: "Enxuga as frases para caber melhor e ler rápido",
-    prompt: "Deixe o texto mais curto, direto e escaneável, sem perder a precisão pedagógica.",
-  },
-  {
-    title: "Mais jeito da Prô",
-    desc: "Traz tom acolhedor e bem-humorado de sala de aula",
-    prompt: "Reescreva com mais oralidade calorosa de sala de aula da Prô Renata (parênteses cúmplices, acolhimento e rigor).",
-  },
-  {
-    title: "Criar exemplo de redação",
-    desc: "Mostra como aparece de verdade na folha do vestibular",
-    prompt: "Traga um exemplo concreto de frase de redação dissertativa de vestibulando (evitando qualquer exemplo corporativo).",
-  },
-  {
-    title: "Destacar palavra importante",
-    desc: "Marca o termo principal em amarelo-mostarda",
-    prompt: "Mantenha o texto quase idêntico, mas envolva 1 ou 2 expressões mais fortes com ==duplo igual== para grifar em mostarda.",
-  },
+const EXPORT_FORMATS: Array<{ id: ExportFormat; label: string; hint: string }> = [
+  { id: "png", label: "PNG", hint: "Melhor qualidade, ideal para o Instagram" },
+  { id: "jpg", label: "JPG", hint: "Arquivos mais leves, bons para enviar por mensagem" },
+  { id: "pdf", label: "PDF", hint: "Um arquivo só, bom para aprovação e para o LinkedIn" },
 ];
+
+/** Tipo usado ao arrastar uma foto do painel para a arte. */
+const PHOTO_DRAG_TYPE = "application/x-izibizi-photo";
 
 const TEXTURES: Array<{ id: CanvasTexture; label: string }> = [
   { id: "paper", label: "Papel suave" },
@@ -220,6 +211,17 @@ const DockIcon = ({ children }: { children: ReactNode }) => (
 
 const DOCK_ITEMS: Array<{ id: DockTool; label: string; title: string; icon: ReactNode }> = [
   {
+    id: "adicionar",
+    label: "Adicionar",
+    title: "Adicionar à página",
+    icon: (
+      <DockIcon>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 8v8M8 12h8" />
+      </DockIcon>
+    ),
+  },
+  {
     id: "modelos",
     label: "Modelos",
     title: "Modelos da página",
@@ -243,46 +245,12 @@ const DOCK_ITEMS: Array<{ id: DockTool; label: string; title: string; icon: Reac
     ),
   },
   {
-    id: "elementos",
-    label: "Elementos",
-    title: "Elementos visuais",
-    icon: (
-      <DockIcon>
-        <circle cx="8" cy="8.5" r="4" />
-        <rect x="13" y="13" width="7.5" height="7.5" rx="2" />
-        <path d="m16.5 4.5 3.5 6h-7z" />
-      </DockIcon>
-    ),
-  },
-  {
     id: "camadas",
     label: "Camadas",
     title: "Camadas e seleção múltipla",
     icon: (
       <DockIcon>
         <path d="m12 2 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 17l9 5 9-5" />
-      </DockIcon>
-    ),
-  },
-  {
-    id: "fotos",
-    label: "Fotos",
-    title: "Suas fotos e ilustrações",
-    icon: (
-      <DockIcon>
-        <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
-        <circle cx="8.5" cy="10" r="1.6" />
-        <path d="m20.5 16-5-5-8 8" />
-      </DockIcon>
-    ),
-  },
-  {
-    id: "recursos",
-    label: "Recursos",
-    title: "Recursos gratuitos",
-    icon: (
-      <DockIcon>
-        <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7" />
       </DockIcon>
     ),
   },
@@ -322,6 +290,16 @@ const DOCK_ITEMS: Array<{ id: DockTool; label: string; title: string; icon: Reac
     ),
   },
 ];
+
+/** Lê o tamanho original da foto; sem conseguir abrir, assume um quadrado. */
+function withPhotoSize(url: string): Promise<{ url: string; width: number; height: number }> {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve({ url, width: img.naturalWidth || 1, height: img.naturalHeight || 1 });
+    img.onerror = () => resolve({ url, width: 1, height: 1 });
+    img.src = url;
+  });
+}
 
 function slugify(text: string): string {
   return (
@@ -426,6 +404,8 @@ function StudioInner({
 
   // Active tool & panels
   const [activeTool, setActiveTool] = useState<StudioPanel>("modelos");
+  const [addTab, setAddTab] = useState<AddTab>("elementos");
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("png");
   const [modelFamily, setModelFamily] = useState<StyleFamily | "all">("all");
   // Telas largas: os ajustes da seleção ficam numa coluna fixa à direita da arte, e o painel da esquerda só abre quando se pede uma ferramenta.
   const [railInspector, setRailInspector] = useState(() => typeof window !== "undefined" && window.matchMedia(inspectorRail).matches);
@@ -484,6 +464,9 @@ function StudioInner({
   // Media library inside "Fotos" tab + AI state
   const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const artFrameRef = useRef<HTMLDivElement>(null);
+  /** Arrastando uma foto sobre a arte: id da foto que será trocada, ou "page" para entrar na página. */
+  const [dropOver, setDropOver] = useState<string | null>(null);
   const [muapiTarget, setMuapiTarget] = useState<{ mode: "element"; elementId: string } | { mode: "new" } | null>(null);
   const [cutoutTarget, setCutoutTarget] = useState<{ elementId: string; source: string; slideId: string } | null>(null);
   const [customAiPrompt, setCustomAiPrompt] = useState("");
@@ -547,9 +530,9 @@ function StudioInner({
     return () => ro.disconnect();
   }, [W, H, blankCanvas]);
 
-  // Load saved photos when opening the "Fotos" tool
+  // Load saved photos when opening the "Adicionar" tool
   const loadPhotos = useCallback(() => {
-    if (activeTool !== "fotos") return;
+    if (activeTool !== "adicionar") return;
     api<{ items?: MediaFile[] }>("/api/social/media")
       .then(d => setMediaFiles(d.items ?? []))
       .catch(() => {});
@@ -705,7 +688,8 @@ function StudioInner({
   }, [activeSlide, safeIdx, selectedElementIds, updateSlideAt, setSelectedElementIds, setEditingElementId, show]);
 
   /* ---------- Composição: duplicar, copiar/colar, setas, travar, agrupar, alinhar ---------- */
-  const clipboardRef = useRef<{ elements: CanvasElement[]; pastes: number } | null>(null);
+  /** `text` é o que foi para a área de transferência do sistema; null quando o navegador não deixou escrever. */
+  const clipboardRef = useRef<{ elements: CanvasElement[]; pastes: number; text: string | null } | null>(null);
 
   const duplicateSelection = useCallback(() => {
     if (!selectedElementIds.length) return;
@@ -720,7 +704,11 @@ function StudioInner({
     const chosen = new Set(expandGroupSelection(activeSlide.elements, selectedElementIds));
     const elements = activeSlide.elements.filter(el => chosen.has(el.id) && multiSelectable(el));
     if (!elements.length) return false;
-    clipboardRef.current = { elements: structuredClone(elements), pastes: 0 };
+    const clip = { elements: structuredClone(elements), pastes: 0, text: null as string | null };
+    clipboardRef.current = clip;
+    // Marca a área de transferência do sistema: ao colar, dá para saber se a cópia mais recente é esta.
+    const text = clipboardTextFor(elements);
+    navigator.clipboard?.writeText(text).then(() => { clip.text = text; }).catch(() => {});
     show(elements.length > 1 ? `${elements.length} elementos copiados.` : "Elemento copiado.", "good");
     return true;
   }, [activeSlide, selectedElementIds, show]);
@@ -768,6 +756,9 @@ function StudioInner({
     applyComposition(els => distributeSelectedElements(els, selectedElementIds, axis));
   }, [applyComposition, selectedElementIds]);
 
+  /** Abre o painel Adicionar na busca (tecla `/`); atualizado a cada render. */
+  const openAddRef = useRef<() => void>(() => {});
+
   // Canvas shortcuts should leave text editing to the focused editor.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -801,9 +792,9 @@ function StudioInner({
         if (copySelection()) e.preventDefault();
         return;
       }
-      if (mod && key === "v" && clipboardRef.current) {
+      if (!mod && !e.altKey && e.key === "/") {
         e.preventDefault();
-        if (!e.repeat) pasteClipboard();
+        openAddRef.current();
         return;
       }
       if (mod && key === "g" && selectedElementIds.length && !e.repeat) {
@@ -837,7 +828,7 @@ function StudioInner({
     return () => window.removeEventListener("keydown", onKey);
   }, [
     editingElementId, selectedElementIds, activeSlide, removeSelectedElement, past, future, handleUndo, handleRedo,
-    duplicateSelection, copySelection, pasteClipboard, groupSelection, ungroupSelection, nudgeSelection,
+    duplicateSelection, copySelection, groupSelection, ungroupSelection, nudgeSelection,
   ]);
 
   const save = useCallback(
@@ -960,6 +951,20 @@ function StudioInner({
     setActiveTool(tool);
     setPanelOpen(true);
   }
+
+  /** Painel Adicionar, já na coleção pedida e com o cursor na busca (no celular o teclado não sobe sozinho). */
+  function openAdd(tab?: AddTab, opener?: HTMLButtonElement) {
+    if (tab) setAddTab(tab);
+    if (opener) panelOpenerRef.current = opener;
+    if (activeTool !== "adicionar" || !panelOpen) {
+      setSheetExpanded(false);
+      setActiveTool("adicionar");
+      setPanelOpen(true);
+    }
+    if (window.matchMedia("(pointer: coarse)").matches) return;
+    requestAnimationFrame(() => document.getElementById(ADD_SEARCH_ID)?.focus());
+  }
+  useEffect(() => { openAddRef.current = () => openAdd(); });
 
   function handleAspectChange(nextAspect: StudioAspect) {
     if (nextAspect === aspect) return;
@@ -1173,7 +1178,7 @@ function StudioInner({
   }
 
   function insertStockPhoto(url: string, label: string) {
-    insertImageOnSlide(url);
+    latestRef.current.insertImage(url);
     loadPhotos();
     show(`Foto "${label.slice(0, 36)}" salva em Fotos e aplicada na arte!`, "good");
   }
@@ -1247,21 +1252,26 @@ function StudioInner({
     }
   }
 
+  /** Envia as imagens uma a uma e devolve os endereços salvos na biblioteca. */
+  async function uploadPhotos(files: readonly File[]): Promise<string[]> {
+    const urls: string[] = [];
+    for (const file of files) {
+      const form = new FormData();
+      form.set("slug", post.id);
+      form.set("folder", "estudio");
+      form.set("file", file);
+      urls.push((await api<{ file: MediaFile }>("/api/social/media", { method: "POST", body: form })).file.url);
+    }
+    return urls;
+  }
+
   async function handleDirectPhotoUpload(files: FileList | null) {
     if (!files?.length) return;
     setUploadingPhoto(true);
     try {
-      let lastUrl = "";
-      for (const file of Array.from(files)) {
-        const form = new FormData();
-        form.set("slug", post.id);
-        form.set("folder", "estudio");
-        form.set("file", file);
-        const saved = (await api<{ file: MediaFile }>("/api/social/media", { method: "POST", body: form })).file;
-        lastUrl = saved.url;
-      }
+      const urls = await uploadPhotos(Array.from(files));
       loadPhotos();
-      if (lastUrl) insertImageOnSlide(lastUrl);
+      latestRef.current.insertImage(urls.at(-1)!);
       show("Foto adicionada na página!", "good");
     } catch (err) {
       show(err);
@@ -1269,6 +1279,137 @@ function StudioInner({
       setUploadingPhoto(false);
     }
   }
+
+  /** Põe fotos na página: a primeira ocupa a foto de `targetId`, as outras entram livres perto de `at`. */
+  function placePhotos(photos: Array<{ url: string; width: number; height: number }>, place: { slideId: string; at?: { x: number; y: number } | null; targetId?: string }) {
+    // O envio demora: a página pode ter mudado de lugar ou saído do post nesse meio tempo.
+    const found = slides.findIndex(s => s.id === place.slideId);
+    const idx = found < 0 ? safeIdx : found;
+    const page = slides[idx]!;
+    const target = page.elements.find(el => el.id === place.targetId && el.type === "image" && !el.locked);
+    const rest = target ? photos.slice(1) : photos;
+    const added = rest.map((photo, i) => imageEl("free", photo.url, photoBox(photo, aspect, place.at, i)));
+    updateSlideAt(idx, slide => ({
+      ...slide,
+      elements: [
+        ...slide.elements.map(el => (target && el.id === target.id && el.type === "image"
+          ? { ...el, src: photos[0]!.url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined }
+          : el)),
+        ...added,
+      ],
+    }));
+    if (idx === safeIdx) {
+      setSelectedElementIds(added.length ? added.map(el => el.id) : [target!.id]);
+      setEditingElementId(null);
+    }
+    show(target ? "Foto trocada. Dá para desfazer." : photos.length > 1 ? `${photos.length} fotos na página.` : "Foto na página.", "good");
+  }
+
+  /** Imagens que chegam de fora, coladas ou soltas na arte. */
+  async function addOutsidePhotos(files: readonly File[], at?: { x: number; y: number } | null, targetId?: string) {
+    const images = files.filter(file => file.type.startsWith("image/"));
+    if (!images.length) {
+      show("Só imagens podem entrar na arte. Use PNG, JPG ou WebP.");
+      return;
+    }
+    const slideId = activeSlide.id;
+    setUploadingPhoto(true);
+    show(images.length > 1 ? `Enviando ${images.length} fotos…` : "Enviando a foto…");
+    try {
+      const urls = await uploadPhotos(images);
+      const photos = await Promise.all(urls.map(withPhotoSize));
+      loadPhotos();
+      latestRef.current.placePhotos(photos, { slideId, at, targetId });
+    } catch (err) {
+      show(err);
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
+  function handlePaste(event: ClipboardEvent) {
+    const target = event.target as HTMLElement | null;
+    if (editingElementId || drawing || event.defaultPrevented || document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+    if (target?.closest?.("input, textarea, select") || target?.isContentEditable) return;
+    const data = event.clipboardData;
+    if (!data) return;
+    const images = Array.from(data.files).filter(file => file.type.startsWith("image/"));
+    const clip = clipboardRef.current;
+    // Sem acesso à área de transferência do sistema, vale a última cópia feita no editor.
+    if (clip && clip.text === null && !images.length) {
+      event.preventDefault();
+      pasteClipboard();
+      return;
+    }
+    const action = pasteAction({ imageCount: images.length, types: data.types, text: data.getData("text/plain"), copied: clip?.text ?? null });
+    if (!action) return;
+    event.preventDefault();
+    if (action.kind === "elements") pasteClipboard();
+    else if (action.kind === "images") void addOutsidePhotos(images, null, activeSlide.elements.find(el => el.type === "image" && !el.src && !el.locked)?.id);
+    else {
+      const made = pastedTextElement(action.text, aspect);
+      updateSlideAt(safeIdx, slide => ({ ...slide, elements: [...slide.elements, made] }));
+      setSelectedElementId(made.id);
+      show("Texto colado na página.", "good");
+    }
+  }
+
+  /** Ponto da arte (em unidades da página) debaixo do ponteiro; null fora dela. */
+  function artPoint(event: React.DragEvent) {
+    const rect = artFrameRef.current?.getBoundingClientRect();
+    if (!rect || event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return null;
+    return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
+  }
+
+  const isPhotoDrag = (event: React.DragEvent) =>
+    event.dataTransfer.types.includes(PHOTO_DRAG_TYPE) || event.dataTransfer.types.includes("Files");
+
+  function handleStageDragOver(event: React.DragEvent) {
+    if (!isPhotoDrag(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    const at = artPoint(event);
+    const target = at ? photoDropTarget(activeSlide.elements, at, aspect) : null;
+    const next = target ? target.id : "page";
+    if (dropOver !== next) setDropOver(next);
+  }
+
+  function handleStageDrop(event: React.DragEvent) {
+    if (!isPhotoDrag(event)) return;
+    event.preventDefault();
+    setDropOver(null);
+    const at = artPoint(event);
+    const targetId = at ? photoDropTarget(activeSlide.elements, at, aspect)?.id : undefined;
+    const url = event.dataTransfer.getData(PHOTO_DRAG_TYPE);
+    if (url) {
+      const slideId = activeSlide.id;
+      void withPhotoSize(url).then(photo => latestRef.current.placePhotos([photo], { slideId, at, targetId }));
+      return;
+    }
+    void addOutsidePhotos(Array.from(event.dataTransfer.files), at, targetId);
+  }
+
+  // Colar e envios demorados sempre usam a versão atual da página, não a de quando começaram.
+  const latestRef = useRef({ paste: handlePaste, insertImage: insertImageOnSlide, placePhotos });
+  useEffect(() => { latestRef.current = { paste: handlePaste, insertImage: insertImageOnSlide, placePhotos }; });
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => latestRef.current.paste(event);
+    // Arquivo solto fora da arte não pode fazer o navegador sair do editor.
+    const keepPage = (event: DragEvent) => {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes("Files")) return;
+      if ((event.target as HTMLElement | null)?.closest?.('input[type="file"], [contenteditable="true"]')) return;
+      event.preventDefault();
+      if (event.type === "dragover") event.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("paste", onPaste);
+    window.addEventListener("dragover", keepPage);
+    window.addEventListener("drop", keepPage);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("dragover", keepPage);
+      window.removeEventListener("drop", keepPage);
+    };
+  }, []);
 
   function openBackgroundCutout() {
     if (!selectedElement || selectedElement.type !== "image" || !selectedElement.src) return;
@@ -1304,7 +1445,7 @@ function StudioInner({
 
   async function handleSlideAi(instruction: string) {
     if (!activeSlide || !instruction.trim()) return;
-    setBusyLabel("Reescrevendo esta página com o jeito da Prô…");
+    setBusyLabel("Reescrevendo o texto desta página…");
     try {
       const synced = syncContent(activeSlide);
       const res = await fetch("/api/social/generate", {
@@ -1482,11 +1623,14 @@ function StudioInner({
     );
   }
 
-  async function renderSlideToBlob(idx: number): Promise<Blob | null> {
+  async function renderSlideToBlob(idx: number, format: "png" | "jpg" = "png"): Promise<Blob | null> {
     const node = exportRefs.current[idx];
     if (!node) return null;
     await waitForExportAssets(node);
-    const dataUrl = await domToPng(node, { width: W, height: H, scale: 1 });
+    const size = { width: W, height: H, scale: 1 };
+    const dataUrl = format === "jpg"
+      ? await domToJpeg(node, { ...size, quality: 0.92, backgroundColor: "#ffffff" })
+      : await domToPng(node, size);
     return await (await fetch(dataUrl)).blob();
   }
 
@@ -1505,50 +1649,38 @@ function StudioInner({
     }
   }
 
-  async function exportSingle(idx = safeIdx) {
+  /** Baixa as páginas pedidas no formato escolhido: PDF num arquivo só, uma imagem solta ou um .zip. */
+  async function exportPages(indexes: number[], format: ExportFormat) {
     setOpenMenu(null);
     downloadButtonRef.current?.focus();
+    if (!indexes.length) return;
+    const whole = indexes.length === slides.length;
+    const slug = slugify(post.title);
+    const pageName = (idx: number) => `pagina-${String(idx + 1).padStart(2, "0")}`;
     setEditingElementId(null);
-    setBusyLabel("Preparando sua imagem em alta qualidade…");
+    setBusyLabel("Preparando em alta qualidade…");
     try {
       await ensureExportStageReady();
-      const blob = await renderSlideToBlob(idx);
-      if (!blob) throw new Error("Não foi possível renderizar esta página.");
-      downloadBlob(blob, `${slugify(post.title)}-pagina-${String(idx + 1).padStart(2, "0")}.png`);
-      show(`Página ${idx + 1} baixada!`, "good");
-    } catch (err) {
-      show(err);
-    } finally {
-      setExportMounted(false);
-      setBusyLabel("");
-    }
-  }
-
-  async function exportZip() {
-    setOpenMenu(null);
-    downloadButtonRef.current?.focus();
-    if (!slides.length) return;
-    setEditingElementId(null);
-    setBusyLabel(`Preparando 1/${slides.length} páginas…`);
-    try {
-      await ensureExportStageReady();
-      const zip = new JSZip();
-      const slug = slugify(post.title);
-      for (let i = 0; i < slides.length; i++) {
-        setBusyLabel(`Exportando página ${i + 1} de ${slides.length}…`);
-        const node = exportRefs.current[i];
-        if (!node) continue;
-        await waitForExportAssets(node);
-        const dataUrl = await domToPng(node, { width: W, height: H, scale: 1 });
-        zip.file(`${String(i + 1).padStart(2, "0")}-${slug}.png`, dataUrl.split(",")[1] ?? "", {
-          base64: true,
-        });
+      const pages: Array<{ idx: number; blob: Blob }> = [];
+      for (const idx of indexes) {
+        if (indexes.length > 1) setBusyLabel(`Exportando página ${pages.length + 1} de ${indexes.length}…`);
+        const blob = await renderSlideToBlob(idx, format === "png" ? "png" : "jpg");
+        if (!blob) throw new Error(`Não foi possível gerar a página ${idx + 1}.`);
+        pages.push({ idx, blob });
       }
-      if (post.caption.trim()) zip.file("legenda-instagram.txt", post.caption);
-      const blob = await zip.generateAsync({ type: "blob" });
-      downloadBlob(blob, `${slug}.zip`);
-      await save({ ...post, status: "exported" as SocialStatus }, true);
-      show("Todas as páginas e a legenda foram baixadas!", "good");
+      if (format === "pdf") {
+        const jpegs = await Promise.all(pages.map(async ({ blob }) => ({ jpeg: new Uint8Array(await blob.arrayBuffer()), width: W, height: H })));
+        downloadBlob(new Blob([pdfFromJpegs(jpegs)], { type: "application/pdf" }), `${slug}${whole ? "" : `-${pageName(indexes[0]!)}`}.pdf`);
+      } else if (whole && (pages.length > 1 || post.caption.trim())) {
+        const zip = new JSZip();
+        for (const { idx, blob } of pages) zip.file(`${String(idx + 1).padStart(2, "0")}-${slug}.${format}`, blob);
+        if (post.caption.trim()) zip.file("legenda-instagram.txt", post.caption);
+        downloadBlob(await zip.generateAsync({ type: "blob" }), `${slug}.zip`);
+      } else {
+        downloadBlob(pages[0]!.blob, `${slug}-${pageName(pages[0]!.idx)}.${format}`);
+      }
+      if (whole) await save({ ...post, status: "exported" as SocialStatus }, true);
+      show(whole ? "Post baixado!" : `Página ${indexes[0]! + 1} baixada!`, "good");
     } catch (err) {
       show(err);
     } finally {
@@ -1750,7 +1882,7 @@ function StudioInner({
   const selectionInspector = (
     <>
       {/* Seleção múltipla (ou grupo): composição — alinhar, distribuir, agrupar, travar */}
-      {selectedCount > 1 && (railInspector || (activeTool !== "recursos" && activeTool !== "mais")) ? (
+      {selectedCount > 1 && (railInspector || (activeTool !== "adicionar" && activeTool !== "mais")) ? (
         <div className={`${st.inspectorBox}${activeTool === "propriedades" || activeTool === "camadas" ? "" : " " + st.desktopOnly}`}>
           <strong style={{ fontSize: 12.5 }}>
             {selectionIsOneGroup ? `Grupo com ${selectedCount} elementos` : `${selectedCount} elementos selecionados`}
@@ -1759,7 +1891,7 @@ function StudioInner({
         </div>
       ) : null}
       {/* Se houver elemento selecionado, mostra controles simples e diretos no topo */}
-      {selectedElement && (railInspector || (activeTool !== "recursos" && activeTool !== "mais")) ? (
+      {selectedElement && (railInspector || (activeTool !== "adicionar" && activeTool !== "mais")) ? (
         <div className={`${st.inspectorBox}${activeTool === "texto" || activeTool === "propriedades" ? "" : " " + st.desktopOnly}`}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <strong style={{ fontSize: 12.5 }}>
@@ -2281,31 +2413,34 @@ function StudioInner({
                 className={st.downloadBtn}
                 aria-controls="studio-export-options"
                 aria-expanded={openMenu === "download"}
-                onClick={() => setOpenMenu(openMenu === "download" ? null : "download")}
+                onClick={() => {
+                  // No celular o aviso aparece em cima do menu e cobriria os formatos.
+                  clear();
+                  setOpenMenu(openMenu === "download" ? null : "download");
+                }}
               >
                 Baixar
               </button>
 
                 <div id="studio-export-options" className={st.postMenu} hidden={openMenu !== "download"}>
-                  <button
-                    type="button"
-                    className={st.downloadItem}
-                    onClick={() => {
-                      setOpenMenu(null);
-                      setZernioOpen(true);
-                    }}
-                  >
-                    <strong>Agendar no Instagram (Zernio)</strong>
-                    <span>Envia todas as páginas e publica no horário escolhido</span>
-                  </button>
-                  <button type="button" className={st.downloadItem} onClick={exportZip}>
+                  <div className={st.exportFormats} role="group" aria-label="Formato do arquivo">
+                    {EXPORT_FORMATS.map(item => (
+                      <button key={item.id} type="button" className={st.softChip} aria-pressed={exportFormat === item.id} onClick={() => setExportFormat(item.id)}>
+                        {item.label}
+                      </button>
+                    ))}
+                    <span role="status">{EXPORT_FORMATS.find(item => item.id === exportFormat)?.hint}</span>
+                  </div>
+                  <button type="button" className={st.downloadItem} onClick={() => void exportPages(slides.map((_, i) => i), exportFormat)}>
                     <strong>Baixar post completo ({slides.length} {slides.length === 1 ? "página" : "páginas"})</strong>
-                    <span>Pacote .zip com todas as imagens + legenda</span>
+                    <span>{exportFormat === "pdf" ? "Um PDF com todas as páginas" : slides.length > 1 ? "Pacote .zip com as imagens e a legenda" : "A imagem, com a legenda quando houver"}</span>
                   </button>
-                  <button type="button" className={st.downloadItem} onClick={() => void exportSingle(safeIdx)}>
-                    <strong>Baixar só a página {safeIdx + 1}</strong>
-                    <span>Imagem PNG pronta para publicar</span>
-                  </button>
+                  {slides.length > 1 ? (
+                    <button type="button" className={st.downloadItem} onClick={() => void exportPages([safeIdx], exportFormat)}>
+                      <strong>Baixar só a página {safeIdx + 1}</strong>
+                      <span>Um arquivo {exportFormat.toUpperCase()}</span>
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className={st.downloadItem}
@@ -2325,6 +2460,18 @@ function StudioInner({
                   </button>
                 </div>
             </div>
+            <button
+              type="button"
+              className={st.publishBtn}
+              aria-haspopup="dialog"
+              disabled={postUnavailable || Boolean(busyLabel)}
+              onClick={() => {
+                setOpenMenu(null);
+                setZernioOpen(true);
+              }}
+            >
+              Publicar
+            </button>
           </div>
         </header>
 
@@ -2342,7 +2489,10 @@ function StudioInner({
                 className={`${st.dockTile}${extraMobileTools.has(item.id) ? " " + st.desktopOnly : ""}`}
                 aria-expanded={panelOpen && activeTool === item.id}
                 aria-controls="studio-tool-panel"
-                onClick={event => selectTool(item.id, event.currentTarget)}
+                onClick={event => {
+                  if (item.id === "adicionar" && !(activeTool === "adicionar" && panelOpen)) openAdd(undefined, event.currentTarget);
+                  else selectTool(item.id, event.currentTarget);
+                }}
               >
                 {item.icon}
                 <span>{item.label}</span>
@@ -2622,29 +2772,43 @@ function StudioInner({
                     <button type="button" className={st.actionCard} onClick={() => addPresetElement("mao")}>
                       <div>
                         <strong style={{ fontFamily: "var(--font-studio-hand), cursive", fontSize: 20 }}>Recado escrito à mão</strong>
-                        <span>Observação carinhosa da Prô</span>
+                        <span>Um comentário mais pessoal</span>
                       </div>
                       <span>+</span>
                     </button>
                     <button type="button" className={st.actionCard} onClick={() => addPresetElement("erro")}>
                       <div>
-                        <strong style={{ color: "#b9382c" }}>❌ Exemplo com desvio</strong>
-                        <span>Frase como costuma aparecer na prova</span>
+                        <strong style={{ color: "#b9382c" }}>❌ Exemplo do que evitar</strong>
+                        <span>O erro mais comum sobre o assunto</span>
                       </div>
                       <span>+</span>
                     </button>
                     <button type="button" className={st.actionCard} onClick={() => addPresetElement("acerto")}>
                       <div>
-                        <strong style={{ color: "#15805c" }}>✔️ Forma adequada</strong>
-                        <span>Reescrita clara na dissertação</span>
+                        <strong style={{ color: "#15805c" }}>✔️ Exemplo do que fazer</strong>
+                        <span>A versão certa, lado a lado com o erro</span>
                       </div>
                       <span>+</span>
                     </button>
                   </div>
                 ) : null}
 
-                {/* 3. ABA ELEMENTOS (cartões ilustrados como em image_2.png) */}
-                {activeTool === "elementos" ? (
+                {/* 3. ABA ADICIONAR: busca única + elementos, recursos e fotos */}
+                {activeTool === "adicionar" ? (
+                  <AddPanel
+                    tab={addTab}
+                    onTab={setAddTab}
+                    photos={mediaFiles}
+                    palette={palette}
+                    slideBg={elementThumbBg}
+                    samples={elementSamples}
+                    onPreset={addPresetElement}
+                    onVector={insertVector}
+                    onResource={insertResource}
+                    onPhoto={insertImageOnSlide}
+                    onStockPhoto={insertStockPhoto}
+                  >
+                {addTab === "elementos" ? (
                   <>
                     <div className={st.elementBanner}>
                       <span className={st.sectionLabel}>Desenhar à mão</span>
@@ -2772,8 +2936,7 @@ function StudioInner({
                   </>
                 ) : null}
 
-                {/* 4. ABA FOTOS */}
-                {activeTool === "fotos" ? (
+                {addTab === "fotos" ? (
                   <>
                     <div style={{ display: "grid", gap: 8 }}>
                       <label className={`${styles.button} ${styles.primary} ${st.wrapBtn} ${st.fileLabel}`}>
@@ -2816,7 +2979,7 @@ function StudioInner({
                     </div>
 
                     <div>
-                      <span className={st.sectionLabel}>Suas fotos salvas (clique para usar)</span>
+                      <span className={st.sectionLabel}>Suas fotos salvas (clique ou arraste para a arte)</span>
                       {mediaFiles.length === 0 ? (
                         <p className={styles.hint} style={{ margin: 0 }}>
                           Suas fotos enviadas e imagens criadas aparecem aqui para reutilizar quando quiser.
@@ -2828,6 +2991,11 @@ function StudioInner({
                               key={file.url}
                               type="button"
                               onClick={() => insertImageOnSlide(file.url)}
+                              draggable
+                              onDragStart={event => {
+                                event.dataTransfer.setData(PHOTO_DRAG_TYPE, file.url);
+                                event.dataTransfer.effectAllowed = "copy";
+                              }}
                               style={{
                                 padding: 0,
                                 border: "1px solid #e6e8f1",
@@ -2838,7 +3006,7 @@ function StudioInner({
                               }}
                               title={`Usar ${file.name}`}
                             >
-                              <img src={file.url} alt={file.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                              <img src={file.url} alt={file.name} draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                             </button>
                           ))}
                         </div>
@@ -2847,12 +3015,14 @@ function StudioInner({
                   </>
                 ) : null}
 
-                {activeTool === "recursos" ? (
+                {addTab === "recursos" ? (
                   <StudioResourceLibrary
                     onInsert={insertResource}
                     onInsertVector={insertVector}
                     onInsertStockUrl={insertStockPhoto}
                   />
+                ) : null}
+                  </AddPanel>
                 ) : null}
 
                 {/* 5. ABA CORES */}
@@ -3084,7 +3254,7 @@ function StudioInner({
                 {activeTool === "ia" ? (
                   <div style={{ display: "grid", gap: 10 }}>
                     <span className={st.sectionLabel}>O que você quer melhorar na Página {safeIdx + 1}?</span>
-                    {AI_ACTIONS.map(act => (
+                    {slideAiActions(theme).map(act => (
                       <button
                         key={act.title}
                         type="button"
@@ -3121,7 +3291,7 @@ function StudioInner({
                         aria-label="Pedido para a IA"
                         value={customAiPrompt}
                         onChange={e => setCustomAiPrompt(e.target.value)}
-                        placeholder="Ou escreva seu pedido (ex.: cite Sérgio Buarque de Holanda)…"
+                        placeholder="Ou escreva seu pedido (ex.: termine com uma pergunta)…"
                       />
                       <button
                         type="submit"
@@ -3176,6 +3346,11 @@ function StudioInner({
           <div
             ref={stageRef}
             className={st.stageArea}
+            onDragOver={handleStageDragOver}
+            onDragLeave={event => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropOver(null);
+            }}
+            onDrop={handleStageDrop}
             onPointerDown={e => {
               if (e.target === stageRef.current) {
                 setEditingElementId(null);
@@ -3286,9 +3461,18 @@ function StudioInner({
                 </button>
               </div>
               <div
+                ref={artFrameRef}
                 className={st.stageArtFrame}
                 style={{ width: artWidth, height: Math.round(H * scale) }}
               >
+                {dropOver ? (() => {
+                  const target = activeSlide.elements.find(el => el.id === dropOver);
+                  return (
+                    <div className={st.dropHint} style={target ? { left: target.x * scale, top: target.y * scale, width: target.w * scale, height: target.h * scale } : { inset: 0 }}>
+                      <span>{target ? "Solte para trocar a foto" : "Solte para pôr na página"}</span>
+                    </div>
+                  );
+                })() : null}
                 <div
                   style={{
                     width: W,
@@ -3399,8 +3583,8 @@ function StudioInner({
                     <span className={st.sectionLabel}>Adicionar</span>
                     <div className={st.railAdd}>
                       <button type="button" className={st.railAddBtn} onClick={() => addPresetElement("texto")}>Texto</button>
-                      <button type="button" className={st.railAddBtn} onClick={event => selectTool("fotos", event.currentTarget)}>Foto</button>
-                      <button type="button" className={st.railAddBtn} onClick={event => selectTool("elementos", event.currentTarget)}>Forma</button>
+                      <button type="button" className={st.railAddBtn} onClick={event => openAdd("fotos", event.currentTarget)}>Foto</button>
+                      <button type="button" className={st.railAddBtn} onClick={event => openAdd("elementos", event.currentTarget)}>Forma</button>
                     </div>
                   </section>
                   <p className={st.railHint}>Clique num texto, numa foto ou numa forma da arte para ajustar aqui.</p>
@@ -3669,7 +3853,7 @@ function StudioInner({
         open={muapiTarget !== null}
         kindFilter="image"
         inlineDataUrl
-        defaultPrompt={`Ilustração ou fotografia editorial delicada sobre escrita, literatura e caderno de estudos, paleta ${palette.background} e ${palette.accent}, sem palavras escritas`}
+        defaultPrompt={`Ilustração ou fotografia editorial delicada sobre ${post.title.trim() || "o tema do post"}, paleta ${palette.background} e ${palette.accent}, sem palavras escritas`}
         onClose={() => setMuapiTarget(null)}
         onResult={url => {
           if (muapiTarget?.mode === "element") {

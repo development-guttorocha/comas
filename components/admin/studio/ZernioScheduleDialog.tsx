@@ -152,7 +152,7 @@ export default function ZernioScheduleDialog({
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 18px", borderBottom: "1px solid var(--line)", background: "var(--panel-hover)" }}>
           <h2 id="zernio-schedule-title" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
-            Agendar no Instagram (Zernio)
+            Publicar no Instagram
           </h2>
           <button type="button" className={`${styles.button} ${styles.ghost} ${styles.iconButton}`} aria-label="Fechar" onClick={onClose}>
             <CloseIcon />
@@ -168,14 +168,14 @@ export default function ZernioScheduleDialog({
                 {status?.error
                   ? `A Zernio recusou a consulta (${status.error}). Abra a página da integração para ver o motivo.`
                   : status?.state === "unconfigured"
-                  ? "A integração com a Zernio ainda não está configurada neste ambiente."
+                  ? "O Instagram ainda não está conectado neste espaço. Conecte uma vez para agendar os posts direto daqui."
                   : status?.state === "connected" && status?.canSchedule === false
-                    ? "Conta conectada, mas o agendamento automático está desativado nas variáveis do servidor."
-                    : "Conecte uma conta Business ou Creator do Instagram na Zernio para agendar direto do estúdio."}
+                    ? "Conta conectada, mas o agendamento automático ainda está desligado neste espaço."
+                    : "Conecte uma conta Business ou Creator do Instagram para agendar direto do estúdio."}
               </p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <Link href="/admin/integracoes/zernio" className={`${styles.button} ${styles.primary}`} onClick={onClose}>
-                  Configurar Instagram (Zernio) →
+                  Conectar o Instagram
                 </Link>
                 <button type="button" className={styles.button} onClick={onClose}>Fechar</button>
               </div>

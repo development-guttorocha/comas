@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { studioResources, studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { ResourceCollectionsState } from "@/lib/social/resourceCollections";
-import type { StockPhoto, StockProvider, StockSearchResult } from "@/lib/social/stockPhotos";
+import type { StockProvider } from "@/lib/social/stockPhotos";
 import {
   ALL_VECTOR_ASSETS,
   VECTOR_GRAPHICS,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/social/vectorCatalog";
 import { api } from "../client";
 import { SearchIcon } from "../icons";
+import { useStockPhotos } from "./useStockPhotos";
 import styles from "../admin.module.css";
 import st from "./studioResources.module.css";
 
@@ -29,11 +30,11 @@ const TABS: Array<{ id: ResourceTab; label: string }> = [
 
 const ICON_GROUPS = ["Todos", "Estudo", "Organização", "Ideias", "Comunicação", "Sinais", "Pessoas", "Cultura", "Dados"];
 
-const STOCK_SUGGESTIONS = ["estudo", "livros", "caderno", "biblioteca", "café", "escrita", "sala de aula", "papel"];
+const STOCK_SUGGESTIONS = ["trabalho", "pessoas", "café", "natureza", "comida", "casa", "livros", "papel"];
 
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
 
-function VectorPreview({ asset }: { asset: VectorAsset }) {
+export function VectorPreview({ asset }: { asset: VectorAsset }) {
   const isFill = asset.fillMode === "fill";
   const sw = asset.strokeWidth ?? 1.9;
   const cls =
@@ -82,13 +83,11 @@ export default function StudioResourceLibrary({
   const [query, setQuery] = useState("");
   const [collections, setCollections] = useState<ResourceCollectionsState>({ favorites: [], recents: [], collections: [] });
 
-  // Live stock photo search state (Openverse CC0 + optional Unsplash / Pexels)
+  // Live stock photo search (Openverse CC0 + optional Unsplash / Pexels)
   const [stockQuery, setStockQuery] = useState("");
   const [stockProvider, setStockProvider] = useState<StockProvider | "all">("all");
-  const [stockLoading, setStockLoading] = useState(false);
-  const [stockImportingId, setStockImportingId] = useState<string | null>(null);
-  const [stockError, setStockError] = useState("");
-  const [stockResult, setStockResult] = useState<StockSearchResult | null>(null);
+  const stock = useStockPhotos(onInsertStockUrl);
+  const { loading: stockLoading, importingId: stockImportingId, error: stockError, result: stockResult, pick: handlePickStockPhoto } = stock;
 
   useEffect(() => {
     let active = true;
@@ -177,35 +176,7 @@ export default function StudioResourceLibrary({
     const q = searchTerm.trim();
     if (!q) return;
     setStockQuery(q);
-    setStockLoading(true);
-    setStockError("");
-    try {
-      const data = await api<StockSearchResult>(
-        `/api/social/stock?q=${encodeURIComponent(q)}&provider=${encodeURIComponent(provider)}`,
-      );
-      setStockResult(data);
-    } catch (err) {
-      setStockError(err instanceof Error ? err.message : "Não foi possível consultar o banco gratuito agora.");
-    } finally {
-      setStockLoading(false);
-    }
-  }
-
-  async function handlePickStockPhoto(photo: StockPhoto) {
-    if (stockImportingId) return;
-    setStockImportingId(photo.id);
-    setStockError("");
-    try {
-      const res = await api<{ url: string }>("/api/social/stock", {
-        method: "POST",
-        body: { url: photo.fullUrl, title: photo.title },
-      });
-      onInsertStockUrl?.(res.url, photo.title);
-    } catch (err) {
-      setStockError(err instanceof Error ? err.message : "Não foi possível importar essa foto. Tente outra.");
-    } finally {
-      setStockImportingId(null);
-    }
+    await stock.search(q, provider);
   }
 
   function handleVectorClick(asset: VectorAsset) {
@@ -245,7 +216,7 @@ export default function StudioResourceLibrary({
                 ? "Buscar entre 154 ícones (ex: livro, tempo, seta)…"
                 : tab === "graphics"
                   ? "Buscar grafismos (ex: grifo, seta, círculo)…"
-                  : "Buscar ilustrações (ex: café, redação, aula)…"
+                  : "Buscar ilustrações (ex: café, planta, mesa)…"
             }
             value={query}
             onChange={event => setQuery(event.target.value)}
