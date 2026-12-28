@@ -5,12 +5,26 @@ import {
   createWorkspace,
   listMembershipsFor,
   listWorkspaceMembers,
+  planForNewWorkspace,
+  renameWorkspace,
   removeWorkspaceMember,
   upsertWorkspaceMember,
   WorkspaceError,
   type WorkspaceRole,
 } from "@/lib/workspaces/workspaces";
 import { addWorkspaceDomain, listWorkspaceDomains, removeWorkspaceDomain } from "@/lib/workspaces/domains";
+
+import { sendPanelRequestToTeam, sendSpaceApproved, sendSpaceRejected } from "@/lib/landing/spaceRequestEmail";
+import { listWorkspaceOverviews } from "@/lib/workspaces/overview";
+import {
+  approveRequest,
+  listPendingRequests,
+  listRequestsBy,
+  parsePanelRequest,
+  rejectRequest,
+  RequestStorageMissingError,
+  saveWorkspaceRequest,
+} from "@/lib/workspaces/requests";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,11 +36,33 @@ const fail = (error: unknown) =>
     ? json({ error: error.message }, error.status)
     : json({ error: error instanceof Error ? error.message : "Falha." }, 500);
 
-/** The signed-in person's workspaces, the active one and, for its owners, its members. */
-export async function GET() {
+/** The approval queue and every space of the platform. `missingSql` when the queue's table is not there yet. */
+async function adminView() {
+  const [queue, spaces] = await Promise.all([
+    listPendingRequests().then(
+      requests => ({ requests, missingSql: false }),
+      error => {
+        if (error instanceof RequestStorageMissingError) return { requests: [], missingSql: true };
+        throw error;
+      },
+    ),
+    listWorkspaceOverviews(),
+  ]);
+  return { ...queue, spaces };
+}
+
+/**
+ * The signed-in person's workspaces, the active one and, for its owners, its members.
+ * ?view=admin: the approval queue and every space, for the approver only.
+ */
+export async function GET(request: NextRequest) {
   const session = await getSocialSession();
   if (!session.authenticated || !session.email || !session.workspace) return json({ error: "Não autorizado." }, 401);
   try {
+    if (request.nextUrl.searchParams.get("view") === "admin") {
+      if (!session.spaceApprover) return json({ error: "Só quem administra o izibizi vê todos os espaços." }, 403);
+      return json(await adminView());
+    }
     const owner = session.role === "owner";
     const [members, domains] = owner
       ? await Promise.all([listWorkspaceMembers(session.workspace.id), listWorkspaceDomains(session.workspace.id)])
@@ -49,7 +85,10 @@ export async function GET() {
  * - switch {workspaceId}: moves the session to another workspace the person belongs to;
  * - add_member {email, role} / remove_member {email}: owners of the active workspace only;
  * - add_domain {host} / remove_domain {host}: owners; the domain then shows this workspace's public site;
- * - create {name, ownerEmail, id?}: platform administrators only (ALLOWED_ADMIN_EMAILS).
+ * - rename {name}: owners of the active workspace;
+ * - request_space {name, slug?}: anyone signed in asks for a space of their own;
+ * - approve_request {requestId, name?, slug?} / reject_request {requestId, reason?} / create {name, ownerEmail, id?}:
+ *   the approver only (lib/workspaces/approver.ts).
  */
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return json({ error: "Origem inválida." }, 403);
@@ -89,6 +128,44 @@ export async function POST(request: NextRequest) {
       if (body.action === "add_domain") await addWorkspaceDomain(active.id, host);
       else await removeWorkspaceDomain(active.id, host);
       return json({ domains: await listWorkspaceDomains(active.id) });
+    }
+
+    if (body.action === "rename") {
+      if (session.role !== "owner") return json({ error: "Só donos do espaço mudam o nome." }, 403);
+      return json({ workspace: await renameWorkspace(active.id, String(body.name ?? "")) });
+    }
+
+    if (body.action === "request_space") {
+      const { name, slug } = await parsePanelRequest({ name: body.name, slug: body.slug });
+      const plan = await planForNewWorkspace(email);
+      const saved = await saveWorkspaceRequest({ slug, spaceName: name, email, origin: "panel" }).catch(error => {
+        if (error instanceof RequestStorageMissingError) return "missing" as const;
+        throw error;
+      });
+      if (saved === "duplicate") return json({ error: "Você já pediu este espaço. Falta a aprovação." }, 409);
+      const sent = await sendPanelRequestToTeam({ slug, name, email, plan });
+      if (saved === "missing" && !sent) return json({ error: "Não conseguimos enviar seu pedido agora. Tente de novo em alguns minutos." }, 502);
+      return json({ requests: saved === "saved" ? await listRequestsBy(email) : [] }, 201);
+    }
+
+    if (body.action === "approve_request") {
+      const { request: approved, workspace } = await approveRequest({
+        id: String(body.requestId ?? ""),
+        by: email,
+        name: typeof body.name === "string" ? body.name : undefined,
+        slug: typeof body.slug === "string" ? body.slug : undefined,
+      });
+      const notified = await sendSpaceApproved(approved.email, workspace);
+      return json({ workspace, email: approved.email, notified });
+    }
+
+    if (body.action === "reject_request") {
+      const rejected = await rejectRequest({
+        id: String(body.requestId ?? ""),
+        by: email,
+        reason: typeof body.reason === "string" ? body.reason : undefined,
+      });
+      return json({ email: rejected.email, notified: await sendSpaceRejected(rejected.email, rejected.slug, rejected.reason) });
     }
 
     if (body.action === "create") {

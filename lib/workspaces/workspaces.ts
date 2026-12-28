@@ -1,5 +1,6 @@
 import { getEnvAllowedEmails, getExtraAllowedEmails, normalizeAuthEmail } from "@/lib/social/auth";
 import { getSupabaseConfig, supabaseHeaders } from "@/lib/supabase";
+import { isSpaceApprover } from "./approver";
 import { isReservedWorkspaceId } from "./sitePath";
 
 /**
@@ -7,13 +8,17 @@ import { isReservedWorkspaceId } from "./sitePath";
  *
  * - Um espaço é uma marca/cliente; uma pessoa (e-mail) pode estar em vários, com papel `owner` ou `editor`.
  * - O espaço de hoje tem id `default`, o mesmo id que os dados já usam em `social_settings`.
- * - Quem está em ALLOWED_ADMIN_EMAILS é dono do `default` e administra a plataforma (cria espaços); quem foi
+ * - Quem está em ALLOWED_ADMIN_EMAILS é dono do `default` e administra a plataforma; só o aprovador
+ *   (lib/workspaces/approver.ts) cria espaços, direto ou aprovando um pedido (./requests.ts); quem foi
  *   convidado em /admin/chaves (EXTRA_ADMIN_EMAILS) é editor do `default`. Isso vale com ou sem as tabelas
  *   de supabase/comas_workspaces.sql, para ninguém ficar trancado fora durante a troca.
  */
 
 export type WorkspaceRole = "owner" | "editor";
 export type Workspace = { id: string; name: string };
+/** The first space a person is responsible for is free; from the second on, paid. */
+export type WorkspacePlan = "free" | "paid";
+export type WorkspaceDetails = Workspace & { plan: WorkspacePlan; ownerEmail: string | null; createdAt: string | null };
 export type Membership = { workspace: Workspace; role: WorkspaceRole; source: "env" | "database" };
 
 export const DEFAULT_WORKSPACE: Workspace = { id: "default", name: "Texto em Ciclo" };
@@ -36,7 +41,7 @@ export class WorkspaceStorageMissingError extends WorkspaceError {
 
 const roleRank: Record<WorkspaceRole, number> = { editor: 1, owner: 2 };
 
-/** Platform administrators: can create workspaces and are owners of `default`. */
+/** Platform administrators: owners of `default` who also manage the platform's keys and access. */
 export function isPlatformAdmin(email: string): boolean {
   return getEnvAllowedEmails().includes(normalizeAuthEmail(email));
 }
@@ -78,9 +83,9 @@ export function pickActiveMembership(memberships: Membership[], preferredId?: st
 }
 
 const isMissingTable = (status: number, text: string) =>
-  status === 404 || /PGRST205|42P01|does not exist|could not find the table/i.test(text);
+  status === 404 || /PGRST20[45]|42P01|42703|does not exist|could not find the table/i.test(text);
 
-async function rest<T>(pathAndQuery: string, init?: RequestInit): Promise<T> {
+export async function workspaceRest<T>(pathAndQuery: string, init?: RequestInit): Promise<T> {
   const sb = getSupabaseConfig();
   if (!sb) throw new WorkspaceStorageMissingError();
   const res = await fetch(`${sb.url}/rest/v1/${pathAndQuery}`, {
@@ -99,6 +104,8 @@ async function rest<T>(pathAndQuery: string, init?: RequestInit): Promise<T> {
   const body = await res.text();
   return (body ? JSON.parse(body) : []) as T;
 }
+
+const rest = workspaceRest;
 
 type MemberRow = { workspace_id: string; email: string; role: WorkspaceRole; created_at?: string };
 type WorkspaceRow = { id: string; name: string };
@@ -190,9 +197,68 @@ export function slugifyWorkspaceId(name: string): string {
   return base.length >= 2 ? base : `espaco-${Date.now().toString(36)}`;
 }
 
-/** Creates a workspace with its first owner. Only platform administrators may call this. */
+type DetailsRow = WorkspaceRow & { plan?: WorkspacePlan; owner_email?: string | null; created_at?: string };
+
+/** Spaces with plan and responsible person: the given ids, or all of them. */
+export async function listWorkspaceDetails(ids?: string[]): Promise<WorkspaceDetails[]> {
+  const wanted = ids?.filter(id => WORKSPACE_ID.test(id));
+  const builtIn: WorkspaceDetails[] = !wanted || wanted.includes(DEFAULT_WORKSPACE.id)
+    ? [{ ...DEFAULT_WORKSPACE, plan: "free", ownerEmail: null, createdAt: null }]
+    : [];
+  if (!getSupabaseConfig()) return builtIn;
+  if (wanted && !wanted.length) return [];
+  const filter = `${wanted ? `id=in.(${wanted.join(",")})&` : ""}order=created_at.asc&limit=1000`;
+  let rows: DetailsRow[];
+  try {
+    rows = await rest<DetailsRow[]>(`comas_workspaces?${filter}&select=id,name,created_at,plan,owner_email`);
+  } catch (error) {
+    if (!(error instanceof WorkspaceStorageMissingError)) throw error;
+    // Before comas_workspace_requests.sql there is no plan or responsible person to read.
+    try {
+      rows = await rest<DetailsRow[]>(`comas_workspaces?${filter}&select=id,name,created_at`);
+    } catch (inner) {
+      if (inner instanceof WorkspaceStorageMissingError) return builtIn;
+      throw inner;
+    }
+  }
+  return rows.map(r => ({
+    id: r.id,
+    name: r.name,
+    plan: r.plan ?? "free",
+    ownerEmail: r.owner_email ?? null,
+    createdAt: r.created_at ?? null,
+  }));
+}
+
+/** The plan the next space of this person gets: free only while they are responsible for none. */
+export async function planForNewWorkspace(rawEmail: string): Promise<WorkspacePlan> {
+  const email = encodeURIComponent(normalizeAuthEmail(rawEmail));
+  try {
+    const rows = await rest<Array<{ id: string }>>(`comas_workspaces?owner_email=eq.${email}&select=id&limit=1`);
+    return rows.length ? "paid" : "free";
+  } catch (error) {
+    if (!(error instanceof WorkspaceStorageMissingError)) throw error;
+    const rows = await rest<MemberRow[]>(`comas_workspace_members?email=eq.${email}&role=eq.owner&select=workspace_id&limit=1`);
+    return rows.length ? "paid" : "free";
+  }
+}
+
+export async function renameWorkspace(workspaceId: string, rawName: string): Promise<Workspace> {
+  const name = rawName.trim().slice(0, 80);
+  if (!name) throw new WorkspaceError("Dê um nome ao espaço.");
+  if (workspaceId === DEFAULT_WORKSPACE.id) throw new WorkspaceError("O nome deste espaço é fixo.");
+  await rest(`comas_workspaces?id=eq.${encodeURIComponent(workspaceId)}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ name }),
+  });
+  clearMembershipCache();
+  return { id: workspaceId, name };
+}
+
+/** Creates a workspace with its first owner. Only the approver may call this (lib/workspaces/approver.ts). */
 export async function createWorkspace(input: { name: string; ownerEmail: string; createdBy: string; id?: string }): Promise<Workspace> {
-  if (!isPlatformAdmin(input.createdBy)) throw new WorkspaceError("Só quem administra a plataforma cria espaços.", 403);
+  if (!isSpaceApprover(input.createdBy)) throw new WorkspaceError("Só quem administra o izibizi cria espaços.", 403);
   const name = input.name.trim().slice(0, 80);
   if (!name) throw new WorkspaceError("Dê um nome ao espaço.");
   const id = (input.id?.trim() || slugifyWorkspaceId(name)).toLowerCase();
@@ -201,20 +267,30 @@ export async function createWorkspace(input: { name: string; ownerEmail: string;
   if (isReservedWorkspaceId(id)) throw new WorkspaceError(`O identificador "${id}" é reservado. Escolha outro nome.`);
   const owner = normalizeAuthEmail(input.ownerEmail);
   if (!EMAIL_RE.test(owner)) throw new WorkspaceError("Informe o e-mail de quem será dono do espaço.");
+  const base = { id, name, created_by: normalizeAuthEmail(input.createdBy) };
+  const insert = (row: Record<string, unknown>) =>
+    rest(`comas_workspaces`, { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(row) });
   try {
-    await rest(`comas_workspaces`, {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ id, name, created_by: normalizeAuthEmail(input.createdBy) }),
-    });
+    const plan = await planForNewWorkspace(owner);
+    try {
+      await insert({ ...base, plan, owner_email: owner });
+    } catch (error) {
+      // Before comas_workspace_requests.sql the table has no plan or owner_email.
+      if (!(error instanceof WorkspaceStorageMissingError)) throw error;
+      await insert(base);
+    }
   } catch (error) {
-    if (error instanceof WorkspaceError && error.status === 409) throw new WorkspaceError(`Já existe um espaço com o identificador ${id}.`, 409);
+    if (error instanceof WorkspaceError && error.status === 409) throw new WorkspaceError(`O endereço ${id} já está em uso.`, 409);
     throw error;
   }
   await rest(`comas_workspace_members`, {
     method: "POST",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({ workspace_id: id, email: owner, role: "owner", invited_by: normalizeAuthEmail(input.createdBy) }),
+  }).catch(async error => {
+    // A space without an owner is unreachable and holds the address: undo the insert above.
+    await rest(`comas_workspaces?id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }).catch(() => undefined);
+    throw error;
   });
   clearMembershipCache(owner);
   return { id, name };

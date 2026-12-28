@@ -28,6 +28,11 @@ export function getCachedEmail(): string | undefined {
   return cachedSession?.email;
 }
 
+/** The space this session works in and the others the person can switch to. */
+export function getCachedSpaces(): Pick<SocialSession, "workspace" | "workspaces"> {
+  return { workspace: cachedSession?.workspace, workspaces: cachedSession?.workspaces };
+}
+
 export async function logoutAdminSession() {
   try {
     await fetch("/api/auth", {
@@ -359,6 +364,9 @@ export default function AdminAuthGate({ children }: { children: ReactNode }) {
         missingEnv: Array.isArray(data?.missingEnv) ? data.missingEnv : [],
         authenticated: res.ok && data?.authenticated === true,
         email: data?.email,
+        workspace: data?.workspace,
+        workspaces: data?.workspaces,
+        spaceApprover: data?.spaceApprover,
       };
       cachedSession = next;
       setSession(next);

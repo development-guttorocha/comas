@@ -27,7 +27,7 @@ export default function PrivacidadePage() {
         <li>
           Nome, e-mail, telefone, CPF ou CNPJ, o endereço de espaço que você escolhe, as redes sociais que você informar
           (Instagram ou TikTok, e se quiser YouTube, X, LinkedIn e site) e, se informar, o endereço postal. Usamos esses dados para analisar o pedido, criar o espaço e falar com você sobre ele. Eles
-          chegam à nossa equipe por e-mail, enviado pela Resend.
+          chegam à nossa equipe por e-mail, enviado pela Resend. Nome, e-mail, telefone, redes e o endereço de espaço também ficam na fila de pedidos do izibizi; o CPF ou CNPJ e o endereço postal, só no e-mail.
         </li>
       </ul>
       <h3>Conta e espaço</h3>

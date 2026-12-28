@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { parseSpaceRequest, slugProblem, toSlug } from "@/lib/landing/spaceRequest";
 import { sendSpaceRequestConfirmation, sendSpaceRequestToTeam } from "@/lib/landing/spaceRequestEmail";
+import { contactOf, nameFromSlug, saveWorkspaceRequest } from "@/lib/workspaces/requests";
 import { workspaceIdTaken } from "@/lib/workspaces/workspaces";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ ok: true, slug });
 }
 
-/** POST JSON: sends the request to the team and a confirmation to the person. */
+/** POST JSON: queues the request, sends it to the team and a confirmation to the person. */
 export async function POST(request: Request) {
   let body: Record<string, unknown>;
   try {
@@ -40,8 +41,19 @@ export async function POST(request: Request) {
     // Storage hiccup: let the request through; the team checks the address before approving.
   }
 
-  const sent = await sendSpaceRequestToTeam(data);
-  if (!sent) {
+  // The queue in Espaços and the e-mail back each other up: the request is lost only if both fail.
+  const [saved, sent] = await Promise.all([
+    saveWorkspaceRequest({
+      slug: data.slug,
+      spaceName: nameFromSlug(data.slug),
+      email: data.email,
+      personName: data.name,
+      contact: contactOf(data),
+      origin: "site",
+    }).then(() => true, () => false),
+    sendSpaceRequestToTeam(data),
+  ]);
+  if (!saved && !sent) {
     return NextResponse.json(
       { error: "Não conseguimos enviar seu pedido agora. Tente de novo em alguns minutos." },
       { status: 502 },
