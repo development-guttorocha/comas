@@ -1,5 +1,6 @@
 "use client";
 
+import { brandLook, brandStyle } from "@/lib/social/brandLook";
 import { copyStudioPost } from "@/lib/social/copyPost";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -23,7 +24,7 @@ import type { CustomStudioTemplate } from "@/lib/social/customTemplates";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { familyTemplates, PACK_FAMILIES, packName } from "@/lib/social/familyPreview";
 import { STARTER_TEMPLATES } from "@/lib/social/starterTemplates";
-import { STARTER_STUDIO_DOC } from "@/lib/social/studioTypes";
+import { ASPECT_DIMENSIONS, readAspect, STARTER_STUDIO_DOC, STUDIO_ASPECTS, type StudioAspect } from "@/lib/social/studioTypes";
 import {
   type SocialPost,
   type SocialTheme,
@@ -68,7 +69,7 @@ function ensurePostCanvas(post: SocialPost): StudioCanvas {
   const existing = readCanvas(doc.canvas);
   if (existing && existing.slides.length) return existing;
   const compiled = compileDocToSlides(doc.blocks?.length ? doc.blocks : STARTER_STUDIO_DOC.blocks);
-  return canvasFromCompiled(compiled, doc.aspect || "carousel", DEFAULT_PALETTE_ID);
+  return canvasFromCompiled(compiled, readAspect(doc.aspect), DEFAULT_PALETTE_ID);
 }
 
 export default function AdminStudioList() {
@@ -92,9 +93,9 @@ export default function AdminStudioList() {
 
   const [docs, setDocs] = useState<SocialPost[] | null>(null);
   const [customTemplates, setCustomTemplates] = useState<CustomStudioTemplate[]>([]);
-  const [postAspectFilter, setPostAspectFilter] = useState<"all" | "carousel" | "story">("all");
+  const [postAspectFilter, setPostAspectFilter] = useState<"all" | StudioAspect>("all");
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
-  const niche = useNiche(theme.handle);
+  const niche = useNiche(theme.handle, theme.niche);
   const [aiProvider, setAiProvider] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [busyLabel, setBusyLabel] = useState("");
@@ -164,7 +165,7 @@ export default function AdminStudioList() {
     const q = query.trim().toLowerCase();
     return list.filter(d => {
       if (postAspectFilter !== "all") {
-        const aspect = d.studioDoc?.aspect || "carousel";
+        const aspect = readAspect(d.studioDoc?.aspect);
         if (aspect !== postAspectFilter) return false;
       }
       return !q || `${d.title} ${d.caption}`.toLowerCase().includes(q);
@@ -228,7 +229,7 @@ export default function AdminStudioList() {
     setBusyLabel(`Preparando ${template.name.toLowerCase()}…`);
     try {
       const now = new Date().toISOString();
-      const aspect = template.aspect || "carousel";
+      const aspect = readAspect(template.aspect);
       const post: SocialPost = {
         id: `studio_${Date.parse(now).toString(36)}`,
         title: template.name,
@@ -387,6 +388,8 @@ export default function AdminStudioList() {
             idea: idea.trim(),
             preset,
             output: outputs[0],
+            look: brandLook(undefined, theme),
+            paletteId: brandStyle(theme)?.paletteId,
             save: true,
           }),
         });
@@ -430,7 +433,7 @@ export default function AdminStudioList() {
         if (i !== idx) return post;
         const doc = post.studioDoc ?? STARTER_STUDIO_DOC;
         const canvas = ensurePostCanvas(post);
-        const aspect = doc.aspect || "carousel";
+        const aspect = readAspect(doc.aspect);
         // Other compositions and another palette of the same family, so the option keeps its visual line.
         const family = canvas.slides[0] ? layoutById(canvas.slides[0].layoutId).family : undefined;
         const nextPalette = nextPaletteInFamily(family, canvas.paletteId);
@@ -549,7 +552,7 @@ export default function AdminStudioList() {
               <div className={st.variationsGrid}>
                 {variations.map((v, vIdx) => {
                   const doc = v.studioDoc ?? STARTER_STUDIO_DOC;
-                  const aspect = doc.aspect || "carousel";
+                  const aspect = readAspect(doc.aspect);
                   const canvas = ensurePostCanvas(v);
                   const palette = paletteById(canvas.paletteId, theme);
                   const { width: W, height: H } = CANVAS_SIZE[aspect];
@@ -615,8 +618,7 @@ export default function AdminStudioList() {
               <div className={st.chipScroller} role="group" aria-label="Filtrar posts por formato">
                 {([
                   ["all", "Todos"],
-                  ["carousel", "Post 4:5"],
-                  ["story", "Stories 9:16"],
+                  ...STUDIO_ASPECTS.map(a => [a, ASPECT_DIMENSIONS[a].label] as const),
                 ] as const).map(([key, label]) => (
                   <button
                     key={key}
@@ -662,7 +664,7 @@ export default function AdminStudioList() {
               <div className={st.postsGrid}>
                 {visible.map(doc => {
                   const canvas = ensurePostCanvas(doc);
-                  const aspect = doc.studioDoc?.aspect || "carousel";
+                  const aspect = readAspect(doc.studioDoc?.aspect);
                   const palette = paletteById(canvas.paletteId, theme);
                   const cover = canvas.slides[0];
                   const { width: W, height: H } = CANVAS_SIZE[aspect];
@@ -703,7 +705,7 @@ export default function AdminStudioList() {
                         <Link href={href} className={st.postCardTitle}>{doc.title}</Link>
                         <span className={st.postCardMeta}>
                           {canvas.slides.length} {canvas.slides.length === 1 ? "pág." : "págs."} ·{" "}
-                          {aspect === "story" ? "Stories" : "4:5"} · {dayLabel(doc.updatedAt)}
+                          {ASPECT_DIMENSIONS[aspect].label} · {dayLabel(doc.updatedAt)}
                         </span>
                         <div className={st.postCardActions}>
                           <Link href={href} className={`${styles.button} ${styles.small}`}>
@@ -748,7 +750,7 @@ export default function AdminStudioList() {
               </div>
               <div className={`${st.templatesGrid} ${st.templatesRailMobile}`}>
                 {customTemplates.map(template => {
-                  const aspect = template.aspect || "carousel";
+                  const aspect = readAspect(template.aspect);
                   const { width: W, height: H } = CANVAS_SIZE[aspect];
                   const width = aspect === "story" ? 96 : 124;
                   const scale = width / W;
@@ -775,7 +777,7 @@ export default function AdminStudioList() {
                       <div className={st.templateCopy}>
                         <h3>{template.name}</h3>
                         <p>{template.description || "Modelo personalizado salvo no estúdio."}</p>
-                        <span>{template.canvas.slides.length} {template.canvas.slides.length === 1 ? "página" : "páginas"} · {aspect === "story" ? "Stories 9:16" : "Post 4:5"}</span>
+                        <span>{template.canvas.slides.length} {template.canvas.slides.length === 1 ? "página" : "páginas"} · {ASPECT_DIMENSIONS[aspect].label}</span>
                         <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: "auto" }}>
                           <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => void createFromCustomTemplate(template)}>
                             Usar modelo
@@ -843,10 +845,10 @@ export default function AdminStudioList() {
             <div className={st.aiQuickBanner}>
               <div className={st.aiQuickBannerText}>
                 <strong>IA ainda não conectada</strong>
-                <span>Conecte sua chave OpenAI, Anthropic ou Gemini em Conexões para gerar posts automaticamente.</span>
+                <span>Leva uns dois minutos, e dá para começar com o uso grátis do Google Gemini.</span>
               </div>
-              <Link href="/admin/chaves" className={`${styles.button} ${styles.primary} ${styles.small}`} onClick={closeAiModal}>
-                Ir para Conexões →
+              <Link href="/admin/chaves/ia" className={`${styles.button} ${styles.primary} ${styles.small}`} onClick={closeAiModal}>
+                Conectar IA
               </Link>
             </div>
           ) : null}

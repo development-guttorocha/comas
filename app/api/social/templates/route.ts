@@ -7,7 +7,7 @@ import {
   saveCustomTemplate,
   type CustomStudioTemplate,
 } from "@/lib/social/customTemplates";
-import type { StudioAspect, StudioBlockJson } from "@/lib/social/studioTypes";
+import { ASPECT_DIMENSIONS, readAspect, type StudioBlockJson } from "@/lib/social/studioTypes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
 
   const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
   const description = typeof body.description === "string" ? body.description.trim().slice(0, 180) : "";
-  const aspect: StudioAspect = body.aspect === "story" ? "story" : "carousel";
+  const aspect = readAspect(body.aspect);
   const canvas = readCanvas(body.canvas);
   const blocks = Array.isArray(body.blocks) ? (body.blocks as StudioBlockJson[]) : [];
 
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
   const template: CustomStudioTemplate = {
     id: typeof body.id === "string" && /^tpl_[a-z0-9_-]{4,40}$/i.test(body.id) ? body.id : `tpl_${Date.now().toString(36)}`,
     name,
-    description: description || `${canvas.slides.length} ${canvas.slides.length === 1 ? "página" : "páginas"} · ${aspect === "story" ? "Story 9:16" : "Post 4:5"}`,
+    description: description || `${canvas.slides.length} ${canvas.slides.length === 1 ? "página" : "páginas"} · ${ASPECT_DIMENSIONS[aspect].label}`,
     aspect,
     paletteId: canvas.paletteId,
     blocks,

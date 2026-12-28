@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { blankSlide, canvasFromCompiled, DEFAULT_PALETTE_ID, type StyleFamily } from "@/lib/social/canvas";
-import { compileDocToSlides } from "@/lib/social/compileDoc";
+import { brandLook, brandStyle, templateForBrand } from "@/lib/social/brandLook";
+import { blankSlide, DEFAULT_PALETTE_ID, type StyleFamily } from "@/lib/social/canvas";
 import { familyTemplates, PACK_FAMILIES, packName, templateWithTitle } from "@/lib/social/familyPreview";
 import { nicheLook, nicheStyle, templateForNiche } from "@/lib/social/niches";
+import { postFromTemplate } from "@/lib/social/postFromTemplate";
 import type { TemplateFormatKind } from "@/lib/social/starterTemplates";
-import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
+import { DEFAULT_SOCIAL_THEME, NEUTRAL_SOCIAL_THEME } from "@/lib/social/presets";
 import type { CalendarPost } from "@/lib/social/calendar";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
 import AdminShell from "./AdminShell";
+import { BrandSwitch } from "./brand/BrandSwitch";
 import BusyOverlay from "./BusyOverlay";
 import { api, Toast, useToast } from "./client";
 import { ImagesIcon, PlusIcon, SparkIcon } from "./icons";
@@ -52,13 +54,14 @@ export default function AdminHomeToday() {
   const router = useRouter();
   const [posts, setPosts] = useState<SocialPost[] | null>(null);
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
+  const [brandReady, setBrandReady] = useState(false);
   const [calendarPosts, setCalendarPosts] = useState<CalendarPost[]>([]);
   const [aiProvider, setAiProvider] = useState<string | null>(null);
   const [zernio, setZernio] = useState<ZernioAccountsStatus | null>(null);
   const [idea, setIdea] = useState("");
   const [format, setFormat] = useState<TemplateFormatKind>("carousel");
   const [family, setFamily] = useState<StyleFamily>("ensaio");
-  const niche = useNiche(theme.handle);
+  const niche = useNiche(theme.handle, theme.niche);
   const [busy, setBusy] = useState("");
   const { toast, show, clear } = useToast();
 
@@ -66,7 +69,15 @@ export default function AdminHomeToday() {
     api<{ posts: SocialPost[]; theme?: SocialTheme; aiProvider: string | null }>("/api/social/posts")
       .then(data => {
         setPosts((Array.isArray(data.posts) ? data.posts : []).filter(p => p.format === "studio_doc" || p.studioDoc));
-        if (data.theme) setTheme(data.theme);
+        // Espaço novo, sem marca e sem nenhum post: começa pelas boas-vindas.
+        if (data.theme && data.theme.brandName === NEUTRAL_SOCIAL_THEME.brandName && !data.theme.welcomedAt && !data.posts?.length) {
+          router.replace("/admin/boas-vindas");
+          return;
+        }
+        if (data.theme) {
+          setTheme(data.theme);
+          setBrandReady(data.theme.useInPosts === true);
+        }
         setAiProvider(data.aiProvider);
       })
       .catch(err => {
@@ -80,7 +91,7 @@ export default function AdminHomeToday() {
       .then(r => (r.ok ? r.json() : null))
       .then(data => { if (data) setZernio(data as ZernioAccountsStatus); })
       .catch(() => {});
-  }, [show]);
+  }, [router, show]);
 
   const todayLabel = useMemo(() => {
     try {
@@ -160,7 +171,7 @@ export default function AdminHomeToday() {
         const res = await fetch("/api/social/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: "studio_doc", idea: text, output: format, styleFamily: family, save: true, look: nicheLook(niche.kit, family), ...(niche.kit ? { paletteId: nicheStyle(niche.kit, family)?.paletteId } : {}) }),
+          body: JSON.stringify({ kind: "studio_doc", idea: text, output: format, styleFamily: family, save: true, look: brandLook(nicheLook(niche.kit, family), theme), paletteId: brandStyle(theme)?.paletteId ?? (niche.kit ? nicheStyle(niche.kit, family)?.paletteId : undefined) }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Não foi possível criar o post.");
@@ -169,25 +180,8 @@ export default function AdminHomeToday() {
       }
       const base = familyTemplates(family, format)[0];
       if (!base) throw new Error("Esse estilo ainda não tem modelos.");
-      const template = templateWithTitle(templateForNiche(base, niche.kit), text);
-      const aspect = template.aspect || "carousel";
-      const now = new Date().toISOString();
-      const post: SocialPost = {
-        id: newPostId(),
-        title: text.slice(0, 80),
-        format: "studio_doc",
-        status: "draft_ai",
-        slides: [],
-        studioDoc: {
-          artDirection: "editorial",
-          aspect,
-          blocks: template.blocks,
-          canvas: canvasFromCompiled(compileDocToSlides(template.blocks), aspect, template.paletteId, 0, template.family, template.layouts, template.look),
-        },
-        caption: text,
-        createdAt: now,
-        updatedAt: now,
-      };
+      const template = templateForBrand(templateWithTitle(templateForNiche(base, niche.kit), text), theme);
+      const post = postFromTemplate(template, text, text);
       await savePost(post);
       router.push(`/admin/estudio/${encodeURIComponent(post.id)}`);
     } catch (err) {
@@ -210,7 +204,7 @@ export default function AdminHomeToday() {
           {!aiProvider && posts ? (
             <p className={h.notice}>
               <span>Sem chave de IA, o Criar monta o post com um modelo do estilo escolhido e a sua ideia como título.</span>
-              <Link href="/admin/chaves">Conectar IA</Link>
+              <Link href="/admin/chaves/ia">Conectar IA</Link>
             </p>
           ) : zernio && !instagramReady ? (
             <p className={h.notice}>
@@ -258,7 +252,7 @@ export default function AdminHomeToday() {
 
             <fieldset className={h.styles}>
               <legend>Escolha o jeito. Dá para trocar depois sem perder o texto.</legend>
-              <div className={h.styleTools}><NichePicker niche={niche} onError={show} /></div>
+              <div className={h.styleTools}><NichePicker niche={niche} onError={show} /><BrandSwitch theme={theme} ready={brandReady} onChange={setTheme} /></div>
               <div className={h.styleGrid}>
                 {PACK_FAMILIES.map(id => {
                   const template = familyTemplates(id, format === "story" ? "story" : "carousel")[0];

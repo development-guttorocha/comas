@@ -1,3 +1,4 @@
+import { askText, modelForKey, type AiTextProvider } from "@/lib/ai/textModels";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -39,6 +40,7 @@ export const PRESET_PROVIDERS: KeyProvider[] = [
   { id: "resend", label: "Resend (E-mail de login OTP)", env: "RESEND_API_KEY", console: "https://resend.com/api-keys", preset: true, kind: "service" },
   { id: "unsplash", label: "Unsplash (Busca de fotos gratuitas)", env: "UNSPLASH_ACCESS_KEY", console: "https://unsplash.com/oauth/applications", preset: true, kind: "service" },
   { id: "pexels", label: "Pexels (Busca de fotos gratuitas)", env: "PEXELS_API_KEY", console: "https://www.pexels.com/api/new/", preset: true, kind: "service" },
+  { id: "zernio", label: "Zernio (Instagram)", env: "ZERNIO_API_KEY", console: "https://zernio.com", preset: true, kind: "service" },
   { id: "supabase-url", label: "Supabase (URL do projeto)", env: "SUPABASE_URL", console: "https://supabase.com/dashboard/projects", preset: true, kind: "url" },
   { id: "supabase-key", label: "Supabase (Secret / Service Role Key)", env: "SUPABASE_SERVICE_ROLE_KEY", console: "https://supabase.com/dashboard/projects", test: "supabase", preset: true, kind: "service" },
   { id: "google-oauth-client-id", label: "Google Calendar (Client ID OAuth)", env: "GOOGLE_OAUTH_CLIENT_ID", console: "https://console.cloud.google.com/apis/credentials", preset: true, kind: "service" },
@@ -730,6 +732,11 @@ export async function testKey(
     const probe = await probeSupabaseSchema({ url, key });
     return { ok: probe.connected && probe.schemaReady, message: probe.message };
   }
+  return probeKey(provider.test, key);
+}
+
+/** Pergunta ao provedor se a chave vale, sem gravar nada. */
+async function probeKey(test: AiProviderTest, key: string): Promise<{ ok: boolean; refused?: boolean; message: string; models?: string[] }> {
   const request: Record<AiProviderTest, [string, HeadersInit]> = {
     openai: ["https://api.openai.com/v1/models", { Authorization: `Bearer ${key}` }],
     deepseek: ["https://api.deepseek.com/models", { Authorization: `Bearer ${key}` }],
@@ -737,12 +744,12 @@ export async function testKey(
     gemini: ["https://generativelanguage.googleapis.com/v1beta/models", { "x-goog-api-key": key }],
     muapi: ["https://api.muapi.ai/api/v1/account/balance", { "x-api-key": key }],
   };
-  const [url, headers] = request[provider.test];
+  const [url, headers] = request[test];
   try {
     const response = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) });
     if (response.ok) {
       const json = await response.json().catch(() => ({}));
-      if (provider.test === "muapi") {
+      if (test === "muapi") {
         const bal = (json as Record<string, unknown>)?.balance ?? (json as Record<string, unknown>)?.credits;
         const modelsRes = await fetch("https://api.muapi.ai/api/v1/models", { headers, signal: AbortSignal.timeout(8_000) }).catch(() => null);
         const modelsJson = modelsRes?.ok ? await modelsRes.json().catch(() => ({})) : {};
@@ -752,11 +759,36 @@ export async function testKey(
           models: parseModels("muapi", modelsJson),
         };
       }
-      return { ok: true, message: "Chave funcionando.", models: parseModels(provider.test, json) };
+      return { ok: true, message: "Chave funcionando.", models: parseModels(test, json) };
     }
-    return { ok: false, message: response.status === 401 || response.status === 403 ? "Chave recusada (inválida ou revogada)." : `O provedor respondeu ${response.status}.` };
+    // O Google responde 400 para chave inválida.
+    const refused = response.status === 401 || response.status === 403 || (test === "gemini" && response.status === 400);
+    return { ok: false, refused, message: refused ? "Chave recusada (inválida ou revogada)." : `O provedor respondeu ${response.status}.` };
   } catch {
     return { ok: false, message: "Não foi possível falar com o provedor." };
+  }
+}
+
+const CONNECTABLE: Record<string, AiTextProvider> = { openai: "openai", antigravity: "gemini", anthropic: "anthropic", deepseek: "deepseek" };
+
+/**
+ * Cadastro guiado: confere a chave antes de gravar, escolhe um modelo que ela alcança e faz uma pergunta curta,
+ * porque uma conta sem saldo lista os modelos normalmente e só falha na hora de escrever.
+ */
+export async function connectAi(id: string, value: string, workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<{ saved: boolean; ok: boolean; message: string }> {
+  const ai = CONNECTABLE[id];
+  const provider = PRESET_PROVIDERS.find(p => p.id === id);
+  if (!ai || !provider?.test || provider.test === "supabase") throw new Error("Escolha um dos serviços de IA da lista.");
+  const key = value.trim();
+  if (key.length < 16 || /\s/.test(key)) return { saved: false, ok: false, message: "Isso não parece uma chave completa. Copie de novo e cole aqui." };
+  const probe = await probeKey(provider.test, key);
+  if (!probe.ok) return { saved: false, ok: false, message: probe.refused ? "Esta chave foi recusada. Confira se você copiou ela inteira." : probe.message };
+  await saveKey({ id, value: key, model: modelForKey(ai, probe.models ?? []) }, workspaceId);
+  try {
+    await askText(await getRuntimeEnv(workspaceId, true), ai, { prompt: "Responda apenas: ok", timeoutMs: 25_000 });
+    return { saved: true, ok: true, message: "IA conectada." };
+  } catch (error) {
+    return { saved: true, ok: false, message: error instanceof Error ? error.message : "A chave foi salva, mas a IA não respondeu." };
   }
 }
 

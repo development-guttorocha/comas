@@ -60,10 +60,10 @@ function subscribe(fn: () => void) {
   };
 }
 
-/** Sem escolha: o Texto em Ciclo vê os textos originais (são dele); os outros espaços, um assunto neutro. */
-export function useNiche(handle: string) {
+/** `preferred` é o nicho salvo na marca. Sem escolha: o Texto em Ciclo vê os textos originais (são dele); os outros espaços, um assunto neutro. */
+export function useNiche(handle: string, preferred?: string) {
   const stored = useSyncExternalStore(subscribe, read, () => EMPTY);
-  const id = stored.id || (handle === LEGACY_HANDLE ? ORIGINAL : "geral");
+  const id = stored.id || preferred || (handle === LEGACY_HANDLE ? ORIGINAL : "geral");
   const kit = useMemo(
     () => (id === ORIGINAL ? null : (stored.custom.find(k => k.id === id) ?? nicheById(id) ?? null)),
     [id, stored.custom],

@@ -16,7 +16,7 @@ import { costuraLayouts } from "./costuraLayouts";
 import { setentaLayouts } from "./setentaLayouts";
 import { applyTypeSet, FAMILY_TYPE_SET, typeSetById } from "./typeSets";
 import type { SocialPalette, SocialTheme, TemplatePreset } from "./types";
-import type { CompiledSlide, StudioAspect, StudioBlockJson } from "./studioTypes";
+import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBlockJson } from "./studioTypes";
 
 /**
  * Canvas do Estúdio: cada slide é uma prancheta livre (elementos posicionados em px na base
@@ -474,10 +474,7 @@ export type StudioCanvas = { version: 1; paletteId: string; slides: CanvasSlide[
 
 /** Margem de respiro: nada sai dela ao arrastar. */
 export const CANVAS_MARGIN = 56;
-export const CANVAS_SIZE: Record<StudioAspect, { width: number; height: number }> = {
-  carousel: { width: 1080, height: 1350 },
-  story: { width: 1080, height: 1920 },
-};
+export const CANVAS_SIZE: Record<StudioAspect, { width: number; height: number }> = ASPECT_DIMENSIONS;
 
 export type Frame = { x: number; y: number; w: number; h: number };
 
@@ -5994,6 +5991,49 @@ export const layoutsFor = (kind: SlideKind, family: StyleFamily | "all" = "all")
 
 /* ---------------------------------------------------------------- slide ops */
 
+/**
+ * Os layouts têm medidas fixas pensadas para 1350 px de altura ou mais. No quadrado eles são montados
+ * numa folha de 1350×1350 e reduzidos inteiros para 1080×1080, para nada se sobrepor.
+ */
+const SQUARE_SHEET = 1350;
+
+function buildLayout(layout: LayoutDef, content: SlideContent, aspect: StudioAspect): LayoutResult {
+  const { width: W, height: H } = CANVAS_SIZE[aspect];
+  if (aspect !== "square") return layout.build(content, { aspect, W, H, f: contentFrame(aspect) });
+  const side = SQUARE_SHEET - 192;
+  const f = { x: 96, y: 104, w: side, h: SQUARE_SHEET - 104 - 124 };
+  const built = layout.build(content, { aspect, W: SQUARE_SHEET, H: SQUARE_SHEET, f });
+  return { ...built, elements: built.elements.map(el => scaleElement(el, W / SQUARE_SHEET)) };
+}
+
+/** Reduz ou aumenta um elemento inteiro (caixa, letra, traço e cantos), a partir do canto da página. */
+export function scaleElement<T extends CanvasElement>(el: T, k: number): T {
+  if (k === 1) return el;
+  const px = (v: number) => Math.round(v * k);
+  const next = { ...el, x: px(el.x), y: px(el.y), w: Math.max(1, px(el.w)), h: Math.max(1, px(el.h)) } as CanvasElement;
+  if (next.type === "text") next.size = Math.max(8, px(next.size));
+  if (next.type === "path") next.strokeWidth = Math.max(1, next.strokeWidth * k);
+  if ("radius" in next && next.radius !== undefined) next.radius = px(next.radius);
+  if ("borderWidth" in next && next.borderWidth) next.borderWidth = Math.max(1, next.borderWidth * k);
+  return next as T;
+}
+
+/**
+ * Leva um elemento livre para outro formato. A posição acompanha a altura da página; entrando ou
+ * saindo do quadrado o elemento também muda de tamanho, como o resto do layout.
+ */
+function moveToAspect<T extends CanvasElement>(el: T, from: StudioAspect, to: StudioAspect): T {
+  if (from === to) return el;
+  const a = CANVAS_SIZE[from];
+  const b = CANVAS_SIZE[to];
+  const cy = ((el.y + el.h / 2) / a.height) * b.height;
+  if ((from === "square") === (to === "square")) return { ...el, y: Math.round((el.y * b.height) / a.height) };
+  const k = Math.min(to === "square" ? a.width / SQUARE_SHEET : SQUARE_SHEET / a.width, b.width / el.w, b.height / el.h);
+  const sized = scaleElement(el, k);
+  const cx = a.width / 2 + (el.x + el.w / 2 - a.width / 2) * k;
+  return { ...sized, x: Math.round(cx - sized.w / 2), y: Math.round(cy - sized.h / 2) };
+}
+
 export function buildSlide(
   content: SlideContent,
   layoutId: string,
@@ -6001,9 +6041,8 @@ export function buildSlide(
   keep: CanvasElement[] = [],
   id = uid("slide"),
 ): CanvasSlide {
-  const { width: W, height: H } = CANVAS_SIZE[aspect];
   const layout = layoutById(layoutId);
-  const built = layout.build(content, { aspect, W, H, f: contentFrame(aspect) });
+  const built = buildLayout(layout, content, aspect);
   return {
     id,
     layoutId: layout.id,
@@ -6199,8 +6238,7 @@ export function rebuildSlide(slide: CanvasSlide, opts: RebuildOptions): CanvasSl
   const synced = syncContent(slide);
   const content: SlideContent = { ...(opts.content ?? synced.content) };
   const sameLayout = layoutById(opts.layoutId).id === layoutById(slide.layoutId).id;
-  const ratio = CANVAS_SIZE[opts.toAspect].height / CANVAS_SIZE[opts.fromAspect].height;
-  const scaleY = <T extends CanvasElement>(e: T): T => (ratio === 1 ? e : { ...e, y: Math.round(e.y * ratio) });
+  const toPage = <T extends CanvasElement>(e: T): T => moveToAspect(e, opts.fromAspect, opts.toAspect);
 
   const needsReference = sameLayout || slide.elements.some(e => e.edited && isContentRole(e.role));
   const reference = needsReference ? buildSlide(synced.content, slide.layoutId, opts.fromAspect, [], slide.id).elements : [];
@@ -6222,7 +6260,7 @@ export function rebuildSlide(slide: CanvasSlide, opts: RebuildOptions): CanvasSl
     }
   }
 
-  const keep = slide.elements.filter(e => e.role === "free").map(scaleY);
+  const keep = slide.elements.filter(e => e.role === "free").map(toPage);
   const behind: CanvasElement[] = [];
   const oldPhoto = slide.elements.find((e): e is CanvasImageEl => e.type === "image" && e.role === "image" && Boolean(e.edited) && Boolean(e.src));
   if (oldPhoto && !elements.some(e => e.type === "image" && e.role === "image")) {
@@ -6230,7 +6268,7 @@ export function rebuildSlide(slide: CanvasSlide, opts: RebuildOptions): CanvasSl
     void _edited;
     void _part;
     // Fica no fundo da pilha, para não cobrir os textos do layout novo.
-    behind.push(scaleY({ ...rest, role: "free" }));
+    behind.push(toPage({ ...rest, role: "free" }));
     delete content.image;
   }
 
@@ -6298,7 +6336,7 @@ export function cloneSlide(slide: CanvasSlide): CanvasSlide {
   };
 }
 
-/** Reposiciona todos os slides para outro formato (4:5 ↔ 9:16), preservando os livres proporcionalmente. */
+/** Reposiciona todos os slides para outro formato, preservando os livres proporcionalmente. */
 export function reflowCanvas(canvas: StudioCanvas, from: StudioAspect, to: StudioAspect): StudioCanvas {
   if (from === to) return canvas;
   return {

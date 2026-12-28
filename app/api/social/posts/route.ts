@@ -1,3 +1,4 @@
+import { cleanBrandFields } from "@/lib/social/brandLook";
 import { instagramPostUrl } from "@/lib/social/instagramPostUrl";
 import { NextResponse, type NextRequest } from "next/server";
 import { getRuntimeEnv } from "@/lib/admin/apiKeys";
@@ -189,7 +190,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: waCheck.error ?? "Número de WhatsApp inválido." }, { status: 400, headers: NO_STORE });
       }
       const theme = await saveSocialTheme(ws, {
-        ...incoming,
+        ...cleanBrandFields(incoming),
         whatsappNumber: waCheck.valid ? waCheck.digits : "",
         aiPersona: typeof incoming.aiPersona === "string" ? incoming.aiPersona.slice(0, 4000) : "",
       });

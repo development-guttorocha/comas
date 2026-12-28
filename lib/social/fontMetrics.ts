@@ -132,10 +132,25 @@ const HEIGHTS: Record<string, readonly [asc: number, desc: number, cap: number, 
   "Rethink Sans 800": [99, 31, 70, 50, 22],
 };
 
+/**
+ * Fontes da marca não estão nas tabelas acima: as medidas (em corpos) vêm do navegador, junto com a
+ * escolha da fonte, e são registradas quando a combinação da marca é lida (`typeSets.ts`).
+ */
+export type FontMeasure = { em: number; asc: number; desc: number; cap: number; x: number; drop: number };
+const BRAND_MEASURES = new Map<string, FontMeasure>();
+export const registerFontMeasure = (family: string, m: FontMeasure) => void BRAND_MEASURES.set(family, m);
+/** Se a largura desta fonte é exata, letra a letra. */
+export const hasExactWidths = (family: string | undefined, weight: number, italic: boolean) => Boolean(family && rowOf(WIDTHS, family, weight, italic));
+/** Letra de proporção comum, para distribuir a largura média de uma fonte da marca entre as letras. */
+const PLAIN_ROW = WIDTHS["Inter Tight 400"]!;
+const PLAIN_EM = 0.45;
+
 export type LineMetrics = { asc: number; desc: number; cap: number; x: number; drop: number };
 
 /** Alturas da fonte em corpos; valores médios quando ela não foi medida. */
 export function lineMetrics(family: string | undefined, weight: number, italic: boolean): LineMetrics {
+  const own = family && !rowOf(HEIGHTS, family, weight, italic) ? BRAND_MEASURES.get(family) : undefined;
+  if (own) return { asc: own.asc, desc: own.desc, cap: own.cap, x: own.x, drop: own.drop };
   const row = (family && rowOf(HEIGHTS, family, weight, italic)) || [95, 28, 70, 49, 24];
   const [asc, desc, cap, x, drop] = row.map(n => n / 100) as [number, number, number, number, number];
   return { asc, desc, cap, x, drop };
@@ -149,12 +164,16 @@ function rowOf<T>(table: Record<string, T>, family: string, weight: number, ital
 /** Largura do texto em corpos (1 = o tamanho da letra), ou null quando a fonte não foi medida. */
 export function measuredWidth(family: string | undefined, weight: number, italic: boolean, text: string, tracking = 0): number | null {
   if (!family) return null;
-  const row = rowOf(WIDTHS, family, weight, italic);
+  const exact = rowOf(WIDTHS, family, weight, italic);
+  const own = exact ? undefined : BRAND_MEASURES.get(family);
+  const row = exact ?? (own ? PLAIN_ROW : null);
   if (!row) return null;
+  // Largura estimada pela média: uma folga pequena para a linha não passar da caixa.
+  const k = own ? (own.em / PLAIN_EM) * 1.04 : 1;
   let sum = 0;
   for (const c of text) {
     const i = CHARS.indexOf(c);
-    sum += (i < 0 ? 62 : row[i]!) / 100 + tracking;
+    sum += ((i < 0 ? 62 : row[i]!) / 100) * k + tracking;
   }
   return sum;
 }

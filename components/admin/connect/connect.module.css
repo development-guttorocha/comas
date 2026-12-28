@@ -1,0 +1,24 @@
+.page { display: grid; gap: 24px; max-width: 680px; }
+.title { margin: 0; font-family: var(--font-studio-serif), Georgia, serif; font-size: clamp(30px, 4vw, 44px); font-weight: 400; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+.connect { display: grid; gap: 20px; max-width: 680px; }
+.services { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.services legend { padding: 0 0 8px; }
+.service { position: relative; display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; }
+.service input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.service strong { font-size: 15px; }
+.service span { color: var(--muted); font-size: 12.5px; }
+.service:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.service:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.guide { display: grid; gap: 12px; justify-items: start; }
+.guide ol { display: grid; gap: 4px; margin: 0; padding-left: 20px; list-style: decimal; font-size: 14px; line-height: 1.5; }
+.guide p, .paste p { margin: 0; }
+.paste { display: grid; gap: 8px; }
+.row { display: flex; gap: 8px; }
+.row button { height: auto; min-height: 44px; }
+.problem { padding: 10px 12px; border-radius: 10px; background: var(--raised); color: var(--bad, #a32a20); font-size: 13.5px; line-height: 1.45; }
+.done { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) {
+  .services { grid-template-columns: minmax(0, 1fr); }
+  .service { grid-template-columns: 1fr auto; align-items: center; }
+  .row { flex-direction: column; }
+}

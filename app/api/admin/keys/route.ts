@@ -1,5 +1,6 @@
 import {
   addAccessEmail,
+  connectAi,
   listAccessEmails,
   listKeys,
   removeAccessEmail,
@@ -13,6 +14,7 @@ import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const json = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
@@ -69,11 +71,15 @@ export async function POST(request: Request) {
   const g = await guard(request, true, false);
   if ("denied" in g) return g.denied;
   try {
-    const body = (await request.json()) as { action?: string; email?: string; id?: string };
+    const body = (await request.json()) as { action?: string; email?: string; id?: string; value?: string };
     if (body.action === "add_email" || body.action === "remove_email") {
       if (!managesAccess(g)) return json({ error: "Só a administração da plataforma muda esta lista." }, 403);
       const email = String(body.email ?? "");
       return json({ accessEmails: body.action === "add_email" ? await addAccessEmail(email) : await removeAccessEmail(email) });
+    }
+    if (body.action === "connect_ai") {
+      if (g.session.role !== "owner") return json({ error: "Só quem é dono do espaço pode conectar a IA." }, 403);
+      return json(await connectAi(String(body.id ?? ""), String(body.value ?? ""), g.ws));
     }
     return json(await testKey(String(body.id ?? ""), g.ws));
   } catch (error) {

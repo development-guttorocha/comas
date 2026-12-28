@@ -107,6 +107,18 @@ export type SocialTheme = {
   displayFont: "serif" | "sans";
   showSlideNumbers: boolean;
   showFooterHandle: boolean;
+  /** Logo da marca, usado na assinatura dos posts. `ink` é a cor média do desenho quando o fundo é transparente. */
+  logo?: { src: string; ratio: number; ink?: string } | null;
+  /** O que assina cada página: o @, o logo ou os dois. Sem logo vale o @. */
+  signature?: "handle" | "logo" | "both";
+  /** Fontes da marca (Google Fonts), usadas quando o post segue a marca. */
+  fonts?: import("./typeSets").BrandFonts | null;
+  /** Posts novos já nascem com as cores e as fontes da marca. */
+  useInPosts?: boolean;
+  /** Id do nicho escolhido nas boas-vindas (`niches.ts`). */
+  niche?: string;
+  /** Quando a pessoa terminou ou pulou as boas-vindas. */
+  welcomedAt?: string;
   /** How the AI should write for this brand: who speaks, for whom, tone and subjects. */
   aiPersona?: string;
 };
