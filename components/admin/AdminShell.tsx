@@ -24,6 +24,7 @@ import {
 import AdminAuthGate, { getCachedEmail, logoutAdminSession } from "./AdminAuthGate";
 import AdminLock, { LockButton } from "./AdminLock";
 import CreatorFeedbackDialog from "./CreatorFeedbackDialog";
+import WorkspaceSwitcher from "./spaces/WorkspaceSwitcher";
 import styles from "./admin.module.css";
 
 export type Crumb = { label: string; href?: string };
@@ -210,6 +211,7 @@ function AdminFrame({ crumbs, actions, immersive, children }: Parameters<typeof 
         <span className={styles.logo}><LogoMark /></span>
         <span className={styles.navLabel}>izibizi</span>
       </Link>
+      <WorkspaceSwitcher onNavigate={closeNavigation} />
       {NAV.map(item => (
         <Link
           key={item.href}

@@ -27,8 +27,10 @@ export type SocialSession = {
   role?: WorkspaceRole;
   /** Every workspace the person belongs to, for the switcher. */
   workspaces?: Workspace[];
-  /** Listed in ALLOWED_ADMIN_EMAILS: may create workspaces. */
+  /** Listed in ALLOWED_ADMIN_EMAILS: manages the platform's keys and access. */
   platformAdmin?: boolean;
+  /** Approves space requests and creates spaces (lib/workspaces/approver.ts). */
+  spaceApprover?: boolean;
 };
 
 export type SessionTokenOptions = {
@@ -296,6 +298,7 @@ export async function resolveWorkspaceSession(token: string | undefined | null):
   const { envMemberships, isPlatformAdmin, listMembershipsFor, pickActiveMembership } = await import(
     "@/lib/workspaces/workspaces"
   );
+  const { isSpaceApprover } = await import("@/lib/workspaces/approver");
   // A database outage must not lock the platform owners out, nor let anyone else in.
   const memberships = await listMembershipsFor(base.email).catch(() => envMemberships(base.email!));
   const preferred = verifySessionToken(token, { signatureOnly: true }).workspaceId;
@@ -309,6 +312,7 @@ export async function resolveWorkspaceSession(token: string | undefined | null):
     role: active.role,
     workspaces: memberships.map(m => m.workspace),
     platformAdmin: isPlatformAdmin(base.email),
+    spaceApprover: isSpaceApprover(base.email),
   };
 }
 

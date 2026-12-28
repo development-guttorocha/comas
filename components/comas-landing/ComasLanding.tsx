@@ -97,7 +97,7 @@ const FAQ = [
     q: "Posso usar a minha própria chave de IA?",
     a: "Pode. O dono do espaço cadastra as chaves em Conexões, e elas valem só para aquele espaço.",
   },
-  { q: "Quanto custa?", a: "O izibizi está gratuito por tempo limitado. Se planos pagos chegarem, você fica sabendo antes e só paga se escolher um." },
+  { q: "Quanto custa?", a: "Seu primeiro espaço é gratuito. Do segundo em diante, o espaço é pago e passa por aprovação, e a gente combina o valor com você antes de liberar." },
   { q: "Como peço meu espaço?", a: "Pelo botão Pedir meu espaço: você escolhe o endereço izibizi.app/sua-marca e manda seus dados. A aprovação leva até 5 dias e você recebe um e-mail para entrar." },
   {
     q: "Como eu começo?",

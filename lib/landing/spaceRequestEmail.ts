@@ -1,4 +1,4 @@
-import { getEnvAllowedEmails } from "@/lib/social/auth";
+import { spaceApproverEmail } from "@/lib/workspaces/approver";
 import { APPROVAL_DAYS, SOCIAL_FIELDS, SPACE_HOST, type SpaceRequest } from "./spaceRequest";
 
 // Same sender as the login e-mails; falls back to Resend's test sender while the domain isn't verified.
@@ -10,12 +10,18 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** Where requests go: SPACE_REQUEST_EMAIL, then CREATOR_FEEDBACK_EMAIL, then the first platform admin. */
+/** Where requests go: SPACE_REQUEST_EMAIL when set, otherwise the person who approves them. */
 export function spaceRequestInbox(): string {
-  return [process.env.SPACE_REQUEST_EMAIL, process.env.CREATOR_FEEDBACK_EMAIL, getEnvAllowedEmails()[0]]
-    .map(v => v?.trim() ?? "")
-    .find(Boolean) ?? "";
+  return process.env.SPACE_REQUEST_EMAIL?.trim() || spaceApproverEmail();
 }
+
+const platformUrl = (path: string) =>
+  `${(process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://izibizi.app").replace(/\/+$/, "")}${path}`;
+
+const button = (href: string, label: string) =>
+  `<p style="margin:20px 0 0"><a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#190701;color:#F1EFE8;font-size:14px;font-weight:700;text-decoration:none">${label}</a></p>`;
+
+export const REVIEW_PATH = "/admin/espacos?aba=pedidos";
 
 async function send(message: { to: string; subject: string; html: string; replyTo?: string }): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
@@ -67,7 +73,7 @@ export async function sendSpaceRequestToTeam(req: SpaceRequest): Promise<boolean
       ${SOCIAL_FIELDS.map(f => row(f.label, req[f.key] ? (f.kind === "handle" ? `@${req[f.key]}` : req[f.key]) : "")).join("")}
       ${row("Endereço postal", req.address)}
     </table>
-    <p style="margin:18px 0 0;color:#7A6E66;font-size:13px">Para aprovar, crie o espaço "${escapeHtml(req.slug)}" em Espaços com ${escapeHtml(req.email)} como dono.</p>
+    ${button(platformUrl(REVIEW_PATH), "Ver pedidos")}
   `);
   return send({ to: spaceRequestInbox(), subject: `[izibizi] Pedido de espaço: ${req.slug}`, html, replyTo: req.email });
 }
@@ -79,8 +85,43 @@ export async function sendSpaceRequestConfirmation(req: SpaceRequest): Promise<b
     <h2 style="margin:0 0 12px;font-size:20px">Recebemos seu pedido, ${escapeHtml(first)}</h2>
     <p style="margin:0 0 12px;font-size:15px">Seu pedido do espaço <strong>${SPACE_HOST}/${escapeHtml(req.slug)}</strong> chegou até a gente.</p>
     <p style="margin:0 0 12px;font-size:15px">A aprovação leva até ${APPROVAL_DAYS} dias. Quando o espaço estiver pronto, você recebe um e-mail para entrar.</p>
-    <p style="margin:0 0 12px;font-size:15px">O izibizi está gratuito por tempo limitado. Se planos pagos chegarem, você fica sabendo antes e só paga se escolher um.</p>
+    <p style="margin:0 0 12px;font-size:15px">O primeiro espaço de cada pessoa é gratuito. Do segundo em diante, o espaço é pago, e a gente combina o valor com você antes de liberar.</p>
     <p style="margin:18px 0 0;color:#7A6E66;font-size:13px">Não foi você que pediu? É só ignorar este e-mail.</p>
   `);
   return send({ to: req.email, subject: "Recebemos seu pedido de espaço no izibizi", html, replyTo: spaceRequestInbox() || undefined });
+}
+
+/** A signed-in person asked for another space. */
+export async function sendPanelRequestToTeam(req: { slug: string; name: string; email: string; plan: "free" | "paid" }): Promise<boolean> {
+  const html = wrap(`
+    <h2 style="margin:0 0 4px;font-size:20px">Novo pedido de espaço</h2>
+    <p style="margin:0 0 18px;color:#4A3F38;font-size:14px">${req.plan === "paid" ? "Esta pessoa já tem um espaço, então este é pago. Combine o valor antes de aprovar." : "É o primeiro espaço desta pessoa, então é gratuito."}</p>
+    <table style="border-collapse:collapse;width:100%;background:#fff;border:1px solid #E2DCD2;border-radius:12px;padding:12px 16px">
+      ${row("Nome do espaço", req.name)}
+      ${row("Endereço", `${SPACE_HOST}/${req.slug}`)}
+      ${row("E-mail", req.email)}
+    </table>
+    ${button(platformUrl(REVIEW_PATH), "Ver pedidos")}
+  `);
+  return send({ to: spaceRequestInbox(), subject: `[izibizi] Pedido de espaço: ${req.slug}`, html, replyTo: req.email });
+}
+
+export async function sendSpaceApproved(to: string, space: { id: string; name: string }): Promise<boolean> {
+  const html = wrap(`
+    <h2 style="margin:0 0 12px;font-size:20px">Seu espaço está pronto</h2>
+    <p style="margin:0 0 12px;font-size:15px"><strong>${escapeHtml(space.name)}</strong> foi aprovado e fica em ${SPACE_HOST}/${escapeHtml(space.id)}.</p>
+    <p style="margin:0;font-size:15px">Entre com este e-mail. A gente manda um código na hora, sem senha.</p>
+    ${button(platformUrl("/admin/espacos"), "Entrar no izibizi")}
+  `);
+  return send({ to, subject: "Seu espaço no izibizi está pronto", html, replyTo: spaceRequestInbox() });
+}
+
+export async function sendSpaceRejected(to: string, slug: string, reason: string | null): Promise<boolean> {
+  const html = wrap(`
+    <h2 style="margin:0 0 12px;font-size:20px">Sobre o seu pedido de espaço</h2>
+    <p style="margin:0 0 12px;font-size:15px">O pedido de <strong>${SPACE_HOST}/${escapeHtml(slug)}</strong> não foi aprovado.</p>
+    ${reason ? `<p style="margin:0 0 12px;font-size:15px">${escapeHtml(reason)}</p>` : ""}
+    <p style="margin:0;font-size:15px">Se quiser conversar sobre isso, é só responder este e-mail.</p>
+  `);
+  return send({ to, subject: "Sobre o seu pedido de espaço no izibizi", html, replyTo: spaceRequestInbox() });
 }

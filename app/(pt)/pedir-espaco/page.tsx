@@ -7,7 +7,7 @@ import { APPROVAL_DAYS } from "@/lib/landing/spaceRequest";
 
 export const metadata: Metadata = {
   title: "Pedir meu espaço · izibizi",
-  description: `Peça seu espaço no izibizi. A aprovação leva até ${APPROVAL_DAYS} dias e o izibizi está gratuito por tempo limitado.`,
+  description: `Peça seu espaço no izibizi. A aprovação leva até ${APPROVAL_DAYS} dias e o primeiro espaço é gratuito.`,
   robots: { index: true, follow: true },
 };
 
@@ -44,9 +44,9 @@ export default function PedirEspacoPage() {
 
             <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
               <div className="rounded-2xl bg-[#190701] p-5 text-[#F1EFE8]">
-                <p className={`${t.title3} m-0`}>Gratuito por tempo limitado</p>
+                <p className={`${t.title3} m-0`}>O primeiro espaço é gratuito</p>
                 <p className={`${t.body6} mt-1 mb-0 text-[#F1EFE8]/75`}>
-                  Quem entra agora usa sem pagar. Se planos pagos chegarem, você fica sabendo antes e só paga se escolher um.
+                  Do segundo em diante, o espaço é pago. A gente combina o valor com você antes de liberar.
                 </p>
               </div>
               <div className="rounded-2xl border border-[#E2DCD2] bg-white p-5">
