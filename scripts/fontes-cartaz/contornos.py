@@ -11,7 +11,7 @@ import urllib.request
 from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
 
-FONTS = ["Londrina Solid:wght@900", "Protest Strike", "Protest Guerrilla", "Anton", "Dela Gothic One", "Pirata One", "New Rocker"]
+FONTS = ["Londrina Solid:wght@900", "Protest Strike", "Protest Guerrilla", "Anton", "Dela Gothic One", "Pirata One", "New Rocker", "Modak", "Chango", "Bagel Fat One"]
 CHARS = (
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
     "ÁÀÂÃÄÇÉÈÊËÍÎÏÓÒÔÕÖÚÛÜÑáàâãäçéèêëíîïóòôõöúûüñ"

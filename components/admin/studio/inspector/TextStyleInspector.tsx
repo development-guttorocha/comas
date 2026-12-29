@@ -71,6 +71,8 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
   const hasBorder = BORDER_VARIANTS.has(el.variant);
   /** Letra deformada: enche a caixa, então tamanho, peso, alinhamento e entrelinha não valem. */
   const sketched = Boolean(el.sketch) && el.variant === "plain";
+  /** Texto preso a um traço livre. */
+  const following = Boolean(el.follow) && el.variant === "plain";
   const warped = (Boolean(el.warp) && el.variant === "plain") || sketched;
 
   return (
@@ -108,7 +110,19 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
         </div>
       ) : null}
 
-      {el.variant === "plain" && !el.list ? (
+      {following ? (
+        <div>
+          <span className={st.sectionLabel}>Texto no traço</span>
+          <div className={st.pillGrid}>
+            {onLetter ? <button type="button" className={st.softChip} aria-pressed={letter !== undefined} onClick={() => onLetter(letter !== undefined ? undefined : null)}>{letter !== undefined ? "Terminar edição" : "Editar o caminho"}</button> : null}
+            <button type="button" className={st.softChip} aria-pressed={Boolean(el.spread)} onClick={() => patch({ spread: el.spread ? undefined : true })}>Espalhar no traço</button>
+            <button type="button" className={st.softChip} onClick={() => { onLetter?.(undefined); patch({ follow: undefined, spread: undefined }); }}>Soltar do traço</button>
+          </div>
+          <Hint>Arraste as bolinhas para mudar o caminho. A letra encolhe quando a frase não cabe na linha.</Hint>
+        </div>
+      ) : null}
+
+      {el.variant === "plain" && !el.list && !following ? (
         <div>
           <span className={st.sectionLabel}>Desenhar à mão</span>
           <div className={st.pillGrid}>
@@ -135,7 +149,7 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
 
       {sketched ? <SketchInspector el={el} sketch={el.sketch!} palette={palette} patch={patch} letter={letter} onLetter={onLetter} /> : null}
 
-      {el.variant === "plain" && !el.list && !sketched ? (
+      {el.variant === "plain" && !el.list && !sketched && !following ? (
         <div>
           <span className={st.sectionLabel}>Deformar a letra</span>
           <div className={st.pillGrid}>
@@ -245,7 +259,7 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
             Itálico
           </button>
           )}
-          {el.variant === "plain" && !el.list && !warped ? (
+          {el.variant === "plain" && !el.list && !warped && !following ? (
             <button type="button" className={st.softChip} aria-pressed={Boolean(el.spread)} onClick={() => patch({ spread: el.spread ? undefined : true })}>
               Espalhar palavras
             </button>
@@ -291,7 +305,7 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
         </div>
       ) : null}
 
-      {el.variant === "plain" && !el.list && !warped && !el.text.includes("\n") ? (
+      {el.variant === "plain" && !el.list && !warped && !following && !el.text.includes("\n") ? (
         <SliderField
           label="Curva"
           unit="°"
@@ -335,6 +349,9 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
         palette={palette}
         onChange={markColor => patch({ markColor: markColor === "note" ? undefined : markColor })}
       />
+
+      <SliderField label="Brilho neon" unit="%" min={0} max={100} step={1} value={el.glow ?? 0} onChange={(v, history) => patch({ glow: Math.round(v) || undefined }, { history })} />
+      {el.glow ? <ColorField label="Cor do brilho" value={el.glowColor ?? el.color} palette={palette} onChange={glowColor => patch({ glowColor })} /> : null}
 
       {hasBox ? (
         <>
