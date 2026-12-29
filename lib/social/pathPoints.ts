@@ -1,4 +1,4 @@
-import type { CanvasElement, CanvasPathEl } from "./canvas";
+import type { CanvasElement, CanvasPathEl, CanvasTextEl } from "./canvas";
 import { PATH_VIEWBOX, smoothPathD, type StrokePoint } from "./freehand";
 
 /**
@@ -49,6 +49,9 @@ export function refitPath(el: CanvasPathEl, strokes: readonly StrokePoint[][]): 
   const norm = pts.map(s => s.map(p => ({ x: fx(((p.x - x0) / w) * PATH_VIEWBOX), y: fy(((p.y - y0) / h) * PATH_VIEWBOX) })));
   return { x: cx - w / 2, y: cy - h / 2, w, h, d: strokesD(norm, el) };
 }
+
+/** A linha de um texto que segue um traço, como desenho livre: serve para arrastar os pontos. */
+export const followPath = (el: CanvasTextEl): CanvasPathEl => ({ id: el.id, type: "path", role: "decor", x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation, d: el.follow ?? "", color: el.color, strokeWidth: el.size });
 
 /** Cópia com ids novos: o traço continua preso à cópia da foto; sem ela na cópia, fica solto. */
 export function relinkTraces<T extends CanvasElement>(source: readonly CanvasElement[], copies: readonly T[]): T[] {

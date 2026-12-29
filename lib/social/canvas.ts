@@ -14,10 +14,11 @@ import { entreLayouts } from "./entreLayouts";
 import { tracoLayouts } from "./tracoLayouts";
 import { interfLayouts } from "./interfLayouts";
 import { metaforaLayouts, propSet, type PropSet } from "./metaforaLayouts";
+import { vozLayouts } from "./vozLayouts";
 import { figurinhaLayouts, stickerSet, type StickerSet } from "./figurinhaLayouts";
 import { doodle } from "./doodles";
 import { ILLO_IDS, illoElements, ILLOS, type IlloId } from "./illustrations";
-import { relinkTraces } from "./pathPoints";
+import { relinkTraces, strokesD } from "./pathPoints";
 import { ordemLayouts } from "./ordemLayouts";
 import { ideiaLayouts } from "./ideiaLayouts";
 import { muralLayouts } from "./muralLayouts";
@@ -47,7 +48,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -55,6 +56,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "voz",
+    label: "Voz Alta",
+    shortLabel: "Voz Alta",
+    description: "A letra é a personagem: ela cobre o rosto em bloco, acende em neon sobre o corpo, anda pelo contorno da pessoa ou cresce até abraçar a cabeça. Pessoa em preto e branco, uma cor forte por post e título muito curto, de no máximo cinco palavras. O apoio é uma frase corrida, que pode dar a volta na pessoa.",
+  },
   {
     id: "figura",
     label: "Figurinha",
@@ -359,6 +366,14 @@ export type CanvasTextEl = ElBase & {
   warpAmount?: number;
   warpEdge?: number;
   warpLoose?: number;
+  /**
+   * Texto que segue um traço: `d` no mesmo formato do desenho livre (0–1000 na caixa), com pontos editáveis.
+   * A letra encolhe quando a frase é maior que o traço; `spread` espalha a frase de uma ponta à outra.
+   */
+  follow?: string;
+  /** Brilho neon em volta da letra, de 0 a 100, na cor `glowColor` (vazio: a da letra). */
+  glow?: number;
+  glowColor?: CanvasColor;
   /** Letra desenhada (`sketch.ts`): o texto vira traços de giz, pincel ou caneta e enche a caixa. Cada letra pode ser ajustada sozinha. */
   sketch?: SketchStyle;
   /** Espalha as palavras de cada linha de uma ponta à outra da caixa. */
@@ -6089,6 +6104,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...vozLayouts(),
   ...figurinhaLayouts(),
   ...metaforaLayouts(),
   ...interfLayouts(),
@@ -6126,7 +6142,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6257,7 +6273,7 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
 /* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
 
 /** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
-export const TEXT_STYLE_KEYS = ["font", "color", "fill", "fillAlt", "rim", "rimFlat", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose", "sketch", "mix", "swash"] as const;
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "fillAlt", "rim", "rimFlat", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose", "glow", "glowColor", "sketch", "mix", "swash"] as const;
 /** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
 export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity", "cutline", "stampLevel", "echo"] as const;
 const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
@@ -6916,6 +6932,9 @@ const stickerPreset = (id: StickerSet, label: string): ElementPreset => {
 };
 
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  { id: "texto-contorno", label: "Texto que anda num traço", make: a => ({ ...textEl("free", "escreva aqui e arraste os pontos", centerBox(a, 820, 320), { font: "hand", size: 84, weight: 400, align: "center", lineHeight: 1, color: "contrast" }), follow: strokesD([[{ x: 20, y: 760 }, { x: 260, y: 300 }, { x: 500, y: 420 }, { x: 740, y: 680 }, { x: 980, y: 240 }]]), spread: true }) },
+  { id: "letra-neon", label: "Letra neon", make: a => ({ ...textEl("free", "ACESO", centerBox(a, 760, 230), { font: "hand", size: 180, weight: 400, align: "center", lineHeight: 1.2, color: "accent" }), webFont: "Permanent Marker", webFontStyles: "400", glow: 60 }) },
+  { id: "letra-abraco", label: "Letra que abraça", make: a => ({ ...textEl("free", "ABRAÇO", centerBox(a, 860, 420), { font: "display", size: 180, weight: 400, align: "center", lineHeight: 1, color: "contrast" }), webFont: "Chango", webFontStyles: "400", warp: "abraco", warpAmount: 72, warpEdge: 0 }) },
   { id: "letra-adesivo", label: "Letra de adesivo", make: a => ({ ...textEl("free", "cola aqui", centerBox(a, 820, 220), { variant: "contour", font: "display", fill: "surface", color: "primary", size: 150, weight: 400, align: "center", lineHeight: 1.2 }), webFont: "Chango", webFontStyles: "400", rim: 7.5, rimFlat: true }) },
   stickerPreset("giro", "Carinha com texto girando"),
   stickerPreset("icones", "Ícones do feed"),
