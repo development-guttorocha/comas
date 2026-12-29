@@ -20,6 +20,8 @@ const BUCKET = "social-media";
 const PARALLEL = 3;
 /** Capas esperando a vez. Acima disso o pedido não entra na fila: uma visita a centenas de modelos passava do tempo da função. */
 const MAX_WAITING = 20;
+/** Quanto a capa de uma visita espera a vez. Depois disso ela desiste: a função tem 120 s para esperar, desenhar e guardar. */
+const PATIENCE = 45_000;
 const VERSION = process.env.COVER_VERSION ?? "dev";
 
 let browser: Promise<Browser> | null = null;
@@ -52,9 +54,19 @@ function getBrowser(): Promise<Browser> {
 let busy = 0;
 const line: Array<() => void> = [];
 
-async function inTurn<T>(work: () => Promise<T>): Promise<T> {
-  if (busy >= PARALLEL) await new Promise<void>(go => line.push(go));
-  else busy++;
+/** Espera a vez e faz o trabalho. Com `patience`, devolve null se a vez não chegar nesse tempo (ms). */
+export async function inTurn<T>(work: () => Promise<T>, patience?: number): Promise<T | null> {
+  if (busy >= PARALLEL) {
+    const called = await new Promise<boolean>(resolve => {
+      const go = () => { clearTimeout(timer); resolve(true); };
+      const timer = patience === undefined ? undefined : setTimeout(() => {
+        const at = line.indexOf(go);
+        if (at >= 0) { line.splice(at, 1); resolve(false); }
+      }, patience);
+      line.push(go);
+    });
+    if (!called) return null;
+  } else busy++;
   try {
     return await work();
   } finally {
@@ -130,13 +142,15 @@ async function store(file: string, image: Buffer): Promise<void> {
   if (!res?.ok) console.error("[capas] não foi possível guardar a imagem", res?.status ?? "sem resposta");
 }
 
-const running = new Map<string, Promise<Buffer>>();
+const running = new Map<string, Promise<Buffer | null>>();
 
-function renderOnce(key: string, art: CoverArt, origin: string, cookie: string): Promise<Buffer> {
+/** Null quando a vez não chegou a tempo (`patience`). */
+function renderOnce(key: string, art: CoverArt, origin: string, cookie: string, patience?: number): Promise<Buffer | null> {
   const existing = running.get(key);
   if (existing) return existing;
   const work = (async () => {
-    const image = await inTurn(() => render(art, origin, cookie));
+    const image = await inTurn(() => render(art, origin, cookie), patience);
+    if (!image) return null;
     const { current, latest } = paths(key);
     await Promise.all([store(current, image), store(latest, image)]);
     return image;
@@ -163,7 +177,7 @@ export async function coverImage(art: CoverArt, origin: string, cookie = ""): Pr
   if (stored) return { image: stored, fresh: true };
   const image = await older;
   const full = line.length >= MAX_WAITING;
-  return { image, fresh: false, render: full ? undefined : () => renderOnce(key, art, origin, cookie) };
+  return { image, fresh: false, render: full ? undefined : () => renderOnce(key, art, origin, cookie, PATIENCE) };
 }
 
 /** Nomes já guardados numa pasta de `capas/`. */
