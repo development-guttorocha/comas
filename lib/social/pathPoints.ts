@@ -8,14 +8,29 @@ import { PATH_VIEWBOX, smoothPathD, type StrokePoint } from "./freehand";
 export function pathStrokes(d: string): StrokePoint[][] {
   return d.split(/(?=M)/).filter(s => s.trim()).map(part => {
     const out: StrokePoint[] = [];
+    const closed = /Z\s*$/i.test(part);
     for (const [, cmd, args] of part.matchAll(/([MLC])([^MLC]*)/g)) {
       const n = (args!.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number), step = cmd === "C" ? 6 : 2;
       for (let i = step; i <= n.length; i += step) out.push({ x: n[i - 2]!, y: n[i - 1]! });
     }
+    // Forma fechada: a curva volta ao primeiro ponto, que não vira dois.
+    if (closed && out.length > 2 && out[0]!.x === out.at(-1)!.x && out[0]!.y === out.at(-1)!.y) out.pop();
     return out;
   }).filter(s => s.length);
 }
-export const strokesD = (strokes: readonly StrokePoint[][]) => strokes.map(s => smoothPathD(s)).join(" ");
+/** Como os pontos se ligam: em curva ou em linha reta, soltos ou de volta ao começo. */
+export type StrokeJoin = Pick<CanvasPathEl, "closed" | "sharp">;
+const r1 = (n: number) => Math.round(n * 10) / 10;
+function strokeD(s: readonly StrokePoint[], { closed, sharp }: StrokeJoin): string {
+  if (s.length < 3 || (!closed && !sharp)) return smoothPathD(s);
+  if (sharp) return s.map((p, i) => `${i ? "L" : "M"}${r1(p.x)} ${r1(p.y)}`).join(" ") + (closed ? " Z" : "");
+  const n = s.length, at = (i: number) => s[(i + n) % n]!;
+  return `M${r1(s[0]!.x)} ${r1(s[0]!.y)} ` + s.map((p, i) => {
+    const a = at(i - 1), c = at(i + 1), d = at(i + 2);
+    return `C${r1(p.x + (c.x - a.x) / 6)} ${r1(p.y + (c.y - a.y) / 6)} ${r1(c.x - (d.x - p.x) / 6)} ${r1(c.y - (d.y - p.y) / 6)} ${r1(c.x)} ${r1(c.y)}`;
+  }).join(" ") + " Z";
+}
+export const strokesD = (strokes: readonly StrokePoint[][], join: StrokeJoin = {}) => strokes.map(s => strokeD(s, join)).join(" ");
 
 /** Refaz a caixa em volta dos traços sem mudar o desenho na página (vale também com giro). */
 export function refitPath(el: CanvasPathEl, strokes: readonly StrokePoint[][]): Pick<CanvasPathEl, "x" | "y" | "w" | "h" | "d"> {
@@ -32,7 +47,7 @@ export function refitPath(el: CanvasPathEl, strokes: readonly StrokePoint[][]): 
   const a = ((el.rotation ?? 0) * Math.PI) / 180, dx = (x0 + x1 - el.w) / 2, dy = (y0 + y1 - el.h) / 2;
   const cx = el.x + el.w / 2 + dx * Math.cos(a) - dy * Math.sin(a), cy = el.y + el.h / 2 + dx * Math.sin(a) + dy * Math.cos(a);
   const norm = pts.map(s => s.map(p => ({ x: fx(((p.x - x0) / w) * PATH_VIEWBOX), y: fy(((p.y - y0) / h) * PATH_VIEWBOX) })));
-  return { x: cx - w / 2, y: cy - h / 2, w, h, d: strokesD(norm) };
+  return { x: cx - w / 2, y: cy - h / 2, w, h, d: strokesD(norm, el) };
 }
 
 /** Cópia com ids novos: o traço continua preso à cópia da foto; sem ela na cópia, fica solto. */
@@ -45,12 +60,14 @@ export function relinkTraces<T extends CanvasElement>(source: readonly CanvasEle
 }
 
 /** Curva pelos pontos, em retas curtas, na escala pedida. */
-export function curvePoints(stroke: readonly StrokePoint[], kx = 1, ky = 1, steps = 8): Array<[number, number]> {
+export function curvePoints(stroke: readonly StrokePoint[], kx = 1, ky = 1, steps = 8, { closed, sharp }: StrokeJoin = {}): Array<[number, number]> {
   const p = stroke.map(q => ({ x: q.x * kx, y: q.y * ky }));
   if (p.length < 3) return p.map(q => [q.x, q.y]);
+  if (sharp) return (closed ? [...p, p[0]!] : p).map(q => [q.x, q.y]);
   const out: Array<[number, number]> = [[p[0]!.x, p[0]!.y]];
-  for (let i = 0; i < p.length - 1; i++) {
-    const a = p[i - 1] ?? p[i]!, b = p[i]!, c = p[i + 1]!, d = p[i + 2] ?? c;
+  const n = p.length, near = (i: number) => (closed ? p[(i + n) % n] : p[i]);
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const b = p[i]!, c = near(i + 1)!, a = near(i - 1) ?? b, d = near(i + 2) ?? c;
     for (let k = 1; k <= steps; k++) {
       const t = k / steps, s = 1 - t;
       const f = (A: number, B: number, C: number, D: number) => s * s * s * B + 3 * s * s * t * (B + (C - A) / 6) + 3 * s * t * t * (C - (D - B) / 6) + t * t * t * C;

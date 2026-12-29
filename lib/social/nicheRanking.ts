@@ -9,24 +9,24 @@ import type { StarterTemplate, TemplateFormatKind } from "./starterTemplates";
  * O que não está na lista continua disponível, depois. Pacote novo: ponha aqui nos nichos em que ele brilha.
  */
 const BEST_PACKS: Record<string, readonly StyleFamily[]> = {
-  creator: ["gente", "traco", "entre", "mural", "cena", "ideia", "ordem", "letra", "rasgo", "tiragem"],
-  contabilidade: ["ideia", "tiragem", "ensaio", "entre", "traco", "revista", "gente", "respiro", "rasgo", "mesa"],
-  idiomas: ["traco", "letra", "rasgo", "mural", "entre", "ideia", "mesa", "ordem", "tiragem", "gente"],
-  estetica: ["entre", "ensaio", "respiro", "revista", "cena", "traco", "tiragem", "mesa", "mural", "gente"],
-  psicologia: ["dentro", "entre", "traco", "ideia", "respiro", "cena", "letra", "ensaio", "rasgo", "revista"],
+  creator: ["gente", "interf", "traco", "entre", "mural", "cena", "ideia", "ordem", "letra", "rasgo"],
+  contabilidade: ["ideia", "tiragem", "ensaio", "entre", "interf", "traco", "revista", "gente", "respiro", "rasgo"],
+  idiomas: ["traco", "letra", "interf", "rasgo", "mural", "entre", "ideia", "mesa", "ordem", "tiragem"],
+  estetica: ["entre", "ensaio", "respiro", "revista", "interf", "cena", "traco", "tiragem", "mesa", "mural"],
+  psicologia: ["dentro", "interf", "entre", "traco", "ideia", "respiro", "cena", "letra", "ensaio", "rasgo"],
   nutricao: ["cena", "entre", "ensaio", "respiro", "traco", "tiragem", "revista", "mesa", "mural", "setenta"],
   arquitetura: ["cena", "entre", "respiro", "revista", "tiragem", "ensaio", "mural", "mesa", "dentro"],
   advocacia: ["ensaio", "entre", "revista", "tiragem", "respiro", "traco", "cena", "ideia", "dentro", "mesa"],
-  fitness: ["revista", "ordem", "traco", "tiragem", "cena", "ensaio", "entre", "letra", "mural", "rasgo"],
+  fitness: ["revista", "ordem", "traco", "tiragem", "cena", "interf", "ensaio", "entre", "letra", "mural"],
   confeitaria: ["entre", "traco", "ensaio", "tiragem", "revista", "cena", "respiro", "mesa", "setenta", "costura"],
-  moda: ["revista", "entre", "traco", "cena", "respiro", "tiragem", "ensaio", "mural", "letra", "gente"],
+  moda: ["revista", "entre", "interf", "traco", "cena", "respiro", "tiragem", "ensaio", "mural", "letra"],
   pet: ["cena", "traco", "entre", "letra", "ensaio", "respiro", "mesa", "revista", "mural", "rasgo"],
-  enem: ["letra", "traco", "rasgo", "ideia", "mural", "entre", "colagem", "gente", "tiragem", "numerada"],
+  enem: ["letra", "traco", "interf", "rasgo", "ideia", "mural", "entre", "colagem", "gente", "tiragem"],
   exatas: ["ideia", "letra", "rasgo", "traco", "mural", "gente", "tiragem", "colagem", "numerada"],
-  concursos: ["ideia", "letra", "rasgo", "traco", "mural", "entre", "ordem", "tiragem", "revista", "colagem"],
+  concursos: ["ideia", "letra", "rasgo", "interf", "traco", "mural", "entre", "ordem", "tiragem", "revista"],
   reforco: ["letra", "traco", "rasgo", "mesa", "ideia", "mural", "costura", "numerada", "setenta"],
-  manifesto: ["ordem", "tiragem", "ideia", "traco", "rasgo", "gente", "letra", "mural", "revista"],
-  cursos: ["mural", "traco", "entre", "gente", "letra", "ideia", "rasgo", "dentro", "revista", "tiragem"],
+  manifesto: ["ordem", "tiragem", "ideia", "interf", "traco", "rasgo", "gente", "letra", "mural", "revista"],
+  cursos: ["mural", "traco", "interf", "entre", "gente", "letra", "ideia", "rasgo", "dentro", "revista"],
 };
 
 /** O nicho da lista que orienta a ordem: o próprio, ou o mais parecido quando ele foi criado com IA. */

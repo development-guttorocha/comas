@@ -1,4 +1,5 @@
 import { ELEMENT_PRESETS } from "./canvas";
+import { ILLOS, type IlloId } from "./illustrations";
 import { OBJECT_LIBRARY, type LibraryObject } from "./objectLibrary";
 import { isSigned, studioResources, type StudioResource } from "./resources";
 import { ALL_VECTOR_ASSETS, type VectorAsset } from "./vectorCatalog";
@@ -63,9 +64,9 @@ let index: Entry[] | null = null;
 function entries(): Entry[] {
   index ??= [
     ...ELEMENT_PRESETS.map((p): Entry => ({
-      hit: { key: `p:${p.id}`, group: TEXT_PRESETS.has(p.id) ? "Textos" : "Elementos", label: p.label, kind: "preset", presetId: p.id },
+      hit: { key: `p:${p.id}`, group: TEXT_PRESETS.has(p.id) ? "Textos" : p.all ? "Ilustrações" : "Elementos", label: p.label, kind: "preset", presetId: p.id },
       label: normalizeSearch(p.label),
-      words: normalizeSearch(`${p.label} ${p.id} ${PRESET_WORDS[p.id] ?? ""}`),
+      words: normalizeSearch(`${p.label} ${p.id} ${PRESET_WORDS[p.id] ?? ""} ${p.all ? `ilustracao desenho editavel ${ILLOS[p.id.replace("ilustra-", "") as IlloId].words}` : ""}`),
     })),
     ...ALL_VECTOR_ASSETS.map((asset): Entry => ({
       hit: { key: `v:${asset.id}`, group: VECTOR_GROUP[asset.kind], label: asset.label, kind: "vector", asset },

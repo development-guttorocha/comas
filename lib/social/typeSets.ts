@@ -355,7 +355,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 

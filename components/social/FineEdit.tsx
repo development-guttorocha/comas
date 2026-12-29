@@ -86,7 +86,7 @@ export function PointOverlay({ el, scale, pick, onPick, onChange }: Props<Canvas
     const from = b.strokes[b.s]![b.i]!;
     const next = b.strokes.map((s, si) => (si !== b.s ? s : s.map((p, i) => (i === b.i ? { x: from.x + (el.flipX ? -dx : dx) / kx, y: from.y + (el.flipY ? -dy : dy) / ky } : p))));
     last.current = next;
-    onChange({ d: strokesD(next) }, first);
+    onChange({ d: strokesD(next, el) }, first);
   };
   // A caixa só se ajusta ao soltar: assim a régua do arrasto não muda no meio.
   const end = () => { if (last.current) onChange(refitPath(el, last.current), false); last.current = null; };

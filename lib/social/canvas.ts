@@ -12,7 +12,9 @@ import { dentroLayouts } from "./dentroLayouts";
 import { genteLayouts } from "./genteLayouts";
 import { entreLayouts } from "./entreLayouts";
 import { tracoLayouts } from "./tracoLayouts";
+import { interfLayouts } from "./interfLayouts";
 import { doodle } from "./doodles";
+import { ILLO_IDS, illoElements, ILLOS, type IlloId } from "./illustrations";
 import { relinkTraces } from "./pathPoints";
 import { ordemLayouts } from "./ordemLayouts";
 import { ideiaLayouts } from "./ideiaLayouts";
@@ -43,7 +45,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -51,6 +53,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "interf",
+    label: "Interferência",
+    shortLabel: "Interferência",
+    description: "Retrato em preto e branco sobre cor chapada e um desenho com contorno por cima, que mostra por fora o que a pessoa sente por dentro: cobra que aperta, raio nos olhos, relógio que derrete, fumaça na cabeça. O desenho muda de página em página. Frase curta e tensa, com a palavra forte a pincel.",
+  },
   {
     id: "traco",
     label: "Traço Vivo",
@@ -555,6 +563,20 @@ export type CanvasPathEl = ElBase & {
   hatch?: number;
   /** Id da foto que este traço contorna: sai junto quando a foto é trocada. */
   over?: string;
+  /** Cor de dentro: o traço vira uma forma pintada, com a linha por cima. */
+  fill?: CanvasColor;
+  /** O último ponto volta ao primeiro. */
+  closed?: boolean;
+  /** Liga os pontos em linha reta, com quina. */
+  sharp?: boolean;
+  /** Contorno do próprio traço: cobra, fita, fumaça. Onde ele cruza, a volta de cima cobre a de baixo. */
+  edge?: { color: CanvasColor; width: number };
+  /** Afina a ponta, de -100 (o começo) a 100 (o fim). */
+  taper?: number;
+  /** Tracinhos no meio do traço grosso. */
+  dash?: CanvasColor;
+  /** Traço grosso sem arremate nas pontas, para emendar com outro que passa por trás. */
+  butt?: boolean;
 };
 
 export type CanvasElement = CanvasTextEl | CanvasShapeEl | CanvasImageEl | CanvasIconEl | CanvasPathEl;
@@ -6046,6 +6068,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...interfLayouts(),
   ...tracoLayouts(),
   ...entreLayouts(),
   ...ordemLayouts(),
@@ -6080,7 +6103,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6123,7 +6146,10 @@ export function scaleElement<T extends CanvasElement>(el: T, k: number): T {
   const px = (v: number) => Math.round(v * k);
   const next = { ...el, x: px(el.x), y: px(el.y), w: Math.max(1, px(el.w)), h: Math.max(1, px(el.h)) } as CanvasElement;
   if (next.type === "text") next.size = Math.max(8, px(next.size));
-  if (next.type === "path") next.strokeWidth = Math.max(1, next.strokeWidth * k);
+  if (next.type === "path") {
+    next.strokeWidth = Math.max(next.strokeWidth ? 1 : 0, next.strokeWidth * k);
+    if (next.edge) next.edge = { ...next.edge, width: next.edge.width * k };
+  }
   if ("radius" in next && next.radius !== undefined) next.radius = px(next.radius);
   if ("borderWidth" in next && next.borderWidth) next.borderWidth = Math.max(1, next.borderWidth * k);
   return next as T;
@@ -6836,14 +6862,26 @@ export function fillPlaceholders(text: string, vars: { handle: string; index: nu
 
 /* ---------------------------------------------------------------- elementos livres */
 
-export type ElementPreset = { id: string; label: string; make: (aspect: StudioAspect) => CanvasElement };
+export type ElementPreset = {
+  id: string; label: string; make: (aspect: StudioAspect) => CanvasElement;
+  /** Peça feita de várias partes, num grupo. `make` devolve só a primeira. */
+  all?: (aspect: StudioAspect) => CanvasElement[];
+};
 
 const centerBox = (aspect: StudioAspect, w: number, h: number): Frame => {
   const { width, height } = CANVAS_SIZE[aspect];
   return { x: (width - w) / 2, y: (height - h) / 2, w, h };
 };
 
+/** Ilustração em partes, no meio da página. */
+const illoPreset = (id: IlloId): ElementPreset => {
+  const { tall, label } = ILLOS[id], w = Math.min(560, 620 / tall);
+  const all = (a: StudioAspect) => illoElements(id, centerBox(a, w, w * tall), { role: "free" });
+  return { id: `ilustra-${id}`, label, make: a => all(a)[0]!, all };
+};
+
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  ...ILLO_IDS.map(illoPreset),
   { id: "letra-bojo", label: "Letra em bojo", make: a => ({ ...textEl("free", "sua palavra de ordem", centerBox(a, 860, 760), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "bojo", warpAmount: 72, warpEdge: 46, warpLoose: 12, ink: "copy", webFont: "Londrina Solid", webFontStyles: "100,300,400,900" }) },
   { id: "letra-perspectiva", label: "Letra em perspectiva", make: a => ({ ...textEl("free", "vem com a gente", centerBox(a, 880, 620), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "perspectiva", warpAmount: 74, warpEdge: 24, warpLoose: 0, ink: "copy", webFont: "Protest Strike", webFontStyles: "400" }) },
   { id: "letra-bandeira", label: "Letra em bandeira", make: a => ({ ...textEl("free", "nossa voz conta", centerBox(a, 880, 560), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "accent" }), warp: "bandeira", warpAmount: 60, warpEdge: 30, warpLoose: 0, ink: "copy", webFont: "Anton", webFontStyles: "400" }) },
@@ -7041,6 +7079,11 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
 
 /** Grupos do painel "Elementos" (ids de ELEMENT_PRESETS). */
 export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: string[] }> = [
+  {
+    id: "ilustracoes",
+    label: "Ilustrações editáveis",
+    presets: ILLO_IDS.map(id => `ilustra-${id}`),
+  },
   {
     id: "fotos",
     label: "Fotos",

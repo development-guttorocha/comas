@@ -30,6 +30,11 @@ export function PathStyleInspector({
     onPoint?.(null);
     if (next.length) patch(refitPath(el, next));
   };
+  /** Muda como os pontos se ligam e redesenha a linha. */
+  const join = (change: Partial<Pick<CanvasPathEl, "closed" | "sharp">>) => {
+    const next = { ...el, ...change };
+    patch({ ...change, ...refitPath(next, pathStrokes(el.d)) });
+  };
   return (
     <div style={{ display: "grid", gap: 14 }}>
       {onPoint ? (
@@ -49,6 +54,14 @@ export function PathStyleInspector({
         </div>
       </div>
       <ColorField label="Cor do traço" value={el.color} palette={palette} onChange={v => patch({ color: v ?? "primary" })} />
+      <ColorField label="Cor de dentro" value={el.fill} palette={palette} allowNone onChange={v => patch({ fill: v === "transparent" ? undefined : v })} />
+      <div>
+        <span className={st.sectionLabel}>Forma</span>
+        <div className={st.pillGrid}>
+          <button type="button" className={st.softChip} aria-pressed={Boolean(el.closed)} onClick={() => join({ closed: !el.closed || undefined })}>Fechar a forma</button>
+          <button type="button" className={st.softChip} aria-pressed={Boolean(el.sharp)} onClick={() => join({ sharp: !el.sharp || undefined })}>Quinas retas</button>
+        </div>
+      </div>
       <Slider
         label="Espessura"
         value={el.strokeWidth}
@@ -67,6 +80,10 @@ export function PathStyleInspector({
         unit="%"
         onChange={v => patch({ opacity: v >= 100 ? undefined : v / 100 })}
       />
+      <Slider label="Contorno em volta do traço" value={el.edge?.width ?? 0} min={0} max={40} step={1} unit="px" onChange={v => patch({ edge: v ? { color: el.edge?.color ?? "contrast", width: v } : undefined })} />
+      {el.edge ? <ColorField label="Cor do contorno" value={el.edge.color} palette={palette} onChange={v => patch({ edge: { color: v ?? "contrast", width: el.edge!.width } })} /> : null}
+      <Slider label="Afinar o fim do traço" value={Math.abs(el.taper ?? 0)} min={0} max={100} step={1} unit="%" onChange={v => patch({ taper: v ? ((el.taper ?? -1) < 0 ? -v : v) : undefined })} />
+      <ColorField label="Tracinhos no meio" value={el.dash} palette={palette} allowNone onChange={v => patch({ dash: v === "transparent" ? undefined : v })} />
       <Slider label="Sombra deslocada" value={el.shade ?? 0} min={0} max={100} step={1} unit="%" onChange={v => patch({ shade: v || undefined })} />
       <Slider label="Riscado por dentro (distância das linhas)" value={el.hatch ?? 0} min={0} max={80} step={1} unit="px" onChange={v => patch({ hatch: v >= 6 ? v : undefined })} />
       <Slider

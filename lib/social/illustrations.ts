@@ -1,0 +1,245 @@
+import type { CanvasColor, CanvasElement, CanvasPathEl, Frame } from "./canvas";
+import type { StrokePoint } from "./freehand";
+import { strokesD } from "./pathPoints";
+
+/**
+ * Ilustrações chapadas do izibizi, desenhadas em código: cada parte é um traço ou uma forma com pontos
+ * editáveis, e as partes ficam num grupo. As cores são papéis (`main`, `soft`, `ink`, `light`), então a mesma
+ * peça troca de cor com a paleta. Medidas em milésimos da largura, com `tall` = altura dividida pela largura.
+ */
+export type Tint = "main" | "soft" | "ink" | "light";
+export type IlloColors = Record<Tint, CanvasColor>;
+/** Pares x, y em sequência. */
+type Line = readonly number[];
+type Part = {
+  s: readonly Line[];
+  /** Cor da linha e espessura em milésimos; sem `line`, só o preenchimento aparece. */
+  line?: Tint; w?: number;
+  fill?: Tint; closed?: boolean; sharp?: boolean;
+  /** Traço grosso com contorno. */
+  tube?: { edge?: number; taper?: number; dash?: Tint; butt?: boolean };
+  tip?: CanvasPathEl["tip"]; shade?: number; opacity?: number;
+};
+type Illo = { label: string; words: string; tall: number; parts: readonly Part[] };
+
+const E = 13; // contorno padrão
+const TAU = Math.PI * 2;
+/** Volta em torno de um centro; `r` pode variar com o ângulo. */
+const ring = (cx: number, cy: number, r: number | ((i: number, a: number) => number), n: number, ky = 1, from = -Math.PI / 2): number[] =>
+  Array.from({ length: n }, (_, i) => { const a = from + (i / n) * TAU, q = typeof r === "number" ? r : r(i, a); return [cx + Math.cos(a) * q, cy + Math.sin(a) * q * ky]; }).flat();
+const oval = (cx: number, cy: number, rx: number, ry: number, n = 8, turn = 0): number[] =>
+  Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU, x = Math.cos(a) * rx, y = Math.sin(a) * ry, c = Math.cos(turn), s = Math.sin(turn); return [cx + x * c - y * s, cy + x * s + y * c]; }).flat();
+/** Pedaço de uma elipse inclinada. */
+const arc = (cx: number, cy: number, rx: number, ry: number, turn: number, from: number, to: number, n = 9): number[] =>
+  Array.from({ length: n }, (_, i) => { const a = from + ((to - from) * i) / (n - 1), x = Math.cos(a) * rx, y = Math.sin(a) * ry, c = Math.cos(turn), s = Math.sin(turn); return [cx + x * c - y * s, cy + x * s + y * c]; }).flat();
+const shape = (s: readonly Line[], fill: Tint, o: Partial<Part> = {}): Part => ({ s, fill, closed: true, line: "ink", w: E, ...o });
+const stroke = (s: readonly Line[], line: Tint, w: number, o: Partial<Part> = {}): Part => ({ s, line, w, ...o });
+const tube = (s: Line, w: number, line: Tint = "main", o: NonNullable<Part["tube"]> = {}): Part => ({ s: [s], line, w, tube: { edge: E, ...o } });
+/** Raios finos em volta de um centro. */
+const beams = (n: number, inner: number, long: number, short: number, wide: number, cx = 500, cy = 500): Line[] =>
+  Array.from({ length: n }, (_, i) => {
+    const a = -Math.PI / 2 + (i / n) * TAU, r = i % 2 ? short : long, b = wide / 2;
+    const px = (q: number, off: number) => [cx + Math.cos(a) * q - Math.sin(a) * off, cy + Math.sin(a) * q + Math.cos(a) * off];
+    return [...px(inner, -b), ...px(r, 0), ...px(inner, b)];
+  });
+
+const BOLT: Line = [560, 0, 130, 640, 420, 610, 250, 1180, 880, 440, 560, 480, 800, 20];
+const I = {
+  cobra: {
+    label: "Cobra enrolada", words: "serpente aperto medo ansiedade cobranca", tall: 1.32, parts: [
+      tube([560, 1290, 640, 1180, 470, 1090, 330, 1010, 500, 900, 760, 850, 930, 700, 760, 560, 440, 610, 140, 700, 70, 520, 330, 400, 640, 440, 860, 380, 850, 200, 690, 140], 118, "main", { taper: -100, dash: "ink" }),
+      stroke([[420, 172, 330, 190, 282, 160], [330, 190, 290, 232]], "ink", 15),
+      shape([[430, 168, 500, 88, 640, 52, 760, 92, 790, 170, 730, 250, 610, 268, 490, 236]], "main"),
+      shape([oval(620, 126, 40, 40, 8)], "light", { w: 9 }), shape([oval(610, 128, 13, 25, 6)], "ink", { line: undefined }),
+      stroke([[470, 212, 560, 232, 660, 224]], "ink", 11),
+    ],
+  },
+  volta: {
+    label: "Cobra em volta", words: "serpente laco pescoco aperto", tall: 0.62, parts: [
+      tube([30, 150, 110, 330, 380, 450, 680, 430, 930, 300, 960, 170], 112, "main", { dash: "ink" }),
+    ],
+  },
+  laco: {
+    label: "Cobra no pescoço", words: "serpente laco pescoco aperto cobranca", tall: 1.12, parts: [
+      tube([500, 880, 700, 830, 850, 700, 700, 600, 500, 560, 330, 540, 190, 540, 122, 582, 105, 625, 160, 715, 310, 750, 530, 740, 770, 635, 925, 460, 950, 270, 840, 140, 730, 130], 118, "main", { dash: "ink", butt: true }),
+      tube([10, 1100, 60, 960, 150, 850, 300, 830, 500, 880, 700, 830, 850, 700], 118, "main", { taper: -100, dash: "ink", butt: true }),
+      tube([122, 582, 105, 625, 160, 715, 310, 750, 530, 740, 770, 635, 925, 460], 118, "main", { dash: "ink", butt: true }),
+      stroke([[460, 162, 370, 180, 322, 150], [370, 180, 330, 222]], "ink", 15),
+      shape([[470, 158, 540, 78, 680, 42, 800, 82, 830, 160, 770, 240, 650, 258, 530, 226]], "main"),
+      shape([oval(660, 116, 40, 40, 8)], "light", { w: 9 }), shape([oval(650, 118, 13, 25, 6)], "ink", { line: undefined }),
+      stroke([[510, 202, 600, 222, 700, 214]], "ink", 11),
+    ],
+  },
+  raio: { label: "Raio", words: "energia choque eletrico forca", tall: 1.18, parts: [shape([BOLT], "main", { sharp: true })] },
+  zap: {
+    label: "Raio com ponta", words: "seta energia foco ataque", tall: 0.34, parts: [
+      shape([[0, 60, 330, 30, 390, 125, 700, 70, 655, 0, 1000, 190, 700, 340, 715, 235, 270, 290, 230, 175]], "main", { sharp: true }),
+    ],
+  },
+  sol: { label: "Raios de sol", words: "brilho luz destaque auréola santo", tall: 1, parts: [shape(beams(20, 330, 500, 440, 74), "main", { sharp: true, w: 9 })] },
+  fumaca: {
+    label: "Fumaça em caracol", words: "pensamento confusao nuvem cabeca cheia", tall: 1.1, parts: [
+      tube([500, 1080, 330, 960, 420, 820, 560, 730, 430, 590, 250, 520, 130, 640, 210, 750, 310, 690, 262, 632], 74, "main", { taper: 70 }),
+      tube([540, 1070, 720, 960, 640, 800, 560, 640, 700, 500, 880, 470, 930, 330, 810, 260, 730, 350, 800, 400], 74, "main", { taper: 70 }),
+      tube([520, 1060, 560, 900, 470, 720, 520, 520, 460, 360, 320, 290, 330, 140, 470, 90, 540, 190, 460, 240], 82, "main", { taper: 70 }),
+    ],
+  },
+  relogio: {
+    label: "Relógio derretendo", words: "tempo prazo atraso hora derretido", tall: 1.24, parts: [
+      shape([[110, 330, 210, 120, 460, 40, 740, 90, 900, 280, 880, 500, 850, 640, 868, 840, 820, 930, 768, 850, 772, 700, 700, 660, 640, 720, 650, 980, 600, 1130, 540, 990, 540, 760, 460, 720, 400, 790, 392, 900, 340, 950, 296, 890, 300, 740, 180, 600]], "main"),
+      shape([[215, 350, 290, 200, 470, 135, 680, 175, 800, 310, 780, 490, 640, 590, 440, 610, 270, 520]], "light", { w: 11 }),
+      stroke([[486, 175, 488, 215], [724, 232, 696, 262], [758, 400, 716, 398], [640, 550, 622, 515], [430, 570, 442, 532], [262, 462, 300, 446], [262, 300, 300, 318]], "ink", 14),
+      stroke([[500, 385, 610, 270], [500, 385, 400, 480]], "ink", 20), shape([oval(500, 385, 20, 20, 6)], "ink", { line: undefined }),
+      stroke([[170, 340, 240, 190, 350, 120]], "soft", 18),
+    ],
+  },
+  passaro: {
+    label: "Pássaro", words: "voo liberdade recado noticia ideia", tall: 0.86, parts: [
+      shape([[40, 560, 170, 520, 330, 540, 470, 440, 600, 300, 740, 240, 850, 280, 880, 370, 850, 520, 720, 660, 540, 730, 360, 700, 220, 650]], "main"),
+      shape([[868, 310, 985, 372, 866, 402]], "soft", { sharp: true }),
+      shape([[620, 470, 500, 330, 330, 130, 190, 40, 210, 210, 260, 390, 370, 560, 500, 610]], "main"),
+      stroke([[270, 200, 350, 330, 450, 450], [270, 330, 340, 430, 420, 510]], "ink", 11),
+      shape([oval(782, 348, 17, 20, 6)], "ink", { line: undefined }),
+      stroke([[640, 640, 720, 590, 770, 510]], "soft", 18),
+    ],
+  },
+  lagrima: {
+    label: "Choro com gotas", words: "lagrima chorar sentir emocao tristeza", tall: 3.3, parts: [
+      shape([[120, 90, 480, 20, 900, 110, 850, 330, 800, 640, 880, 900, 800, 1060, 660, 1000, 640, 800, 560, 760, 480, 860, 500, 1240, 400, 1400, 270, 1280, 290, 900, 200, 520]], "main", { w: 40 }),
+      shape([[480, 1640, 590, 1860, 640, 2030, 560, 2160, 400, 2160, 320, 2030, 370, 1860], [560, 2420, 650, 2600, 700, 2750, 630, 2860, 490, 2860, 420, 2750, 470, 2600]], "main", { w: 40 }),
+      stroke([[360, 180, 330, 420, 390, 700], [440, 1960, 420, 2040], [530, 2700, 515, 2760]], "soft", 44),
+    ],
+  },
+  poca: { label: "Poça", words: "agua lagrima gota", tall: 0.3, parts: [shape([[40, 170, 170, 80, 340, 110, 470, 50, 640, 90, 800, 60, 960, 150, 900, 230, 720, 215, 600, 268, 420, 225, 250, 262, 110, 235]], "main"), stroke([[220, 158, 340, 148, 430, 160], [640, 160, 740, 150]], "soft", 15)] },
+  tinta: {
+    label: "Tinta escorrendo", words: "goteira drip venda olhos cobrir", tall: 0.74, parts: [
+      shape([[30, 60, 260, 35, 520, 60, 780, 30, 965, 70, 975, 250, 940, 400, 890, 420, 860, 330, 800, 300, 760, 400, 765, 620, 715, 705, 660, 620, 670, 420, 610, 330, 540, 350, 520, 480, 470, 530, 425, 460, 420, 340, 350, 310, 310, 390, 312, 560, 260, 625, 205, 550, 215, 370, 150, 320, 110, 400, 60, 370, 30, 230]], "main"),
+      stroke([[90, 120, 300, 95, 520, 112], [715, 560, 716, 620], [258, 500, 260, 545]], "soft", 18),
+    ],
+  },
+  nuvem: {
+    label: "Nuvem com chuva", words: "tempo ruim cansaco tristeza clima", tall: 0.98, parts: [
+      shape([[190, 560, 60, 500, 50, 360, 170, 290, 220, 150, 400, 70, 560, 150, 700, 120, 830, 220, 830, 320, 955, 400, 920, 540, 780, 570, 500, 562]], "main"),
+      stroke([[150, 400, 190, 350], [290, 230, 360, 160, 440, 150]], "soft", 20),
+      stroke([[250, 660, 200, 800], [430, 660, 360, 910], [600, 660, 550, 800], [770, 660, 700, 910]], "main", 34, { tube: { edge: 11 } }),
+    ],
+  },
+  flor: {
+    label: "Flor de cabo", words: "crescer florescer primavera cuidado", tall: 1.9, parts: [
+      tube([500, 1880, 560, 1500, 470, 1150, 500, 700], 44, "soft"),
+      shape([[520, 1450, 640, 1240, 860, 1180, 900, 1200, 820, 1390, 660, 1480], [495, 1230, 380, 1080, 190, 1050, 140, 1070, 230, 1230, 380, 1290]], "soft"),
+      ...Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * TAU; return shape([oval(500 + Math.cos(a) * 265, 450 + Math.sin(a) * 265, 190, 122, 8, a)], "main"); }),
+      shape([oval(500, 450, 132, 132, 10)], "light"),
+      stroke([[450, 420, 452, 424], [540, 420, 542, 424], [500, 490, 502, 494], [450, 500, 452, 503], [555, 480, 556, 484], [498, 392, 500, 396]], "ink", 22),
+    ],
+  },
+  fogo: {
+    label: "Fogo", words: "chama queimar energia esgotamento burnout", tall: 1.3, parts: [
+      shape([[500, 1270, 250, 1220, 80, 1010, 90, 760, 220, 590, 250, 400, 340, 560, 440, 420, 420, 200, 520, 30, 620, 260, 740, 460, 800, 360, 900, 620, 940, 850, 860, 1080, 700, 1230]], "main"),
+      shape([[505, 1225, 350, 1180, 270, 1020, 330, 860, 400, 940, 480, 800, 510, 660, 620, 840, 690, 940, 730, 1060, 650, 1190]], "soft", { w: 10 }),
+    ],
+  },
+  coroa: {
+    label: "Coroa", words: "rei rainha vencedor autoestima", tall: 0.72, parts: [
+      shape([[70, 170, 300, 400, 500, 70, 700, 400, 930, 170, 860, 690, 140, 690]], "main", { sharp: true }),
+      shape([oval(70, 150, 48, 48), oval(500, 60, 52, 52), oval(930, 150, 48, 48)], "soft"),
+      stroke([[165, 580, 500, 600, 835, 580]], "ink", 13), shape([oval(500, 470, 38, 48), oval(320, 500, 26, 34), oval(680, 500, 26, 34)], "light", { w: 9 }),
+    ],
+  },
+  borboleta: {
+    label: "Borboleta", words: "mudanca transformacao leveza frio barriga", tall: 0.88, parts: [
+      shape([[490, 420, 400, 180, 200, 50, 50, 110, 60, 330, 230, 470, 400, 480], [510, 420, 600, 180, 800, 50, 950, 110, 940, 330, 770, 470, 600, 480]], "main"),
+      shape([[480, 480, 330, 500, 190, 620, 200, 800, 340, 840, 450, 700], [520, 480, 670, 500, 810, 620, 800, 800, 660, 840, 550, 700]], "soft"),
+      shape([oval(200, 220, 62, 74), oval(800, 220, 62, 74), oval(320, 700, 42, 48), oval(680, 700, 42, 48)], "light", { w: 9 }),
+      stroke([[495, 290, 440, 170, 350, 110], [505, 290, 560, 170, 650, 110]], "ink", 13), tube([500, 300, 500, 480, 500, 740], 58, "ink", { taper: 60, edge: 0 }),
+    ],
+  },
+  olho: {
+    label: "Olho aberto", words: "ver atencao olhar foco enxergar", tall: 0.72, parts: [
+      stroke([[190, 200, 130, 95], [350, 120, 320, 10], [520, 90, 530, -10], [690, 130, 735, 25], [830, 215, 905, 125]], "ink", 20),
+      shape([[30, 420, 220, 230, 480, 140, 740, 210, 970, 420, 760, 600, 500, 670, 230, 600]], "light"),
+      shape([oval(500, 405, 190, 190, 10)], "main"), shape([oval(500, 405, 92, 92, 8)], "ink", { line: undefined }), shape([oval(560, 345, 32, 32, 6)], "light", { line: undefined }),
+    ],
+  },
+  boca: {
+    label: "Boca", words: "falar voz batom silencio", tall: 0.56, parts: [
+      shape([[20, 260, 210, 110, 370, 50, 500, 110, 630, 50, 790, 110, 980, 260, 800, 440, 500, 520, 200, 440]], "main"),
+      shape([[130, 262, 330, 210, 500, 226, 670, 210, 870, 262, 700, 330, 500, 350, 300, 330]], "light", { w: 10 }),
+      stroke([[500, 226, 500, 348], [390, 216, 392, 340], [610, 216, 608, 340], [285, 222, 290, 326], [715, 222, 710, 326]], "ink", 8), stroke([[330, 440, 480, 466]], "soft", 18),
+    ],
+  },
+  oculos: {
+    label: "Óculos riscados", words: "ver leitura estudo foco", tall: 0.4, parts: [
+      stroke([ring(235, 200, 172, 12, 0.98)], "main", 30, { closed: true, tube: { edge: 10 } }), stroke([ring(765, 200, 172, 12, 0.98)], "main", 30, { closed: true, tube: { edge: 10 } }),
+      stroke([[408, 180, 500, 130, 592, 180], [66, 170, 0, 130], [934, 170, 1000, 130]], "main", 30, { tube: { edge: 10 } }),
+    ],
+  },
+  coracao: {
+    label: "Coração em chamas", words: "amor paixao vontade cuidado", tall: 1.34, parts: [
+      shape([[500, 420, 380, 340, 400, 190, 500, 20, 520, 170, 640, 120, 620, 260, 700, 330, 600, 420]], "soft"),
+      shape([[500, 560, 400, 420, 230, 380, 70, 500, 60, 720, 200, 980, 500, 1300, 800, 980, 940, 720, 930, 500, 770, 380, 600, 420]], "main"),
+      stroke([[170, 700, 190, 570, 290, 500]], "light", 28), tube([60, 860, 300, 760, 640, 900, 950, 780], 30, "light", { edge: 10 }),
+    ],
+  },
+  estrela: { label: "Estrela pontuda", words: "brilho destaque premio", tall: 1, parts: [shape([ring(500, 520, i => (i % 2 ? 210 : 490), 10)], "main", { sharp: true })] },
+  brilho: { label: "Brilho", words: "faisca reflexo novo limpo", tall: 1.2, parts: [shape([[500, 10, 580, 470, 960, 600, 580, 730, 500, 1190, 420, 730, 40, 600, 420, 470]], "main", { sharp: true })] },
+  planeta: {
+    label: "Planeta", words: "mundo espaco orbita sonho", tall: 0.8, parts: [
+      tube(arc(500, 400, 500, 120, -0.42, Math.PI, TAU), 34, "soft"),
+      shape([oval(500, 400, 300, 300, 12)], "main"), stroke([[300, 270, 420, 180, 540, 165], [270, 480, 280, 530]], "soft", 24),
+      tube(arc(500, 400, 500, 120, -0.42, 0, Math.PI), 34, "soft"),
+    ],
+  },
+  no: { label: "Corda com nó", words: "no aperto problema resolver laco", tall: 0.62, parts: [tube([0, 330, 260, 350, 520, 470, 660, 330, 520, 150, 350, 250, 420, 480, 640, 470, 720, 300, 1000, 290], 74, "main", { dash: "ink" })] },
+  aureola: { label: "Auréola a pincel", words: "santo anjo coroa cabeca", tall: 0.36, parts: [stroke([[700, 40, 440, 20, 140, 80, 30, 190, 190, 310, 540, 340, 860, 270, 970, 160, 800, 60, 520, 20, 300, 50]], "main", 38, { tip: "pincel" })] },
+  tarja: { label: "Tarja a pincel", words: "olhos venda censura anonimo", tall: 0.24, parts: [stroke([[30, 70, 340, 56, 690, 40, 980, 26]], "main", 92, { tip: "pincel" }), stroke([[985, 88, 640, 108, 320, 122, 15, 142]], "main", 92, { tip: "pincel" }), stroke([[40, 204, 380, 186, 700, 168, 960, 150]], "main", 84, { tip: "pincel" })] },
+  garrancho: { label: "Garrancho", words: "rabisco raiva confusao risco", tall: 0.7, parts: [stroke([[20, 540, 170, 90, 200, 600, 360, 120, 380, 640, 530, 80, 560, 620, 720, 140, 730, 560, 900, 60, 880, 480, 985, 250]], "main", 13, { tip: "caneta" })] },
+} satisfies Record<string, Illo>;
+
+export type IlloId = keyof typeof I;
+export const ILLOS: Record<IlloId, Illo> = I;
+export const ILLO_IDS = Object.keys(I) as IlloId[];
+
+let seq = 0;
+const newId = (p: string) => `${p}_${Date.now().toString(36)}${(seq = (seq + 1) % 1e6).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+export type IlloLook = {
+  colors?: Partial<IlloColors>; rotation?: number; flipX?: boolean; flipY?: boolean; role?: CanvasPathEl["role"];
+  /** Espessura do contorno, em vezes a do desenho. */ bold?: number;
+  /** Só estas partes, pela ordem do desenho. */ only?: readonly number[];
+  groupId?: string;
+};
+export const ILLO_COLORS: IlloColors = { main: "accent", soft: "accentSoft", ink: "#171310", light: "#FFFFFF" };
+
+/** A ilustração na largura pedida, já em partes com a caixa certa e o mesmo grupo. O giro já vai nos pontos. */
+export function illo(id: IlloId, box: Omit<Frame, "h">, look: IlloLook = {}): CanvasPathEl[] {
+  const { tall, parts } = ILLOS[id];
+  const c = { ...ILLO_COLORS, ...look.colors }, k = box.w / 1000, bold = look.bold ?? 1;
+  const a = ((look.rotation ?? 0) * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a), mx = 500, my = (tall * 1000) / 2;
+  const groupId = look.groupId ?? newId("g");
+  const place = (line: Line): StrokePoint[] => Array.from({ length: line.length / 2 }, (_, i) => {
+    const x = (line[i * 2]! - mx) * (look.flipX ? -1 : 1), y = (line[i * 2 + 1]! - my) * (look.flipY ? -1 : 1);
+    return { x: box.x + (mx + x * cos - y * sin) * k, y: box.y + (my + x * sin + y * cos) * k };
+  });
+  return parts.flatMap((part, n): CanvasPathEl[] => {
+    if (look.only && !look.only.includes(n)) return [];
+    const strokes = part.s.map(place), all = strokes.flat(), join = { ...(part.closed ? { closed: true } : {}), ...(part.sharp ? { sharp: true } : {}) };
+    const width = part.line ? Math.max(1, (part.w ?? E) * k * (part.fill ? bold : 1)) : 0, edge = (part.tube?.edge ?? 0) * k * bold;
+    const pad = width / 2 + edge + 2;
+    const x = Math.min(...all.map(p => p.x)) - pad, y = Math.min(...all.map(p => p.y)) - pad;
+    const w = Math.max(16, Math.max(...all.map(p => p.x)) + pad - x), h = Math.max(16, Math.max(...all.map(p => p.y)) + pad - y);
+    return [{
+      id: newId("i"), type: "path", role: look.role ?? "decor", groupId, x, y, w, h, rotation: 0,
+      d: strokesD(strokes.map(s => s.map(p => ({ x: ((p.x - x) / w) * 1000, y: ((p.y - y) / h) * 1000 }))), join), ...join,
+      color: c[part.line ?? "ink"], strokeWidth: Math.round(width * 10) / 10,
+      ...(part.fill ? { fill: c[part.fill] } : {}),
+      ...(part.tube ? { ...(edge ? { edge: { color: c.ink, width: Math.round(edge * 10) / 10 } } : {}), ...(part.tube.taper ? { taper: part.tube.taper } : {}), ...(part.tube.dash ? { dash: c[part.tube.dash] } : {}), ...(part.tube.butt ? { butt: true } : {}) } : {}),
+      ...(part.tip ? { tip: part.tip } : {}), ...(part.shade ? { shade: part.shade } : {}), ...(part.opacity ? { opacity: part.opacity } : {}),
+    }];
+  });
+}
+/** Um elemento só é grupo quando há mais de uma parte. */
+export function illoElements(id: IlloId, box: Omit<Frame, "h">, look: IlloLook = {}): CanvasElement[] {
+  const made = illo(id, box, look);
+  return made.length > 1 ? made : made.map(el => { const { groupId: _group, ...rest } = el; return rest; });
+}

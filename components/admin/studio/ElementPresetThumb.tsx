@@ -8,7 +8,21 @@ import { photoMaskPath, readPhotoMask } from "@/lib/social/photoMask";
 import type { SocialPalette } from "@/lib/social/types";
 
 /** Miniatura leve de um elemento pronto do painel "Elementos". */
-export function ElementPresetThumb({ el, palette, slideBg }: { el: CanvasElement; palette: SocialPalette; slideBg: string }) {
+export function ElementPresetThumb({ el, all, palette, slideBg }: { el: CanvasElement; /** Peça em partes: todas elas. */ all?: CanvasElement[]; palette: SocialPalette; slideBg: string }) {
+  const parts = all?.filter(p => p.type === "path");
+  if (parts?.length) {
+    const x = Math.min(...parts.map(p => p.x)), y = Math.min(...parts.map(p => p.y));
+    const w = Math.max(...parts.map(p => p.x + p.w)) - x, h = Math.max(...parts.map(p => p.y + p.h)) - y, s = 46 / Math.max(w, h);
+    return (
+      <span aria-hidden style={{ width: w * s, height: h * s, display: "block" }}>
+        <span style={{ display: "block", position: "relative", width: w, height: h, transform: `scale(${s})`, transformOrigin: "0 0" }}>
+          {parts.map(p => (
+            <span key={p.id} style={{ position: "absolute", left: p.x - x, top: p.y - y, width: p.w, height: p.h }}><PathArtwork el={p} palette={palette} slideBg={slideBg} /></span>
+          ))}
+        </span>
+      </span>
+    );
+  }
   if (el.type === "shape") return <ShapeThumb el={el} palette={palette} slideBg={slideBg} size={48} />;
   if (el.type === "image" && readPhotoMask(el.mask)) {
     // Foto dentro de forma: a forma em gradiente, com a moldura do celular quando for o caso.

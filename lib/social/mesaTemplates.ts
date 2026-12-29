@@ -456,6 +456,36 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
     nicheById(niche)!,
   );
 
+/** Interferência: retrato e ilustração. O desenho muda de estado de página em página. */
+const INTERF: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["itf-cobra-serie", "A cobra do aperto", "Uma cobra aperta o pescoço, afrouxa e vira borboleta.", "psicologia", "engajamento", "cobra", [["cover", "itf-cobra", 1], ["step", "itf-cobra-sai", 2], ["step", "itf-cobra-so", 3], ["compare", "itf-dupla", 1], ["step", "itf-meio", 4], ["cta", "itf-cobra", 5]]],
+    ["itf-zap-serie", "Informação que dá choque", "Raios nos olhos na capa; no fim, só a faísca que importa.", "creator", "metodo", "zap", [["cover", "itf-zap", 1], ["step", "itf-zap-sai", 2], ["step", "itf-zap-so", 3], ["list", "itf-lista", 1], ["step", "itf-meio", 4], ["cta", "itf-zap", 5]]],
+    ["itf-derrete-serie", "O dia que derreteu", "Um relógio escorre pela cabeça e volta a ter borda.", "concursos", "metodo", "derrete", [["cover", "itf-derrete", 1], ["step", "itf-derrete-sai", 2], ["step", "itf-derrete-so", 3], ["compare", "itf-dupla", 1], ["step", "itf-meio", 4], ["cta", "itf-derrete", 5]]],
+    ["itf-riso-serie", "Rindo ou segurando", "Lágrimas desenhadas num retrato que ri.", "psicologia", "engajamento", "riso", [["cover", "itf-riso", 1], ["step", "itf-riso-sai", 2], ["step", "itf-riso-so", 3], ["list", "itf-lista", 1], ["step", "itf-meio", 4], ["cta", "itf-riso", 5]]],
+    ["itf-brilha-serie", "Pare de pedir licença", "Raios de sol atrás da cabeça e uma coroa no fim.", "estetica", "engajamento", "brilha", [["cover", "itf-brilha", 1], ["step", "itf-brilha-sai", 2], ["step", "itf-brilha-so", 3], ["compare", "itf-dupla", 1], ["step", "itf-meio", 4], ["cta", "itf-brilha", 5]]],
+    ["itf-fumaca-serie", "Cabeça cheia", "Fumaça sai da cabeça até sobrar uma flor.", "reforco", "metodo", "fumaca", [["cover", "itf-fumaca", 1], ["step", "itf-fumaca-sai", 2], ["step", "itf-fumaca-so", 3], ["list", "itf-lista", 1], ["step", "itf-meio", 4], ["cta", "itf-fumaca", 5]]],
+    ["itf-recado-serie", "O que você disse voou", "Pássaros saem da boca e pousam em outro lugar.", "idiomas", "metodo", "recado", [["cover", "itf-recado", 1], ["step", "itf-recado-sai", 2], ["step", "itf-recado-so", 3], ["compare", "itf-dupla", 1], ["step", "itf-meio", 4], ["cta", "itf-recado", 5]]],
+    ["itf-santo-serie", "Ninguém é santo", "Tarja nos olhos, auréola a pincel e a verdade aparecendo.", "moda", "bastidores", "santo", [["cover", "itf-santo", 1], ["step", "itf-santo-sai", 2], ["step", "itf-santo-so", 3], ["list", "itf-lista", 1], ["step", "itf-meio", 4], ["cta", "itf-santo", 5]]],
+  ],
+  single: [
+    ["itf-cobra-frase", "Nem todo aperto", "Retrato com a cobra no pescoço e uma frase.", "contabilidade", "engajamento", "cobra", [["quote", "itf-cobra", 1]]],
+    ["itf-santo-frase", "Frase na tarja", "A frase escrita na tarja que cobre os olhos.", "moda", "engajamento", "santo", [["quote", "itf-faixa", 1]]],
+    ["itf-brilha-frase", "Presença", "Retrato com raios de sol e uma frase de coragem.", "estetica", "engajamento", "brilha", [["quote", "itf-brilha", 1]], 1],
+    ["itf-derrete-frase", "O tempo escorre", "O relógio derretido sozinho na página.", "concursos", "engajamento", "derrete", [["quote", "itf-derrete-so", 1]]],
+    ["itf-riso-frase", "Os dois lados do riso", "O mesmo rosto com nuvem e com sol.", "psicologia", "correcao", "riso", [["compare", "itf-dupla", 1]]],
+    ["itf-recado-frase", "Já está voando", "Pássaros saindo da boca e uma frase.", "idiomas", "engajamento", "recado", [["quote", "itf-recado", 1]]],
+  ],
+  story: [
+    ["story-itf-zap", "Story choque", "Raios nos olhos e uma pergunta.", "creator", "engajamento", "zap", [["quote", "itf-zap", 1]]],
+    ["story-itf-fumaca", "Story cabeça cheia", "Fumaça saindo da cabeça na tela toda.", "psicologia", "engajamento", "fumaca", [["quote", "itf-fumaca", 1]]],
+    ["story-itf-santo", "Story ninguém é santo", "Tarja, auréola e uma confissão.", "creator", "engajamento", "santo", [["quote", "itf-santo", 1]], 1],
+    ["story-itf-cobra", "Story aperto", "A cobra sozinha e a frase.", "fitness", "engajamento", "cobra", [["quote", "itf-cobra-so", 1]], 1],
+    ["story-itf-riso", "Story está rindo?", "Lágrimas desenhadas no retrato que ri.", "psicologia", "engajamento", "riso", [["quote", "itf-riso", 1]]],
+    ["story-itf-derrete", "Story relógio", "O relógio escorrendo pela cabeça.", "concursos", "engajamento", "derrete", [["quote", "itf-derrete", 1]], 1],
+  ],
+};
+
 /** Traço Vivo: letra desenhada e caneta por cima da foto. Cada composição saiu da leitura de uma referência. */
 const TRACO: Record<TemplateFormatKind, Spec[]> = {
   carousel: [
@@ -571,6 +601,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => INTERF[format].map(buildIdea(format, "interf"))),
     ...pack("traco", TRACO),
     ...pack("entre", ENTRE),
     ...(["carousel", "single", "story"] as const).flatMap(format => ORDEM[format].map(buildCause(format))),

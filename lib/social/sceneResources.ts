@@ -2,7 +2,8 @@ import { IDEAS, sceneSize, type IdeaId } from "./ideias";
 import type { StudioResource } from "./resources";
 
 /** As cenas 3D das histórias como peça avulsa: entram na busca e na aba Cenas 3D do painel Adicionar. */
-const NAMES: Record<IdeaId, { words: string; labels: readonly string[] }> = {
+/** As histórias de retrato não têm cena 3D. */
+const NAMES: Partial<Record<IdeaId, { words: string; labels: readonly string[] }>> = {
   escada: { words: "degrau etapa crescer subir bola metodo", labels: ["Escada sem um degrau", "Bola no vão", "Degrau de perto", "Degrau voltando", "Escada completa"] },
   marca: { words: "livro marca-texto caneta amarelo leitura estudo", labels: ["Livro todo pintado", "Livro vazando tinta", "Folha de anotações", "Uma linha marcada", "Marca-texto em pé"] },
   torre: { words: "papel pilha tarefas trabalho cadeira prazo", labels: ["Cadeira na torre de papel", "Quatro pilhas", "Bloco Parte 1", "Pilhas em degraus", "Cadeira e papéis"] },
@@ -29,6 +30,6 @@ export const SCENE_RESOURCES: readonly StudioResource[] = [...IDEAS].reverse().f
   Array.from({ length: idea.scenes }, (_, i): StudioResource => {
     const id = `${idea.id}-${i + 1}`;
     const [width, height] = sceneSize(id);
-    return { id, label: NAMES[idea.id].labels[i] ?? id, keywords: `cena objeto 3d ${NAMES[idea.id].words}`, category: "ideias", width, height, author: "izibizi", sourceUrl: "" };
+    return { id, label: NAMES[idea.id]?.labels[i] ?? id, keywords: `cena objeto 3d ${NAMES[idea.id]?.words ?? ""}`, category: "ideias", width, height, author: "izibizi", sourceUrl: "" };
   }),
 );

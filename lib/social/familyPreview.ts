@@ -3,9 +3,10 @@ import { STYLE_FAMILIES } from "./canvas";
 import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
 
 /** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
-export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
 
 export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  interf: { name: "Interferência", blurb: "Retrato em preto e branco com ilustração por cima: cobra, raios, relógio derretido, pássaros. Cada parte do desenho muda de cor e de forma." },
   traco: { name: "Traço Vivo", blurb: "Letra desenhada a giz e pincel, foto em preto e branco contornada à mão, raios, setas e balões. Cada letra e cada ponto do traço se ajusta." },
   entre: { name: "Entrelinhas", blurb: "Uma palavra cresce e passa por trás do objeto. Reta e itálica na mesma palavra, tecido, moldura, caderno, placa e lembrete de celular, com muito respiro." },
   ordem: { name: "Palavra de Ordem", blurb: "Cartaz de rua: letra deformada que enche a página, objeto em xilogravura, arame, fita e impressão gasta. Tudo editável, para manifesto e para qualquer nicho." },

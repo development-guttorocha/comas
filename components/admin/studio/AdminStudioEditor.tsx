@@ -109,6 +109,7 @@ import { themeFonts } from "@/lib/social/brandLook";
 import { brandTypeSetId } from "@/lib/social/typeSets";
 import { EchoField } from "./inspector/EchoField";
 import { ShapeStyleInspector, Slider } from "./inspector/ShapeStyleInspector";
+import { GroupColors } from "./inspector/GroupColors";
 import { PathStyleInspector } from "./inspector/PathStyleInspector";
 import { DEFAULT_PEN, PenToolbar, penMode, type PenSettings } from "./PenToolbar";
 import { frameRatio } from "@/lib/social/imageFrame";
@@ -1139,7 +1140,7 @@ function StudioInner({
 
   /** Amostras (uma vez por formato) para as miniaturas do painel "Elementos". */
   const elementSamples = useMemo(
-    () => new Map(ELEMENT_PRESETS.map(p => [p.id, { label: p.label, el: p.make(aspect) }] as const)),
+    () => new Map(ELEMENT_PRESETS.map(p => [p.id, { label: p.label, el: p.make(aspect), all: p.all?.(aspect) }] as const)),
     [aspect],
   );
   const elementThumbBg = resolveColor(activeSlide.background, palette);
@@ -1150,7 +1151,12 @@ function StudioInner({
 
   function addPresetElement(presetId: string) {
     const preset = ELEMENT_PRESETS.find(p => p.id === presetId);
-    if (preset) addMadeElement(preset.make(aspect));
+    if (preset?.all) {
+      const made = preset.all(aspect);
+      updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, ...made] }));
+      setSelectedElementIds(made.map(el => el.id));
+      closeCompactPanel();
+    } else if (preset) addMadeElement(preset.make(aspect));
   }
 
   function addMadeElement(made: CanvasElement) {
@@ -2017,6 +2023,7 @@ function StudioInner({
             {selectionIsOneGroup ? `Grupo com ${selectedCount} elementos` : `${selectedCount} elementos selecionados`}
           </strong>
           {compositionBar}
+          {selectionIsOneGroup ? <GroupColors els={selectedEls} palette={palette} onChange={next => updateSlideAt(safeIdx, s => ({ ...s, elements: s.elements.map(el => next.get(el.id) ?? el) }))} /> : null}
         </div>
       ) : null}
       {/* Se houver elemento selecionado, mostra controles simples e diretos no topo */}
@@ -3236,7 +3243,7 @@ function StudioInner({
                                 onClick={() => addPresetElement(id)}
                               >
                                 <span className={st.elementTileArt} style={{ background: elementThumbBg }}>
-                                  <ElementPresetThumb el={sample.el} palette={palette} slideBg={elementThumbBg} />
+                                  <ElementPresetThumb el={sample.el} all={sample.all} palette={palette} slideBg={elementThumbBg} />
                                 </span>
                                 <span className={st.elementTileName}>{sample.label}</span>
                               </button>
@@ -3698,6 +3705,11 @@ function StudioInner({
                       if ((selectedCount > 1 && !selectionIsOneGroup) || multiSelectMode) return;
                       setSelectedElementId(elId);
                       const startEl = activeSlide.elements.find(e => e.id === elId);
+                      if (startEl?.type === "path") {
+                        // Parte de uma ilustração: abre os pontos só dela.
+                        setFineEdit({ id: elId, pick: null });
+                        return;
+                      }
                       editStartText.current = startEl?.type === "text" ? startEl.text : null;
                       if (!window.matchMedia("(pointer: coarse)").matches) setEditingElementId(elId);
                     }}

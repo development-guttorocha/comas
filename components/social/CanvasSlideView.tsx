@@ -1897,7 +1897,7 @@ export default function CanvasSlideView({
               if (!interactive || isPassiveDecor || isLocked) return;
               e.stopPropagation();
               if (multiSelectMode || (selectedElementIds.length > 1 && !oneGroupSelected)) return;
-              if (el.type === "text" && el.role !== "chrome") onStartEditing?.(el.id);
+              if ((el.type === "text" && el.role !== "chrome") || el.type === "path") onStartEditing?.(el.id);
               if (el.type === "image") onPickImage?.(el.id, el.src);
             }}
             style={{
