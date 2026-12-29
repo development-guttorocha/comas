@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { templateForBrand } from "@/lib/social/brandLook";
 import { familyTemplates, PACK_FAMILIES, PACK_INFO, packName, templateWithTitle } from "@/lib/social/familyPreview";
 import { templateForNiche } from "@/lib/social/niches";
@@ -15,6 +15,7 @@ import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
 import NichePicker from "./NichePicker";
 import { TemplateThumb } from "./SlideThumb";
+import TemplateQuickView from "./TemplateQuickView";
 import { useNiche } from "./useNiche";
 import styles from "../admin.module.css";
 import m from "./templatePacks.module.css";
@@ -30,7 +31,8 @@ const ROW = 5;
 /**
  * Modelos: um pacote por linha (tipografia, cores e jeito de tratar a foto próprios),
  * e todas as prévias com o título que a pessoa escrever no topo, para comparar estilos
- * com o próprio assunto em vez de com textos de exemplo.
+ * com o próprio assunto em vez de com textos de exemplo. Tocar numa capa abre a visualização rápida
+ * com todas as páginas; o post só é criado quando a pessoa escolhe usar o modelo.
  */
 export default function AdminTemplatePacks() {
   const router = useRouter();
@@ -40,6 +42,7 @@ export default function AdminTemplatePacks() {
   const [format, setFormat] = useState<TemplateFormatKind>("carousel");
   const [title, setTitle] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [viewing, setViewing] = useState<StarterTemplate | null>(null);
   const [busy, setBusy] = useState("");
   const { toast, show, clear } = useToast();
   const niche = useNiche(theme.handle, theme.niche);
@@ -52,9 +55,15 @@ export default function AdminTemplatePacks() {
       .finally(() => setThemeLoaded(true));
   }, []);
 
-  async function use(base: StarterTemplate) {
-    const template = templateForBrand(templateWithTitle(templateForNiche(base, niche.kit), title), theme);
-    setBusy(`Preparando ${base.name.toLowerCase()}…`);
+  /** O modelo aberto, com o nicho, o título e a marca: a visualização mostra o mesmo que vira post. */
+  const ready = useMemo(
+    () => viewing && templateForBrand(templateWithTitle(templateForNiche(viewing, niche.kit), title), theme),
+    [viewing, niche.kit, title, theme],
+  );
+
+  async function use(template: StarterTemplate) {
+    clear();
+    setBusy(`Preparando ${template.name.toLowerCase()}…`);
     try {
       const post = postFromTemplate(template, title);
       const res = await fetch("/api/social/posts", {
@@ -115,7 +124,7 @@ export default function AdminTemplatePacks() {
                 <ul id={`pack-grid-${family}`} className={m.grid} data-story={format === "story" || undefined}>
                   {shown.map(template => (
                     <li key={template.id}>
-                      <button type="button" className={m.card} aria-label={`Usar o modelo ${template.name}`} onClick={() => void use(template)} disabled={Boolean(busy)}>
+                      <button type="button" className={m.card} aria-label={`Ver o modelo ${template.name}`} aria-haspopup="dialog" onClick={() => { clear(); setViewing(template); }} disabled={Boolean(busy)}>
                         <span className={m.art}><TemplateThumb template={template} theme={theme} title={previewTitle || undefined} niche={niche.kit} wait={!themeLoaded} /></span>
                         <span className={m.cardName}>{template.name}</span>
                         <span className={m.cardMeta}>{template.blocks.length} {template.blocks.length === 1 ? "página" : "páginas"}</span>
@@ -128,6 +137,20 @@ export default function AdminTemplatePacks() {
           })}
         </div>
       </div>
+      {viewing && ready ? (
+        <TemplateQuickView
+          base={viewing}
+          template={ready}
+          theme={theme}
+          niche={niche.kit}
+          title={title.trim() || undefined}
+          busy={Boolean(busy)}
+          error={toast?.tone === "bad" ? toast.text : undefined}
+          onPick={next => { clear(); setViewing(next); }}
+          onUse={() => void use(ready)}
+          onClose={() => setViewing(null)}
+        />
+      ) : null}
       <BusyOverlay label={busy} />
       <Toast toast={toast} onClose={clear} />
     </AdminShell>
