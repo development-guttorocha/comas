@@ -8,7 +8,7 @@ import { measuredWidth } from "./fontMetrics";
 import { mixedWidth } from "./textMix";
 import { NICHE_OBJECTS, OBJECT_PHOTOS, objectsFor } from "./nicheObjects";
 import { GENERAL_NICHE, NICHES, nicheById, nicheStyle, readNicheKit, templateForNiche } from "./niches";
-import { CUTOUTS, cutsAndScenes, cutUrls } from "./cutouts";
+import { CUTOUTS, PAINTINGS, cutsAndScenes, cutUrls } from "./cutouts";
 import { IDEA_COVERS, IDEAS, IDEA_SCENES, ideaUrls } from "./ideias";
 import { sceneUrls, scenesOf } from "./scenePhotos";
 import { STARTER_TEMPLATES } from "./starterTemplates";
@@ -160,6 +160,11 @@ test("Cena: cada nicho tem ao menos cinco fotos, próprias ou do grupo dele, com
 
 test("Letra à Mão, Papel Rasgado e Mural: todo nicho tem recortes, cenas, paleta e fontes que existem", () => {
   for (const id of CUTOUTS) assert.ok(existsSync(`public/studio-resources/recortes/${id}.webp`), id);
+  for (const id of PAINTINGS) {
+    assert.ok(!CUTOUTS.includes(id), id);
+    assert.deepEqual(cutUrls(`corte-${id}`), [`/studio-resources/pinturas/${id}.webp`]);
+    assert.ok(existsSync(`public/studio-resources/pinturas/${id}.webp`), id);
+  }
   for (const kit of KITS) {
     const ids = cutsAndScenes(kit.id, kit.photosFrom).join(",");
     assert.ok(cutUrls(ids).length >= 2 && sceneUrls(ids).length >= 5, kit.id);
