@@ -22,6 +22,12 @@ async function prepareImage(file: File): Promise<ImageUpload> {
   }
 }
 
+function assertImmediateOutcome(publishNow: boolean | undefined, status: string) {
+  if (publishNow && (status === "failed" || status === "cancelled")) {
+    throw new IntegrationError("provider_publish_failed", 502);
+  }
+}
+
 export async function schedulePost(
   input: ScheduleInput,
   provider: PublishingProvider,
@@ -29,7 +35,7 @@ export async function schedulePost(
   targetId: string,
 ) {
   if (input.accountId !== targetId) throw new IntegrationError("account_not_enabled", 403);
-  assertLeadTime(input.scheduledFor);
+  if (!input.publishNow) assertLeadTime(input.scheduledFor);
   const hashes: string[] = [];
   const images: ImageUpload[] = [];
   for (const file of input.images) {
@@ -37,20 +43,26 @@ export async function schedulePost(
     images.push(await prepareImage(file));
   }
   const hash = createHash("sha256").update(JSON.stringify([
-    input.studioPostId, input.accountId, input.scheduledFor, input.caption, hashes,
+    input.studioPostId, input.accountId, input.publishNow ? "publish_now" : input.scheduledFor, input.caption, hashes,
   ])).digest("hex");
 
   const accounts = await provider.listAccounts();
   if (!accounts.some(account => account.id === input.accountId) || !(await provider.canPost(input.accountId))) {
     throw new IntegrationError("account_not_connected", 409);
   }
-  // Persist intent before sending anything that could create a scheduled publication.
+  // Persist intent before sending anything that could create a scheduled or immediate publication.
   const intent = await store.reserve(input, hash);
-  if (intent.remote_id) return store.status(input.id);
+  if (intent.remote_id) {
+    const existing = await store.status(input.id);
+    assertImmediateOutcome(input.publishNow, existing.status);
+    return existing;
+  }
   const recovered = await provider.findPost(input.id, input.accountId);
   if (recovered) {
     await store.save(input.id, recovered);
-    return store.status(input.id);
+    const reconciled = await store.status(input.id);
+    assertImmediateOutcome(input.publishNow, reconciled.status);
+    return recovered.platformPostUrl ? { ...reconciled, platformPostUrl: recovered.platformPostUrl } : reconciled;
   }
   if (Date.now() - Date.parse(intent.created_at) >= RETRY_WINDOW_MS) {
     throw new IntegrationError("schedule_requires_reconciliation", 409);
@@ -65,7 +77,9 @@ export async function schedulePost(
   }
   const remote = await provider.schedule(input, urls);
   await store.save(input.id, remote);
-  return store.status(input.id);
+  const current = await store.status(input.id);
+  assertImmediateOutcome(input.publishNow, current.status);
+  return remote.platformPostUrl ? { ...current, platformPostUrl: remote.platformPostUrl } : current;
 }
 
 export async function refreshPost(id: string, provider: PublishingProvider, store: ScheduleStore) {

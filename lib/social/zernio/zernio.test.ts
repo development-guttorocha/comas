@@ -130,7 +130,7 @@ test("the provider refuses dates that could become immediate publications before
   assert.throws(() => assertLeadTime("invalid"), { code: "insufficient_schedule_lead" });
 });
 
-test("schedule input requires explicit confirmation and an absolute time", () => {
+test("schedule input requires explicit confirmation and an absolute time, or publish_now", () => {
   const data = new FormData();
   data.set("id", operationId);
   data.set("studioPostId", "studio_post");
@@ -139,7 +139,20 @@ test("schedule input requires explicit confirmation and an absolute time", () =>
   data.set("confirm", "schedule");
   data.set("scheduledFor", "2027-01-25T12:00:00-03:00");
   data.append("images", new Blob(["photo"], { type: "image/png" }), "photo.png");
-  assert.equal(parseSchedule(data).scheduledFor, "2027-01-25T15:00:00.000Z");
+  const scheduled = parseSchedule(data);
+  assert.equal(scheduled.scheduledFor, "2027-01-25T15:00:00.000Z");
+  assert.equal(scheduled.publishNow, undefined);
+
+  data.set("confirm", "publish_now");
+  data.delete("scheduledFor");
+  const immediate = parseSchedule(data, Date.parse("2026-12-29T20:00:00.000Z"));
+  assert.equal(immediate.publishNow, true);
+  assert.equal(immediate.scheduledFor, "2026-12-29T20:00:00.000Z");
+
+  data.set("scheduledFor", "invalid-date");
+  assert.throws(() => parseSchedule(data), { code: "invalid_schedule" });
+
+  data.set("confirm", "schedule");
   data.set("scheduledFor", "2027-01-25T12:00:00");
   assert.throws(() => parseSchedule(data), { code: "invalid_schedule" });
   data.set("scheduledFor", "2027-02-30T12:00:00Z");
@@ -147,6 +160,205 @@ test("schedule input requires explicit confirmation and an absolute time", () =>
   data.set("scheduledFor", "2027-01-25T12:00:00Z");
   data.delete("confirm");
   assert.throws(() => parseSchedule(data), { code: "invalid_schedule" });
+});
+
+test("publishNow sends immediate REST payload, sanitizes platformPostUrl, reconciles retries and handles 207 outcomes", async () => {
+  const seenBodies: Record<string, unknown>[] = [];
+  const nextResponses: Array<{ status: number; body: unknown }> = [
+    {
+      status: 201,
+      body: {
+        post: {
+          _id: providerId,
+          externalId: operationId,
+          updatedAt: "2026-12-29T20:00:10.000Z",
+          status: "published",
+          platforms: [{
+            platform: "instagram",
+            accountId,
+            platformPostUrl: "https://www.instagram.com/p/C1234567890/",
+          }],
+        },
+      },
+    },
+    {
+      status: 201,
+      body: {
+        post: {
+          _id: providerId,
+          externalId: operationId,
+          updatedAt: "2026-12-29T20:00:10.000Z",
+          status: "published",
+          platforms: [{
+            platform: "instagram",
+            accountId,
+            platformPostUrl: "https://evil.example/p/phish",
+          }],
+        },
+      },
+    },
+    {
+      status: 207,
+      body: {
+        post: {
+          _id: providerId,
+          externalId: operationId,
+          updatedAt: "2026-12-29T20:00:15.000Z",
+          status: "scheduled",
+          platforms: [{ platform: "instagram", accountId, status: "pending" }],
+        },
+      },
+    },
+    {
+      status: 207,
+      body: {
+        post: {
+          _id: providerId,
+          externalId: operationId,
+          updatedAt: "2026-12-29T20:00:20.000Z",
+          status: "failed",
+          platforms: [{ platform: "instagram", accountId, status: "failed", errorMessage: "upstream error" }],
+        },
+      },
+    },
+  ];
+
+  const rest = new ZernioRestProvider("test-key", profileId, async (_input, init) => {
+    seenBodies.push(JSON.parse(String(init?.body)));
+    const next = nextResponses.shift()!;
+    return Response.json(next.body, { status: next.status });
+  });
+
+  const immediateReq = {
+    id: operationId,
+    accountId,
+    caption: "Agora!",
+    scheduledFor: new Date().toISOString(),
+    publishNow: true as const,
+  };
+  const published = await rest.schedule(immediateReq, ["https://media.zernio.com/now.png"]);
+  assert.deepEqual(published, {
+    id: providerId,
+    status: "published",
+    updatedAt: "2026-12-29T20:00:10.000Z",
+    platformPostUrl: "https://www.instagram.com/p/C1234567890/",
+  });
+  assert.deepEqual(seenBodies[0], {
+    externalId: operationId,
+    content: "Agora!",
+    platforms: [{ platform: "instagram", accountId }],
+    mediaItems: [{ type: "image", url: "https://media.zernio.com/now.png" }],
+    publishNow: true,
+  });
+
+  const untrustedUrl = await rest.schedule(immediateReq, ["https://media.zernio.com/now.png"]);
+  assert.equal(untrustedUrl.platformPostUrl, undefined);
+
+  const transient207 = await rest.schedule(immediateReq, ["https://media.zernio.com/now.png"]);
+  assert.equal(transient207.status, "scheduled");
+
+  const terminal207 = await rest.schedule(immediateReq, ["https://media.zernio.com/now.png"]);
+  assert.equal(terminal207.status, "failed");
+
+  // Full schedulePost orchestration: retry with later timestamp stays idempotent, and terminal 207 persists failure then throws 502.
+  const slide = await image("green");
+  let savedStatus: ProviderPost["status"] | null = null;
+  let intent: Intent | null = null;
+  let remote: ProviderPost | null = null;
+  let uploads = 0;
+
+  const store: ScheduleStore = {
+    reserve: async (data, hash) => {
+      intent ??= {
+        id: data.id,
+        account_id: data.accountId,
+        studio_post_id: data.studioPostId,
+        payload_hash: hash,
+        created_at: new Date().toISOString(),
+        remote_id: null,
+        scheduled_for: data.scheduledFor,
+      };
+      if (intent.payload_hash !== hash) throw new IntegrationError("schedule_payload_changed", 409);
+      return intent;
+    },
+    find: async () => intent!,
+    save: async (_id, post) => {
+      intent!.remote_id = post.id;
+      savedStatus = post.status;
+    },
+    status: async () => ({
+      status: savedStatus ?? "pending_confirmation",
+      id: operationId,
+      accountId,
+      studioPostId: "studio_post",
+      scheduledFor: intent!.scheduled_for,
+      statusUpdatedAt: "2026-12-29T20:00:10.000Z",
+    }),
+  };
+
+  let failFirstNetwork = true;
+  const provider: PublishingProvider = {
+    listAccounts: async () => [{ id: accountId, username: "example" }],
+    canPost: async () => true,
+    connectUrl: async () => assert.fail("unexpected OAuth"),
+    upload: async () => {
+      uploads++;
+      return "https://media.zernio.com/now.png";
+    },
+    schedule: async () => {
+      remote = {
+        id: providerId,
+        status: "published",
+        updatedAt: "2026-12-29T20:00:10.000Z",
+        platformPostUrl: "https://www.instagram.com/p/C1234567890/",
+      };
+      if (failFirstNetwork) {
+        failFirstNetwork = false;
+        throw new IntegrationError("provider_unavailable", 503);
+      }
+      return remote;
+    },
+    getPost: async () => remote!,
+    findPost: async () => remote,
+  };
+
+  const firstAttempt: ScheduleInput = {
+    id: operationId,
+    studioPostId: "studio_post",
+    accountId,
+    scheduledFor: "2026-12-29T20:00:00.000Z",
+    publishNow: true,
+    caption: "Legenda imediata",
+    images: [slide],
+  };
+  await assert.rejects(schedulePost(firstAttempt, provider, store, accountId), { code: "provider_unavailable" });
+  assert.equal(uploads, 1);
+
+  // Retry 25s later (even if scheduledFor moved forward) matches payload_hash and reconciles via findPost without re-uploading.
+  const retryResult = await schedulePost(
+    { ...firstAttempt, scheduledFor: "2026-12-29T20:00:25.000Z" },
+    provider,
+    store,
+    accountId,
+  );
+  assert.equal(retryResult.status, "published");
+  assert.equal((retryResult as { platformPostUrl?: string }).platformPostUrl, "https://www.instagram.com/p/C1234567890/");
+  assert.equal(uploads, 1);
+
+  // Terminal 207 ("failed") persists remote_status="failed" in store before rejecting with 502 provider_publish_failed.
+  intent = null;
+  savedStatus = null;
+  remote = null;
+  await assert.rejects(
+    schedulePost(firstAttempt, {
+      ...provider,
+      findPost: async () => null,
+      schedule: async () => ({ id: providerId, status: "failed", updatedAt: "2026-12-29T20:01:00.000Z" }),
+    }, store, accountId),
+    { code: "provider_publish_failed", status: 502 },
+  );
+  assert.equal(savedStatus, "failed");
+  assert.equal(intent!.remote_id, providerId);
 });
 
 async function image(pixel: string) {

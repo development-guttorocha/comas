@@ -4080,8 +4080,17 @@ function StudioInner({
         slideCount={slides.length}
         aspect={aspect}
         onExportBlobs={exportSlideBlobs}
-        onScheduled={plannedDate => {
-          show(`Post agendado no Instagram para ${plannedDate}!`, "good");
+        onScheduled={(plannedDate, result) => {
+          if (result?.mode === "now") {
+            show(
+              result.status === "published"
+                ? "Post publicado no Instagram!"
+                : "Publicação enviada! O Instagram está concluindo o post em instantes.",
+              "good",
+            );
+          } else {
+            show(`Post agendado no Instagram para ${plannedDate}!`, "good");
+          }
         }}
         onClose={() => setZernioOpen(false)}
       />
