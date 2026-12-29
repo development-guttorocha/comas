@@ -35,3 +35,10 @@ test("o recorte entra acima dos textos, abaixo da assinatura e preso à foto", (
   assert.equal(out.elements[0]!.groupId, out.elements[2]!.groupId);
   assert.equal(placeCutoutInFront(slide, "foto", "/outra.webp", "/recorte.webp"), null);
 });
+
+test("foto com borda: o recorte ocupa a área de dentro e casa com a foto de trás", () => {
+  const slide = page("a", [el("foto", 100, 400, { borderWidth: 20, h: 300, y: 50 })]);
+  const front = placeCutoutInFront(slide, "foto", "/foto.webp", "/recorte.webp")!.elements[1]!;
+  assert.deepEqual([front.x, front.y, front.w, front.h], [120, 70, 360, 260]);
+  assert.equal((front as { borderWidth?: number }).borderWidth, undefined);
+});

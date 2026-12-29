@@ -1,4 +1,5 @@
 import type { CanvasElement, CanvasImageEl, CanvasSlide } from "./canvas";
+import { photoArea } from "./photoMask";
 
 const newId = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -39,7 +40,12 @@ export function placeCutoutInFront(slide: CanvasSlide, elementId: string, expect
   if (!photo || photo.src !== expectedSource || !cutoutSource.trim() || cutoutSource === expectedSource) return null;
   const { overlay: _o, shade: _s, borderWidth: _b, shadow: _h, backgroundOriginalSrc: _g, ...rest } = photo;
   const groupId = photo.groupId ?? newId("g");
-  const front: CanvasImageEl = { ...rest, id: newId("i"), role: "free", part: undefined, src: cutoutSource, groupId };
+  // A borda encolhe a área da foto dos dois lados: sem ela, o recorte ocupa essa mesma área para casar com a foto de trás.
+  const area = photoArea(photo);
+  if (rest.mask === "phone") delete rest.mask;
+  else if (rest.radius && !rest.mask) rest.radius = Math.max(0, rest.radius - (photo.borderWidth ?? 0));
+  const inner = { x: photo.x + (photo.w - area.w) / 2, y: photo.y + (photo.h - area.h) / 2, w: area.w, h: area.h };
+  const front: CanvasImageEl = { ...rest, ...inner, id: newId("i"), role: "free", part: undefined, src: cutoutSource, groupId };
   const elements = slide.elements.map(el => (el.id === elementId ? { ...el, groupId } : el));
   const at = topIndex(elements);
   return { ...slide, elements: [...elements.slice(0, at), front, ...elements.slice(at)] };
