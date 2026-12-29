@@ -117,6 +117,19 @@ export function wornMaskUrl(): string {
   return (worn = pngUrl(n, n, px));
 }
 
+let chalk: string | undefined;
+/** Máscara de giz: poros miúdos espalhados por igual, sem apagar o traço. */
+export function chalkMaskUrl(): string {
+  if (chalk) return chalk;
+  const n = 200, rand = dice(0x19b7e3), mid = blotches(n, 40, rand), fine = blotches(n, 96, rand);
+  const px = new Uint8Array(n * n * 2);
+  for (let i = 0; i < n * n; i++) {
+    const v = mid(i % n, Math.floor(i / n)) * 0.4 + fine(i % n, Math.floor(i / n)) * 0.5 + rand() * 0.1;
+    px[i * 2 + 1] = Math.round(255 * Math.min(1, Math.max(0.2, (0.75 - v) * 8)));
+  }
+  return (chalk = pngUrl(n, n, px));
+}
+
 let copied: string | undefined;
 /** Máscara de fotocópia: chuvisco duro de ponto cheio, com manchas onde o toner falhou. */
 export function copyMaskUrl(): string {

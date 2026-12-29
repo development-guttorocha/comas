@@ -6,6 +6,9 @@ import type { SocialPalette } from "@/lib/social/types";
 import { SWASH_FONTS, type TextMix } from "@/lib/social/textMix";
 import { parseStyles, webFontWeights } from "@/lib/social/webFonts";
 import { POSTER_FONTS, posterFont, WARP_KINDS, WARP_LABELS } from "@/lib/social/warp";
+import { BRUSH_TIPS, TIP_LABELS } from "@/lib/social/brush";
+import { SketchInspector } from "./SketchInspector";
+import { SKETCH_DEFAULT } from "@/lib/social/sketch";
 import st from "../studioEditor.module.css";
 import { ColorField } from "./ColorField";
 
@@ -17,6 +20,9 @@ export type TextInspectorProps = {
    * de desfazer (usado enquanto se arrasta um controle deslizante).
    */
   patch: (changes: Partial<CanvasTextEl>, opts?: { history?: boolean }) => void;
+  /** Letra escolhida no ajuste letra a letra; `undefined` com o ajuste desligado. */
+  letter?: string | null;
+  onLetter?: (letter: string | null | undefined) => void;
 };
 
 const WEIGHTS: Array<{ id: number; label: string }> = [
@@ -58,13 +64,14 @@ const posterStyles = (family: string | undefined) => POSTER_FONTS.find(f => f.fa
 const round = (v: number, step: number) => Math.round(v / step) * step;
 
 /** Controles de estilo do texto selecionado no painel do estúdio. */
-export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
+export function TextStyleInspector({ el, palette, patch, letter, onLetter }: TextInspectorProps) {
   const weights = el.webFont ? webFontWeights(el.webFontStyles) : FONT_WEIGHTS[el.font] ?? [400];
   const singleWeight = weights.length === 1;
   const hasBox = BOX_VARIANTS.has(el.variant);
   const hasBorder = BORDER_VARIANTS.has(el.variant);
   /** Letra deformada: enche a caixa, então tamanho, peso, alinhamento e entrelinha não valem. */
-  const warped = Boolean(el.warp) && el.variant === "plain";
+  const sketched = Boolean(el.sketch) && el.variant === "plain";
+  const warped = (Boolean(el.warp) && el.variant === "plain") || sketched;
 
   return (
     <div style={{ display: "grid", gap: 14, marginTop: 6 }}>
@@ -103,6 +110,33 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
 
       {el.variant === "plain" && !el.list ? (
         <div>
+          <span className={st.sectionLabel}>Desenhar à mão</span>
+          <div className={st.pillGrid}>
+            <button type="button" className={st.softChip} aria-pressed={!sketched} onClick={() => { onLetter?.(undefined); patch({ sketch: undefined }); }}>Fonte normal</button>
+            {BRUSH_TIPS.map(tip => (
+              <button
+                key={tip}
+                type="button"
+                className={st.softChip}
+                aria-pressed={el.sketch?.tip === tip}
+                onClick={() => patch(el.sketch ? { sketch: { ...el.sketch, tip } } : {
+                  sketch: { ...SKETCH_DEFAULT, tip }, warp: undefined, arc: undefined, spread: undefined, dropCap: undefined, mix: undefined, swash: undefined, ink: undefined, upper: true,
+                  // A caixa precisa de altura para a letra crescer.
+                  ...(el.h < el.w * 0.4 ? { h: Math.round(el.w * 0.4) } : {}),
+                })}
+              >
+                {TIP_LABELS[tip]}
+              </button>
+            ))}
+          </div>
+          {sketched ? <Hint>A frase enche a caixa. Puxe os cantos para mudar o tamanho e quebre a linha no texto para escolher as linhas.</Hint> : null}
+        </div>
+      ) : null}
+
+      {sketched ? <SketchInspector el={el} sketch={el.sketch!} palette={palette} patch={patch} letter={letter} onLetter={onLetter} /> : null}
+
+      {el.variant === "plain" && !el.list && !sketched ? (
+        <div>
           <span className={st.sectionLabel}>Deformar a letra</span>
           <div className={st.pillGrid}>
             <button type="button" className={st.softChip} aria-pressed={!warped} onClick={() => patch({ warp: undefined })}>Sem deformar</button>
@@ -126,7 +160,7 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
         </div>
       ) : null}
 
-      {warped ? (
+      {warped && !sketched ? (
         <>
           {el.warp !== "reto" ? (
             <SliderField label="Intensidade" unit="%" min={-100} max={100} step={1} value={el.warpAmount ?? 60} format={v => v.toFixed(0)} onChange={(v, history) => patch({ warpAmount: Math.round(v) }, { history })} />
@@ -246,7 +280,7 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
         </>
       ) : null}
 
-      {(el.variant === "plain" && !el.list) || el.variant === "contour" ? (
+      {(el.variant === "plain" && !el.list && !sketched) || el.variant === "contour" ? (
         <div>
           <span className={st.sectionLabel}>Tinta da letra</span>
           <div className={st.pillGrid}>
@@ -282,7 +316,7 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
       />
       )}
 
-      <SliderField
+      {sketched ? null : <SliderField
         label="Espaço entre letras"
         unit="em"
         min={-0.1}
@@ -293,7 +327,7 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
         format={v => v.toFixed(3)}
         onChange={(letterSpacing, history) => patch({ letterSpacing: round(letterSpacing, 0.001) }, { history })}
         onAuto={() => patch({ letterSpacing: undefined })}
-      />
+      />}
 
       <ColorField
         label="Cor do grifo"
@@ -355,7 +389,7 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
   );
 }
 
-function Hint({ children }: { children: React.ReactNode }) {
+export function Hint({ children }: { children: React.ReactNode }) {
   return <p style={{ margin: "6px 0 0", fontSize: 11.5, lineHeight: 1.35, color: "#6b6f86" }}>{children}</p>;
 }
 
@@ -375,7 +409,7 @@ type SliderFieldProps = {
 };
 
 /** Campo numérico + controle deslizante; arrastar o controle gera um único passo de desfazer. */
-function SliderField({ label, unit, min, max, step, value, auto, format, onChange, onAuto }: SliderFieldProps) {
+export function SliderField({ label, unit, min, max, step, value, auto, format, onChange, onAuto }: SliderFieldProps) {
   const dragging = useRef(false);
   const recorded = useRef(false);
   const show = (v: number) => (format ? format(v) : String(v));

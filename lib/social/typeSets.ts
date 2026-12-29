@@ -355,7 +355,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 
@@ -430,6 +430,8 @@ export function applyTypeSet(elements: CanvasElement[], id: string | undefined):
   if (!set) return elements;
   return elements.map(el => {
     if (el.type !== "text" || el.fontPicked) return el;
+    // Letra desenhada não usa fonte.
+    if (el.sketch) return el;
     const f = set.fonts[el.font];
     // Letra deformada só sai nas fontes que têm contorno: outra fonte da combinação deixa a letra de cartaz como está.
     if (el.warp && f && !hasOutline(f.family)) return el.webFont ? el : { ...el, webFont: posterFont(undefined), webFontStyles: "400" };

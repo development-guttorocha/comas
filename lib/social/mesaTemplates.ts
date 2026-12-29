@@ -456,6 +456,38 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
     nicheById(niche)!,
   );
 
+/** Traço Vivo: letra desenhada e caneta por cima da foto. Cada composição saiu da leitura de uma referência. */
+const TRACO: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["tra-contorno", "Contorno a giz", "Foto em preto e branco com a roupa riscada, seta, objeto e lista.", "idiomas", "metodo", [["cover", "tra-foto"], ["step", "tra-objeto"], ["step", "tra-passo"], ["quote", "tra-balao"], ["list", "tra-lista"], ["cta", "tra-convite"]]],
+    ["tra-frase-grande", "Frase a pincel", "A frase toma a capa em pincel seco; depois, passos com a pessoa contornada.", "fitness", "metodo", [["cover", "tra-letra"], ["step", "tra-passo"], ["step", "tra-meia"], ["step", "tra-passo"], ["cta", "tra-foto"]]],
+    ["tra-metade", "Metade letra, metade foto", "Cor em cima, foto riscada embaixo e uma seta ligando as duas.", "pet", "bastidores", [["cover", "tra-meia"], ["step", "tra-objeto"], ["step", "tra-meia"], ["list", "tra-lista"], ["cta", "tra-convite"]]],
+    ["tra-pensamento", "Pensamento em volta", "A frase dá a volta na pessoa, e o resto vira conversa.", "psicologia", "engajamento", [["cover", "tra-volta"], ["step", "tra-passo"], ["quote", "tra-mista"], ["compare", "tra-dupla"], ["cta", "tra-foto"]]],
+    ["tra-recado", "Recado na porta", "Recado à mão numa placa, com objetos e passos.", "confeitaria", "metodo", [["cover", "tra-placa"], ["step", "tra-objeto"], ["step", "tra-passo"], ["list", "tra-lista"], ["cta", "tra-placa"]]],
+    ["tra-livro", "Capa desenhada", "O título na capa de um livro e uma ideia por página.", "enem", "repertorio", [["cover", "tra-capa"], ["step", "tra-objeto"], ["step", "tra-meia"], ["list", "tra-lista"], ["cta", "tra-convite"]]],
+    ["tra-certo-errado", "Certo e errado riscados", "Dois lados com xis e certo desenhados, e a foto que explica.", "advocacia", "correcao", [["cover", "tra-foto"], ["compare", "tra-dupla"], ["step", "tra-passo"], ["compare", "tra-dupla"], ["cta", "tra-letra"]]],
+    ["tra-reta-e-mao", "Reta e à mão", "Letra limpa com uma palavra desenhada por cima do retrato.", "moda", "bastidores", [["cover", "tra-mista"], ["step", "tra-meia"], ["image", "tra-foto"], ["quote", "tra-mista"], ["cta", "tra-convite"]]],
+    ["tra-balao-fala", "Fala riscada", "Balões desenhados sobre a foto para as frases que você mais ouve.", "contabilidade", "engajamento", [["cover", "tra-balao"], ["step", "tra-objeto"], ["quote", "tra-balao"], ["compare", "tra-dupla"], ["cta", "tra-foto"]]],
+    ["tra-diario", "Diário de quem cria", "Capa a giz, página de letra solta e lista para salvar.", "creator", "checklist", [["cover", "tra-foto"], ["quote", "tra-letra"], ["step", "tra-objeto"], ["list", "tra-lista"], ["cta", "tra-convite"]]],
+  ],
+  single: [
+    ["tra-frase-pincel", "Frase solta a pincel", "Uma frase curta em pincel seco, sobre cor.", "manifesto", "engajamento", [["quote", "tra-letra"]]],
+    ["tra-retrato-giz", "Retrato a giz", "Retrato em preto e branco contornado, com a frase no alto.", "advocacia", "engajamento", [["quote", "tra-foto"]]],
+    ["tra-frase-volta", "Frase em volta", "A frase em cursiva dando a volta na pessoa.", "psicologia", "engajamento", [["quote", "tra-volta"]]],
+    ["tra-lista-giz", "Lista a giz", "Itens com certos riscados, para salvar.", "nutricao", "checklist", [["list", "tra-lista"]]],
+    ["tra-dois-lados", "Xis e certo", "Os dois lados da questão com rabisco.", "contabilidade", "correcao", [["compare", "tra-dupla"]]],
+    ["tra-palavra-mao", "Palavra à mão", "Frase limpa com a palavra forte desenhada.", "estetica", "engajamento", [["quote", "tra-mista"]]],
+  ],
+  story: [
+    ["story-tra-foto", "Story foto riscada", "A foto na tela toda com contorno a giz.", "moda", "engajamento", [["cover", "tra-foto"]]],
+    ["story-tra-letra", "Story a pincel", "A frase enorme em pincel seco.", "creator", "engajamento", [["quote", "tra-letra"]]],
+    ["story-tra-balao", "Story fala riscada", "Balão desenhado sobre a foto.", "pet", "engajamento", [["quote", "tra-balao"]]],
+    ["story-tra-volta", "Story frase em volta", "A frase em volta da pessoa.", "cursos", "engajamento", [["quote", "tra-volta"]]],
+    ["story-tra-lista", "Story lista a giz", "Lista do dia com certos riscados.", "fitness", "checklist", [["list", "tra-lista"]]],
+    ["story-tra-convite", "Story convite riscado", "Convite com seta e a pessoa contornada.", "confeitaria", "metodo", [["cta", "tra-convite"]]],
+  ],
+};
+
 /** Entrelinhas: cada composição saiu da leitura de uma referência (palavra atrás do objeto, placa, moldura, selo, caderno, lembrete…). */
 const ENTRE: Record<TemplateFormatKind, Spec[]> = {
   carousel: [
@@ -539,6 +571,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...pack("traco", TRACO),
     ...pack("entre", ENTRE),
     ...(["carousel", "single", "story"] as const).flatMap(format => ORDEM[format].map(buildCause(format))),
     ...(["carousel", "single", "story"] as const).flatMap(format => [...GENTE[format].map(buildIdea(format, "gente")), ...GENTE_FOTO[format].map(build(format, "gente"))]),

@@ -73,6 +73,7 @@ function example(c: SlideContent, wanted: string[], other: string[], keep: (src:
 export const cutSrc = (c: SlideContent): string => example(c, cutUrls(c.photos), sceneUrls(c.photos), src => !isExampleScene(src));
 /** Recortes que a foto original corta pelo lado: soltos no meio da página mostram a borda reta. */
 const CUT_AT_SIDE = new Set(["melancia", "bico", "duvida", "gargalhada", "adesivos", "piscada", "lingua", "encarada", "mangas", "dupla-bolo", "mordida", "noiva", "livro-verde", "livro-rosa", "grito", "bocejo", "miado"].map(id => `${DIR}${id}.webp`));
+export const isCutAtSide = (src: string) => CUT_AT_SIDE.has(src);
 /** Como `cutSrc`, mas prefere um recorte inteiro dos dois lados. */
 export function wholeCutSrc(c: SlideContent): string {
   const src = cutSrc(c);

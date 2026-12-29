@@ -24,7 +24,7 @@ const setOf = (c: SlideContent): TypeSet => {
 /* ------------------------------------------------------------------ peças */
 
 /** Altura dividida pela largura de cada peça de `public/studio-resources/cenarios`. */
-const TALL = {
+export const TALL = {
   abajur: 0.983, caderno: 1.176, "livros-xicara": 0.524, "moldura-madeira": 1.248, "moldura-preta": 1.241, "moldura-selo": 1.227, "moldura-ouro": 1.266,
   placa: 1.188, prendedor: 0.76, sofa: 0.441, "xicara-cima": 0.985, fruteira: 0.659, portal: 1.164, campo: 16 / 9, relva: 0.537, "fita-longa": 0.192,
 } as const;
@@ -33,7 +33,7 @@ type Prop = keyof typeof TALL;
 const HOLE: Partial<Record<Prop, [number, number, number, number]>> = {
   "moldura-madeira": [0.067, 0.055, 0.895, 0.907], "moldura-preta": [0.053, 0.039, 0.914, 0.921], "moldura-selo": [0.123, 0.101, 0.865, 0.886], "moldura-ouro": [0.202, 0.16, 0.759, 0.801],
 };
-const prop = (id: Prop, x: number, y: number, w: number, o: Partial<CanvasImageEl> = {}): CanvasImageEl =>
+export const prop = (id: Prop, x: number, y: number, w: number, o: Partial<CanvasImageEl> = {}): CanvasImageEl =>
   imageEl("decor", `/studio-resources/cenarios/${id}.webp`, { x, y, w, h: w * TALL[id] }, { fit: "contain", ...o });
 const hole = (id: Prop, x: number, y: number, w: number): Frame => {
   const [l, t, r, b] = HOLE[id]!;
@@ -41,17 +41,17 @@ const hole = (id: Prop, x: number, y: number, w: number): Frame => {
   return { x: Math.round(x + w * l), y: Math.round(y + h * t), w: Math.round(w * (r - l)), h: Math.round(h * (b - t)) };
 };
 /** Cor cheia escondida atrás de uma peça clara: o contraste do texto é calculado sobre ela. */
-const sheet = (box: Frame, fill: CanvasColor) => rect({ x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.w), h: Math.round(box.h) }, fill, { radius: 0 });
+export const sheet = (box: Frame, fill: CanvasColor) => rect({ x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.w), h: Math.round(box.h) }, fill, { radius: 0 });
 type Backdrop = "edredom" | "seda" | "xadrez" | "parede" | "porta" | "mesa";
 /** Cenário na página inteira. Sem cores, fica como foi fotografado. */
-const backdrop = (id: Backdrop, ctx: LayoutCtx, tint?: [light: CanvasColor, dark: CanvasColor], o: Partial<CanvasImageEl> = {}, box: Frame = { x: 0, y: 0, w: ctx.W, h: ctx.H }): CanvasImageEl =>
+export const backdrop = (id: Backdrop, ctx: LayoutCtx, tint?: [light: CanvasColor, dark: CanvasColor], o: Partial<CanvasImageEl> = {}, box: Frame = { x: 0, y: 0, w: ctx.W, h: ctx.H }): CanvasImageEl =>
   imageEl("decor", `/studio-resources/photos/cenario-${id}.webp`, box, { ...(tint ? { tone: "duo" as const, duoLight: tint[0], duoDark: tint[1] } : {}), ...o });
 const object = (id: string, x: number, y: number, size: number, rotation = 0): CanvasElement =>
   shapeEl("decor", "object-photo", { x, y, w: size, h: size }, "accent", { glyph: id, rotation });
 const ui = (shape: "alert" | "menu-bar" | "search-pill" | "text-select" | "bracket-tag", box: Frame, fill: CanvasColor, glyph = "", o: Parameters<typeof shapeEl>[4] = {}): CanvasElement =>
   shapeEl("decor", shape, box, fill, { ...(glyph ? { glyph } : {}), ...o });
 /** Objetos do nicho na ordem do passo, para páginas seguidas não repetirem. */
-const nth = (c: SlideContent, k = 0) => {
+export const nth = (c: SlideContent, k = 0) => {
   const ids = arts(c);
   return ids[(Math.max(1, Number.parseInt(c.step ?? "1", 10) || 1) - 1 + k) % ids.length]!;
 };
@@ -113,7 +113,7 @@ export function giantOf(text: string): { lead: string; giant: string; tail: stri
 }
 
 /** Quebra em até `max` linhas com a linha mais longa o mais curta possível, sem preposição no fim. */
-function breakLines(text: string, max: number): string[] {
+export function breakLines(text: string, max: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   if (max < 2 || words.length < 2) return text ? [text] : [];
   let best: string[] = [text], cost = text.length;
@@ -201,7 +201,7 @@ function even(c: SlideContent, box: Frame, o: { max?: number; lines?: number; al
 /* ------------------------------------------------------------------ texto de apoio */
 
 /** Texto corrido com a altura das linhas contadas na fonte real. */
-function read(c: SlideContent, role: CanvasTextEl["role"], value: string, box: { x: number; y: number; w: number; h?: number }, o: Partial<CanvasTextEl> = {}): CanvasTextEl {
+export function read(c: SlideContent, role: CanvasTextEl["role"], value: string, box: { x: number; y: number; w: number; h?: number }, o: Partial<CanvasTextEl> = {}): CanvasTextEl {
   const el = textEl(role, value, { ...box, h: 40 }, { size: 41, weight: 400, lineHeight: 1.36, ...o });
   const sans = setOf(c).fonts.sans ?? typeSetById("entrelinha")!.fonts.sans!;
   const rows = (size: number) => {
@@ -230,7 +230,7 @@ function support(c: SlideContent, box: { x: number; y: number; w: number; h?: nu
   return s ? read(c, s.role, s.text, box, o) : null;
 }
 /** Apoio e botão empilhados; `up` diz se crescem do pé para cima. */
-function closing(c: SlideContent, box: { x: number; y: number; w: number; h?: number }, o: Partial<CanvasTextEl> & { up?: boolean; pill?: CanvasColor } = {}): { els: CanvasElement[]; top: number; end: number } {
+export function closing(c: SlideContent, box: { x: number; y: number; w: number; h?: number }, o: Partial<CanvasTextEl> & { up?: boolean; pill?: CanvasColor } = {}): { els: CanvasElement[]; top: number; end: number } {
   const { up, pill, ...text } = o;
   const s = support(c, box, text);
   const go = isCta(c) ? invite(c, { x: text.align === "center" ? box.x + (box.w - Math.min(box.w, 560)) / 2 : box.x, y: 0, w: Math.min(box.w, 560), h: 92 }, { align: text.align === "center" ? "center" : "left", ...(pill ? { fill: pill } : {}) }) : [];
@@ -241,9 +241,9 @@ function closing(c: SlideContent, box: { x: number; y: number; w: number; h?: nu
     top, end: top + total,
   };
 }
-const foot = (ctx: LayoutCtx) => ctx.H - (isStory(ctx) ? 330 : 176);
-const head = (ctx: LayoutCtx) => (isStory(ctx) ? 260 : M);
-const page = (background: CanvasColor, elements: CanvasElement[]) => ({ background, texture: "none" as const, elements });
+export const foot = (ctx: LayoutCtx) => ctx.H - (isStory(ctx) ? 330 : 176);
+export const head = (ctx: LayoutCtx) => (isStory(ctx) ? 260 : M);
+export const page = (background: CanvasColor, elements: CanvasElement[]) => ({ background, texture: "none" as const, elements });
 
 /* ------------------------------------------------------------------ layouts */
 
