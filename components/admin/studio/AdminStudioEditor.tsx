@@ -368,6 +368,11 @@ function ensureCanvas(doc: StudioDocumentData): StudioCanvas {
   );
 }
 
+/** O texto das páginas, para saber se o roteiro aberto ainda conta a mesma coisa. */
+function canvasText(canvas: StudioCanvas): string {
+  return JSON.stringify(canvas.slides.map(slide => slide.content));
+}
+
 function slideSummary(slide: CanvasSlide): { heading: string; detail: string } {
   const c = syncContent(slide).content;
   const heading = stripMarks(c.title || c.quote || c.eyebrow || "Página sem título");
@@ -456,6 +461,8 @@ function StudioInner({
   const [colorScope, setColorScope] = useState<"post" | "page">("post");
   const [modelTab, setModelTab] = useState<"modelos" | "objetos">("modelos");
   const [roteiroRevision, setRoteiroRevision] = useState(0);
+  /** Texto das páginas quando o roteiro foi carregado. */
+  const scriptTextRef = useRef("");
   const [pendingBlocks, setPendingBlocks] = useState<StudioBlockJson[] | null>(null);
   const [openMenu, setOpenMenu] = useState<EditorMenu | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -597,11 +604,17 @@ function StudioInner({
       setOpenMenu(null);
       opener.current?.focus();
     };
+    // Sair do menu com Tab também fecha.
+    const onFocus = (e: FocusEvent) => {
+      if (!inside(e.target)) setOpenMenu(null);
+    };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocus);
     return () => {
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocus);
     };
   }, [openMenu]);
 
@@ -984,6 +997,7 @@ function StudioInner({
 
   /** Recarrega o roteiro a partir do que está nas páginas, deixando de lado o texto que não foi aplicado. */
   function reloadScript() {
+    scriptTextRef.current = canvasText(canvas);
     setPendingBlocks(null);
     setPost(prev =>
       prev
@@ -999,6 +1013,17 @@ function StudioInner({
     );
     setRoteiroRevision(r => r + 1);
   }
+
+  // Desfazer, ou mudar um texto na arte, com o roteiro aberto: o roteiro acompanha, a não ser que haja texto por aplicar.
+  const reloadScriptRef = useRef(reloadScript);
+  useEffect(() => { reloadScriptRef.current = reloadScript; });
+  useEffect(() => {
+    if (postTab !== "roteiro" || pendingBlocks) return;
+    const timer = window.setTimeout(() => {
+      if (scriptTextRef.current !== canvasText(canvas)) reloadScriptRef.current();
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [postTab, pendingBlocks, canvas]);
 
   /** Páginas, roteiro e legenda: no rodapé do computador, numa folha no celular. */
   function openPost(tab: PostTab, opener?: HTMLButtonElement) {
@@ -1613,6 +1638,9 @@ function StudioInner({
     // O texto novo entra no mesmo estilo do post, sem misturar pacotes.
     const rebuilt = canvasFromCompiled(compiled, aspect, canvas.paletteId, 0, layoutFamilyOf(activeSlide.layoutId) ?? "all", undefined, lookOf(canvas));
     commitCanvas(rebuilt, { syncBlocks: false });
+    // O texto aplicado passa a ser o do documento: clicar de novo repete, não volta ao texto antigo.
+    setPost(prev => (prev?.studioDoc ? { ...prev, studioDoc: { ...prev.studioDoc, blocks } } : prev));
+    scriptTextRef.current = canvasText(rebuilt);
     setPendingBlocks(null);
     show(`${rebuilt.slides.length} páginas atualizadas!`, "good");
   }

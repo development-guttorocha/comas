@@ -1404,6 +1404,7 @@
   .mobileToolList { display: grid; gap: 4px; }
   .mobileToolList button { flex-direction: row; align-items: center; gap: 8px; }
   .mobileToolList svg { width: 18px; height: 18px; }
+  .mobileToolList span { font-size: 14px; font-weight: 600; color: #190701; }
 
   .sideCard {
     z-index: 2;
