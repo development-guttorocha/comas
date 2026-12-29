@@ -1,5 +1,6 @@
 {
   "pastas": {
+    "cenarios": "Cenários e molduras",
     "cromados": "Cromados",
     "ideias": "Cenas 3D",
     "letras": "Miçangas de letra",
@@ -7,6 +8,22 @@
     "recortes": "Recortes"
   },
   "imagens": {
+    "cenarios/abajur": ["Abajur", "luminaria luz noite mesa"],
+    "cenarios/caderno": ["Caderno quadriculado", "folha espiral papel lista anotacao"],
+    "cenarios/campo": ["Morro de grama", "relva campo natureza verde paisagem"],
+    "cenarios/relva": ["Faixa de relva", "grama frente natureza verde"],
+    "cenarios/fita-longa": ["Fita comprida", "seda tecido onda carrossel continuo"],
+    "cenarios/fruteira": ["Fruteira com limões", "fruta cozinha tigela"],
+    "cenarios/livros-xicara": ["Livros com xícara", "cafe leitura estudo pausa"],
+    "cenarios/moldura-madeira": ["Moldura de madeira", "quadro parede foto"],
+    "cenarios/moldura-ouro": ["Moldura dourada", "quadro museu antigo barroco"],
+    "cenarios/moldura-preta": ["Moldura preta", "quadro parede galeria foto"],
+    "cenarios/moldura-selo": ["Moldura de selo", "carta correio postal foto"],
+    "cenarios/placa": ["Placa pendurada", "letreiro loja corrente aviso"],
+    "cenarios/portal": ["Portal em arco", "porta passagem entrada"],
+    "cenarios/prendedor": ["Prendedor de papel", "clipe binder escritorio"],
+    "cenarios/sofa": ["Sofá concha", "sala terapia casa movel"],
+    "cenarios/xicara-cima": ["Xícara vista de cima", "cafe cha pausa"],
     "cromados/brilho-cromado": ["Brilho cromado", "metal prata cromo y2k 3d estrela faisca"],
     "cromados/cursor-3d": ["Cursor 3D", "metal prata cromo y2k 3d seta mouse clique computador"],
     "cromados/estrela-cromada": ["Estrela cromada", "metal prata cromo y2k 3d brilho"],

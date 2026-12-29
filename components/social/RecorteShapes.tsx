@@ -123,6 +123,94 @@ function Menu({ el, color, palette }: { el: CanvasShapeEl; color: string; palett
   );
 }
 
+const parts = (glyph: string | undefined, fallback: string) => (glyph || fallback).split("/").map(t => t.trim()).filter(Boolean);
+const fitText = (text: string, size: number, room: number, em = 0.54) => Math.min(size, room / Math.max(1, text.length * em));
+
+/** Lembrete de celular: título / frase / botão / botão. O último pode começar com "*" para levar a cor. */
+function Alert({ el, color, palette }: { el: CanvasShapeEl; color: string; palette: SocialPalette }): ReactElement {
+  const { w, h } = el;
+  const [head = "Lembrete", line = "", ...buttons] = parts(el.glyph, "Lembrete/Você já fez o bastante hoje/Depois/*Combinado");
+  const ink = resolveColor("contrast", palette, color);
+  const hot = resolveColor(el.borderColor ?? "accent", palette, color);
+  const row = Math.min(h * 0.27, 108);
+  const body = h - row;
+  // A frase quebra em até duas linhas pelo meio.
+  const words = line.split(" ");
+  let cut = words.length;
+  if (line.length > 26) for (let i = 1, best = 1e9; i < words.length; i++) {
+    const gap = Math.abs(words.slice(0, i).join(" ").length - line.length / 2);
+    if (gap < best) { best = gap; cut = i; }
+  }
+  const lines = [words.slice(0, cut).join(" "), words.slice(cut).join(" ")].filter(Boolean);
+  const size = Math.min(body * 0.2, ...lines.map(t => fitText(t, 60, w - 88)));
+  const title = fitText(head, size * 1.12, w - 88, 0.58);
+  const top = (body - title - lines.length * size * 1.28) / 2 + title * 0.82;
+  const list = buttons.slice(0, 2);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} aria-hidden style={{ width: "100%", height: "100%", display: "block", overflow: "visible", opacity: el.opacity ?? 1, fontFamily: FONT_STACK.sans }}>
+      <rect width={w} height={h} rx={Math.min(46, h * 0.16)} fill={color} style={{ filter: "drop-shadow(0px 22px 30px rgba(18,14,26,0.28))" }} />
+      <text x={w / 2} y={top} textAnchor="middle" fill={ink} fontSize={title} fontWeight={700}>{head}</text>
+      {lines.map((t, i) => <text key={i} x={w / 2} y={top + size * 1.36 + i * size * 1.24} textAnchor="middle" fill={ink} fillOpacity={0.86} fontSize={size} fontWeight={400}>{t}</text>)}
+      {list.length ? <path d={`M0 ${body} H${w}`} stroke={ink} strokeOpacity={0.18} strokeWidth={2} /> : null}
+      {list.length > 1 ? <path d={`M${w / 2} ${body} V${h}`} stroke={ink} strokeOpacity={0.18} strokeWidth={2} /> : null}
+      {list.map((t, i) => {
+        const strong = t.startsWith("*");
+        const label = t.replace(/^\*/, "");
+        const cw = w / list.length;
+        return <text key={i} x={cw * (i + 0.5)} y={body + row / 2} dy={size * 0.34} textAnchor="middle" fill={strong ? hot : ink} fontSize={fitText(label, size, cw - 40)} fontWeight={strong ? 700 : 500}>{label}</text>;
+      })}
+    </svg>
+  );
+}
+
+/** Barra de ações que aparece sobre um texto selecionado, com a pontinha para baixo. */
+function MenuBar({ el, color, palette }: { el: CanvasShapeEl; color: string; palette: SocialPalette }): ReactElement {
+  const { w, h } = el;
+  const items = parts(el.glyph, "Cortar/Copiar/*Guardar").slice(0, 4);
+  const tip = Math.min(22, h * 0.24);
+  const bar = h - tip;
+  const total = items.reduce((n, t) => n + t.length + 3, 0);
+  const size = Math.min(bar * 0.42, w / (total * 0.56));
+  const lefts = items.map((_, i) => (items.slice(0, i).reduce((n, t) => n + t.length + 3, 0) / total) * w);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} aria-hidden style={{ width: "100%", height: "100%", display: "block", overflow: "visible", opacity: el.opacity ?? 1, fontFamily: FONT_STACK.sans, filter: "drop-shadow(0px 12px 16px rgba(18,14,26,0.28))" }}>
+      <rect width={w} height={bar} rx={Math.min(20, bar / 3)} fill={color} />
+      <path d={`M${w / 2 - tip} ${bar - 1} L${w / 2} ${h} L${w / 2 + tip} ${bar - 1} Z`} fill={color} />
+      {items.map((t, i) => {
+        const cw = ((t.length + 3) / total) * w;
+        const on = t.startsWith("*");
+        return (
+          <g key={i}>
+            {i ? <path d={`M${lefts[i]} ${bar * 0.22} V${bar * 0.78}`} stroke={resolveColor("contrast", palette, color)} strokeOpacity={0.24} strokeWidth={2} /> : null}
+            <text x={lefts[i]! + cw / 2} y={bar / 2} dy={size * 0.34} textAnchor="middle" fill={on ? resolveColor(el.borderColor ?? "accentSoft", palette, color) : resolveColor("contrast", palette, color)} fontSize={size} fontWeight={on ? 700 : 500}>{t.replace(/^\*/, "")}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** Barra de busca com uma pergunta digitada. */
+function SearchPill({ el, color, palette }: { el: CanvasShapeEl; color: string; palette: SocialPalette }): ReactElement {
+  const { w, h } = el;
+  const ink = resolveColor("contrast", palette, color);
+  const text = el.glyph || "por onde começar";
+  const r = h * 0.17;
+  const x = h * 0.92;
+  const size = fitText(text, h * 0.4, w - x - h * 0.75, 0.52);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} aria-hidden style={{ width: "100%", height: "100%", display: "block", overflow: "visible", opacity: el.opacity ?? 1, fontFamily: FONT_STACK.sans }}>
+      <rect width={w} height={h} rx={h / 2} fill={color} style={{ filter: "drop-shadow(0px 12px 18px rgba(18,14,26,0.18))" }} />
+      <g fill="none" stroke={ink} strokeWidth={h * 0.05} strokeLinecap="round">
+        <circle cx={h * 0.5} cy={h * 0.47} r={r} />
+        <path d={`M${h * 0.5 + r * 0.74} ${h * 0.47 + r * 0.74} L${h * 0.75} ${h * 0.72}`} />
+        <path d={`M${w - h * 0.56} ${h * 0.4} L${w - h * 0.36} ${h * 0.6} M${w - h * 0.36} ${h * 0.4} L${w - h * 0.56} ${h * 0.6}`} strokeOpacity={0.5} />
+      </g>
+      <text x={x} y={h / 2} dy={size * 0.34} fill={ink} fontSize={size} fontWeight={500}>{text}</text>
+    </svg>
+  );
+}
+
 export function RecorteShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
   const { w, h } = el;
   const color = resolveColor(el.fill, palette, slideBg);
@@ -139,6 +227,39 @@ export function RecorteShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; p
       return <Patch el={el} color={color} palette={palette} />;
     case "menu":
       return <Menu el={el} color={color} palette={palette} />;
+    case "alert":
+      return <Alert el={el} color={color} palette={palette} />;
+    case "menu-bar":
+      return <MenuBar el={el} color={color} palette={palette} />;
+    case "search-pill":
+      return <SearchPill el={el} color={color} palette={palette} />;
+    case "text-select": {
+      // Vai atrás do texto: a faixa marcada e as duas alças de seleção.
+      const k = 15;
+      return (
+        <svg {...box} style={style}>
+          <rect width={w} height={h} fill={color} fillOpacity={0.3} />
+          <path d={`M0 -4 V${h} M${w} 0 V${h + 4}`} stroke={color} strokeWidth={6} />
+          <circle cx={0} cy={-k} r={k} fill={color} />
+          <circle cx={w} cy={h + k} r={k} fill={color} />
+        </svg>
+      );
+    }
+    case "bracket-tag": {
+      const ink = color;
+      const word = el.glyph || "sem pressa";
+      const size = fitText(word, h * 0.5, w - h * 0.9, 0.55);
+      const line = el.borderWidth ?? 4;
+      const arm = h * 0.24;
+      const i = line / 2;
+      return (
+        <svg {...box} style={{ ...style, fontFamily: FONT_STACK.sans }}>
+          {el.borderColor ? <rect x={i} y={i} width={w - line} height={h - line} fill={resolveColor(el.borderColor, palette, slideBg)} /> : null}
+          <path d={`M${arm} ${i} H${i} V${h - i} H${arm} M${w - arm} ${i} H${w - i} V${h - i} H${w - arm}`} fill="none" stroke={ink} strokeWidth={line} />
+          <text x={w / 2} y={h / 2} dy={size * 0.33} textAnchor="middle" fill={ink} fontSize={size} fontWeight={500}>{word}</text>
+        </svg>
+      );
+    }
     case "select-frame": {
       const line = el.borderWidth ?? 4;
       const k = Math.max(16, line * 5);

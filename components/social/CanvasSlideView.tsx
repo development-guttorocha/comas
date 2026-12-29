@@ -29,6 +29,7 @@ import { nicheObjectById, type NicheObject } from "@/lib/social/nicheObjects";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
 import { hasObjectPhoto, ObjectCutout, studioWall } from "./EnsaioShapes";
 import { hasExactWidths, lineMetrics, measuredWidth } from "@/lib/social/fontMetrics";
+import { altVoice, mixedWidth, mixRuns, SWASH_TUCK, wordsIn, type TextMix } from "@/lib/social/textMix";
 import { logoTone, signatureOf } from "@/lib/social/brandLook";
 import { InkPhoto } from "./InkShapes";
 import { MesaShapeArt, ObjectSticker } from "./MesaShapes";
@@ -37,6 +38,8 @@ import { copyMaskUrl, wornMaskUrl } from "@/lib/social/grainPng";
 import { beadSrc } from "@/lib/social/letterBeads";
 import { nearestWeight, webFontStack, webFontWeights } from "@/lib/social/webFonts";
 import { warpText } from "@/lib/social/warp";
+import { LetterOverlay, PointOverlay, type FineEdit } from "./FineEdit";
+import { SketchText } from "./SketchArt";
 import { useGlyphs } from "./glyphLoader";
 import { useWebFonts } from "./webFontLoader";
 import { DrawOverlay, PathArtwork, type PenMode } from "./FreehandLayer";
@@ -84,7 +87,7 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   // Linha medida na fonte real: só encolhe quando o texto passa da caixa, e nunca por estimativa.
   if (el.measured) {
     const shown = el.upper ? plain.toUpperCase() : plain;
-    const em = (hasExactWidths(el.webFont, el.weight, Boolean(el.italic)) ? null : liveWidth(el, shown)) ?? measuredWidth(el.webFont, el.weight, Boolean(el.italic), shown, el.letterSpacing ?? 0);
+    const em = el.mix || el.swash ? mixedWidth(el, plain) : (hasExactWidths(el.webFont, el.weight, Boolean(el.italic)) ? null : liveWidth(el, shown)) ?? measuredWidth(el.webFont, el.weight, Boolean(el.italic), shown, el.letterSpacing ?? 0);
     if (em && !plain.includes("\n")) return Math.max(16, Math.min(el.size, Math.floor((el.w * 1.02) / em)));
   }
   const padX =
@@ -173,8 +176,11 @@ function RichRuns({
   markInk,
   isDisplay,
   runColor,
+  mix,
 }: {
   text: string;
+  /** Voz de contraste do texto com duas letras. */
+  mix?: { kind: TextMix["kind"]; style: CSSProperties };
   markBg: string;
   markInk: string;
   isDisplay: boolean;
@@ -182,9 +188,14 @@ function RichRuns({
   runColor?: (color: CanvasColor) => string;
 }) {
   const runs = parseMarks(text);
+  /** Palavras antes de cada trecho: a alternância continua de um trecho para o outro. */
+  const before = runs.map((_, i) => wordsIn(runs.slice(0, i).map(r => r.text).join("")));
   return (
     <>
       {runs.map((run, idx) => {
+        const words = mix && !run.font
+          ? mixRuns(run.text, mix.kind, before[idx]).map((part, k) => (part.alt ? <span key={k} style={mix.style}>{part.text}</span> : part.text))
+          : run.text;
         // Trecho com outra fonte: fontes de peso único (Archivo Black, Anton, Great Vibes) ficam em 400.
         const runDisplay = run.font ? run.font === "display" || run.font === "condensed" : isDisplay;
         const singleWeight = run.font ? (FONT_WEIGHTS[run.font] ?? [400]).length === 1 : isDisplay;
@@ -221,7 +232,7 @@ function RichRuns({
                 ...own,
               }}
             >
-              {run.text}
+              {words}
             </mark>
           );
         }
@@ -229,20 +240,20 @@ function RichRuns({
           const bold: CSSProperties = runDisplay ? FAUX_BOLD : singleWeight ? { fontWeight: 400 } : { fontWeight: 800 };
           return (
             <strong key={idx} style={{ ...own, ...bold }}>
-              {run.text}
+              {words}
             </strong>
           );
         }
         if (run.italic) {
           return (
             <em key={idx} style={{ ...own, fontStyle: "italic" }}>
-              {run.text}
+              {words}
             </em>
           );
         }
         return (
           <span key={idx} style={run.font || run.color ? own : undefined}>
-            {run.text}
+            {words}
           </span>
         );
       })}
@@ -333,7 +344,7 @@ function PieceText({ text, el, palette, parentBg, fontSize }: { text: string; el
 function inked(el: CanvasTextEl, content: ReactNode): ReactNode {
   if (!el.ink || (el.variant !== "plain" && el.variant !== "contour")) return content;
   // A letra deformada mede a própria caixa: a folga em volta mudaria o desenho.
-  const gap = el.warp ? 0 : Math.round(el.size * 0.5);
+  const gap = el.warp || el.sketch ? 0 : Math.round(el.size * 0.5);
   const layer = (mask: CSSProperties, extra?: CSSProperties, key?: string) => (
     <div key={key} aria-hidden={key === "b" || undefined} style={{ position: "absolute", inset: -gap, padding: gap, boxSizing: "border-box", ...mask, ...extra }}>{content}</div>
   );
@@ -1144,6 +1155,8 @@ export default function CanvasSlideView({
   onChangeElement,
   onPickImage,
   onSelectionRange,
+  fineEdit = null,
+  onFineEdit,
   drawMode = null,
   onDrawPath,
 }: {
@@ -1170,6 +1183,9 @@ export default function CanvasSlideView({
   onChangeElement?: (id: string, patch: Partial<CanvasElement>, recordHistory: boolean) => void;
   onPickImage?: (id: string, currentSrc: string) => void;
   onSelectionRange?: (range: TextSelectionRange | null) => void;
+  /** Ajuste fino do elemento selecionado: letra a letra (texto desenhado) ou ponto a ponto (traço). */
+  fineEdit?: FineEdit | null;
+  onFineEdit?: (next: FineEdit) => void;
   /** Caneta ativa: arrastar na arte desenha um traço em vez de mover elementos. */
   drawMode?: PenMode | null;
   /** Recebe cada traço desenhado (um traço = um passo de desfazer). */
@@ -1720,6 +1736,8 @@ export default function CanvasSlideView({
       );
     }
 
+    if (el.sketch && el.variant === "plain") return <SketchText el={el} text={resolved} color={textHex} runColor={runColor} />;
+
     if (el.warp && el.variant === "plain") {
       return <div style={{ position: "relative", width: "100%", height: "100%" }}><WarpText el={el} text={resolved} color={textHex} runColor={runColor} /></div>;
     }
@@ -1732,14 +1750,26 @@ export default function CanvasSlideView({
       );
     }
 
-    const cap = el.dropCap && el.variant === "plain" ? /^\p{L}/u.exec(resolved)?.[0] : undefined;
+    const cap = (el.dropCap || el.swash) && el.variant === "plain" ? /^\p{L}/u.exec(resolved)?.[0] : undefined;
+    const alt = altVoice(el);
+    const mix = el.mix && el.variant === "plain" ? {
+      kind: el.mix.kind,
+      style: {
+        fontFamily: el.mix.family ? webFontStack(el.mix.family, typographyStyle.fontFamily as string) : undefined,
+        fontWeight: alt.weight, fontStyle: alt.italic ? "italic" : "normal",
+      } as CSSProperties,
+    } : undefined;
     const body = (
       <div style={boxStyle}>
         <span>
-          {cap ? <DropCap el={el} letter={cap} fontSize={fontSize} fontFamily={typographyStyle.fontFamily as string} color={runColor("pop")} /> : null}
+          {cap && el.swash ? (
+            <span style={{ fontFamily: webFontStack(el.swash.family, FONT_STACK.script), fontWeight: 400, fontStyle: "normal", fontSize: `${el.swash.scale ?? 1.4}em`, lineHeight: 0, letterSpacing: 0, marginRight: `${-SWASH_TUCK / (el.swash.scale ?? 1.4)}em` }}>
+              {el.upper ? cap.toUpperCase() : cap}
+            </span>
+          ) : cap ? <DropCap el={el} letter={cap} fontSize={fontSize} fontFamily={typographyStyle.fontFamily as string} color={runColor("pop")} /> : null}
           {logoMark}
           {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
-          <RichRuns text={cap ? resolved.slice(cap.length).trimStart() : resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
+          <RichRuns mix={mix} text={cap ? (el.swash ? resolved.slice(cap.length) : resolved.slice(cap.length).trimStart()) : resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
         </span>
         {el.variant === "note" ? (
           <span
@@ -2006,6 +2036,12 @@ export default function CanvasSlideView({
           />
         </div>
       ) : null}
+
+      {interactive && fineEdit && !drawMode && !editingElementId ? slide.elements.filter(el => el.id === fineEdit.id && !el.locked).map(el => {
+        const shared = { scale, pick: fineEdit.pick, onPick: (pick: string | null) => onFineEdit?.({ id: el.id, pick }), onChange: (patch: Partial<CanvasElement>, history: boolean) => onChangeElement?.(el.id, patch, history) };
+        if (el.type === "text" && el.sketch) return <LetterOverlay key={el.id} el={el} {...shared} />;
+        return el.type === "path" ? <PointOverlay key={el.id} el={el} {...shared} /> : null;
+      }) : null}
 
       {interactive && drawMode && onDrawPath ? (
         <DrawOverlay width={W} height={H} pen={drawMode} palette={palette} slideBg={slideBg} onStroke={onDrawPath} />

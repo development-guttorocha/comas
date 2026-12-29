@@ -14,7 +14,7 @@ export const DEFAULT_PEN: PenSettings = { kind: "caneta", color: "primary", stro
 
 /** Converte a escolha da barra na configuração que a arte usa para desenhar. */
 export function penMode(pen: PenSettings) {
-  return { color: pen.color, strokeWidth: pen.strokeWidth, opacity: PEN_STYLES[pen.kind].opacity };
+  return { color: pen.color, strokeWidth: pen.strokeWidth, opacity: PEN_STYLES[pen.kind].opacity, tip: PEN_STYLES[pen.kind].tip, shade: PEN_STYLES[pen.kind].shade };
 }
 
 /** Barra da caneta: aparece acima da arte enquanto o modo desenho está ligado. */
@@ -58,7 +58,7 @@ export function PenToolbar({
               aria-pressed={pen.kind === kind}
               onClick={() => onChange({ ...pen, kind, strokeWidth: PEN_STYLES[kind].strokeWidth })}
             >
-              {kind === "caneta" ? "Traço de caneta" : "Marcador (grosso, translúcido)"}
+              {PEN_STYLES[kind].label}
             </button>
           ))}
         </div>
