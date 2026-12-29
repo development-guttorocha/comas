@@ -29,11 +29,11 @@ const BUILT_IN_SHADOW = new Set<CanvasShapeEl["shape"]>(["receipt", "ticket", "s
 /** Peças desenhadas com duas cores. */
 const SECOND_COLOR = new Set<CanvasShapeEl["shape"]>([
   "sticker", "lanyard", "pocket", "ornament", "punched",
-  "fabric", "star-patch", "woven-label", "sew-button", "zipper", "hang-tag", "arches", "stripe-turn", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop", "menu", "patch-oval", "patch-tag", "cut-object",
+  "fabric", "star-patch", "woven-label", "sew-button", "zipper", "hang-tag", "arches", "stripe-turn", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop", "menu", "alert", "menu-bar", "patch-oval", "patch-tag", "cut-object",
 ]);
 
 /** Formas que repetem uma palavra ou um símbolo escolhido pela pessoa. */
-const WORD_SHAPES = new Set<CanvasShapeEl["shape"]>(["ghost-text", "glyph-grid", "ribbon-wave", "ribbon-front", "menu", "patch-oval", "patch-tag", "ring-stamp"]);
+const WORD_SHAPES = new Set<CanvasShapeEl["shape"]>(["ghost-text", "glyph-grid", "ribbon-wave", "ribbon-front", "menu", "alert", "menu-bar", "search-pill", "bracket-tag", "patch-oval", "patch-tag", "ring-stamp"]);
 const RIBBONS = new Set<CanvasShapeEl["shape"]>(["ribbon-wave", "ribbon-front", "ribbon-back"]);
 const FABRICS = [{ id: "jeans", label: "Jeans" }, { id: "xadrez", label: "Xadrez" }, { id: "poa", label: "Poá" }, { id: "listra", label: "Listra" }, { id: "liso", label: "Liso" }];
 const WIRES = [{ id: "fio", label: "Fio" }, { id: "moldura", label: "Moldura" }];
@@ -98,11 +98,11 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
       ) : null}
       {WORD_SHAPES.has(el.shape) ? (
         <label style={{ display: "grid", gap: 6, fontSize: 11.5, fontWeight: 600 }}>
-          {el.shape === "glyph-grid" ? "Símbolo repetido" : el.shape === "menu" ? "Itens do menu (separe com / e marque o escolhido com *)" : el.shape === "ring-stamp" ? "Texto do carimbo" : el.shape.startsWith("patch-") ? "Texto da etiqueta" : "Texto repetido"}
+          {el.shape === "glyph-grid" ? "Símbolo repetido" : el.shape === "alert" ? "Lembrete: título / frase / botão / *botão em destaque" : el.shape === "menu-bar" || el.shape === "menu" ? "Itens do menu (separe com / e marque o escolhido com *)" : el.shape === "ring-stamp" ? "Texto do carimbo" : el.shape.startsWith("patch-") ? "Texto da etiqueta" : "Texto repetido"}
           <input style={{ minHeight: 40, padding: "0 10px", border: "1px solid var(--line)", borderRadius: 10, background: "var(--panel)", color: "var(--ink)", font: "inherit", fontSize: 14 }} value={el.glyph ?? ""} maxLength={60} onChange={event => patch({ glyph: event.target.value })} />
         </label>
       ) : null}
-      {el.shape === "select-frame" ? <Slider label="Espessura" value={el.borderWidth ?? 4} min={2} max={10} step={1} unit="px" onChange={v => patch({ borderWidth: v })} /> : null}
+      {el.shape === "select-frame" || el.shape === "bracket-tag" ? <Slider label="Espessura" value={el.borderWidth ?? 4} min={2} max={10} step={1} unit="px" onChange={v => patch({ borderWidth: v })} /> : null}
       {RIBBONS.has(el.shape) ? (
         <>
           <Slider label="Largura da fita" value={el.borderWidth ?? 92} min={36} max={180} step={2} unit="px" onChange={v => patch({ borderWidth: v })} />

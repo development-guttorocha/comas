@@ -1,5 +1,7 @@
 "use client";
 
+import { PathArtwork } from "@/components/social/FreehandLayer";
+import { SketchText } from "@/components/social/SketchArt";
 import { ShapeThumb, WarpText } from "@/components/social/CanvasSlideView";
 import { FONT_STACK, resolveColor, stripMarks, type CanvasElement } from "@/lib/social/canvas";
 import { photoMaskPath, readPhotoMask } from "@/lib/social/photoMask";
@@ -36,9 +38,17 @@ export function ElementPresetThumb({ el, palette, slideBg }: { el: CanvasElement
       </svg>
     );
   }
+  if (el.type === "path") {
+    const s = 44 / Math.max(el.w, el.h);
+    return <span aria-hidden style={{ width: el.w * s, height: el.h * s, display: "block" }}><span style={{ display: "block", width: el.w, height: el.h, transform: `scale(${s})`, transformOrigin: "0 0" }}><PathArtwork el={{ ...el, strokeWidth: Math.max(el.strokeWidth, 2.2 / s) }} palette={palette} slideBg={slideBg} /></span></span>;
+  }
   if (el.type === "text") {
     const ink = resolveColor(el.color, palette, el.fill ? resolveColor(el.fill, palette, slideBg) : slideBg);
     const bg = el.fill && el.variant !== "plain" ? resolveColor(el.fill, palette, slideBg) : undefined;
+    if (el.sketch) {
+      const s = 48 / Math.max(el.w, el.h);
+      return <span aria-hidden style={{ width: el.w * s, height: el.h * s, display: "block" }}><span style={{ display: "block", width: el.w, height: el.h, transform: `scale(${s})`, transformOrigin: "0 0" }}><SketchText el={{ ...el, sketch: { ...el.sketch, tip: "caneta" } }} text={el.text} color={ink} runColor={c => resolveColor(c, palette, slideBg)} /></span></span>;
+    }
     if (el.warp) {
       const s = 46 / Math.max(el.w, el.h);
       return <span aria-hidden style={{ width: el.w * s, height: el.h * s }}><WarpText el={el} text={el.text} color={ink} runColor={c => resolveColor(c, palette, slideBg)} /></span>;

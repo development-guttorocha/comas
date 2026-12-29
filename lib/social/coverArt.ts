@@ -1,3 +1,4 @@
+import { relinkTraces } from "./pathPoints";
 import { templateForBrand } from "./brandLook";
 import { BRAND_PALETTE_ID, canvasFromCompiled, type CanvasSlide } from "./canvas";
 import { compileDocToSlides } from "./compileDoc";
@@ -30,7 +31,7 @@ function coverTheme(theme: SocialTheme, paletteId: string): CoverTheme {
 const steadyIds = (slide: CanvasSlide): CanvasSlide => ({
   ...slide,
   id: "capa",
-  elements: slide.elements.map((el, i) => ({ ...el, id: `e${i}` })),
+  elements: relinkTraces(slide.elements, slide.elements.map((el, i) => ({ ...el, id: `e${i}` }))),
 });
 
 /**

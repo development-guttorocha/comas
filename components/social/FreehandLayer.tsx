@@ -1,12 +1,29 @@
 "use client";
 
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { resolveColor, type CanvasColor, type CanvasPathEl } from "@/lib/social/canvas";
 import { cleanStroke, pathElFromStroke, PATH_VIEWBOX, smoothPathD, type StrokePoint } from "@/lib/social/freehand";
+import { brushLayers, type BrushTip } from "@/lib/social/brush";
+import { curvePoints, hatchStrokes, pathStrokes } from "@/lib/social/pathPoints";
+import { StrokeSheet } from "./SketchArt";
 import type { SocialPalette } from "@/lib/social/types";
 
 /** Configuração da caneta enquanto o modo desenho está ativo. */
-export type PenMode = { color: CanvasColor; strokeWidth: number; opacity?: number };
+export type PenMode = { color: CanvasColor; strokeWidth: number; opacity?: number; tip?: BrushTip; shade?: number };
+
+/** Traço com ponta de giz ou pincel, sombra deslocada ou riscado por dentro: desenhado em px da página. */
+function BrushedPath({ el, color }: { el: CanvasPathEl; color: string }) {
+  const { d, w, h, strokeWidth, tip = "caneta", hatch } = el;
+  const layers = useMemo(() => {
+    const lines = pathStrokes(d).map(s => curvePoints(s, w / PATH_VIEWBOX, h / PATH_VIEWBOX));
+    const out = lines.flatMap((pts, i) => brushLayers(pts, strokeWidth, tip, i + 1));
+    if (hatch) for (const [n, line] of lines.flatMap(pts => hatchStrokes(pts, Math.max(6, hatch))).entries()) out.push(...brushLayers(line, strokeWidth * 0.62, tip, n + 40));
+    const by = new Map<number, string>();
+    for (const l of out) by.set(l.width, (by.get(l.width) ?? "") + l.d);
+    return [...by].map(([width, d]) => ({ width, d }));
+  }, [d, w, h, strokeWidth, tip, hatch]);
+  return <StrokeSheet w={w} h={h} paint={[{ color, layers }]} tip={tip} shade={el.shade} reach={strokeWidth * 0.7} />;
+}
 
 /**
  * Traço à mão livre. O `d` vive num viewBox 0..1000 esticado na caixa do elemento;
@@ -17,8 +34,9 @@ export function PathArtwork({ el, palette, slideBg, hitArea = false }: { el: Can
   const color = resolveColor(el.color, palette, slideBg);
   const rough = el.roughness ?? 0;
   const filterId = rough > 0 ? `rough-${el.id}` : undefined;
+  const brushed = Boolean(el.shade || el.hatch || (el.tip && el.tip !== "caneta"));
   const flip = el.flipX || el.flipY ? `scale(${el.flipX ? -1 : 1}, ${el.flipY ? -1 : 1})` : undefined;
-  return (
+  const svg = (
     <svg
       viewBox={`0 0 ${PATH_VIEWBOX} ${PATH_VIEWBOX}`}
       preserveAspectRatio="none"
@@ -26,7 +44,7 @@ export function PathArtwork({ el, palette, slideBg, hitArea = false }: { el: Can
       height="100%"
       overflow="visible"
       aria-hidden
-      style={{ display: "block", overflow: "visible", transform: flip, pointerEvents: "none" }}
+      style={{ display: "block", overflow: "visible", transform: brushed ? undefined : flip, pointerEvents: "none" }}
     >
       {filterId ? (
         <filter id={filterId} filterUnits="userSpaceOnUse" x={-200} y={-200} width={PATH_VIEWBOX + 400} height={PATH_VIEWBOX + 400}>
@@ -34,7 +52,7 @@ export function PathArtwork({ el, palette, slideBg, hitArea = false }: { el: Can
           <feDisplacementMap in="SourceGraphic" scale={rough * 4} xChannelSelector="R" yChannelSelector="G" />
         </filter>
       ) : null}
-      <path
+      {brushed ? null : <path
         d={el.d}
         fill="none"
         stroke={color}
@@ -44,7 +62,7 @@ export function PathArtwork({ el, palette, slideBg, hitArea = false }: { el: Can
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
         filter={filterId ? `url(#${filterId})` : undefined}
-      />
+      />}
       {hitArea ? (
         <path
           d={el.d}
@@ -58,6 +76,13 @@ export function PathArtwork({ el, palette, slideBg, hitArea = false }: { el: Can
         />
       ) : null}
     </svg>
+  );
+  if (!brushed) return svg;
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%", transform: flip }}>
+      <div style={{ position: "absolute", inset: 0, opacity: el.opacity ?? 1 }}><BrushedPath el={el} color={color} /></div>
+      {svg}
+    </div>
   );
 }
 

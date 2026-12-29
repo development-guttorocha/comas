@@ -1,3 +1,4 @@
+import { relinkTraces } from "./pathPoints";
 import { CANVAS_SIZE, uid, type CanvasElement } from "./canvas";
 import { multiSelectable } from "./multiSelection";
 import type { StudioAspect } from "./studioTypes";
@@ -49,7 +50,7 @@ export function cloneElements(
   const groupMap = new Map<string, string>();
   const groupCount = new Map<string, number>();
   for (const el of source) if (el.groupId) groupCount.set(el.groupId, (groupCount.get(el.groupId) ?? 0) + 1);
-  return source.map(el => {
+  return relinkTraces(source, source.map(el => {
     const copy = structuredClone(el) as CanvasElement & { part?: number };
     copy.id = makeId("el");
     // Papéis de conteúdo alimentam o roteiro; a cópia é sempre livre.
@@ -67,7 +68,7 @@ export function cloneElements(
     copy.x = Math.round(Math.min(Math.max(el.x + offset, 0), Math.max(0, width - el.w)));
     copy.y = Math.round(Math.min(Math.max(el.y + offset, 0), Math.max(0, height - el.h)));
     return copy;
-  });
+  }));
 }
 
 /** Duplica a seleção logo acima do elemento selecionado mais à frente. */

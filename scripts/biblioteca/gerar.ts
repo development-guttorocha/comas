@@ -41,7 +41,7 @@ async function isCutOut(file: string): Promise<{ ok: boolean; width: number; hei
   if (!hasAlpha) return { ok: false, width, height };
   const alpha = await image.extractChannel("alpha").resize(64, 64, { fit: "fill" }).raw().toBuffer();
   const clear = alpha.reduce((n, v) => n + (v < 16 ? 1 : 0), 0) / alpha.length;
-  return { ok: clear > 0.03 && clear < 0.995, width, height };
+  return { ok: clear > 0.012 && clear < 0.995, width, height };
 }
 
 async function scanFolders(): Promise<{ found: Scan[]; opaque: string[] }> {

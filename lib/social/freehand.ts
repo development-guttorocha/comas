@@ -2,6 +2,7 @@
  * Caneta de desenho livre: transforma os pontos de um arrasto (coordenadas do slide)
  * num elemento `path` suavizado, com o traço normalizado num viewBox 0..1000.
  */
+import type { BrushTip } from "./brush";
 import type { CanvasColor, CanvasPathEl, CanvasRole } from "./canvas";
 
 export type StrokePoint = { x: number; y: number };
@@ -9,12 +10,14 @@ export type StrokePoint = { x: number; y: number };
 /** Tamanho do viewBox em que o `d` do elemento path é guardado. */
 export const PATH_VIEWBOX = 1000;
 
-export type PenKind = "caneta" | "marcador";
+export type PenKind = "caneta" | "marcador" | "giz" | "pincel";
 
 /** Estilos da caneta: a caneta é fina e opaca; o marcador é grosso e translúcido. */
-export const PEN_STYLES: Record<PenKind, { label: string; strokeWidth: number; opacity: number; min: number; max: number }> = {
+export const PEN_STYLES: Record<PenKind, { label: string; strokeWidth: number; opacity: number; min: number; max: number; tip?: BrushTip; shade?: number }> = {
   caneta: { label: "Traço de caneta", strokeWidth: 8, opacity: 1, min: 2, max: 30 },
   marcador: { label: "Marcador", strokeWidth: 34, opacity: 0.5, min: 14, max: 80 },
+  giz: { label: "Giz", strokeWidth: 12, opacity: 1, min: 6, max: 60, tip: "giz", shade: 45 },
+  pincel: { label: "Pincel seco", strokeWidth: 26, opacity: 1, min: 10, max: 90, tip: "pincel" },
 };
 
 /** Tira pontos repetidos ou colados demais (o dedo gera muitos eventos quase no mesmo lugar). */
@@ -135,7 +138,7 @@ function pathId() {
  */
 export function pathElFromStroke(
   points: readonly StrokePoint[],
-  opts: { color: CanvasColor; strokeWidth: number; opacity?: number; roughness?: number; role?: CanvasRole },
+  opts: { color: CanvasColor; strokeWidth: number; opacity?: number; roughness?: number; role?: CanvasRole; tip?: BrushTip; shade?: number },
 ): CanvasPathEl | null {
   const sw = Math.max(1, opts.strokeWidth);
   const pts = cleanStroke(points, Math.max(0.8, Math.min(3, sw * 0.12)));
@@ -177,6 +180,8 @@ export function pathElFromStroke(
     strokeWidth: Math.round(sw * 10) / 10,
   };
   if (opts.opacity !== undefined && opts.opacity < 1) el.opacity = opts.opacity;
+  if (opts.tip) el.tip = opts.tip;
+  if (opts.shade) el.shade = opts.shade;
   if (opts.roughness) el.roughness = opts.roughness;
   return el;
 }

@@ -3,9 +3,11 @@ import { STYLE_FAMILIES } from "./canvas";
 import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
 
 /** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
-export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
 
 export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  traco: { name: "Traço Vivo", blurb: "Letra desenhada a giz e pincel, foto em preto e branco contornada à mão, raios, setas e balões. Cada letra e cada ponto do traço se ajusta." },
+  entre: { name: "Entrelinhas", blurb: "Uma palavra cresce e passa por trás do objeto. Reta e itálica na mesma palavra, tecido, moldura, caderno, placa e lembrete de celular, com muito respiro." },
   ordem: { name: "Palavra de Ordem", blurb: "Cartaz de rua: letra deformada que enche a página, objeto em xilogravura, arame, fita e impressão gasta. Tudo editável, para manifesto e para qualquer nicho." },
   gente: { name: "Mão de Gente", blurb: "O que tem marca de quem fez: miçangas 3D com a sua palavra, metal cromado, etiqueta costurada, tinta gasta e menu com cursor. Serve a qualquer nicho." },
   dentro: { name: "Por Dentro", blurb: "O que se vê por fora e o que está por baixo: objetos 3D, fita de palavras, duas tintas e a sua foto. Nasceu para psicologia e serve a qualquer nicho." },

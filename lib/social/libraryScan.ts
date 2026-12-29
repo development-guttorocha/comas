@@ -39,6 +39,7 @@ export function pieceKeys(el: CanvasElement): string[] {
     return [
       ...(el.variant === "plain" ? [] : [`texto:${el.variant}`]),
       ...(el.warp ? [`texto:warp-${el.warp}`] : []),
+      ...(el.sketch ? [`texto:desenhada-${el.sketch.voice}-${el.sketch.tip}`] : []),
       ...(el.arc ? ["texto:arco"] : []),
       ...(el.spread ? ["texto:espalhado"] : []),
       ...(el.dropCap ? ["texto:capitular"] : []),

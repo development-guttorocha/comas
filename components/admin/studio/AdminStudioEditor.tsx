@@ -55,6 +55,7 @@ import {
   type TextVariant,
 } from "@/lib/social/canvas";
 import { compileDocToSlides, compileSlidesToReel } from "@/lib/social/compileDoc";
+import { continueOnNextPage, placeCutoutInFront } from "@/lib/social/pageContinuity";
 import { applyBackgroundCutout, restoreBackgroundOriginal } from "@/lib/social/backgroundCutout";
 import {
   multiSelectable, reorderSelectedElements, scaleSelectedElements,
@@ -141,6 +142,10 @@ import st from "./studioEditor.module.css";
 import AddPanel, { ADD_SEARCH_ID, type AddTab } from "./AddPanel";
 import StudioResourceLibrary from "./StudioResourceLibrary";
 import { ElementPresetThumb } from "./ElementPresetThumb";
+import { swapPhoto, traceOver } from "@/lib/social/photoTrace";
+import { moveSketchEdits } from "@/lib/social/sketch";
+import type { FineEdit } from "@/components/social/FineEdit";
+import { tracePhoto } from "./tracePhoto";
 import EditorBackgroundRemoval from "./EditorBackgroundRemoval";
 
 const SocialDocEditor = dynamic(() => import("./SocialDocEditor"), {
@@ -459,6 +464,10 @@ function StudioInner({
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   // Caneta de desenho livre (modo próprio: arrastar na arte desenha em vez de mover).
   const [drawing, setDrawing] = useState(false);
+  // Ajuste fino: letra a letra ou ponto a ponto, no elemento escolhido.
+  const [fineEdit, setFineEdit] = useState<FineEdit | null>(null);
+  const fine = fineEdit && fineEdit.id === selectedElementId ? fineEdit : null;
+  const pickFine = (id: string) => (pick: string | null | undefined) => setFineEdit(pick === undefined ? null : { id, pick });
   const [pen, setPen] = useState<PenSettings>(DEFAULT_PEN);
   const lastDrawnIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -490,7 +499,7 @@ function StudioInner({
   /** Arrastando uma foto sobre a arte: id da foto que será trocada, ou "page" para entrar na página. */
   const [dropOver, setDropOver] = useState<string | null>(null);
   const [muapiTarget, setMuapiTarget] = useState<{ mode: "element"; elementId: string } | { mode: "new" } | null>(null);
-  const [cutoutTarget, setCutoutTarget] = useState<{ elementId: string; source: string; slideId: string } | null>(null);
+  const [cutoutTarget, setCutoutTarget] = useState<{ elementId: string; source: string; slideId: string; inFront?: boolean } | null>(null);
   const [customAiPrompt, setCustomAiPrompt] = useState("");
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
@@ -676,7 +685,7 @@ function StudioInner({
     (elementId: string, changes: Partial<CanvasElement>, recordHistory = true) => {
       updateSlideAt(safeIdx, s => ({
         ...s,
-        elements: s.elements.map(el => (el.id === elementId ? ({ ...el, ...changes } as CanvasElement) : el)),
+        elements: s.elements.map(el => (el.id === elementId ? withLetters(el, { ...el, ...changes } as CanvasElement) : el)),
       }), recordHistory, `patch:${safeIdx}:${elementId}:${Object.keys(changes).sort().join(",")}`);
     },
     [safeIdx, updateSlideAt],
@@ -1048,7 +1057,7 @@ function StudioInner({
 
     updateSlideAt(safeIdx, s => ({
       ...s,
-      elements: s.elements.map(e => (e.id === target.id && e.type === "text" ? { ...e, text: nextText } : e)),
+      elements: s.elements.map(e => (e.id === target.id && e.type === "text" ? withLetters(e, { ...e, text: nextText }) : e)),
     }));
   }
 
@@ -1067,7 +1076,7 @@ function StudioInner({
     if (nextText === target.text) return;
     updateSlideAt(safeIdx, s => ({
       ...s,
-      elements: s.elements.map(e => (e.id === target.id && e.type === "text" ? { ...e, text: nextText } : e)),
+      elements: s.elements.map(e => (e.id === target.id && e.type === "text" ? withLetters(e, { ...e, text: nextText }) : e)),
     }));
     // A seleção antiga não vale mais depois de mexer no texto.
     setSelectionRange(null);
@@ -1107,6 +1116,27 @@ function StudioInner({
     closeCompactPanel();
   }
 
+  /** Contorno riscado sobre a foto: vira traços comuns, logo acima dela. */
+  async function outlinePhoto(img: Extract<CanvasElement, { type: "image" }>) {
+    setBusyLabel("Achando o contorno da foto…");
+    try {
+      const { r, groups } = await tracePhoto(img.src);
+      const stamp = Date.now().toString(36);
+      const made = traceOver(img, r, groups, { color: "pop", strokeWidth: 9, tip: "giz", shade: 40 }, i => `t_${stamp}_${i}`).map(el => ({ ...el, role: "free" as const }));
+      if (!made.length) throw new Error("O contorno ficou fora do enquadramento desta foto.");
+      updateSlideAt(safeIdx, s => {
+        const at = s.elements.findIndex(el => el.id === img.id);
+        return at < 0 ? s : { ...s, elements: [...s.elements.slice(0, at + 1), ...made, ...s.elements.slice(at + 1)] };
+      });
+      setSelectedElementIds([made[0]!.id]);
+      show(made.length > 1 ? `${made.length} contornos criados. Apague os que não quiser.` : "Contorno criado. Troque a cor, a ponta ou edite os pontos.", "good");
+    } catch (cause) {
+      show(cause instanceof Error ? cause.message : "Não consegui achar o contorno desta foto.");
+    } finally {
+      setBusyLabel("");
+    }
+  }
+
   function startDrawing() {
     lastDrawnIdRef.current = null;
     setSelectedElementIds([]);
@@ -1137,12 +1167,12 @@ function StudioInner({
     if (selectedElement?.type === "image") {
       updateSlideAt(safeIdx, s => ({
         ...s,
-        elements: s.elements.map(el => (el.id === selectedElement.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
+        elements: swapPhoto(s.elements, selectedElement.id, url),
       }));
     } else if (existingImg && !existingImg.src) {
       updateSlideAt(safeIdx, s => ({
         ...s,
-        elements: s.elements.map(el => (el.id === existingImg.id && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
+        elements: swapPhoto(s.elements, existingImg.id, url),
       }));
     } else {
       const imgPreset = ELEMENT_PRESETS.find(p => p.id === "imagem")!;
@@ -1317,9 +1347,7 @@ function StudioInner({
     updateSlideAt(idx, slide => ({
       ...slide,
       elements: [
-        ...slide.elements.map(el => (target && el.id === target.id && el.type === "image"
-          ? { ...el, src: photos[0]!.url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined }
-          : el)),
+        ...(target ? swapPhoto(slide.elements, target.id, photos[0]!.url) : slide.elements),
         ...added,
       ],
     }));
@@ -1436,17 +1464,28 @@ function StudioInner({
     };
   }, []);
 
-  function openBackgroundCutout() {
+  function openBackgroundCutout(inFront = false) {
     if (!selectedElement || selectedElement.type !== "image" || !selectedElement.src) return;
-    setCutoutTarget({ elementId: selectedElement.id, source: selectedElement.src, slideId: activeSlide.id });
+    setCutoutTarget({ elementId: selectedElement.id, source: selectedElement.src, slideId: activeSlide.id, inFront });
+  }
+
+  function continueSelection() {
+    const next = continueOnNextPage(slides, safeIdx, selectedElementIds, CANVAS_SIZE[aspect].width);
+    if (!next) return;
+    commitCanvas({ ...canvas, slides: next });
+    show(`Continua na página ${safeIdx + 2}. Para mudar o encaixe, mova a peça nas duas páginas.`, "good");
   }
 
   function applySelectedCutout(url: string): boolean {
     if (!cutoutTarget || activeSlide.id !== cutoutTarget.slideId) return false;
-    const next = applyBackgroundCutout(activeSlide, cutoutTarget.elementId, cutoutTarget.source, url);
+    const next = (cutoutTarget.inFront ? placeCutoutInFront : applyBackgroundCutout)(activeSlide, cutoutTarget.elementId, cutoutTarget.source, url);
     if (!next) return false;
     updateSlideAt(safeIdx, () => next);
     loadPhotos();
+    if (cutoutTarget.inFront) {
+      show("Pronto: o que estiver entre a foto e o recorte passa por trás. Arraste o texto para encaixar.", "good");
+      return true;
+    }
     show("Fundo removido e aplicado. É possível desfazer ou restaurar o original.", "good");
     return true;
   }
@@ -1464,7 +1503,7 @@ function StudioInner({
     if (url === null) return;
     updateSlideAt(safeIdx, s => ({
       ...s,
-      elements: s.elements.map(el => (el.id === elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
+      elements: swapPhoto(s.elements, elementId, url),
     }));
   }
 
@@ -1613,7 +1652,10 @@ function StudioInner({
     const webFonts = new Map<string, string | undefined>();
     for (const slide of slides) {
       for (const el of slide.elements) {
-        if (el.type === "text" && el.webFont) webFonts.set(el.webFont, el.webFontStyles);
+        if (el.type !== "text") continue;
+        if (el.webFont) webFonts.set(el.webFont, el.webFontStyles);
+        if (el.mix?.family) webFonts.set(el.mix.family, el.mix.styles);
+        if (el.swash) webFonts.set(el.swash.family, "400");
       }
     }
     await Promise.all([...webFonts].map(([fam, styles]) => ensureWebFont(fam, styles).catch(() => {})));
@@ -1971,7 +2013,7 @@ function StudioInner({
                     const text = event.currentTarget.value;
                     updateSlideAt(safeIdx, slide => ({
                       ...slide,
-                      elements: slide.elements.map(el => el.id === selectedElement.id && el.type === "text" ? { ...el, text } : el),
+                      elements: slide.elements.map(el => el.id === selectedElement.id && el.type === "text" ? withLetters(el, { ...el, text }) : el),
                     }), !inspectorTextChanged.current);
                     inspectorTextChanged.current = true;
                   }}
@@ -2196,9 +2238,17 @@ function StudioInner({
                 type="button"
                 className={st.softChip}
                 disabled={!selectedElement.src || saving || Boolean(busyLabel)}
-                onClick={openBackgroundCutout}
+                onClick={() => openBackgroundCutout()}
               >
                 Remover fundo
+              </button>
+              <button
+                type="button"
+                className={st.softChip}
+                disabled={!selectedElement.src || saving || Boolean(busyLabel)}
+                onClick={() => openBackgroundCutout(true)}
+              >
+                Passar texto por trás
               </button>
               {selectedElement.backgroundOriginalSrc ? (
                 <button type="button" className={st.softChip} onClick={restoreSelectedImageOriginal}>
@@ -2293,7 +2343,18 @@ function StudioInner({
               el={selectedElement}
               palette={palette}
               patch={(changes, opts) => patchSelectedElement(selectedElement.id, changes, opts?.history ?? true)}
+              letter={fine ? fine.pick : undefined}
+              onLetter={pickFine(selectedElement.id)}
             />
+          ) : null}
+          {selectedElement.type === "image" && selectedElement.src ? (
+            <div>
+              <span className={st.sectionLabel}>Rabiscar por cima</span>
+              <div className={st.pillGrid}>
+                <button type="button" className={st.softChip} disabled={Boolean(busyLabel)} onClick={() => void outlinePhoto(selectedElement)}>Riscar em volta</button>
+              </div>
+              <p style={{ fontSize: 11.5, opacity: 0.7, margin: "6px 0 0" }}>Acha a borda da roupa, da pessoa ou do objeto e desenha por cima. Cada traço fica editável.</p>
+            </div>
           ) : null}
           {selectedElement.type === "image" ? (
             <ImageStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
@@ -2302,7 +2363,7 @@ function StudioInner({
             <ShapeStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
           ) : null}
           {selectedElement.type === "path" ? (
-            <PathStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+            <PathStyleInspector key={selectedElement.id} el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} point={fine ? fine.pick : undefined} onPoint={pickFine(selectedElement.id)} />
           ) : null}
           <EchoField echo={selectedElement.echo} onChange={echo => patchSelectedElement(selectedElement.id, { echo })} />
           <details>
@@ -2318,7 +2379,7 @@ function StudioInner({
 
   // Nos pacotes que usam objetos e mistura de fontes, esses controles vêm antes da lista longa de paletas.
   const lookFamily = layoutById(activeSlide.layoutId).family;
-  const lookFirst = ["ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
+  const lookFirst = ["traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
   const brandFonts = themeFonts(theme);
   const lookPanel = <LookPanel brandSet={brandFonts ? brandTypeSetId(brandFonts) : undefined} photo={["mural", "respiro", "cena", "revista", "ensaio", "tiragem"].includes(lookFamily)} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
 
@@ -2662,6 +2723,9 @@ function StudioInner({
                       </button>
                       <button type="button" className={st.softChip} disabled={!selectedCount} onClick={() => changeLayerOrder("back")}>
                         Enviar para trás
+                      </button>
+                      <button type="button" className={st.softChip} disabled={!selectedCount || safeIdx >= slides.length - 1} onClick={continueSelection}>
+                        Continuar na próxima página
                       </button>
                     </div>
                     {selectedCount > 1 ? <div className={st.layersActions}>
@@ -3455,7 +3519,7 @@ function StudioInner({
                     type="button"
                     className={styles.button}
                     disabled={saving || Boolean(busyLabel)}
-                    onClick={openBackgroundCutout}
+                    onClick={() => openBackgroundCutout()}
                   >
                     Remover fundo
                   </button>
@@ -3518,6 +3582,8 @@ function StudioInner({
                     theme={theme}
                     scale={scale}
                     interactive
+                    fineEdit={fine}
+                    onFineEdit={setFineEdit}
                     drawMode={drawing ? penMode(pen) : null}
                     onDrawPath={el => {
                       lastDrawnIdRef.current = el.id;
@@ -3562,7 +3628,7 @@ function StudioInner({
                         safeIdx,
                         s => ({
                           ...s,
-                          elements: s.elements.map(el => (el.id === elId ? ({ ...el, ...patch } as CanvasElement) : el)),
+                          elements: s.elements.map(el => (el.id === elId ? withLetters(el, { ...el, ...patch } as CanvasElement) : el)),
                         }),
                         recordHistory,
                       );
@@ -3664,7 +3730,7 @@ function StudioInner({
                       <button type="button" className={styles.button} onClick={() => void cropSelectedImage()}>
                         Recortar
                       </button>
-                      <button type="button" className={styles.button} onClick={openBackgroundCutout}>
+                      <button type="button" className={styles.button} onClick={() => openBackgroundCutout()}>
                         Tirar fundo
                       </button>
                     </>
@@ -3885,7 +3951,7 @@ function StudioInner({
           if (muapiTarget?.mode === "element") {
             updateSlideAt(safeIdx, s => ({
               ...s,
-              elements: s.elements.map(el => (el.id === muapiTarget.elementId && el.type === "image" ? { ...el, src: url, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el)),
+              elements: swapPhoto(s.elements, muapiTarget.elementId, url),
             }));
           } else {
             insertImageOnSlide(url);
@@ -3984,6 +4050,11 @@ function StudioInner({
     </>
   );
 }
+
+/** Texto editado: os ajustes de cada letra continuam na mesma letra. */
+const withLetters = (before: CanvasElement, after: CanvasElement): CanvasElement =>
+  before.type === "text" && after.type === "text" && after.sketch && before.text !== after.text
+    ? { ...after, sketch: moveSketchEdits(after.sketch, before.text, after.text) } : after;
 
 export default function AdminStudioEditor({ id }: { id: string }) {
   const router = useRouter();
