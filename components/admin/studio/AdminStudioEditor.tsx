@@ -3179,6 +3179,7 @@ function StudioInner({
                       loadPhotos();
                     }}
                     onCreateImage={() => setMuapiTarget({ mode: "new" })}
+                    onCreateObject={() => setMuapiTarget({ mode: "new", object: true })}
                   />
                 ) : null}
 

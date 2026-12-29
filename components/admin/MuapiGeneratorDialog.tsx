@@ -175,7 +175,7 @@ export default function MuapiGeneratorDialog({
           ) : null}
         </div>
 
-        <div className={styles.form} style={{ padding: 20 }}>
+        <div className={styles.form} style={{ padding: 20, boxSizing: "border-box" }}>
           {configured === false ? (
             <p className={styles.hint} style={{ gridColumn: "1 / -1", color: "var(--warn)", margin: 0 }}>
               {video
@@ -265,7 +265,7 @@ export default function MuapiGeneratorDialog({
           </details> : null}
 
           {statusText ? <span className={styles.hint} style={{ gridColumn: "1 / -1" }}>{statusText}</span> : null}
-          {error ? <span className={styles.chip} data-tone="bad" style={{ gridColumn: "1 / -1" }}>{error}</span> : null}
+          {error ? <span className={styles.chip} data-tone="bad" role="alert" style={{ gridColumn: "1 / -1", whiteSpace: "normal" }}>{error}</span> : null}
         </div>
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, padding: "14px 20px", borderTop: "1px solid var(--line)" }}>

@@ -201,7 +201,7 @@ export function placeText(e: Raw, box: Rect): Raw {
   const turned = Math.abs(n(e.rotation)) > 3;
   const em = Math.max(0.3, ...lines.map(l => lineEm(family, weight, e.italic === true, l, upper)));
   const tall = caps ? 0.74 : 0.95;
-  const byWidth = box.w / em;
+  const byWidth = (box.w / em) * 1.04; // a largura estimada tem folga; se passar, o editor encolhe pela fonte real
   const byHeight = box.h / (lines.length > 1 ? (lines.length - 1) * 1.2 + tall : tall);
   const size = Math.max(12, Math.min(byWidth, byHeight * (lines.length > 1 ? 1.25 : 1.12)));
   const lineHeight = lines.length > 1 ? Math.max(0.86, Math.min(1.7, (box.h / size - tall) / (lines.length - 1))) : 1.1;
