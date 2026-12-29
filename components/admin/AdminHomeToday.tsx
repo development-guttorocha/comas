@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { brandLook, brandStyle, templateForBrand } from "@/lib/social/brandLook";
 import { blankSlide, DEFAULT_PALETTE_ID, type StyleFamily } from "@/lib/social/canvas";
-import { familyTemplates, PACK_FAMILIES, packName, templateWithTitle } from "@/lib/social/familyPreview";
+import { familyTemplates, packName, templateWithTitle } from "@/lib/social/familyPreview";
+import { rankPacks } from "@/lib/social/nicheRanking";
 import { nicheLook, nicheStyle, templateForNiche } from "@/lib/social/niches";
 import { postFromTemplate } from "@/lib/social/postFromTemplate";
 import type { TemplateFormatKind } from "@/lib/social/starterTemplates";
@@ -61,8 +62,12 @@ export default function AdminHomeToday() {
   const [zernio, setZernio] = useState<ZernioAccountsStatus | null>(null);
   const [idea, setIdea] = useState("");
   const [format, setFormat] = useState<TemplateFormatKind>("carousel");
-  const [family, setFamily] = useState<StyleFamily>("ensaio");
+  const [chosen, setFamily] = useState<StyleFamily | null>(null);
   const niche = useNiche(theme.handle, theme.niche);
+  /** Os estilos que combinam com o nicho vêm na frente. */
+  const families = useMemo(() => { const { best, others } = rankPacks(niche.kit); return [...best, ...others]; }, [niche.kit]);
+  /** Sem escolha da pessoa, vale o estilo mais indicado para o nicho. */
+  const family = chosen ?? rankPacks(niche.kit).best[0] ?? "ensaio";
   const [busy, setBusy] = useState("");
   const { toast, show, clear } = useToast();
 
@@ -256,7 +261,7 @@ export default function AdminHomeToday() {
               <legend>Escolha o jeito. Dá para trocar depois sem perder o texto.</legend>
               <div className={h.styleTools}><NichePicker niche={niche} onError={show} /><BrandSwitch theme={theme} ready={brandReady} onChange={setTheme} /></div>
               <div className={h.styleGrid}>
-                {PACK_FAMILIES.map(id => {
+                {families.map(id => {
                   const template = familyTemplates(id, format === "story" ? "story" : "carousel")[0];
                   return (
                     <button key={id} type="button" className={h.styleOption} aria-pressed={family === id} onClick={() => setFamily(id)}>

@@ -1,10 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { templateForBrand } from "@/lib/social/brandLook";
-import { familyTemplates, PACK_FAMILIES, PACK_INFO, packName, templateWithTitle } from "@/lib/social/familyPreview";
-import { templateForNiche } from "@/lib/social/niches";
+import type { StyleFamily } from "@/lib/social/canvas";
+import { PACK_FAMILIES, PACK_INFO, packName, templateWithTitle } from "@/lib/social/familyPreview";
+import { bestTemplates, rankPacks, rankTemplates } from "@/lib/social/nicheRanking";
+import { templateForNiche, type NicheKit } from "@/lib/social/niches";
 import { postFromTemplate } from "@/lib/social/postFromTemplate";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import type { StarterTemplate, TemplateFormatKind } from "@/lib/social/starterTemplates";
@@ -27,9 +29,114 @@ const FORMATS: Array<{ id: TemplateFormatKind; label: string }> = [
 ];
 
 const ROW = 5;
+/** Duas linhas cheias no computador. */
+const BEST: Record<TemplateFormatKind, number> = { carousel: 10, single: 10, story: 12 };
+
+const PACK_HASH = "#pacote-";
+const onHash = (fn: () => void) => {
+  window.addEventListener("hashchange", fn);
+  return () => window.removeEventListener("hashchange", fn);
+};
+/** O pacote pedido no endereço (`#pacote-cena`, dos atalhos de Meus posts). */
+const readPackHash = () => (window.location.hash.startsWith(PACK_HASH) ? window.location.hash.slice(PACK_HASH.length) : "");
+const dropPackHash = () => {
+  if (readPackHash()) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+};
+
+/** O botão que abre os outros pacotes some: o foco segue para o título deles. */
+const focusOnMount = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
+
+type ResultsProps = {
+  format: TemplateFormatKind;
+  theme: SocialTheme;
+  niche: NicheKit | null;
+  title?: string;
+  wait: boolean;
+  disabled: boolean;
+  onView: (template: StarterTemplate) => void;
+};
+
+function Cards({ id, templates, withPack = false, format, theme, niche, title, wait, disabled, onView }: ResultsProps & { id?: string; templates: StarterTemplate[]; withPack?: boolean }) {
+  return (
+    <ul id={id} className={m.grid} data-story={format === "story" || undefined}>
+      {templates.map(template => (
+        <li key={template.id}>
+          <button type="button" className={m.card} aria-label={`Ver o modelo ${template.name}`} aria-haspopup="dialog" onClick={() => onView(template)} disabled={disabled}>
+            <span className={m.art}><TemplateThumb template={template} theme={theme} title={title} niche={niche} wait={wait} /></span>
+            <span className={m.cardName}>{withPack ? packName(template.family) : template.name}</span>
+            <span className={m.cardMeta}>{template.blocks.length} {template.blocks.length === 1 ? "página" : "páginas"}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Pack({ family, ...props }: ResultsProps & { family: StyleFamily }) {
+  const [expanded, setExpanded] = useState(false);
+  const list = useMemo(() => rankTemplates(family, props.format, props.niche), [family, props.format, props.niche]);
+  if (!list.length) return null;
+  return (
+    <section id={`pacote-${family}`} className={m.pack} aria-labelledby={`pack-${family}`}>
+      <div className={m.packInfo}>
+        <h2 id={`pack-${family}`} className={m.packName}>{packName(family)}</h2>
+        <p>{PACK_INFO[family]?.blurb}</p>
+        <span className={m.count}>{list.length} {list.length === 1 ? "modelo" : "modelos"} neste formato</span>
+        {list.length > ROW ? (
+          <button type="button" className={`${styles.button} ${styles.small}`} aria-expanded={expanded} aria-controls={`pack-grid-${family}`} onClick={() => setExpanded(!expanded)}>
+            {expanded ? "Mostrar menos" : `Ver os ${list.length}`}
+          </button>
+        ) : null}
+      </div>
+      <Cards {...props} id={`pack-grid-${family}`} templates={expanded ? list : list.slice(0, ROW)} />
+    </section>
+  );
+}
 
 /**
- * Modelos: um pacote por linha (tipografia, cores e jeito de tratar a foto próprios),
+ * A lista de modelos de um nicho: os melhores primeiro, depois os pacotes que combinam e, a pedido, os demais.
+ * Quem usa troca a `key` com o nicho e o formato: a lista recomeça do zero, sem capa do nicho anterior na tela.
+ */
+function PackResults(props: ResultsProps) {
+  const { niche, format } = props;
+  const wanted = useSyncExternalStore(onHash, readPackHash, () => "");
+  const [all, setAll] = useState(false);
+  const { best, others } = useMemo(() => rankPacks(niche), [niche]);
+  const picks = useMemo(() => bestTemplates(niche, format, BEST[format]), [niche, format]);
+  const showOthers = all || !best.length || others.some(f => f === wanted);
+
+  useEffect(() => {
+    if (wanted) document.getElementById(`pacote-${wanted}`)?.scrollIntoView({ block: "start" });
+  }, [wanted]);
+
+  return (
+    <>
+      {picks.length ? (
+        <section className={m.best} aria-labelledby="melhores">
+          <div className={m.sectionHead}>
+            <h2 id="melhores">Melhores para {niche!.label}</h2>
+            <p>Um de cada estilo que combina com o tema, já com textos e imagens dele.</p>
+          </div>
+          <Cards {...props} templates={picks} withPack />
+        </section>
+      ) : null}
+      {best.length ? (
+        <div className={m.sectionHead}>
+          <h2>Pacotes que combinam</h2>
+          <p>Do mais ao menos indicado para {niche!.label}.</p>
+        </div>
+      ) : null}
+      {best.map(family => <Pack key={family} family={family} {...props} />)}
+      {best.length && showOthers ? <div className={m.sectionHead}><h2 ref={all ? focusOnMount : undefined} tabIndex={-1}>Outros estilos</h2></div> : null}
+      {showOthers
+        ? others.map(family => <Pack key={family} family={family} {...props} />)
+        : <button type="button" className={`${styles.button} ${m.more}`} onClick={() => setAll(true)}>Ver outros {others.length} pacotes</button>}
+    </>
+  );
+}
+
+/**
+ * Modelos: os melhores para o nicho escolhido e, abaixo, um pacote por linha (tipografia, cores e jeito de tratar a foto próprios),
  * e todas as prévias com o título que a pessoa escrever no topo, para comparar estilos
  * com o próprio assunto em vez de com textos de exemplo. Tocar numa capa abre a visualização rápida
  * com todas as páginas; o post só é criado quando a pessoa escolhe usar o modelo.
@@ -41,12 +148,14 @@ export default function AdminTemplatePacks() {
   const [brandReady, setBrandReady] = useState(false);
   const [format, setFormat] = useState<TemplateFormatKind>("carousel");
   const [title, setTitle] = useState("");
-  const [open, setOpen] = useState<Record<string, boolean>>({});
   const [viewing, setViewing] = useState<StarterTemplate | null>(null);
   const [busy, setBusy] = useState("");
   const { toast, show, clear } = useToast();
   const niche = useNiche(theme.handle, theme.niche);
   const previewTitle = useDeferredValue(title.trim());
+  const view = useCallback((template: StarterTemplate) => { clear(); setViewing(template); }, [clear]);
+  /** Trocar de nicho é uma busca nova: o pacote que veio no endereço deixa de valer. */
+  const picker = { ...niche, choose: (id: string) => { dropPackHash(); niche.choose(id); }, add: (kit: NicheKit) => { dropPackHash(); niche.add(kit); } };
 
   useEffect(() => {
     api<{ theme?: SocialTheme }>("/api/social/posts?view=theme")
@@ -86,7 +195,7 @@ export default function AdminTemplatePacks() {
           <header className={m.header}>
             <div className={m.intro}>
               <h1 className={styles.title}>Modelos</h1>
-              <p>{PACK_FAMILIES.length} pacotes, cada um com a sua tipografia e o seu jeito de tratar a foto. Escolha o seu nicho, escreva o título do post e veja como ele fica em cada um.</p>
+              <p>{PACK_FAMILIES.length} pacotes, cada um com a sua tipografia e o seu jeito de tratar a foto. Escolha o seu nicho para ver primeiro o que funciona melhor nele.</p>
             </div>
             <div className={m.segmented} role="radiogroup" aria-label="Formato">
               {FORMATS.map(f => (
@@ -95,7 +204,7 @@ export default function AdminTemplatePacks() {
             </div>
           </header>
 
-          <NichePicker niche={niche} onError={show} />
+          <NichePicker niche={picker} onError={show} />
           <BrandSwitch theme={theme} ready={brandReady} onChange={setTheme} />
 
           <label className={m.titleField}>
@@ -103,38 +212,8 @@ export default function AdminTemplatePacks() {
             <input value={title} onChange={event => setTitle(event.target.value)} placeholder={`Ex.: ${niche.kit?.covers[0]?.[0] ?? "Uma troca que deixa sua frase mais clara"}`} />
           </label>
 
-          {PACK_FAMILIES.map(family => {
-            const list = familyTemplates(family).filter(t => t.format === format);
-            if (!list.length) return null;
-            const expanded = open[family] ?? false;
-            const shown = expanded ? list : list.slice(0, ROW);
-            return (
-              <section key={family} id={`pacote-${family}`} className={m.pack} aria-labelledby={`pack-${family}`}>
-                <div className={m.packInfo}>
-                  <h2 id={`pack-${family}`} className={m.packName}>{packName(family)}</h2>
-                  <p>{PACK_INFO[family]?.blurb}</p>
-                  <span className={m.count}>{list.length} {list.length === 1 ? "modelo" : "modelos"} neste formato</span>
-                  {list.length > ROW ? (
-                    <button type="button" className={`${styles.button} ${styles.small}`} aria-expanded={expanded} aria-controls={`pack-grid-${family}`}
-                      onClick={() => setOpen(prev => ({ ...prev, [family]: !expanded }))}>
-                      {expanded ? "Mostrar menos" : `Ver os ${list.length}`}
-                    </button>
-                  ) : null}
-                </div>
-                <ul id={`pack-grid-${family}`} className={m.grid} data-story={format === "story" || undefined}>
-                  {shown.map(template => (
-                    <li key={template.id}>
-                      <button type="button" className={m.card} aria-label={`Ver o modelo ${template.name}`} aria-haspopup="dialog" onClick={() => { clear(); setViewing(template); }} disabled={Boolean(busy)}>
-                        <span className={m.art}><TemplateThumb template={template} theme={theme} title={previewTitle || undefined} niche={niche.kit} wait={!themeLoaded} /></span>
-                        <span className={m.cardName}>{template.name}</span>
-                        <span className={m.cardMeta}>{template.blocks.length} {template.blocks.length === 1 ? "página" : "páginas"}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
+          <PackResults key={`${niche.id}-${format}`} format={format} theme={theme} niche={niche.kit} title={previewTitle || undefined}
+            wait={!themeLoaded} disabled={Boolean(busy)} onView={view} />
         </div>
       </div>
       {viewing && ready ? (
