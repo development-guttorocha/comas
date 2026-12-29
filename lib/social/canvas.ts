@@ -1,3 +1,5 @@
+import type { BrushTip } from "./brush";
+import type { SketchStyle } from "./sketch";
 import type { WarpKind } from "./warp";
 import { SOCIAL_PALETTE_PRESETS } from "./presets";
 import { VECTOR_ILLUSTRATIONS, type VectorAsset } from "./vectorCatalog";
@@ -8,6 +10,10 @@ import { cenaLayouts } from "./cenaLayouts";
 import { letraLayouts } from "./letraLayouts";
 import { dentroLayouts } from "./dentroLayouts";
 import { genteLayouts } from "./genteLayouts";
+import { entreLayouts } from "./entreLayouts";
+import { tracoLayouts } from "./tracoLayouts";
+import { doodle } from "./doodles";
+import { relinkTraces } from "./pathPoints";
 import { ordemLayouts } from "./ordemLayouts";
 import { ideiaLayouts } from "./ideiaLayouts";
 import { muralLayouts } from "./muralLayouts";
@@ -21,6 +27,7 @@ import { tiragemLayouts } from "./tiragemLayouts";
 import { costuraLayouts } from "./costuraLayouts";
 import { setentaLayouts } from "./setentaLayouts";
 import { applyTypeSet, FAMILY_TYPE_SET, typeSetById } from "./typeSets";
+import type { TextMix, TextSwash } from "./textMix";
 import type { SocialPalette, SocialTheme, TemplatePreset } from "./types";
 import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBlockJson } from "./studioTypes";
 
@@ -36,7 +43,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -44,6 +51,18 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "traco",
+    label: "Traço Vivo",
+    shortLabel: "Traço Vivo",
+    description: "Frase desenhada à mão, em giz ou pincel seco, com letras de tamanhos diferentes e uma palavra em cursiva. A caneta passa por cima da foto em preto e branco: contorna a roupa, solta raios, setas e balões. Poucas cores chapadas. Escreva frases curtas, de fala, com uma palavra forte.",
+  },
+  {
+    id: "entre",
+    label: "Entrelinhas",
+    shortLabel: "Entrelinhas",
+    description: "Uma frase calma em que uma palavra cresce e passa por trás do objeto. Letra reta e itálica na mesma palavra, capital de floreio, tecido, moldura, caderno, placa e lembrete de celular, em duas ou três cores e com muito respiro. Escreva frases de até oito palavras, com uma palavra forte de cinco letras ou mais, e apoio de uma ou duas frases.",
+  },
   {
     id: "ordem",
     label: "Palavra de Ordem",
@@ -202,7 +221,7 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   },
 ];
 
-export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | "pop" | `#${string}`;
+export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | "pop" | "paper" | `#${string}`;
 export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono" | "script";
 export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic" | "gingham" | "weave" | "scan" | "stripes" | "pixels";
 export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble" | "words" | "tiles" | "beads" | "beads3d" | "contour";
@@ -311,12 +330,18 @@ export type CanvasTextEl = ElBase & {
   warpAmount?: number;
   warpEdge?: number;
   warpLoose?: number;
+  /** Letra desenhada (`sketch.ts`): o texto vira traços de giz, pincel ou caneta e enche a caixa. Cada letra pode ser ajustada sozinha. */
+  sketch?: SketchStyle;
   /** Espalha as palavras de cada linha de uma ponta à outra da caixa. */
   spread?: boolean;
   /** Tinta gasta ou desfocada. Vale para o texto livre e para o contorno de adesivo. */
   ink?: TextInk;
   /** Letra capitular: a primeira letra do texto ocupa três linhas. `family` vazio usa a fonte do próprio texto. */
   dropCap?: { family?: string; weight?: number };
+  /** Duas letras no mesmo texto (`textMix.ts`): metade da palavra ou uma palavra sim, outra não. */
+  mix?: TextMix;
+  /** Primeira letra em cursiva de floreio. */
+  swash?: TextSwash;
 };
 
 /** Peças da Mesa Criativa, do Ateliê e do Anos 70: usam `fill` como cor principal e `borderColor` como segunda cor. */
@@ -330,7 +355,8 @@ export type MesaShape =
   | "scrap" | "rip" | "ticks" | "loop" | "swash" | "fade"
   | "ribbon-wave" | "ribbon-front" | "ribbon-back" | "veil"
   | "select-frame" | "menu" | "patch-oval" | "patch-tag"
-  | "cut-object" | "print-wear" | "barbed-wire" | "clear-tape" | "ring-stamp";
+  | "cut-object" | "print-wear" | "barbed-wire" | "clear-tape" | "ring-stamp"
+  | "alert" | "menu-bar" | "search-pill" | "text-select" | "bracket-tag";
 export const MESA_SHAPES: readonly MesaShape[] = [
   "sticker", "lanyard", "envelope-back", "envelope-front", "folder", "star-puffy", "player", "pushpin", "paper-clip",
   "binder-rings", "pocket", "postage", "ornament", "ghost-text", "barcode", "punched",
@@ -342,6 +368,7 @@ export const MESA_SHAPES: readonly MesaShape[] = [
   "ribbon-wave", "ribbon-front", "ribbon-back", "veil",
   "select-frame", "menu", "patch-oval", "patch-tag",
   "cut-object", "print-wear", "barbed-wire", "clear-tape", "ring-stamp",
+  "alert", "menu-bar", "search-pill", "text-select", "bracket-tag",
 ];
 export const isMesaShape = (shape: string): shape is MesaShape => (MESA_SHAPES as readonly string[]).includes(shape);
 
@@ -520,6 +547,14 @@ export type CanvasPathEl = ElBase & {
   opacity?: number;
   /** Tremor do traço, 0 = liso. */
   roughness?: number;
+  /** Ponta do desenho. Vazio é o traço liso da caneta. */
+  tip?: BrushTip;
+  /** Sombra de cor deslocada, 0 a 100. */
+  shade?: number;
+  /** Riscado por dentro da forma: distância entre as linhas, em px. */
+  hatch?: number;
+  /** Id da foto que este traço contorna: sai junto quando a foto é trocada. */
+  over?: string;
 };
 
 export type CanvasElement = CanvasTextEl | CanvasShapeEl | CanvasImageEl | CanvasIconEl | CanvasPathEl;
@@ -633,6 +668,11 @@ export function resolveColor(token: CanvasColor | undefined, palette: SocialPale
     const bg = behind && behind !== "transparent" ? behind : palette.background;
     const vivid = [palette.accent, palette.accentSoft, palette.surface].find(c => contrastRatio(c, bg) >= 4.5);
     return vivid ?? resolveColor("contrast", palette, bg);
+  }
+  if (token === "paper") {
+    // O tom claro da paleta (creme, não branco) sobre fundo escuro; se não se lê ali, a tinta de contraste.
+    const bg = behind && behind !== "transparent" ? behind : palette.primary;
+    return contrastRatio(palette.background, bg) >= 4.5 ? palette.background : resolveColor("contrast", palette, bg);
   }
   if (token in FIXED) return FIXED[token]!;
   return palette[token as keyof SocialPalette] ?? "transparent";
@@ -6006,6 +6046,8 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...tracoLayouts(),
+  ...entreLayouts(),
   ...ordemLayouts(),
   ...genteLayouts(),
   ...dentroLayouts(),
@@ -6038,7 +6080,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6166,7 +6208,7 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
 /* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
 
 /** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
-export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose"] as const;
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose", "sketch", "mix", "swash"] as const;
 /** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
 export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity", "cutline", "stampLevel", "echo"] as const;
 const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
@@ -6176,7 +6218,8 @@ const isContentRole = (role: CanvasRole): role is ContentKey => role !== "chrome
 function propsDiffer(a: CanvasElement, b: CanvasElement, keys: readonly string[]): boolean {
   const ra = a as unknown as Record<string, unknown>;
   const rb = b as unknown as Record<string, unknown>;
-  return keys.some(k => (ra[k] ?? undefined) !== (rb[k] ?? undefined));
+  // Estilo em objeto (mistura, letra desenhada) volta do arquivo como outra cópia: vale o conteúdo.
+  return keys.some(k => (ra[k] ?? undefined) !== (rb[k] ?? undefined) && !(typeof ra[k] === "object" && JSON.stringify(ra[k]) === JSON.stringify(rb[k])));
 }
 
 /**
@@ -6401,7 +6444,7 @@ export function cloneSlide(slide: CanvasSlide): CanvasSlide {
   return {
     ...structuredClone(slide),
     id: uid("slide"),
-    elements: slide.elements.map(e => ({ ...structuredClone(e), id: uid(e.type[0]) })),
+    elements: relinkTraces(slide.elements, slide.elements.map(e => ({ ...structuredClone(e), id: uid(e.type[0]) }))),
   };
 }
 
@@ -6822,6 +6865,38 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "letra-gasta", label: "Letra gasta", make: a => textEl("free", "tinta de verdade", centerBox(a, 860, 180), { ink: "worn", font: "display", color: "primary", size: 130, weight: 800, align: "center", lineHeight: 1.1 }) },
   { id: "letra-desfocada", label: "Letra fora de foco", make: a => textEl("free", "quase lá", centerBox(a, 760, 200), { ink: "blur", font: "display", color: "primary", size: 160, weight: 800, align: "center", lineHeight: 1.1 }) },
   { id: "moldura-selecao", label: "Moldura de seleção", make: a => shapeEl("free", "select-frame", centerBox(a, 720, 360), "accent") },
+  { id: "letra-giz", label: "Letra a giz", make: a => ({ ...textEl("free", "coisas que eu faria de novo", centerBox(a, 860, 620), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "contrast" }), sketch: { voice: "forma", tip: "giz", curve: "arco", bend: 40, thick: 11, bounce: 45, swap: 35, shade: 45 } }) },
+  { id: "letra-pincel", label: "Letra a pincel seco", make: a => ({ ...textEl("free", "hoje não", centerBox(a, 860, 460), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "pop" }), sketch: { voice: "forma", tip: "pincel", curve: "sobe", bend: 24, thick: 14, bounce: 60, swap: 35 } }) },
+  { id: "letra-caneta", label: "Letra de caneta", make: a => ({ ...textEl("free", "anota aí", centerBox(a, 820, 340), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "contrast" }), sketch: { voice: "forma", tip: "caneta", curve: "reto", thick: 10, bounce: 40, swap: 30 } }) },
+  { id: "cursiva-giz", label: "Cursiva a giz", make: a => ({ ...textEl("free", "com calma", centerBox(a, 860, 320), { font: "display", size: 120, weight: 400, upper: false, align: "center", lineHeight: 1, color: "pop" }), sketch: { voice: "corrida", tip: "giz", curve: "sobe", bend: 16, thick: 12, bounce: 20, shade: 45 } }) },
+  { id: "cursiva-pincel", label: "Cursiva a pincel", make: a => ({ ...textEl("free", "feito à mão", centerBox(a, 860, 320), { font: "display", size: 120, weight: 400, upper: false, align: "center", lineHeight: 1, color: "contrast" }), sketch: { voice: "corrida", tip: "pincel", curve: "reto", thick: 14, bounce: 20 } }) },
+  { id: "frase-em-volta", label: "Frase em volta", make: a => ({ ...textEl("free", "tudo o que passa pela sua cabeça antes de começar", centerBox(a, 900, 760), { font: "display", size: 120, weight: 400, upper: false, align: "center", lineHeight: 1, color: "pop" }), sketch: { voice: "corrida", tip: "giz", curve: "volta", bend: 38, thick: 12, bounce: 20, shade: 40 } }) },
+  { id: "traco-raios", label: "Três raios", make: a => doodle("raios", centerBox(a, 150, 150), "contrast", { role: "free" }) },
+  { id: "traco-raios-lado", label: "Raios de lado", make: a => doodle("raiosLado", centerBox(a, 150, 150), "contrast", { role: "free" }) },
+  { id: "traco-seta-laco", label: "Seta com laço", make: a => doodle("setaVolta", centerBox(a, 360, 360), "contrast", { role: "free" }) },
+  { id: "traco-seta-curva", label: "Seta em curva", make: a => doodle("setaCurva", centerBox(a, 280, 280), "contrast", { role: "free" }) },
+  { id: "traco-seta", label: "Seta riscada", make: a => doodle("setaReta", centerBox(a, 360, 360), "contrast", { role: "free" }) },
+  { id: "traco-risco", label: "Risco embaixo", make: a => doodle("sublinhado", centerBox(a, 520, 520), "contrast", { role: "free" }) },
+  { id: "traco-risco-duplo", label: "Risco duplo", make: a => doodle("sublinhadoDuplo", centerBox(a, 520, 520), "contrast", { role: "free" }) },
+  { id: "traco-nuvem", label: "Risco em nuvem", make: a => doodle("nuvem", centerBox(a, 460, 460), "contrast", { role: "free" }) },
+  { id: "traco-volta", label: "Volta na palavra", make: a => doodle("volta", centerBox(a, 520, 520), "contrast", { role: "free" }) },
+  { id: "traco-balao", label: "Balão riscado", make: a => doodle("balao", centerBox(a, 640, 640), "contrast", { role: "free" }) },
+  { id: "traco-certo", label: "Certo riscado", make: a => doodle("check", centerBox(a, 170, 170), "contrast", { role: "free" }) },
+  { id: "traco-errado", label: "Errado riscado", make: a => doodle("xis", centerBox(a, 160, 160), "contrast", { role: "free" }) },
+  { id: "traco-asterisco", label: "Asterisco riscado", make: a => doodle("asterisco", centerBox(a, 170, 170), "contrast", { role: "free" }) },
+  { id: "traco-espiral", label: "Espiral", make: a => doodle("espiral", centerBox(a, 220, 220), "contrast", { role: "free" }) },
+  { id: "traco-moldura", label: "Moldura riscada", make: a => doodle("moldura", centerBox(a, 760, 760), "contrast", { role: "free" }) },
+  { id: "traco-coracao", label: "Coração riscado", make: a => doodle("coracao", centerBox(a, 240, 240), "contrast", { role: "free", hatch: 16 }) },
+  { id: "traco-estrela", label: "Estrela de um traço", make: a => doodle("estrela", centerBox(a, 240, 240), "contrast", { role: "free" }) },
+  { id: "traco-chave", label: "Chave riscada", make: a => doodle("chave", centerBox(a, 130, 130), "contrast", { role: "free" }) },
+  { id: "duas-letras", label: "Duas letras na palavra", make: a => ({ ...textEl("free", "respiração", centerBox(a, 900, 210), { font: "serif", size: 176, weight: 400, align: "center", lineHeight: 1.1 }), webFont: "Instrument Serif", webFontStyles: "400,400i", mix: { kind: "half" } }) },
+  { id: "palavras-alternadas", label: "Palavras alternadas", make: a => ({ ...textEl("free", "Menos pressa, mais presença", centerBox(a, 860, 300), { font: "serif", size: 116, weight: 400, align: "center", lineHeight: 1.05 }), webFont: "Instrument Serif", webFontStyles: "400,400i", mix: { kind: "words" } }) },
+  { id: "capital-floreio", label: "Capital de floreio", make: a => ({ ...textEl("free", "Silêncio", centerBox(a, 860, 260), { font: "serif", size: 190, weight: 400, align: "center", lineHeight: 1.1 }), webFont: "Instrument Serif", webFontStyles: "400,400i", swash: { family: "Ephesis", scale: 1.34 } }) },
+  { id: "lembrete", label: "Lembrete de celular", make: a => shapeEl("free", "alert", centerBox(a, 720, 380), "white", { glyph: "Lembrete/Você já fez o bastante hoje/Depois/*Combinado", borderColor: "accent" }) },
+  { id: "barra-acoes", label: "Barra de ações", make: a => shapeEl("free", "menu-bar", centerBox(a, 620, 104), "#1C1B20", { glyph: "Cortar/Copiar/*Guardar", borderColor: "accentSoft" }) },
+  { id: "busca", label: "Barra de busca", make: a => shapeEl("free", "search-pill", centerBox(a, 720, 104), "white", { glyph: "por onde começar" }) },
+  { id: "texto-selecionado", label: "Texto selecionado", make: a => shapeEl("free", "text-select", centerBox(a, 620, 120), "#2F7BF6") },
+  { id: "etiqueta-colchete", label: "Etiqueta entre colchetes", make: a => shapeEl("free", "bracket-tag", centerBox(a, 340, 76), "contrast", { glyph: "sem pressa" }) },
   { id: "menu-cursor", label: "Menu com cursor", make: a => shapeEl("free", "menu", centerBox(a, 460, 300), "surface", { glyph: "Copiar/Colar/*Criar do zero", borderColor: "accent" }) },
   { id: "patch-oval", label: "Etiqueta costurada oval", make: a => shapeEl("free", "patch-oval", centerBox(a, 420, 190), "accentSoft", { glyph: "feito à mão", borderColor: "contrast" }) },
   { id: "patch-tag", label: "Etiqueta costurada reta", make: a => shapeEl("free", "patch-tag", centerBox(a, 440, 130), "accentSoft", { glyph: "peça única", borderColor: "contrast" }) },
@@ -6967,6 +7042,16 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
     id: "cartaz",
     label: "Cartaz de rua",
     presets: ["letra-bojo", "letra-perspectiva", "letra-bandeira", "letra-arco", "letra-funil", "letra-onda", "letra-rasgada", "letra-espinho", "xilogravura", "arame", "moldura-arame", "fita-transparente", "carimbo-redondo", "nuvem-spray", "fumaca", "fotocopia", "riscos", "respingo", "papel-gasto"],
+  },
+  {
+    id: "traco",
+    label: "Traço Vivo",
+    presets: ["letra-giz", "letra-pincel", "letra-caneta", "cursiva-giz", "cursiva-pincel", "frase-em-volta", "traco-raios", "traco-raios-lado", "traco-seta-laco", "traco-seta-curva", "traco-seta", "traco-risco", "traco-risco-duplo", "traco-nuvem", "traco-volta", "traco-balao", "traco-certo", "traco-errado", "traco-asterisco", "traco-espiral", "traco-moldura", "traco-coracao", "traco-estrela", "traco-chave"],
+  },
+  {
+    id: "entre",
+    label: "Entrelinhas",
+    presets: ["duas-letras", "palavras-alternadas", "capital-floreio", "lembrete", "barra-acoes", "busca", "texto-selecionado", "etiqueta-colchete"],
   },
   {
     id: "gente",

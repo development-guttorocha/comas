@@ -1,5 +1,6 @@
 "use client";
 
+import { altVoice } from "@/lib/social/textMix";
 import { useEffect, useState } from "react";
 import type { CanvasElement } from "@/lib/social/canvas";
 import { ensureGlyphs, glyphsOf } from "./glyphLoader";
@@ -92,8 +93,15 @@ export function ensureWebFont(familyRaw: string, styles?: string): Promise<void>
 export type WebFontFace = { family: string; styles?: string; weight?: number; italic?: boolean; /** Letra deformada: precisa também dos contornos. */ warp?: boolean };
 
 /** As fontes que os textos de uma página usam. */
-export const facesOf = (elements: CanvasElement[]): WebFontFace[] => elements.flatMap(el =>
-  el.type === "text" && el.webFont ? [{ family: el.webFont, styles: el.webFontStyles, weight: el.weight, italic: el.italic, warp: Boolean(el.warp) }] : []);
+export const facesOf = (elements: CanvasElement[]): WebFontFace[] => elements.flatMap(el => {
+  if (el.type !== "text") return [];
+  const alt = altVoice(el);
+  return [
+    ...(el.webFont ? [{ family: el.webFont, styles: el.webFontStyles, weight: el.weight, italic: el.italic, warp: Boolean(el.warp) }] : []),
+    ...(el.mix && alt.family ? [{ family: alt.family, styles: el.mix.styles ?? el.webFontStyles, weight: alt.weight, italic: alt.italic }] : []),
+    ...(el.swash ? [{ family: el.swash.family, styles: "400", weight: 400 }] : []),
+  ];
+});
 
 function exactFace(face: WebFontFace): { family: string; weight: number; italic: boolean } {
   const parsed = parseStyles(face.styles);

@@ -136,6 +136,11 @@ export function MesaShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; pale
     case "ribbon-front":
     case "ribbon-back":
     case "veil":
+    case "alert":
+    case "menu-bar":
+    case "search-pill":
+    case "text-select":
+    case "bracket-tag":
     case "select-frame":
     case "menu":
     case "patch-oval":

@@ -5,9 +5,10 @@ import { test } from "node:test";
 import { applyLookToCanvas, canvasFromCompiled, CANVAS_PALETTES, lookOf, readLook, rebuildSlide, stripMarks, type CanvasTextEl } from "./canvas";
 import { compileDocToSlides } from "./compileDoc";
 import { measuredWidth } from "./fontMetrics";
+import { mixedWidth } from "./textMix";
 import { NICHE_OBJECTS, OBJECT_PHOTOS, objectsFor } from "./nicheObjects";
 import { GENERAL_NICHE, NICHES, nicheById, nicheStyle, readNicheKit, templateForNiche } from "./niches";
-import { CUTOUTS, cutsAndScenes, cutUrls } from "./cutouts";
+import { CUTOUTS, PAINTINGS, cutsAndScenes, cutUrls } from "./cutouts";
 import { IDEA_COVERS, IDEAS, IDEA_SCENES, ideaUrls } from "./ideias";
 import { sceneUrls, scenesOf } from "./scenePhotos";
 import { STARTER_TEMPLATES } from "./starterTemplates";
@@ -133,12 +134,12 @@ test("Tiragem e Revista: cada nicho tem a sua paleta e uma combinação de fonte
 
 test("Pacotes com manchete medida: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
   for (const kit of KITS) {
-    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena", "respiro", "letra", "rasgo", "mural", "ideia", "dentro", "gente"].includes(t.family))) {
+    for (const base of STARTER_TEMPLATES.filter(t => ["entre", "ensaio", "tiragem", "revista", "cena", "respiro", "letra", "rasgo", "mural", "ideia", "dentro", "gente"].includes(t.family))) {
       for (const slide of canvasOf(templateForNiche(base, kit)).slides) {
         const lines = slide.elements.filter((e): e is CanvasTextEl => e.type === "text" && Boolean(e.measured));
         assert.ok(lines.length, `${base.id} ${slide.layoutId}`);
         for (const l of lines) {
-          const em = measuredWidth(l.webFont, l.weight, Boolean(l.italic), l.upper ? l.text.toUpperCase() : l.text, l.letterSpacing ?? 0);
+          const em = l.mix || l.swash ? mixedWidth(l, l.text) : measuredWidth(l.webFont, l.weight, Boolean(l.italic), l.upper ? l.text.toUpperCase() : l.text, l.letterSpacing ?? 0);
           assert.ok(em !== null && em * l.size <= l.w * 1.02, `${kit.id} ${slide.layoutId}: ${l.text}`);
         }
       }
@@ -159,6 +160,11 @@ test("Cena: cada nicho tem ao menos cinco fotos, próprias ou do grupo dele, com
 
 test("Letra à Mão, Papel Rasgado e Mural: todo nicho tem recortes, cenas, paleta e fontes que existem", () => {
   for (const id of CUTOUTS) assert.ok(existsSync(`public/studio-resources/recortes/${id}.webp`), id);
+  for (const id of PAINTINGS) {
+    assert.ok(!CUTOUTS.includes(id), id);
+    assert.deepEqual(cutUrls(`corte-${id}`), [`/studio-resources/pinturas/${id}.webp`]);
+    assert.ok(existsSync(`public/studio-resources/pinturas/${id}.webp`), id);
+  }
   for (const kit of KITS) {
     const ids = cutsAndScenes(kit.id, kit.photosFrom).join(",");
     assert.ok(cutUrls(ids).length >= 2 && sceneUrls(ids).length >= 5, kit.id);

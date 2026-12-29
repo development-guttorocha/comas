@@ -1539,6 +1539,66 @@
       "height": 714,
       "author": "Pablo Stanley",
       "sourceUrl": "https://www.opendoodles.com/"
+    },
+    {
+      "id": "cenario-edredom",
+      "label": "Edredom com luz de janela",
+      "keywords": "fundo tecido lencol cama luz",
+      "category": "photos",
+      "width": 1080,
+      "height": 1920,
+      "author": "izibizi, cena 3D própria",
+      "sourceUrl": "https://izibizi.app"
+    },
+    {
+      "id": "cenario-seda",
+      "label": "Seda amassada",
+      "keywords": "fundo tecido cetim dobra",
+      "category": "photos",
+      "width": 1080,
+      "height": 1920,
+      "author": "izibizi, cena 3D própria",
+      "sourceUrl": "https://izibizi.app"
+    },
+    {
+      "id": "cenario-xadrez",
+      "label": "Tecido xadrez",
+      "keywords": "fundo pano xadrez piquenique",
+      "category": "photos",
+      "width": 1080,
+      "height": 1920,
+      "author": "izibizi, cena 3D própria",
+      "sourceUrl": "https://izibizi.app"
+    },
+    {
+      "id": "cenario-parede",
+      "label": "Luz de janela na parede",
+      "keywords": "fundo sombra parede sol",
+      "category": "photos",
+      "width": 1080,
+      "height": 1920,
+      "author": "izibizi, cena 3D própria",
+      "sourceUrl": "https://izibizi.app"
+    },
+    {
+      "id": "cenario-porta",
+      "label": "Sala com porta e estante",
+      "keywords": "fundo parede painel casa",
+      "category": "photos",
+      "width": 1080,
+      "height": 1920,
+      "author": "izibizi, cena 3D própria",
+      "sourceUrl": "https://izibizi.app"
+    },
+    {
+      "id": "cenario-mesa",
+      "label": "Mesa à noite",
+      "keywords": "fundo abajur camera vela escuro",
+      "category": "photos",
+      "width": 1080,
+      "height": 1920,
+      "author": "izibizi, cena 3D própria",
+      "sourceUrl": "https://izibizi.app"
     }
   ]
 }

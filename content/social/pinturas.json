@@ -1,0 +1,275 @@
+[
+  {
+    "id": "brinde",
+    "label": "Brinde na taverna",
+    "niches": [
+      "confeitaria",
+      "geral"
+    ],
+    "artist": "Frans Hals",
+    "title": "Young Man and Woman in an Inn",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436616"
+  },
+  {
+    "id": "violao",
+    "label": "Cantor de violão",
+    "niches": [
+      "idiomas",
+      "creator"
+    ],
+    "artist": "Edouard Manet",
+    "title": "The Spanish Singer",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436944"
+  },
+  {
+    "id": "serenata",
+    "label": "Serenata dramática",
+    "niches": [
+      "idiomas",
+      "psicologia"
+    ],
+    "artist": "Antoine Watteau",
+    "title": "Mezzetin",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/437926"
+  },
+  {
+    "id": "deboche",
+    "label": "Mão na cintura",
+    "niches": [
+      "geral",
+      "advocacia"
+    ],
+    "artist": "Frans Hals",
+    "title": "Portrait of a Man, Possibly Nicolaes Pietersz Duyst van Voorhout",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436621"
+  },
+  {
+    "id": "boxeador",
+    "label": "Boxeador em guarda",
+    "niches": [
+      "fitness"
+    ],
+    "artist": "John Hoppner",
+    "title": "Richard Humphreys, the Boxer",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436691"
+  },
+  {
+    "id": "turbante",
+    "label": "Turbante vermelho",
+    "niches": [
+      "contabilidade",
+      "concursos"
+    ],
+    "artist": "Netherlandish Painter",
+    "title": "Portrait of a Man in a Chaperon",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/437488"
+  },
+  {
+    "id": "perfil-chapeu",
+    "label": "Perfil de chapéu",
+    "niches": [
+      "arquitetura",
+      "exatas"
+    ],
+    "artist": "Italian Painter",
+    "title": "Portrait of a Man in Profile",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436472"
+  },
+  {
+    "id": "caveira",
+    "label": "Doutor com caveira",
+    "niches": [
+      "exatas",
+      "enem"
+    ],
+    "artist": "Netherlandish Painter",
+    "title": "Portrait of a Surgeon",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/437208"
+  },
+  {
+    "id": "madame-cachorrinho",
+    "label": "Madame com cachorrinho",
+    "niches": [
+      "pet"
+    ],
+    "artist": "Jean Honoré Fragonard",
+    "title": "Marie Emilie Coignet de Courson with a Dog",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436323"
+  },
+  {
+    "id": "perdigueiro",
+    "label": "Cachorro em pose",
+    "niches": [
+      "pet"
+    ],
+    "artist": "Rosa Bonheur",
+    "title": "A Limier Briquet Hound",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/435704"
+  },
+  {
+    "id": "harpa",
+    "label": "Mulher com harpa",
+    "niches": [
+      "cursos",
+      "moda"
+    ],
+    "artist": "Rose Adélaïde Ducreux",
+    "title": "Self-Portrait with a Harp",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436222"
+  },
+  {
+    "id": "casaco-vermelho",
+    "label": "Casaco vermelho",
+    "niches": [
+      "cursos",
+      "contabilidade"
+    ],
+    "artist": "Thomas Gainsborough",
+    "title": "Charles Rousseau Burney",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436431"
+  },
+  {
+    "id": "leitor",
+    "label": "Homem com papel na mão",
+    "niches": [
+      "contabilidade",
+      "concursos"
+    ],
+    "artist": "Goya",
+    "title": "Sebastián Martínez y Pérez",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436541"
+  },
+  {
+    "id": "juiz",
+    "label": "Juiz de toga",
+    "niches": [
+      "advocacia",
+      "concursos"
+    ],
+    "artist": "Sir Henry Raeburn",
+    "title": "William Robertson, Lord Robertson",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/437365"
+  },
+  {
+    "id": "pensando-livros",
+    "label": "Pensando entre livros",
+    "niches": [
+      "reforco",
+      "enem",
+      "psicologia"
+    ],
+    "artist": "Vincent van Gogh",
+    "title": "L'Arlésienne: Madame Joseph-Michel Ginoux",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436529"
+  },
+  {
+    "id": "pintor",
+    "label": "Pintor no cavalete",
+    "niches": [
+      "creator",
+      "arquitetura"
+    ],
+    "artist": "Laurence-Augustine Jubé Héquet",
+    "title": "Ingres as a Young Man",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436709"
+  },
+  {
+    "id": "chapelao",
+    "label": "Chapelão e livro",
+    "niches": [
+      "moda",
+      "reforco"
+    ],
+    "artist": "Elisabeth Louise Vigée Le Brun",
+    "title": "Comtesse de la Châtre",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/437900"
+  },
+  {
+    "id": "gola",
+    "label": "Gola exagerada",
+    "niches": [
+      "estetica",
+      "moda"
+    ],
+    "artist": "Frans Pourbus the Younger",
+    "title": "Margherita Gonzaga, Princess of Mantua",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/437325"
+  },
+  {
+    "id": "bronca",
+    "label": "Cara de bronca",
+    "niches": [
+      "reforco",
+      "exatas",
+      "geral"
+    ],
+    "artist": "Gustave Courbet",
+    "title": "Monsieur Suisse",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436017"
+  },
+  {
+    "id": "touca",
+    "label": "Touca de babados",
+    "niches": [
+      "confeitaria",
+      "geral"
+    ],
+    "artist": "Eugène Delacroix",
+    "title": "Madame Henri François Riesener",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436179"
+  },
+  {
+    "id": "veu-azul",
+    "label": "Véu azul",
+    "niches": [
+      "estetica"
+    ],
+    "artist": "Netherlandish Painter",
+    "title": "Portrait of a Noblewoman, Probably Isabella of Portugal",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/437203"
+  },
+  {
+    "id": "entediado",
+    "label": "Mão na bochecha",
+    "niches": [
+      "psicologia",
+      "enem"
+    ],
+    "artist": "Auguste Renoir",
+    "title": "Eugène Murer",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/438011"
+  },
+  {
+    "id": "altivo",
+    "label": "Olhar altivo",
+    "niches": [
+      "geral"
+    ],
+    "artist": "Velázquez",
+    "title": "Juan de Pareja",
+    "license": "CC0",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/437869"
+  }
+]
