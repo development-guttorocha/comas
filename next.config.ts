@@ -22,7 +22,7 @@ const nextConfig = (): NextConfig => ({
   pageExtensions: ["tsx", "ts", "jsx", "js"],
   env: { COVER_VERSION: coverVersion() },
   // O navegador que gera as capas vem comprimido dentro do pacote, e o rastreamento não o encontra sozinho.
-  outputFileTracingIncludes: { "/api/capas": coverBrowserFiles(), "/api/capas-teste": coverBrowserFiles() },
+  outputFileTracingIncludes: { "/api/capas": coverBrowserFiles() },
   experimental: { globalNotFound: true, proxyClientMaxBodySize: "300mb" },
   turbopack: {
     root: process.cwd(),
