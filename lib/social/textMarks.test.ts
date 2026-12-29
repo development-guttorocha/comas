@@ -129,7 +129,7 @@ test("bubbleText e presets de balão", () => {
   assert.equal(right.fill, "#ffcc00");
   const ids = ["balao-recebido", "balao-enviado"];
   for (const id of ids) assert.ok(ELEMENT_PRESETS.some(p => p.id === id), id);
-  assert.deepEqual(ELEMENT_DOCK_GROUPS.find(g => g.id === "destaques")!.presets.filter(p => ids.includes(p)), ids);
+  assert.deepEqual(ELEMENT_DOCK_GROUPS.find(g => g.id === "baloes")!.presets.filter(p => ids.includes(p)), ids);
   assert.ok(measureTextHeight("oi", { w: 400, size: 34, variant: "bubble" }) > measureTextHeight("oi", { w: 400, size: 34 }));
 });
 

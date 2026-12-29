@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- media thumbnails come from blob, supabase, data URLs or local public. */
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -25,7 +24,6 @@ import {
   cloneSlide,
   contrastRatio,
   DEFAULT_PALETTE_ID,
-  ELEMENT_DOCK_GROUPS,
   ELEMENT_PRESETS,
   iconEl,
   imageEl,
@@ -71,6 +69,7 @@ import {
 import { CompositionBar } from "./CompositionBar";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { placePiece, type LibraryObject } from "@/lib/social/objectLibrary";
+import { addSections, type AddItem } from "@/lib/social/addCatalog";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { VectorAsset } from "@/lib/social/vectorCatalog";
 import {
@@ -130,7 +129,6 @@ import {
   TrashIcon,
   UndoIcon,
   UpIcon,
-  UploadIcon,
 } from "../icons";
 import { MediaProvider, useMediaPicker } from "../MediaPicker";
 import MuapiGeneratorDialog from "../MuapiGeneratorDialog";
@@ -140,9 +138,7 @@ import ZernioScheduleDialog from "./ZernioScheduleDialog";
 import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
-import AddPanel, { ADD_SEARCH_ID, type AddTab } from "./AddPanel";
-import StudioResourceLibrary from "./StudioResourceLibrary";
-import { ElementPresetThumb } from "./ElementPresetThumb";
+import AddPanel, { ADD_SEARCH_ID, AddSections, type AddView } from "./AddPanel";
 import { swapPhoto, traceOver } from "@/lib/social/photoTrace";
 import { pathStrokes, strokesD } from "@/lib/social/pathPoints";
 import { moveSketchEdits } from "@/lib/social/sketch";
@@ -443,7 +439,7 @@ function StudioInner({
 
   // Active tool & panels
   const [activeTool, setActiveTool] = useState<StudioPanel>("modelos");
-  const [addTab, setAddTab] = useState<AddTab>("elementos");
+  const [addView, setAddView] = useState<AddView>("inicio");
   const [exportFormat, setExportFormat] = useState<ExportFormat>("png");
   const [modelFamily, setModelFamily] = useState<StyleFamily | "all">("all");
   // Telas largas: os ajustes da seleção ficam numa coluna fixa à direita da arte, e o painel da esquerda só abre quando se pede uma ferramenta.
@@ -1041,9 +1037,9 @@ function StudioInner({
     setPanelOpen(true);
   }
 
-  /** Painel Adicionar, já na coleção pedida e com o cursor na busca (no celular o teclado não sobe sozinho). */
-  function openAdd(tab?: AddTab, opener?: HTMLButtonElement) {
-    if (tab) setAddTab(tab);
+  /** Painel Adicionar, já na categoria pedida e com o cursor na busca (no celular o teclado não sobe sozinho). */
+  function openAdd(view?: AddView, opener?: HTMLButtonElement) {
+    if (view) setAddView(view);
     if (opener) panelOpenerRef.current = opener;
     if (activeTool !== "adicionar" || !panelOpen) {
       setSheetExpanded(false);
@@ -1288,6 +1284,13 @@ function StudioInner({
     addMadeElement(placePiece(object.el, aspect));
     // Peça de foto ainda vai pedir a imagem.
     if (object.el.type !== "image") show(`${object.label} · adicionado à arte.`, "good");
+  }
+
+  function insertItem(item: AddItem) {
+    if (item.kind === "preset") addPresetElement(item.presetId);
+    else if (item.kind === "vector") insertVector(item.asset);
+    else if (item.kind === "object") insertObject(item.object);
+    else insertResource(item.asset);
   }
 
   function insertVector(asset: VectorAsset) {
@@ -3124,243 +3127,39 @@ function StudioInner({
                       </div>
                       <span>+</span>
                     </button>
+                    <AddSections
+                      sections={addSections("letras").filter(section => section.label !== "Textos")}
+                      look={{ palette, slideBg: elementThumbBg, samples: elementSamples }}
+                      onPick={insertItem}
+                    />
                   </div>
                 ) : null}
 
-                {/* 3. ABA ADICIONAR: busca única + elementos, recursos e fotos */}
+                {/* 3. ABA ADICIONAR: categorias pelo que a coisa é, com uma busca só */}
                 {activeTool === "adicionar" ? (
                   <AddPanel
-                    tab={addTab}
-                    onTab={setAddTab}
+                    view={addView}
+                    onView={setAddView}
                     photos={mediaFiles}
-                    palette={palette}
-                    slideBg={elementThumbBg}
-                    samples={elementSamples}
-                    onPreset={addPresetElement}
-                    onVector={insertVector}
-                    onResource={insertResource}
-                    onObject={insertObject}
+                    photoDragType={PHOTO_DRAG_TYPE}
+                    uploading={uploadingPhoto}
+                    drawing={drawing}
+                    emojis={STICKER_EMOJIS}
+                    look={{ palette, slideBg: elementThumbBg, samples: elementSamples }}
+                    onItem={insertItem}
+                    onEmoji={addEmojiSticker}
+                    onDraw={() => (drawing ? finishDrawing() : startDrawing())}
                     onPhoto={insertImageOnSlide}
                     onStockPhoto={insertStockPhoto}
-                  >
-                {addTab === "elementos" ? (
-                  <>
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Desenhar à mão</span>
-                      <button
-                        type="button"
-                        className={st.elementShowcase}
-                        aria-pressed={drawing}
-                        style={{ background: "#f4f1ec", color: "#181926" }}
-                        onClick={() => (drawing ? finishDrawing() : startDrawing())}
-                      >
-                        <svg viewBox="0 0 120 40" width="96" height="32" aria-hidden fill="none" stroke="#d9383a" strokeWidth="3.5" strokeLinecap="round">
-                          <path d="M8 26c14-16 26-18 30-6s16 10 26-4 22-10 26 2 14 8 22 0" />
-                        </svg>
-                        <span style={{ fontWeight: 700 }}>{drawing ? "Desenhando… (toque para sair)" : "✎ Desenhar"}</span>
-                      </button>
-                    </div>
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Post-it de caderno</span>
-                      <button
-                        type="button"
-                        className={st.elementShowcase}
-                        style={{ background: "#fef3c7", color: "#181926" }}
-                        onClick={() => addPresetElement("post-it")}
-                      >
-                        <span
-                          style={{
-                            padding: "8px 16px",
-                            background: "#f8e07a",
-                            borderRadius: 6,
-                            transform: "rotate(-3deg)",
-                            boxShadow: "0 6px 14px rgba(0,0,0,0.12)",
-                            fontFamily: "var(--font-studio-hand), cursive",
-                            fontSize: 21,
-                          }}
-                        >
-                          Anota no post-it!
-                        </span>
-                      </button>
-                    </div>
-
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Tarjas e etiquetas</span>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                        <button
-                          type="button"
-                          className={st.elementShowcase}
-                          style={{ background: "#ede9fe", color: "#3e2a8d", minHeight: 62 }}
-                          onClick={() => addPresetElement("pilula")}
-                        >
-                          <span style={{ background: "#3e2a8d", color: "#fff", padding: "5px 14px", borderRadius: 999, fontSize: 12 }}>
-                            DESTAQUE
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className={st.elementShowcase}
-                          style={{ background: "#181926", color: "#ffffff", minHeight: 62 }}
-                          onClick={() => addPresetElement("tarja")}
-                        >
-                          <span style={{ background: "#e5b314", color: "#181926", padding: "5px 10px", borderRadius: 6, fontSize: 12, fontWeight: 800 }}>
-                            TARJA
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Setas e grifos desenhados</span>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                        <button
-                          type="button"
-                          className={st.elementShowcase}
-                          style={{ background: "#ffe4e6", color: "#be123c", minHeight: 62 }}
-                          onClick={() => addPresetElement("seta")}
-                        >
-                          <span style={{ fontSize: 26 }}>↷</span> Seta
-                        </button>
-                        <button
-                          type="button"
-                          className={st.elementShowcase}
-                          style={{ background: "#fef9c3", color: "#854d0e", minHeight: 62 }}
-                          onClick={() => addPresetElement("sublinhado")}
-                        >
-                          <span style={{ textDecoration: "underline wavy #d97706" }}>Grifo</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Figurinhas rápidas</span>
-                      <div className={st.emojiRow}>
-                        {STICKER_EMOJIS.map(em => (
-                          <button key={em} type="button" className={st.emojiBtn} onClick={() => addEmojiSticker(em)}>
-                            {em}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {ELEMENT_DOCK_GROUPS.map(group => (
-                      <div key={group.id} className={st.elementBanner}>
-                        <span className={st.sectionLabel}>{group.label}</span>
-                        <div className={st.elementGrid}>
-                          {group.presets.map(id => {
-                            const sample = elementSamples.get(id);
-                            if (!sample) return null;
-                            return (
-                              <button
-                                key={id}
-                                type="button"
-                                className={st.elementTile}
-                                title={`Colocar ${sample.label.toLowerCase()} na página`}
-                                onClick={() => addPresetElement(id)}
-                              >
-                                <span className={st.elementTileArt} style={{ background: elementThumbBg }}>
-                                  <ElementPresetThumb el={sample.el} all={sample.all} palette={palette} slideBg={elementThumbBg} />
-                                </span>
-                                <span className={st.elementTileName}>{sample.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </>
-                ) : null}
-
-                {addTab === "fotos" ? (
-                  <>
-                    <div style={{ display: "grid", gap: 8 }}>
-                      <label className={`${styles.button} ${styles.primary} ${st.wrapBtn} ${st.fileLabel}`}>
-                        <UploadIcon />
-                        {uploadingPhoto ? "Enviando foto…" : "Enviar foto"}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          className={st.fileInput}
-                          disabled={uploadingPhoto}
-                          onChange={e => {
-                            void handleDirectPhotoUpload(e.target.files);
-                            e.target.value = "";
-                          }}
-                        />
-                      </label>
-
-                      <button
-                        type="button"
-                        className={`${styles.button} ${st.wrapBtn}`}
-                        onClick={async () => {
-                          const picked = await pickMedia("");
-                          if (picked) {
-                            insertImageOnSlide(picked);
-                            loadPhotos();
-                          }
-                        }}
-                      >
-                        Abrir biblioteca de mídia
-                      </button>
-
-                      <button
-                        type="button"
-                        className={`${styles.button} ${st.wrapBtn}`}
-                        onClick={() => setMuapiTarget({ mode: "new" })}
-                      >
-                        <SparkIcon />Criar imagem com IA
-                      </button>
-                    </div>
-
-                    <div>
-                      <span className={st.sectionLabel}>Suas fotos salvas (clique ou arraste para a arte)</span>
-                      {mediaFiles.length === 0 ? (
-                        <p className={styles.hint} style={{ margin: 0 }}>
-                          Suas fotos enviadas e imagens criadas aparecem aqui para reutilizar quando quiser.
-                        </p>
-                      ) : (
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-                          {mediaFiles.slice(0, 24).map(file => (
-                            <button
-                              key={file.url}
-                              type="button"
-                              onClick={() => insertImageOnSlide(file.url)}
-                              draggable
-                              onDragStart={event => {
-                                event.dataTransfer.setData(PHOTO_DRAG_TYPE, file.url);
-                                event.dataTransfer.effectAllowed = "copy";
-                              }}
-                              style={{
-                                padding: 0,
-                                border: "1px solid #e6e8f1",
-                                borderRadius: 12,
-                                overflow: "hidden",
-                                aspectRatio: "1 / 1",
-                                background: "#f3f4fa",
-                              }}
-                              title={`Usar ${file.name}`}
-                            >
-                              <img src={file.url} alt={file.name} draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </>
-                ) : null}
-
-                {addTab === "recursos" ? (
-                  <StudioResourceLibrary
-                    onInsert={insertResource}
-                    onInsertObject={insertObject}
-                    palette={palette}
-                    slideBg={elementThumbBg}
-                    onInsertVector={insertVector}
-                    onInsertStockUrl={insertStockPhoto}
+                    onUpload={files => void handleDirectPhotoUpload(files)}
+                    onMedia={async () => {
+                      const picked = await pickMedia("");
+                      if (!picked) return;
+                      insertImageOnSlide(picked);
+                      loadPhotos();
+                    }}
+                    onCreateImage={() => setMuapiTarget({ mode: "new" })}
                   />
-                ) : null}
-                  </AddPanel>
                 ) : null}
 
                 {/* 4. ABA FONTES */}
@@ -3807,7 +3606,7 @@ function StudioInner({
                     <div className={st.railAdd}>
                       <button type="button" className={st.railAddBtn} onClick={() => addPresetElement("texto")}>Texto</button>
                       <button type="button" className={st.railAddBtn} onClick={event => openAdd("fotos", event.currentTarget)}>Foto</button>
-                      <button type="button" className={st.railAddBtn} onClick={event => openAdd("elementos", event.currentTarget)}>Forma</button>
+                      <button type="button" className={st.railAddBtn} onClick={event => openAdd("formas", event.currentTarget)}>Forma</button>
                     </div>
                   </section>
                 </div>

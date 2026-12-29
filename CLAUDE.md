@@ -33,12 +33,13 @@ These defaults are optimized for AI coding agents (and humans) working on apps t
 
 ## Biblioteca de objetos do editor
 
-- Todo objeto entra sozinho na aba Objetos e na busca do editor. `scripts/biblioteca/gerar.ts` roda em `npm run dev`, `npm test`, `npm run build` e à mão com `npm run biblioteca`, e grava `content/social/biblioteca.json` (não edite; faça commit dele).
+- Todo objeto entra sozinho em Adicionar > Objetos e na busca do editor. `scripts/biblioteca/gerar.ts` roda em `npm run dev`, `npm test`, `npm run build` e à mão com `npm run biblioteca`, e grava `content/social/biblioteca.json` (não edite; faça commit dele).
 - Objeto novo em imagem: um `.webp` com fundo transparente em `public/studio-resources/<pasta>/`. Pasta nova vira um grupo novo. Imagem sem transparência fica de fora e o comando avisa quais foram.
 - Foto ou recorte do Pexels e do Unsplash (campo `source` em `studio-resources.json`, ou item de `content/social/recortes.json`) entra só nos modelos, nunca solto na busca ou em Objetos: a licença não permite oferecer a foto avulsa.
 - Personagem de pintura antiga: `public/studio-resources/pinturas/` e `content/social/pinturas.json` (autor, obra, link e nichos). Só obra que o museu marca como domínio público (CC0); essas podem aparecer soltas em Objetos.
 - Forma, texto ou tratamento de foto novo que um modelo usa: entra pela varredura dos modelos (`lib/social/libraryScan.ts`) se ainda não estiver em `ELEMENT_PRESETS`.
 - O nome sai do arquivo. Para um nome melhor em português, use `content/social/biblioteca-nomes.json`.
+- O menu Adicionar é organizado pelo que a coisa é (Fotos, Objetos, Ilustrações, Ícones, Formas e traços, Papel e texturas, Etiquetas e balões), nunca pelo pacote de onde ela veio. Item novo de `ELEMENT_PRESETS` entra em um grupo, e só em um, de `ELEMENT_DOCK_GROUPS`; o teste `addCatalog.test.ts` cobra. Letras com efeito têm a categoria `letras` e aparecem na ferramenta Texto. A busca e o menu leem a mesma lista (`lib/social/addCatalog.ts`).
 
 ## Melhores modelos por nicho
 

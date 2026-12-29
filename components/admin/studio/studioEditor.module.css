@@ -802,102 +802,6 @@
   color: #35384f;
 }
 
-/* Cartões visuais de Elementos (inspirado em image_2.png) */
-.elementBanner {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.elementShowcase {
-  width: 100%;
-  min-height: 70px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  border: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  font-weight: 600;
-  transition: transform 120ms ease, filter 120ms ease;
-}
-
-.elementShowcase:hover {
-  transform: translateY(-1px);
-  filter: brightness(0.98);
-}
-
-.emojiRow {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 14px;
-  background: #f7f5f3;
-}
-
-.emojiBtn {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  border: 0;
-  background: #ffffff;
-  font-size: 22px;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 2px 6px rgb(25 7 1 / 6%);
-  transition: transform 120ms ease;
-}
-
-.emojiBtn:hover {
-  transform: scale(1.1);
-}
-
-.elementGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: 8px;
-  padding: 10px;
-  border-radius: 14px;
-  background: #f7f5f3;
-}
-
-.elementTile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 4px 6px;
-  border: 0;
-  border-radius: 10px;
-  background: #ffffff;
-  box-shadow: 0 2px 6px rgb(25 7 1 / 6%);
-  cursor: pointer;
-  transition: transform 120ms ease;
-}
-
-.elementTile:hover {
-  transform: translateY(-1px);
-}
-
-.elementTileArt {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 8px;
-}
-
-.elementTileName {
-  font-size: 10.5px;
-  line-height: 1.2;
-  text-align: center;
-  color: #4a4d63;
-}
-
 /* Cartões de páginas no Roteiro (inspirado em Subtitles de image.png) */
 .scriptList {
   display: grid;
@@ -1287,10 +1191,6 @@
 .inspectorField { display: grid; gap: 4px; min-width: 0; font-weight: 600; }
 .inspectorField textarea { font-weight: 400; }
 
-.fileLabel { position: relative; cursor: pointer; }
-.fileLabel:focus-within { outline: 2px solid #190701; outline-offset: 2px; }
-.fileInput { position: absolute; width: 1px; height: 1px; opacity: 0; }
-
 /* Com o roteiro ou a legenda abertos sobra menos altura: as ferramentas se apertam para caber. */
 .veedBody[data-drawer] .toolDock { gap: 4px; }
 .veedBody[data-drawer] .dockTile { min-height: 48px; gap: 2px; padding-block: 3px; }
@@ -1536,8 +1436,8 @@
 }
 
 @media (pointer: coarse), (max-width: 860px) {
-  .veedShell :is(.backBtn, .projectTitle, .iconAction, .deleteAction, .downloadBtn, .downloadItem, .sideCardClose, .wrapBtn, .softChip, .emojiBtn, .pageAction, .segTabs button, .sideCardScroll button[aria-pressed]) { min-height: 44px; }
-  .veedShell :is(.iconAction, .sideCardClose, .emojiBtn, .pageAction, .segTabs button) { min-width: 44px; }
+  .veedShell :is(.backBtn, .projectTitle, .iconAction, .deleteAction, .downloadBtn, .downloadItem, .sideCardClose, .wrapBtn, .softChip, .pageAction, .segTabs button, .sideCardScroll button[aria-pressed]) { min-height: 44px; }
+  .veedShell :is(.iconAction, .sideCardClose, .pageAction, .segTabs button) { min-width: 44px; }
   .veedShell .zoomControl input { min-height: 44px; }
 }
 
