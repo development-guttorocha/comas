@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
+import { cp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { Browser, HTTPRequest } from "puppeteer-core";
 import { getSupabaseConfig } from "@/lib/supabase";
-import { CANVAS_SIZE } from "./canvas";
+import { CANVAS_SIZE, paletteById } from "./canvas";
 import type { CoverArt } from "./coverArt";
 
 /**
@@ -24,7 +27,11 @@ async function launch(): Promise<Browser> {
   const local = process.env.COVER_CHROMIUM?.trim();
   if (local && existsSync(local)) return puppeteer.launch({ executablePath: local, args: ["--no-sandbox"], headless: "shell" });
   const { default: chromium } = await import("@sparticuz/chromium");
-  return puppeteer.launch({ executablePath: await chromium.executablePath(), args: chromium.args, headless: "shell" });
+  const executablePath = await chromium.executablePath();
+  // Setas, símbolos e emojis: o servidor não tem fontes de sistema, e o Chromium lê as que estiverem aqui.
+  await cp(path.join(process.cwd(), "assets", "fontes-capas"), path.join(tmpdir(), "fonts", "capas"), { recursive: true })
+    .catch(error => console.error("[capas] sem as fontes de apoio", error));
+  return puppeteer.launch({ executablePath, args: chromium.args, headless: "shell" });
 }
 
 /** Há navegador para gerar capas? No computador de quem desenvolve, só com COVER_CHROMIUM; as telas desenham ao vivo. */
@@ -102,20 +109,20 @@ const paths = (key: string) => ({
   latest: `capas/ultima/${key}.webp`,
 });
 
-async function readStored(path: string): Promise<Buffer | null> {
+async function readStored(file: string): Promise<Buffer | null> {
   const sb = getSupabaseConfig();
   if (!sb) return null;
-  const res = await fetch(`${sb.url}/storage/v1/object/public/${BUCKET}/${path}`, { cache: "no-store", signal: AbortSignal.timeout(5_000) }).catch(() => null);
+  const res = await fetch(`${sb.url}/storage/v1/object/public/${BUCKET}/${file}`, { cache: "no-store", signal: AbortSignal.timeout(5_000) }).catch(() => null);
   return res?.ok ? Buffer.from(await res.arrayBuffer()) : null;
 }
 
 /** Guardar é só economia: se falhar, a capa sai do mesmo jeito e é gerada de novo na próxima vez. */
-async function store(path: string, image: Buffer): Promise<void> {
+async function store(file: string, image: Buffer): Promise<void> {
   const sb = getSupabaseConfig();
   if (!sb) return;
   const headers: Record<string, string> = { apikey: sb.key, "Content-Type": "image/webp", "x-upsert": "true", "Cache-Control": "max-age=60" };
   if (sb.key.startsWith("eyJ")) headers.Authorization = `Bearer ${sb.key}`;
-  const res = await fetch(`${sb.url}/storage/v1/object/${BUCKET}/${path}`, {
+  const res = await fetch(`${sb.url}/storage/v1/object/${BUCKET}/${file}`, {
     method: "POST", headers, body: new Uint8Array(image), signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
   if (!res?.ok) console.error("[capas] não foi possível guardar a imagem", res?.status ?? "sem resposta");
@@ -141,7 +148,7 @@ function renderOnce(key: string, art: CoverArt, origin: string, cookie: string):
  * entrega a imagem anterior na hora, e `refresh` troca por uma nova depois da resposta.
  */
 export async function coverImage(art: CoverArt, origin: string, cookie = ""): Promise<{ image: Buffer; refresh?: () => Promise<unknown> }> {
-  const key = createHash("sha256").update(JSON.stringify(art)).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify([art, paletteById(art.paletteId, art.theme)])).digest("hex");
   const { current, latest } = paths(key);
   const stored = await readStored(current);
   if (stored) return { image: stored };
