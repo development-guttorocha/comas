@@ -24,8 +24,8 @@ function even(pts: readonly Pt[], gap: number): Pt[] {
   return out;
 }
 
-export function tubeLayers(line: readonly Pt[], o: { width: number; edge: number; taper?: number; dash?: boolean; /** Anel: sem ponta redonda na emenda. */ loop?: boolean }): TubeLayer[] {
-  const { width, edge, taper = 0, dash, loop } = o;
+export function tubeLayers(line: readonly Pt[], o: { width: number; edge: number; taper?: number; dash?: boolean; /** Anel: sem ponta redonda na emenda. */ loop?: boolean; /** Sem ponta redonda e sem linha na ponta: emenda com outro pedaço por baixo. */ butt?: boolean }): TubeLayer[] {
+  const { width, edge, taper = 0, dash, loop, butt } = o;
   if (line.length < 2) return [];
   const gap = Math.max(3, Math.min(14, width * 0.16));
   const p = even(line, gap), n = p.length;
@@ -47,9 +47,9 @@ export function tubeLayers(line: readonly Pt[], o: { width: number; edge: number
   const strip = (from: number, to: number, extra: number): string => {
     const at = Array.from({ length: to - from + 1 }, (_, k) => from + k);
     return poly([
-      ...(from === 0 && !loop ? cap(0, half[0]! + extra, -1) : []),
+      ...(from === 0 && !loop && !butt ? cap(0, half[0]! + extra, -1) : []),
       ...at.map(i => side(i, half[i]! + extra, 1)),
-      ...(to === n - 1 && !loop ? cap(to, half[to]! + extra, 1) : []),
+      ...(to === n - 1 && !loop && !butt ? cap(to, half[to]! + extra, 1) : []),
       ...at.reverse().map(i => side(i, half[i]! + extra, -1)),
     ]);
   };

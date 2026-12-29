@@ -17,7 +17,7 @@ type Part = {
   line?: Tint; w?: number;
   fill?: Tint; closed?: boolean; sharp?: boolean;
   /** Traço grosso com contorno. */
-  tube?: { edge?: number; taper?: number; dash?: Tint };
+  tube?: { edge?: number; taper?: number; dash?: Tint; butt?: boolean };
   tip?: CanvasPathEl["tip"]; shade?: number; opacity?: number;
 };
 type Illo = { label: string; words: string; tall: number; parts: readonly Part[] };
@@ -57,6 +57,17 @@ const I = {
   volta: {
     label: "Cobra em volta", words: "serpente laco pescoco aperto", tall: 0.62, parts: [
       tube([30, 150, 110, 330, 380, 450, 680, 430, 930, 300, 960, 170], 112, "main", { dash: "ink" }),
+    ],
+  },
+  laco: {
+    label: "Cobra no pescoço", words: "serpente laco pescoco aperto cobranca", tall: 1.12, parts: [
+      tube([10, 1100, 60, 960, 150, 850, 300, 830, 500, 880, 700, 830, 850, 700, 700, 610, 500, 590, 300, 580, 160, 560, 230, 640, 500, 700, 770, 600, 930, 440, 950, 260, 840, 140, 730, 130], 118, "main", { taper: -60, dash: "ink" }),
+      tube([150, 850, 300, 830, 500, 880, 700, 830, 850, 700], 118, "main", { dash: "ink", butt: true }),
+      tube([160, 560, 230, 640, 500, 700, 770, 600, 930, 440], 118, "main", { dash: "ink", butt: true }),
+      stroke([[460, 162, 370, 180, 322, 150], [370, 180, 330, 222]], "ink", 15),
+      shape([[470, 158, 540, 78, 680, 42, 800, 82, 830, 160, 770, 240, 650, 258, 530, 226]], "main"),
+      shape([oval(660, 116, 40, 40, 8)], "light", { w: 9 }), shape([oval(650, 118, 13, 25, 6)], "ink", { line: undefined }),
+      stroke([[510, 202, 600, 222, 700, 214]], "ink", 11),
     ],
   },
   raio: { label: "Raio", words: "energia choque eletrico forca", tall: 1.18, parts: [shape([BOLT], "main", { sharp: true })] },
@@ -181,7 +192,7 @@ const I = {
   },
   no: { label: "Corda com nó", words: "no aperto problema resolver laco", tall: 0.62, parts: [tube([0, 330, 260, 350, 520, 470, 660, 330, 520, 150, 350, 250, 420, 480, 640, 470, 720, 300, 1000, 290], 74, "main", { dash: "ink" })] },
   aureola: { label: "Auréola a pincel", words: "santo anjo coroa cabeca", tall: 0.36, parts: [stroke([[700, 40, 440, 20, 140, 80, 30, 190, 190, 310, 540, 340, 860, 270, 970, 160, 800, 60, 520, 20, 300, 50]], "main", 38, { tip: "pincel" })] },
-  tarja: { label: "Tarja a pincel", words: "olhos venda censura anonimo", tall: 0.22, parts: [stroke([[20, 150, 340, 120, 680, 100, 985, 60]], "main", 170, { tip: "pincel" })] },
+  tarja: { label: "Tarja a pincel", words: "olhos venda censura anonimo", tall: 0.24, parts: [stroke([[30, 70, 340, 56, 690, 40, 980, 26]], "main", 92, { tip: "pincel" }), stroke([[985, 88, 640, 108, 320, 122, 15, 142]], "main", 92, { tip: "pincel" }), stroke([[40, 204, 380, 186, 700, 168, 960, 150]], "main", 84, { tip: "pincel" })] },
   garrancho: { label: "Garrancho", words: "rabisco raiva confusao risco", tall: 0.7, parts: [stroke([[20, 540, 170, 90, 200, 600, 360, 120, 380, 640, 530, 80, 560, 620, 720, 140, 730, 560, 900, 60, 880, 480, 985, 250]], "main", 13, { tip: "caneta" })] },
 } satisfies Record<string, Illo>;
 
@@ -222,7 +233,7 @@ export function illo(id: IlloId, box: Omit<Frame, "h">, look: IlloLook = {}): Ca
       d: strokesD(strokes.map(s => s.map(p => ({ x: ((p.x - x) / w) * 1000, y: ((p.y - y) / h) * 1000 }))), join), ...join,
       color: c[part.line ?? "ink"], strokeWidth: Math.round(width * 10) / 10,
       ...(part.fill ? { fill: c[part.fill] } : {}),
-      ...(part.tube ? { ...(edge ? { edge: { color: c.ink, width: Math.round(edge * 10) / 10 } } : {}), ...(part.tube.taper ? { taper: part.tube.taper } : {}), ...(part.tube.dash ? { dash: c[part.tube.dash] } : {}) } : {}),
+      ...(part.tube ? { ...(edge ? { edge: { color: c.ink, width: Math.round(edge * 10) / 10 } } : {}), ...(part.tube.taper ? { taper: part.tube.taper } : {}), ...(part.tube.dash ? { dash: c[part.tube.dash] } : {}), ...(part.tube.butt ? { butt: true } : {}) } : {}),
       ...(part.tip ? { tip: part.tip } : {}), ...(part.shade ? { shade: part.shade } : {}), ...(part.opacity ? { opacity: part.opacity } : {}),
     }];
   });

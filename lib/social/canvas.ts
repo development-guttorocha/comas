@@ -12,6 +12,7 @@ import { dentroLayouts } from "./dentroLayouts";
 import { genteLayouts } from "./genteLayouts";
 import { entreLayouts } from "./entreLayouts";
 import { tracoLayouts } from "./tracoLayouts";
+import { interfLayouts } from "./interfLayouts";
 import { doodle } from "./doodles";
 import { relinkTraces } from "./pathPoints";
 import { ordemLayouts } from "./ordemLayouts";
@@ -43,7 +44,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -51,6 +52,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "interf",
+    label: "Interferência",
+    shortLabel: "Interferência",
+    description: "Retrato em preto e branco sobre cor chapada e um desenho com contorno por cima, que mostra por fora o que a pessoa sente por dentro: cobra que aperta, raio nos olhos, relógio que derrete, fumaça na cabeça. O desenho muda de página em página. Frase curta e tensa, com a palavra forte a pincel.",
+  },
   {
     id: "traco",
     label: "Traço Vivo",
@@ -567,6 +574,8 @@ export type CanvasPathEl = ElBase & {
   taper?: number;
   /** Tracinhos no meio do traço grosso. */
   dash?: CanvasColor;
+  /** Traço grosso sem arremate nas pontas, para emendar com outro que passa por trás. */
+  butt?: boolean;
 };
 
 export type CanvasElement = CanvasTextEl | CanvasShapeEl | CanvasImageEl | CanvasIconEl | CanvasPathEl;
@@ -6058,6 +6067,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...interfLayouts(),
   ...tracoLayouts(),
   ...entreLayouts(),
   ...ordemLayouts(),
@@ -6092,7 +6102,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede

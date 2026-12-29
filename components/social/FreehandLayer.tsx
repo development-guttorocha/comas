@@ -28,11 +28,11 @@ function BrushedPath({ el, color }: { el: CanvasPathEl; color: string }) {
 
 /** Traço grosso com contorno e ponta fina: pedaços pintados do começo ao fim. */
 function TubePath({ el, color, edge, dash }: { el: CanvasPathEl; color: string; edge: string; dash: string }) {
-  const { d, w, h, strokeWidth, taper, closed, sharp } = el;
+  const { d, w, h, strokeWidth, taper, closed, sharp, butt } = el;
   const edgeWidth = el.edge?.width ?? 0, dashed = Boolean(el.dash);
   const layers = useMemo(
-    () => pathStrokes(d).flatMap(s => tubeLayers(curvePoints(s, w / PATH_VIEWBOX, h / PATH_VIEWBOX, 10, { closed, sharp }), { width: strokeWidth, edge: edgeWidth, taper, dash: dashed, loop: closed })),
-    [d, w, h, strokeWidth, edgeWidth, taper, dashed, closed, sharp],
+    () => pathStrokes(d).flatMap(s => tubeLayers(curvePoints(s, w / PATH_VIEWBOX, h / PATH_VIEWBOX, 10, { closed, sharp }), { width: strokeWidth, edge: edgeWidth, taper, dash: dashed, loop: closed, butt })),
+    [d, w, h, strokeWidth, edgeWidth, taper, dashed, closed, sharp, butt],
   );
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" overflow="visible" aria-hidden style={{ display: "block", overflow: "visible", pointerEvents: "none" }}>

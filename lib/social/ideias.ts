@@ -2,13 +2,14 @@ import sizes from "@/content/social/cenas-3d.json";
 import type { SlideLook } from "./canvas";
 import { DENTRO_COVERS, DENTRO_IDEAS } from "./ideiasDentro";
 import { GENTE_COVERS, GENTE_IDEAS } from "./ideiasGente";
+import { RETRATO_COVERS, RETRATO_IDEAS } from "./ideiasRetrato";
 
 /**
  * Ideia em Cena: cada história parte de uma frase com tensão e de uma cena que prova a frase. O mesmo
  * objeto muda de estado de página em página. Cena, cor e fonte são da história e não mudam com o nicho;
  * o que muda é a frase da capa, a lista e o convite.
  */
-export type IdeaId = "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta" | "micanga" | "cromo" | "abas" | "vitrine";
+export type IdeaId = "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta" | "micanga" | "cromo" | "abas" | "vitrine" | "cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo";
 export type Pair = readonly [title: string, body: string];
 
 export type Idea = {
@@ -17,6 +18,8 @@ export type Idea = {
   typeSet: string;
   /** Quantas cenas a história tem (`ideias/<id>-<n>.webp`). */
   scenes: number;
+  /** Retratos recortados (`recortes/<id>.webp`) das histórias de pessoa, no lugar das cenas. */
+  cuts?: readonly string[];
   /** O que cada cena diz, da segunda em diante; a última é o fecho. */
   beats: readonly Pair[];
   /** Frases soltas para post único e stories. */
@@ -122,6 +125,7 @@ export const IDEAS: readonly Idea[] = [
   { id: "cadeiras", paletteId: "ide_garrafa", typeSet: "apostila", scenes: 1, beats: [["Fale com quem ficou", "É dele que vem a resposta sobre os outros."]], phrases: [["Lugar vazio também é resposta", "Pergunte por que saíram"]], compare: ["A mesma sala, outra pergunta", "Antes", "Contei só quem chegou.", "Agora", "Olhei quem parou de vir."] },
   ...DENTRO_IDEAS,
   ...GENTE_IDEAS,
+  ...RETRATO_IDEAS,
 ];
 
 export const ideaById = (id: string | undefined): Idea => IDEAS.find(i => i.id === id) ?? IDEAS[0]!;
@@ -140,7 +144,7 @@ export const ideaUrls = (ids: string | undefined | null): string[] =>
 
 /** Cenas, fontes e nada mais: a cor vem da paleta da história. */
 export const ideaLook = (idea: Idea, scenes: readonly number[] = Array.from({ length: idea.scenes }, (_, i) => i + 1)): SlideLook =>
-  ({ typeSet: idea.typeSet, photos: scenes.map(n => ideaSceneId(idea, n)).join(",") });
+  ({ typeSet: idea.typeSet, photos: idea.cuts ? idea.cuts.map(id => `corte-${id}`).join(",") : scenes.map(n => ideaSceneId(idea, n)).join(",") });
 
 /* ---------------------------------------------------------------- a frase da capa em cada nicho */
 
@@ -378,6 +382,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
   },
   ...DENTRO_COVERS,
   ...GENTE_COVERS,
+  ...(RETRATO_COVERS as Record<"cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo", Record<string, Pair>>),
   cadeiras: {
     manifesto: ["Quem decide por você está sentado onde?", "Puxe uma cadeira"],
     geral: ["Todo mundo começa. Quem fica?", "O meio é que decide"],
