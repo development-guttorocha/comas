@@ -24,7 +24,7 @@ import {
   type CanvasSlide,
   type CanvasTextEl,
 } from "@/lib/social/canvas";
-import { isMesaShape, readEcho, type CanvasEcho, SHAPE_STROKE_WIDTH, variantCharFactor } from "@/lib/social/canvas";
+import { CONTOUR_THICK, isMesaShape, readEcho, type CanvasEcho, SHAPE_STROKE_WIDTH, variantCharFactor } from "@/lib/social/canvas";
 import { nicheObjectById, type NicheObject } from "@/lib/social/nicheObjects";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
 import { hasObjectPhoto, ObjectCutout, studioWall } from "./EnsaioShapes";
@@ -387,16 +387,17 @@ function inked(el: CanvasTextEl, content: ReactNode): ReactNode {
 }
 
 /** Contorno de adesivo em volta das letras, feito com sombras (sai igual no PNG) e uma sombra curta embaixo. */
-function contourShadow(fontSize: number, color: string, outer = 0, outerColor = color): string {
-  const base = Math.max(4, fontSize * 0.055);
+function contourShadow(fontSize: number, color: string, outer = 0, outerColor = color, thick = CONTOUR_THICK, flat = false): string {
+  const base = Math.max(3, (fontSize * thick) / 100);
   const r = base + outer;
   const lap = (radius: number, hex: string, n: number) => Array.from({ length: n }, (_, i) => {
     const t = (i / n) * Math.PI * 2;
     return `${(Math.cos(t) * radius).toFixed(1)}px ${(Math.sin(t) * radius).toFixed(1)}px 0 ${hex}`;
   });
-  // O contorno de fora vem depois na lista: as sombras do começo ficam por cima.
-  const ring = [...lap(base, color, 20), ...(outer ? [...lap(base + outer / 2, outerColor, 24), ...lap(r, outerColor, 32)] : [])];
-  return [...ring, `0 ${Math.round(r * 1.9)}px ${Math.round(r * 1.4)}px rgba(20,12,18,0.38)`].join(", ");
+  // O contorno de fora vem depois na lista: as sombras do começo ficam por cima. A volta de dentro fecha os vãos da letra fina.
+  const turns = Math.round(Math.min(56, Math.max(24, base * 2.6)));
+  const ring = [...lap(base, color, turns), ...lap(base * 0.55, color, 10), ...(outer ? [...lap(base + outer / 2, outerColor, 24), ...lap(r, outerColor, 32)] : [])];
+  return [...ring, ...(flat ? [] : [`0 ${Math.round(r * 1.9)}px ${Math.round(r * 1.4)}px rgba(20,12,18,0.38)`])].join(", ");
 }
 
 /** Texto deformado, desenhado pelos contornos da fonte: cada linha enche a largura e o bloco enche a caixa. */
@@ -414,22 +415,24 @@ export function WarpText({ el, text, color, runColor }: { el: CanvasTextEl; text
 /** Linha em curva: cada letra gira em volta do centro do arco. A largura vem da medida da fonte, então o PNG sai igual. */
 function ArcText({ el, text, fontSize, tracking }: { el: CanvasTextEl; text: string; fontSize: number; tracking: number }) {
   const chars = [...(el.upper ? text.toUpperCase() : text)];
-  const advance = chars.map(c => (measuredWidth(el.webFont, el.weight, Boolean(el.italic), c, tracking) ?? 0.55 + tracking) * fontSize);
+  const advance = chars.map(c => (measuredWidth(el.webFont, el.weight, Boolean(el.italic), c, tracking) ?? liveWidth(el, c) ?? (measuredWidth("Inter Tight", 400, false, c, tracking) ?? 0.55 + tracking) * 1.06) * fontSize);
   const total = advance.reduce((a, b) => a + b, 0);
   const angle = ((el.arc ?? 0) * Math.PI) / 180;
   const radius = total / angle;
   const sag = radius * (1 - Math.cos(angle / 2));
+  // Volta quase inteira: a linha é mais larga que a caixa, então o círculo fica no centro dela.
+  const around = Math.abs(el.arc ?? 0) > 120;
   let run = -total / 2;
   return (
-    <span aria-label={text} style={{ whiteSpace: "nowrap", fontKerning: "none", textTransform: "none" }}>
+    <span aria-label={text} style={{ whiteSpace: "nowrap", fontKerning: "none", textTransform: "none", ...(around ? { position: "absolute", left: "50%", top: "50%", width: total, transform: "translate(-50%, -50%)", textAlign: "left" } : {}) }}>
       {chars.map((c, i) => {
         const s = run + advance[i]! / 2;
         run += advance[i]!;
         const a = s / radius;
         const x = radius * Math.sin(a) - s;
-        const y = radius * (1 - Math.cos(a)) - sag / 2;
+        const y = radius * (1 - Math.cos(a)) - (Math.abs(angle) > Math.PI ? radius : sag / 2);
         return (
-          <span key={i} aria-hidden style={{ display: "inline-block", whiteSpace: "pre", transformOrigin: "50% 78%", transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${((a * 180) / Math.PI).toFixed(2)}deg)` }}>
+          <span key={i} aria-hidden style={{ display: "inline-block", width: advance[i], textAlign: "center", whiteSpace: "pre", transformOrigin: "50% 78%", transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${((a * 180) / Math.PI).toFixed(2)}deg)` }}>
             {c}
           </span>
         );
@@ -1740,8 +1743,14 @@ export default function CanvasSlideView({
 
     if (el.variant === "contour") {
       return (
-        <div style={{ ...boxStyle, overflow: "visible", textShadow: contourShadow(fontSize, fillHex === "transparent" ? palette.surface : fillHex, el.borderWidth, el.borderWidth ? borderHex : undefined) }}>
-          <span><RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} /></span>
+        <div style={{ ...boxStyle, overflow: "visible" }}>
+          {/* O contorno fica numa camada só dele: a linha de baixo não cobre a letra da linha de cima. */}
+          <span style={{ position: "relative", display: "block", width: "100%" }}>
+            <span aria-hidden style={{ position: "absolute", inset: 0, textShadow: contourShadow(fontSize, fillHex === "transparent" ? palette.surface : fillHex, el.borderWidth, el.borderWidth ? borderHex : undefined, el.rim, el.rimFlat) }}>
+              <RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
+            </span>
+            <span style={{ position: "relative" }}><RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} /></span>
+          </span>
         </div>
       );
     }

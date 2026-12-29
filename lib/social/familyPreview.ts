@@ -3,9 +3,10 @@ import { STYLE_FAMILIES } from "./canvas";
 import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
 
 /** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
-export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
 
 export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  figura: { name: "Figurinha", blurb: "Cor chapada, pessoa recortada e frase em letra de adesivo. Contorno, etiqueta, ícones e desenhos mudam de cor, espessura e forma." },
   metafora: { name: "Metáfora", blurb: "Um objeto em preto e branco sobre cor forte explica o problema: balde furado, outdoor, cartola, latas com barbante. Título, etiquetas e recados são texto." },
   interf: { name: "Interferência", blurb: "Retrato em preto e branco com ilustração por cima: cobra, raios, relógio derretido, pássaros. Cada parte do desenho muda de cor e de forma." },
   traco: { name: "Traço Vivo", blurb: "Letra desenhada a giz e pincel, foto em preto e branco contornada à mão, raios, setas e balões. Cada letra e cada ponto do traço se ajusta." },

@@ -18,6 +18,11 @@ const TEXT_PRESETS = new Set(["texto", "titulo", "mao", "erro", "acerto", "manch
 
 /** Outros nomes que as pessoas usam para os elementos prontos. */
 const PRESET_WORDS: Record<string, string> = {
+  "letra-adesivo": "figurinha sticker contorno branco titulo colado",
+  "figurinha-giro": "figurinha adesivo selo circular smile sorriso girando",
+  "figurinha-icones": "figurinha instagram curtir comentar enviar salvar coracao",
+  "figurinha-papel": "figurinha bilhete nota recado smile sorriso",
+  "figurinha-certo": "figurinha check verificado aprovado selo",
   "metafora-outdoor": "metafora placa painel anuncio propaganda publicidade marketing",
   "metafora-monitor": "metafora computador antigo pesquisa google busca internet marketing",
   "metafora-maquina": "metafora datilografia papel texto escrita redacao",

@@ -358,6 +358,22 @@ const ORDEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "ord_sol", typeSet: "ordem" },
 };
 
+/** Figurinha, para páginas soltas: os modelos prontos seguem a cor da própria história. */
+const FIGURA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "fig_chiclete", typeSet: "adesivo" },
+  mesa_contabil: { paletteId: "fig_menta", typeSet: "vitrola" },
+  mesa_idiomas: { paletteId: "fig_ceu", typeSet: "brinde" },
+  mesa_estetica: { paletteId: "fig_lilas", typeSet: "estica" },
+  mesa_psico: { paletteId: "fig_lilas", typeSet: "docinho" },
+  mesa_nutri: { paletteId: "fig_limao", typeSet: "docinho" },
+  mesa_arquitetura: { paletteId: "fig_manga", typeSet: "estica" },
+  mesa_direito: { paletteId: "fig_ceu", typeSet: "vitrola" },
+  mesa_fitness: { paletteId: "fig_tomate", typeSet: "vitrola" },
+  mesa_doce: { paletteId: "fig_cereja", typeSet: "docinho" },
+  mesa_moda: { paletteId: "fig_chiclete", typeSet: "estica" },
+  mesa_pet: { paletteId: "fig_manga", typeSet: "brinde" },
+};
+
 /** Metáfora: cor de anúncio e letra condensada. */
 const METAFORA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_creator: { paletteId: "mtf_magenta", typeSet: "manchete" },
@@ -423,7 +439,7 @@ const ENTRE_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
 };
 
 /** Pacotes que mostram pessoa ou objeto recortado e cenas na mesma página. */
-const CUT_FAMILIES = ["letra", "rasgo", "mural", "entre", "traco", "interf"];
+const CUT_FAMILIES = ["letra", "rasgo", "mural", "entre", "traco", "interf", "figura"];
 
 /** Paleta e fontes que o nicho usa nos pacotes que mudam de cara com ele; null nos que têm cara própria. */
 export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; typeSet: string } | null {
@@ -435,6 +451,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
+  if (family === "figura") return FIGURA_LOOK[kit.paletteId] ?? FIGURA_LOOK.mesa_creator!;
   if (family === "metafora") return METAFORA_LOOK[kit.paletteId] ?? METAFORA_LOOK.mesa_creator!;
   if (family === "interf") return INTERF_LOOK[kit.paletteId] ?? INTERF_LOOK.mesa_creator!;
   if (family === "traco") return TRACO_LOOK[kit.paletteId] ?? TRACO_LOOK.mesa_creator!;

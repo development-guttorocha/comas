@@ -18,6 +18,7 @@ export type TypeSet = { id: string; label: string; hint: string; fonts: Partial<
 const INTER: SetFont = { family: "Inter Tight", styles: "300,400,500,600,700,800", scale: 1.04 };
 const HOST: SetFont = { family: "Host Grotesk", styles: "300,400,500,600,700", scale: 0.93 };
 const FAMI: SetFont = { family: "Familjen Grotesk", styles: "400,500,600,700", scale: 1.01 };
+const FIGT: SetFont = { family: "Figtree", styles: "300,400,500,600,700,800", scale: 1 };
 const JOST: SetFont = { family: "Jost", styles: "300,400,500,600,700", scale: 1.04 };
 
 export const TYPE_SETS: readonly TypeSet[] = [
@@ -329,6 +330,36 @@ export const TYPE_SETS: readonly TypeSet[] = [
     voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "script", weight: 400 } },
   },
   {
+    id: "adesivo", label: "Adesivo", hint: "Serifa condensada bem junta com uma linha itálica",
+    fonts: { serif: { family: "Libre Caslon Condensed", styles: "400,500,600,700", scale: 1.06 }, sans: FIGT, script: { family: "Instrument Serif", styles: "400,400i", scale: 1.16, italic: true } },
+    voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "vitrola", label: "Vitrola", hint: "Serifa cheia de capa com pincel de disco",
+    fonts: { serif: { family: "Gloock", styles: "400", scale: 0.98 }, sans: HOST, script: { family: "Yellowtail", styles: "400", scale: 1 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "estica", label: "Estica", hint: "Serifa alta e estreita de moda",
+    fonts: { serif: { family: "Imbue", styles: "400,500,600,700", scale: 1.24 }, sans: JOST, script: { family: "Instrument Serif", styles: "400,400i", scale: 1.16, italic: true } },
+    voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "brinde", label: "Brinde", hint: "Serifa preta de cartaz com itálico",
+    fonts: { serif: { family: "Bigshot One", styles: "400", scale: 0.98 }, sans: FIGT, script: { family: "Playfair Display", styles: "500,500i", scale: 1, italic: true } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 500 } },
+  },
+  {
+    id: "carimbada", label: "Carimbada", hint: "Serifa de jornal, firme e estreita",
+    fonts: { serif: { family: "Gupter", styles: "400,500,700", scale: 1.04 }, sans: INTER, script: { family: "Instrument Serif", styles: "400,400i", scale: 1.16, italic: true } },
+    voices: { main: { font: "serif", weight: 700 }, alt: { font: "serif", weight: 700 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "docinho", label: "Docinho", hint: "Serifa macia de vitrine com laço",
+    fonts: { serif: { family: "DM Serif Display", styles: "400,400i", scale: 0.98 }, sans: JOST, script: { family: "Ephesis", styles: "400", scale: 1.1 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
     id: "manchete", label: "Manchete", hint: "Condensada preta de cartaz com recado à mão",
     fonts: { serif: { family: "Anton", styles: "400", scale: 1 }, sans: HOST, hand: { family: "Nothing You Could Do", styles: "400", scale: 0.9 } },
     voices: { main: { font: "serif", weight: 400, upper: true }, alt: { font: "serif", weight: 400, upper: true }, accent: { font: "serif", weight: 400, upper: true } },
@@ -385,7 +416,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 

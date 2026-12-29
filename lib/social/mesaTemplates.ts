@@ -456,6 +456,36 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
     nicheById(niche)!,
   );
 
+/** Figurinha: o gesto da pessoa é a piada e a frase vem colada por cima. */
+const FIGURA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["fig-esconde-serie", "Atrás do livro", "A pessoa se esconde atrás de um livro e a frase entrega.", "creator", "engajamento", "esconde", [["cover", "fig-capa", 1], ["step", "fig-recado", 2], ["step", "fig-feed", 3], ["compare", "fig-dois", 1], ["step", "fig-perto", 4], ["cta", "fig-capa", 5]]],
+    ["fig-deboche-serie", "Óculos e segue", "Deboche elegante para falar de crítica e opinião.", "moda", "engajamento", "deboche", [["cover", "fig-perto", 1], ["step", "fig-feed", 2], ["step", "fig-recado", 3], ["list", "fig-lista", 1], ["step", "fig-cartela", 4], ["cta", "fig-capa", 5]]],
+    ["fig-pedaco-serie", "Uma fatia por vez", "Um projeto grande cortado em pedaços, com melancia.", "nutricao", "metodo", "pedaco", [["cover", "fig-capa", 1], ["step", "fig-feed", 2], ["step", "fig-recado", 3], ["compare", "fig-dois", 1], ["step", "fig-cartela", 4], ["cta", "fig-capa", 5]]],
+    ["fig-segredo-serie", "Só entre nós", "Uma piscada e um segredo que é o básico bem feito.", "estetica", "metodo", "segredo", [["cover", "fig-perto", 1], ["step", "fig-recado", 2], ["step", "fig-feed", 3], ["list", "fig-lista", 1], ["step", "fig-cartela", 4], ["cta", "fig-capa", 5]]],
+    ["fig-susto-serie", "Respira", "Do susto à lista curta do que fazer hoje.", "concursos", "metodo", "susto", [["cover", "fig-capa", 1], ["step", "fig-recado", 2], ["step", "fig-feed", 3], ["list", "fig-lista", 1], ["step", "fig-perto", 4], ["cta", "fig-capa", 5]]],
+    ["fig-extra-serie", "Extra, extra", "A manchete e o que está no terceiro parágrafo.", "advocacia", "metodo", "extra", [["cover", "fig-capa", 1], ["step", "fig-recado", 2], ["step", "fig-feed", 3], ["compare", "fig-dois", 1], ["step", "fig-cartela", 4], ["cta", "fig-capa", 5]]],
+    ["fig-trono-serie", "Pausa no trono", "Descanso marcado na agenda, em pose de festa.", "psicologia", "engajamento", "trono", [["cover", "fig-capa", 1], ["step", "fig-feed", 2], ["step", "fig-recado", 3], ["compare", "fig-dois", 1], ["step", "fig-cartela", 4], ["cta", "fig-capa", 5]]],
+    ["fig-festa-serie", "Coma o bolo antes", "Comemorar as pequenas vitórias, com lista.", "confeitaria", "bastidores", "festa", [["cover", "fig-perto", 1], ["step", "fig-cartela", 2], ["step", "fig-feed", 3], ["list", "fig-lista", 1], ["step", "fig-recado", 4], ["cta", "fig-capa", 5]]],
+  ],
+  single: [
+    ["fig-susto-frase", "Surtar cansa", "Careta e frase em adesivos.", "enem", "engajamento", "susto", [["quote", "fig-capa", 1]]],
+    ["fig-deboche-frase", "Print e segue", "Rosto de perto e um recado colado.", "creator", "engajamento", "deboche", [["quote", "fig-perto", 1]]],
+    ["fig-segredo-frase", "Post no feed", "Ícones do feed, objeto do nicho em figurinha e recado.", "estetica", "engajamento", "segredo", [["quote", "fig-feed", 1]]],
+    ["fig-pedaco-frase", "Cartela de adesivos", "Folha de adesivos com os objetos do nicho.", "confeitaria", "engajamento", "pedaco", [["quote", "fig-cartela", 1]]],
+    ["fig-extra-antes", "Certo e errado", "Dois papéis inclinados, com xis e certo.", "advocacia", "correcao", "extra", [["compare", "fig-dois", 1]]],
+    ["fig-esconde-frase", "Desenho e recado", "Um desenho enorme e a frase em adesivos.", "creator", "engajamento", "esconde", [["quote", "fig-recado", 1]]],
+  ],
+  story: [
+    ["story-fig-trono", "Story pausa", "Pose de festa e uma pergunta.", "psicologia", "engajamento", "trono", [["quote", "fig-capa", 1]]],
+    ["story-fig-festa", "Story tem bolo", "Rosto de perto e uma vitória para contar.", "confeitaria", "engajamento", "festa", [["quote", "fig-perto", 1]], 1],
+    ["story-fig-esconde", "Story atrás do livro", "A pessoa escondida e a frase colada.", "creator", "engajamento", "esconde", [["quote", "fig-capa", 1]]],
+    ["story-fig-extra", "Story extra", "Ícones, objeto do nicho e recado inclinado.", "advocacia", "engajamento", "extra", [["quote", "fig-feed", 1]], 1],
+    ["story-fig-pedaco", "Story cartela", "Folha de adesivos na tela inteira.", "nutricao", "engajamento", "pedaco", [["quote", "fig-cartela", 1]], 1],
+    ["story-fig-susto", "Story megafone", "Um desenho enorme e um recado curto.", "concursos", "engajamento", "susto", [["quote", "fig-recado", 1]], 1],
+  ],
+};
+
 /** Metáfora: um objeto em preto e branco mostra o problema e muda de estado até resolver. */
 const METAFORA: Record<TemplateFormatKind, IdeaSpec[]> = {
   carousel: [
@@ -631,6 +661,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => FIGURA[format].map(buildIdea(format, "figura"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => METAFORA[format].map(buildIdea(format, "metafora"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => INTERF[format].map(buildIdea(format, "interf"))),
     ...pack("traco", TRACO),
