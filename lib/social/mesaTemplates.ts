@@ -456,6 +456,36 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
     nicheById(niche)!,
   );
 
+/** Metáfora: um objeto em preto e branco mostra o problema e muda de estado até resolver. */
+const METAFORA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["mtf-outdoor-serie", "O outdoor que ninguém lê", "A frase no painel de um outdoor, da pressa ao recado claro.", "creator", "metodo", "outdoor", [["cover", "mtf-outdoor", 1], ["step", "mtf-passo-outdoor", 2], ["step", "mtf-fala", 3], ["compare", "mtf-outdoor-dois", 1], ["step", "mtf-passo-regador", 4], ["cta", "mtf-outdoor", 5]]],
+    ["mtf-cartola-serie", "O coelho não vem sozinho", "Uma cartola vazia, a rotina e o objeto do nicho saindo no fim.", "cursos", "bastidores", "cartola", [["cover", "mtf-cartola", 1], ["step", "mtf-passo-cartola", 2], ["step", "mtf-passo-regador", 3], ["list", "mtf-pastas", 1], ["step", "mtf-fala", 4], ["cta", "mtf-cartola", 5]]],
+    ["mtf-maquina-serie", "Escreva como quem fala", "A frase na folha da máquina de escrever, passo a passo.", "enem", "metodo", "maquina", [["cover", "mtf-maquina", 1], ["step", "mtf-passo-maquina", 2], ["step", "mtf-fala", 3], ["list", "mtf-pastas", 1], ["step", "mtf-passo-domino", 4], ["cta", "mtf-maquina", 5]]],
+    ["mtf-monitor-serie", "Quem procura acha você?", "A dúvida do cliente numa tela de tubo com busca.", "advocacia", "metodo", "monitor", [["cover", "mtf-monitor", 1], ["step", "mtf-passo-monitor", 2], ["step", "mtf-fala", 3], ["list", "mtf-pastas", 1], ["step", "mtf-passo-regador", 4], ["cta", "mtf-monitor", 5]]],
+    ["mtf-balde-serie", "Encher mais não conserta o furo", "Um balde que vaza e termina cheio.", "contabilidade", "correcao", "balde", [["cover", "mtf-balde", 1], ["step", "mtf-passo-balde", 2], ["step", "mtf-fala", 3], ["compare", "mtf-balde-dois", 1], ["step", "mtf-passo-domino", 4], ["cta", "mtf-balde", 5]]],
+    ["mtf-latas-serie", "Você fala. Alguém escuta?", "Telefone de lata com o barbante frouxo e depois esticado.", "psicologia", "engajamento", "latas", [["cover", "mtf-latas", 1], ["step", "mtf-passo-latas", 2], ["step", "mtf-fala", 3], ["compare", "mtf-latas-dois", 1], ["step", "mtf-passo-latas-firme", 4], ["cta", "mtf-latas", 5]]],
+    ["mtf-anzol-serie", "Anzol sem isca", "Um anzol vazio, a isca certa e o objeto do nicho preso no fim.", "confeitaria", "metodo", "anzol", [["cover", "mtf-anzol", 1], ["step", "mtf-fala", 2], ["step", "mtf-passo-anzol", 3], ["list", "mtf-pastas", 1], ["step", "mtf-passo-regador", 4], ["cta", "mtf-anzol", 5]]],
+    ["mtf-pedra-serie", "Ideia parada pesa", "Uma pedra enorme que vira pedaços que dá para carregar.", "fitness", "metodo", "pedra", [["cover", "mtf-pedra", 1], ["step", "mtf-passo-pedra", 2], ["step", "mtf-fala", 3], ["compare", "mtf-pedra-dois", 1], ["step", "mtf-passo-domino", 4], ["cta", "mtf-pedra", 5]]],
+  ],
+  single: [
+    ["mtf-outdoor-frase", "Recado no outdoor", "Uma frase no painel do outdoor.", "arquitetura", "engajamento", "outdoor", [["quote", "mtf-outdoor", 1]]],
+    ["mtf-balde-frase", "Mais água ou menos furo?", "O balde vazando e uma frase.", "contabilidade", "engajamento", "balde", [["quote", "mtf-balde", 1]]],
+    ["mtf-cartola-frase", "Não é mágica", "A cartola, a varinha e uma frase sobre trabalho.", "confeitaria", "bastidores", "cartola", [["quote", "mtf-cartola", 1]]],
+    ["mtf-pedra-frase", "Peso demais", "A pedra enorme e uma frase de alívio.", "psicologia", "engajamento", "pedra", [["quote", "mtf-pedra", 1]]],
+    ["mtf-latas-antes", "O fio da conversa", "As latas com o fio frouxo e com o fio esticado.", "idiomas", "correcao", "latas", [["compare", "mtf-latas-dois", 1]]],
+    ["mtf-maquina-frase", "Leia em voz alta", "Uma frase na folha da máquina de escrever.", "enem", "engajamento", "maquina", [["quote", "mtf-maquina", 1]]],
+  ],
+  story: [
+    ["story-mtf-monitor", "Story busca", "A pergunta do cliente na tela de tubo.", "advocacia", "engajamento", "monitor", [["quote", "mtf-monitor", 1]]],
+    ["story-mtf-anzol", "Story isca", "O anzol descendo do alto da tela.", "creator", "engajamento", "anzol", [["quote", "mtf-anzol", 1]]],
+    ["story-mtf-outdoor", "Story outdoor", "Frase no painel com espaço para a caixinha.", "moda", "engajamento", "outdoor", [["quote", "mtf-outdoor", 1]], 1],
+    ["story-mtf-latas", "Story alguém escuta?", "O telefone de lata e uma pergunta.", "psicologia", "engajamento", "latas", [["quote", "mtf-latas", 1]]],
+    ["story-mtf-balde", "Story onde vaza?", "O balde furado e uma pergunta para responder.", "fitness", "engajamento", "balde", [["quote", "mtf-balde", 1]], 1],
+    ["story-mtf-fala", "Story só etiquetas", "Frase inteira em etiquetas sobre preto.", "cursos", "engajamento", "pedra", [["quote", "mtf-fala", 1]], 1],
+  ],
+};
+
 /** Interferência: retrato e ilustração. O desenho muda de estado de página em página. */
 const INTERF: Record<TemplateFormatKind, IdeaSpec[]> = {
   carousel: [
@@ -556,27 +586,27 @@ const ORDEM: Record<TemplateFormatKind, CauseSpec[]> = {
   carousel: [
     ["ord-escala", "Vida além do trabalho", "Letra em bojo com arame na capa, os dois lados da página e a pauta numerada.", "trabalho", "manifesto", "ord_rubro", "ordem", [["cover", "ord-bojo"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-chamada"]]],
     ["ord-casa", "Casa não é luxo", "Funil de letras em papel gasto com a casa em xilogravura.", "moradia", "manifesto", "ord_papel", "mutirao", [["cover", "ord-trem"], ["step", "ord-passo"], ["step", "ord-passo"], ["quote", "ord-gotica"], ["list", "ord-lista"], ["cta", "ord-capa"]]],
-    ["ord-floresta", "Floresta em pé", "Bandeira limão sobre foto em duas tintas.", "clima", "manifesto", "ord_mata", "lambe", [["cover", "ord-bandeira"], ["step", "ord-passo"], ["compare", "ord-versus"], ["quote", "ord-frase"], ["list", "ord-lista"], ["cta", "ord-arco"]]],
+    ["ord-floresta", "Floresta em pé", "Bandeira limão sobre foto em duas tintas.", "clima", "manifesto", "ord_mata", "lambelambe", [["cover", "ord-bandeira"], ["step", "ord-passo"], ["compare", "ord-versus"], ["quote", "ord-frase"], ["list", "ord-lista"], ["cta", "ord-arco"]]],
     ["ord-terra", "Da terra para a mesa", "Frase em arco sobre o trigo, pauta e convite.", "comida", "manifesto", "ord_sol", "ordem", [["cover", "ord-arco"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-trem"]]],
     ["ord-catraca", "Cidade sem catraca", "Letra que avança na capa, com o ônibus no pé.", "transporte", "manifesto", "ord_rubro", "passeata", [["cover", "ord-perspectiva"], ["step", "ord-passo"], ["step", "ord-passo"], ["list", "ord-ato"], ["quote", "ord-frase"], ["cta", "ord-bojo"]]],
     ["ord-sus", "Saúde é de todos", "Letras rasgadas enchendo a capa e o coração na frente.", "saude", "manifesto", "ord_papel", "ordem", [["cover", "ord-capa"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-chamada"]]],
     ["ord-escola", "Povo de pé", "Funil com o livro na frente e a página partida em dois.", "educacao", "manifesto", "ord_sol", "passeata", [["cover", "ord-trem"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["quote", "ord-gotica"], ["cta", "ord-arco"]]],
     ["ord-marcha", "Vivas e livres", "Arco de letras sobre a rosa, em roxo e lilás.", "mulheres", "manifesto", "ord_lilas", "barricada", [["cover", "ord-arco"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-ato"], ["quote", "ord-frase"], ["cta", "ord-chamada"]]],
     ["ord-cabeca", "De cabeça erguida", "Punho em xilogravura, letra larga e leitura direta.", "antirracismo", "manifesto", "ord_sol", "barricada", [["cover", "ord-capa"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-perspectiva"]]],
-    ["ord-roteiro", "Roteiro de organização", "Do convite ao ato, em três passos e uma lista para levar.", "organizar", "manifesto", "ord_rubro", "lambe", [["cover", "ord-chamada"], ["step", "ord-passo"], ["step", "ord-passo"], ["step", "ord-passo"], ["list", "ord-ato"], ["cta", "ord-bojo"]]],
+    ["ord-roteiro", "Roteiro de organização", "Do convite ao ato, em três passos e uma lista para levar.", "organizar", "manifesto", "ord_rubro", "lambelambe", [["cover", "ord-chamada"], ["step", "ord-passo"], ["step", "ord-passo"], ["step", "ord-passo"], ["list", "ord-ato"], ["cta", "ord-bojo"]]],
   ],
   single: [
     ["ord-espinho", "Letra de espinho", "Linhas góticas tortas presas com fita transparente.", "democracia", "manifesto", "ord_rubro", "cordel", [["quote", "ord-gotica"]]],
     ["ord-onda", "Frase em onda", "Uma frase ondulando na página com fumaça de cor.", "organizar", "manifesto", "ord_rubro", "passeata", [["quote", "ord-frase"]]],
-    ["ord-pauta", "Pauta numerada", "Quatro pontos para salvar e cobrar.", "transporte", "manifesto", "ord_papel", "lambe", [["list", "ord-lista"]]],
+    ["ord-pauta", "Pauta numerada", "Quatro pontos para salvar e cobrar.", "transporte", "manifesto", "ord_papel", "lambelambe", [["list", "ord-lista"]]],
     ["ord-lados", "De que lado", "A mesma questão por dois lados, em duas cores.", "comida", "manifesto", "ord_mata", "ordem", [["compare", "ord-versus"]]],
-    ["ord-faixa", "Faixa na foto", "Frase em bandeira sobre foto em duas tintas.", "democracia", "manifesto", "ord_rubro", "lambe", [["cover", "ord-bandeira"]]],
+    ["ord-faixa", "Faixa na foto", "Frase em bandeira sobre foto em duas tintas.", "democracia", "manifesto", "ord_rubro", "lambelambe", [["cover", "ord-bandeira"]]],
     ["ord-convoca", "Cartaz de encontro", "Chamada torta, moldura de arame e blocos de informação.", "organizar", "manifesto", "ord_lilas", "mutirao", [["list", "ord-ato"]]],
   ],
   story: [
     ["story-ord-bojo", "Story bojo", "Frase inteira em bojo com arame por cima.", "saude", "manifesto", "ord_rubro", "ordem", [["quote", "ord-bojo"]]],
     ["story-ord-avanca", "Story letra que avança", "Linhas que crescem até o objeto no pé.", "trabalho", "manifesto", "ord_sol", "passeata", [["quote", "ord-perspectiva"]]],
-    ["story-ord-faixa", "Story faixa na foto", "Foto em duas tintas e frase em bandeira.", "moradia", "manifesto", "ord_rubro", "lambe", [["quote", "ord-bandeira"]]],
+    ["story-ord-faixa", "Story faixa na foto", "Foto em duas tintas e frase em bandeira.", "moradia", "manifesto", "ord_rubro", "lambelambe", [["quote", "ord-bandeira"]]],
     ["story-ord-ato", "Story convocação", "Cartaz de encontro na tela inteira.", "organizar", "manifesto", "ord_rubro", "mutirao", [["list", "ord-ato"]]],
     ["story-ord-arco", "Story arco", "Frase em arco sobre o objeto.", "mulheres", "manifesto", "ord_lilas", "barricada", [["quote", "ord-arco"]]],
     ["story-ord-chamada", "Story chamada", "O objeto anuncia e o convite fecha.", "clima", "manifesto", "ord_mata", "ordem", [["cta", "ord-chamada"]]],
@@ -601,6 +631,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => METAFORA[format].map(buildIdea(format, "metafora"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => INTERF[format].map(buildIdea(format, "interf"))),
     ...pack("traco", TRACO),
     ...pack("entre", ENTRE),

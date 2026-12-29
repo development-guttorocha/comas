@@ -47,6 +47,7 @@ import type { StudioAspect } from "@/lib/social/studioTypes";
 import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
 import { SNAP_SCREEN_PX, snapGuides, snapMove, snapResize, snapTargets, STORY_SAFE, type SnapGuide, type SnapTargets } from "@/lib/social/snapping";
 import type { SocialPalette, SocialTheme } from "@/lib/social/types";
+import { insidePath } from "@/lib/social/pathPoints";
 
 type HandleKind = "move" | "rotate" | "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
@@ -84,6 +85,12 @@ function liveWidth(el: CanvasTextEl, text: string): number | null {
 function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
   if (!plain) return el.size;
+  // Etiqueta por linha: a mais comprida cabe na caixa, com a folga do papel e o recuo.
+  if (el.variant === "tags") {
+    const rows = plain.split("\n").filter(l => l.trim());
+    const em = Math.max(...rows.map(r => { const t = el.upper ? r.trim().toUpperCase() : r.trim(); return measuredWidth(el.webFont, el.weight, Boolean(el.italic), t, el.letterSpacing ?? 0) ?? liveWidth(el, t) ?? t.length * 0.6; }));
+    return Math.max(16, Math.min(el.size, Math.floor(el.w / (em + (rows.length > 1 ? 0.8 : 0.46))), Math.floor(el.h / (rows.length * 1.25))));
+  }
   // Linha medida na fonte real: só encolhe quando o texto passa da caixa, e nunca por estimativa.
   if (el.measured) {
     const shown = el.upper ? plain.toUpperCase() : plain;
@@ -155,6 +162,9 @@ function resolveParentSurface(
     const encloses = cx >= under.x && cx <= under.x + under.w && cy >= under.y && cy <= under.y + under.h;
     if (!encloses) continue;
     if (under.type === "shape" && (under.shape === "rect" || under.shape === "circle" || under.shape === "scrap") && (under.opacity ?? 1) >= 0.85) {
+      const hex = resolveColor(under.fill, palette, bg);
+      if (hex !== "transparent") bg = hex;
+    } else if (under.type === "path" && under.closed && under.fill && (under.opacity ?? 1) >= 0.85 && !under.rotation && insidePath(under, cx, cy)) {
       const hex = resolveColor(under.fill, palette, bg);
       if (hex !== "transparent") bg = hex;
     } else if (under.type === "image" && photoIsDarkAt(under, cx, cy)) {
@@ -277,6 +287,25 @@ function PieceText({ text, el, palette, parentBg, fontSize }: { text: string; el
         ? [main, "#FFFDF8", main, "#FFFDF8"]
         : [main, palette.surface, palette.accentSoft, palette.primary].filter((c, i, all) => all.indexOf(c) === i && contrastRatio(c, parentBg) >= 1.12);
   const pool = colors.length ? colors : [main];
+  if (el.variant === "tags") {
+    // Cada linha é uma etiqueta. A segunda cor, quando existe, alterna com a primeira.
+    const second = el.fillAlt ? resolveColor(el.fillAlt, palette, parentBg) : main;
+    const lines = stripMarks(text).split("\n").filter(l => l.trim());
+    return (
+      <div style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: el.align === "center" ? "center" : el.align === "right" ? "flex-end" : "flex-start" }}>
+        {lines.map((line, i) => {
+          const bg = i % 2 ? second : main;
+          const own = el.color && el.color !== "contrast" ? resolveColor(el.color, palette, bg) : undefined;
+          const step = lines.length > 1 && el.align !== "center" ? `${i % 2 ? 0.34 : 0}em` : undefined;
+          return (
+            <span key={i} style={{ position: "relative", zIndex: lines.length - i, whiteSpace: "nowrap", lineHeight: 1, background: bg, color: own && contrastRatio(own, bg) >= 3 ? own : resolveColor("contrast", palette, bg), padding: "0.13em 0.22em 0.15em", marginTop: i ? "-0.03em" : 0, marginLeft: el.align === "right" ? undefined : step, marginRight: el.align === "right" ? step : undefined, transform: `rotate(${(i % 2 ? 0.9 : -1.4).toFixed(1)}deg)`, boxShadow: shadowCss(el.shadow) }}>
+              {el.upper ? line.trim().toUpperCase() : line.trim()}
+            </span>
+          );
+        })}
+      </div>
+    );
+  }
   const justify = el.align === "center" ? "center" : el.align === "right" ? "flex-end" : "flex-start";
   if (el.variant === "beads3d") {
     return (
@@ -1701,7 +1730,7 @@ export default function CanvasSlideView({
       );
     }
 
-    if (el.variant === "words" || el.variant === "tiles" || el.variant === "beads" || el.variant === "beads3d") {
+    if (el.variant === "words" || el.variant === "tags" || el.variant === "tiles" || el.variant === "beads" || el.variant === "beads3d") {
       return (
         <div style={{ ...boxStyle, overflow: "visible", justifyContent: "center" }}>
           <PieceText text={resolved} el={el} palette={palette} parentBg={parentBg} fontSize={fontSize} />

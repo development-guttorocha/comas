@@ -2,6 +2,7 @@ import sizes from "@/content/social/cenas-3d.json";
 import type { SlideLook } from "./canvas";
 import { DENTRO_COVERS, DENTRO_IDEAS } from "./ideiasDentro";
 import { GENTE_COVERS, GENTE_IDEAS } from "./ideiasGente";
+import { METAFORA_COVERS, METAFORA_IDEAS } from "./ideiasMetafora";
 import { RETRATO_COVERS, RETRATO_IDEAS } from "./ideiasRetrato";
 
 /**
@@ -9,7 +10,7 @@ import { RETRATO_COVERS, RETRATO_IDEAS } from "./ideiasRetrato";
  * objeto muda de estado de página em página. Cena, cor e fonte são da história e não mudam com o nicho;
  * o que muda é a frase da capa, a lista e o convite.
  */
-export type IdeaId = "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta" | "micanga" | "cromo" | "abas" | "vitrine" | "cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo";
+export type IdeaId = "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta" | "micanga" | "cromo" | "abas" | "vitrine" | "cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo" | "outdoor" | "cartola" | "maquina" | "monitor" | "balde" | "latas" | "anzol" | "pedra";
 export type Pair = readonly [title: string, body: string];
 
 export type Idea = {
@@ -126,6 +127,7 @@ export const IDEAS: readonly Idea[] = [
   ...DENTRO_IDEAS,
   ...GENTE_IDEAS,
   ...RETRATO_IDEAS,
+  ...METAFORA_IDEAS,
 ];
 
 export const ideaById = (id: string | undefined): Idea => IDEAS.find(i => i.id === id) ?? IDEAS[0]!;
@@ -383,6 +385,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
   ...DENTRO_COVERS,
   ...GENTE_COVERS,
   ...(RETRATO_COVERS as Record<"cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo", Record<string, Pair>>),
+  ...(METAFORA_COVERS as Record<"outdoor" | "cartola" | "maquina" | "monitor" | "balde" | "latas" | "anzol" | "pedra", Record<string, Pair>>),
   cadeiras: {
     manifesto: ["Quem decide por você está sentado onde?", "Puxe uma cadeira"],
     geral: ["Todo mundo começa. Quem fica?", "O meio é que decide"],

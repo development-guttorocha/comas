@@ -329,6 +329,36 @@ export const TYPE_SETS: readonly TypeSet[] = [
     voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "script", weight: 400 } },
   },
   {
+    id: "manchete", label: "Manchete", hint: "Condensada preta de cartaz com recado à mão",
+    fonts: { serif: { family: "Anton", styles: "400", scale: 1 }, sans: HOST, hand: { family: "Nothing You Could Do", styles: "400", scale: 0.9 } },
+    voices: { main: { font: "serif", weight: 400, upper: true }, alt: { font: "serif", weight: 400, upper: true }, accent: { font: "serif", weight: 400, upper: true } },
+  },
+  {
+    id: "gancho", label: "Gancho", hint: "Condensada firme de anúncio com caneta",
+    fonts: { serif: { family: "Barlow Condensed", styles: "500,600,700,800", scale: 1.08 }, sans: INTER, hand: { family: "Covered By Your Grace", styles: "400", scale: 0.95 } },
+    voices: { main: { font: "serif", weight: 800, upper: true }, alt: { font: "serif", weight: 800, upper: true }, accent: { font: "serif", weight: 800, upper: true } },
+  },
+  {
+    id: "tecla", label: "Tecla", hint: "Letra de máquina de escrever com caneta",
+    fonts: { serif: { family: "Special Elite", styles: "400", scale: 0.98 }, sans: HOST, hand: { family: "Nothing You Could Do", styles: "400", scale: 0.9 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
+    id: "tubo", label: "Tubo", hint: "Condensada quadrada de tela antiga",
+    fonts: { serif: { family: "Smooch Sans", styles: "500,600,700,800,900", scale: 1.2 }, sans: INTER, hand: { family: "Just Me Again Down Here", styles: "400", scale: 1.2 } },
+    voices: { main: { font: "serif", weight: 900, upper: true }, alt: { font: "serif", weight: 900, upper: true }, accent: { font: "serif", weight: 900, upper: true } },
+  },
+  {
+    id: "recreio", label: "Barbante", hint: "Gorda, estreita e bem-humorada, com caneta",
+    fonts: { serif: { family: "Passion One", styles: "400,700", scale: 1.08 }, sans: HOST, hand: { family: "Covered By Your Grace", styles: "400", scale: 0.95 } },
+    voices: { main: { font: "serif", weight: 700 }, alt: { font: "serif", weight: 700 }, accent: { font: "serif", weight: 700 } },
+  },
+  {
+    id: "obrao", label: "Britadeira", hint: "Larga e muito pesada, com caneta",
+    fonts: { serif: { family: "Bowlby One", styles: "400", scale: 0.8 }, sans: HOST, hand: { family: "Mansalva", styles: "400", scale: 0.86 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
     id: "ordem", label: "Recortada", hint: "Letra de cartaz cortada à mão, com sem serifa",
     fonts: { sans: HOST, display: { family: "Londrina Solid", styles: "100,300,400,900", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
@@ -341,7 +371,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
     fonts: { sans: HOST, display: { family: "Protest Guerrilla", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
   {
-    id: "lambe", label: "Lambe-lambe", hint: "Condensada pesada de cartaz de rua",
+    id: "lambelambe", label: "Lambe-lambe", hint: "Condensada pesada de cartaz de rua",
     fonts: { sans: HOST, display: { family: "Anton", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
   {
@@ -355,7 +385,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 

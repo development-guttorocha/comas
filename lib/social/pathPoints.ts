@@ -101,3 +101,17 @@ export function hatchStrokes(shape: ReadonlyArray<[number, number]>, gap: number
   }
   return out;
 }
+
+/** O ponto da página cai dentro da forma cheia? Serve para o texto por cima escolher a cor que contrasta. */
+export function insidePath(el: CanvasPathEl, px: number, py: number): boolean {
+  const x = ((el.flipX ? el.x + el.w - px : px - el.x) / el.w) * PATH_VIEWBOX, y = ((el.flipY ? el.y + el.h - py : py - el.y) / el.h) * PATH_VIEWBOX;
+  let inside = false;
+  for (const stroke of pathStrokes(el.d)) {
+    const pts = curvePoints(stroke, 1, 1, 6, { closed: true, sharp: el.sharp });
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [ax, ay] = pts[i]!, [bx, by] = pts[j]!;
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    }
+  }
+  return inside;
+}

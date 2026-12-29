@@ -1,11 +1,11 @@
 """PNG de cenarios.py -> webp. Uso: python pecas-webp.py <origem> [ids]. Peça com transparência é aparada e vai
-para public/studio-resources/cenarios; fundo opaco vai para photos/cenario-<id>. Imprime tamanho e abertura (moldura)."""
+para public/studio-resources/cenarios (ou outra pasta, com PASTA=metaforas); fundo opaco vai para photos/cenario-<id>. Imprime tamanho e abertura (moldura)."""
 import sys, glob, os
 import numpy as np
 from PIL import Image
 src = sys.argv[1]; only = sys.argv[2:]
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/studio-resources')
-os.makedirs(root + '/cenarios', exist_ok=True)
+PASTA = os.environ.get('PASTA', 'cenarios'); os.makedirs(f'{root}/{PASTA}', exist_ok=True)
 SIDE = {'campo': 1920, 'relva': 1080, 'fita-longa': 4320, 'caderno': 1200, 'moldura-ouro': 1200}
 for f in sorted(glob.glob(src + '/*.png')):
     n = os.path.basename(f)[:-4]
@@ -21,11 +21,11 @@ for f in sorted(glob.glob(src + '/*.png')):
         m = m.crop(m.getchannel('A').point(lambda v: 255 if v > 14 else 0).getbbox())
     elif n == 'relva': m = m.crop(m.getbbox())
     s = SIDE.get(n, 1000); m.thumbnail((s, s), Image.LANCZOS)
-    m.save(f'{root}/cenarios/{n}.webp', quality=84, method=6)
+    m.save(f'{root}/{PASTA}/{n}.webp', quality=84, method=6)
     B = np.array(m)[..., 3] >= 235; h, w = B.shape; ys, xs = np.where(B); info = [round(v, 3) for v in (xs.min() / w, ys.min() / h, xs.max() / w, ys.max() / h)]
     hole = ''
     if n.startswith('moldura'):
         r = ~B[h // 2]; c = ~B[:, w // 2]
         run = lambda v, k: (k - np.argmax(~v[k::-1]) + 1, k + np.argmax(~v[k:]))
         l, rr = run(r, w // 2); t, bb = run(c, h // 2); hole = [round(v, 3) for v in (l / w, t / h, rr / w, bb / h)]
-    print(n, m.size, 'solido', info, 'abertura', hole, os.path.getsize(f'{root}/cenarios/{n}.webp') // 1024, 'KB')
+    print(n, m.size, 'solido', info, 'abertura', hole, os.path.getsize(f'{root}/{PASTA}/{n}.webp') // 1024, 'KB')

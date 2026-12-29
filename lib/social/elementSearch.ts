@@ -18,6 +18,11 @@ const TEXT_PRESETS = new Set(["texto", "titulo", "mao", "erro", "acerto", "manch
 
 /** Outros nomes que as pessoas usam para os elementos prontos. */
 const PRESET_WORDS: Record<string, string> = {
+  "metafora-outdoor": "metafora placa painel anuncio propaganda publicidade marketing",
+  "metafora-monitor": "metafora computador antigo pesquisa google busca internet marketing",
+  "metafora-maquina": "metafora datilografia papel texto escrita redacao",
+  "metafora-pastas": "metafora arquivo lista etapas organizar fichario",
+  "frase-etiquetas": "metafora titulo tarja adesivo inclinado destaque marketing",
   texto: "paragrafo escrever caixa de texto",
   titulo: "titulo manchete texto grande",
   mao: "manuscrito cursiva recado texto",
@@ -64,9 +69,9 @@ let index: Entry[] | null = null;
 function entries(): Entry[] {
   index ??= [
     ...ELEMENT_PRESETS.map((p): Entry => ({
-      hit: { key: `p:${p.id}`, group: TEXT_PRESETS.has(p.id) ? "Textos" : p.all ? "Ilustrações" : "Elementos", label: p.label, kind: "preset", presetId: p.id },
+      hit: { key: `p:${p.id}`, group: TEXT_PRESETS.has(p.id) ? "Textos" : p.id.startsWith("ilustra-") ? "Ilustrações" : "Elementos", label: p.label, kind: "preset", presetId: p.id },
       label: normalizeSearch(p.label),
-      words: normalizeSearch(`${p.label} ${p.id} ${PRESET_WORDS[p.id] ?? ""} ${p.all ? `ilustracao desenho editavel ${ILLOS[p.id.replace("ilustra-", "") as IlloId].words}` : ""}`),
+      words: normalizeSearch(`${p.label} ${p.id} ${PRESET_WORDS[p.id] ?? ""} ${p.id.startsWith("ilustra-") ? `ilustracao desenho editavel ${ILLOS[p.id.replace("ilustra-", "") as IlloId].words}` : ""}`),
     })),
     ...ALL_VECTOR_ASSETS.map((asset): Entry => ({
       hit: { key: `v:${asset.id}`, group: VECTOR_GROUP[asset.kind], label: asset.label, kind: "vector", asset },
