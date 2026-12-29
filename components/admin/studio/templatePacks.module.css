@@ -45,6 +45,14 @@
 }
 .titleField input:focus { outline: none; }
 
+.best { display: grid; gap: 16px; }
+.sectionHead { display: grid; gap: 4px; }
+.best + .sectionHead, .pack + .sectionHead { margin-top: 12px; }
+.sectionHead h2 { margin: 0; font-size: 20px; font-weight: 700; color: var(--ink); }
+.sectionHead h2:focus { outline: none; }
+.sectionHead p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.more { justify-self: center; }
+
 .pack {
   display: grid;
   grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);

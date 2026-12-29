@@ -39,6 +39,11 @@ These defaults are optimized for AI coding agents (and humans) working on apps t
 - Forma, texto ou tratamento de foto novo que um modelo usa: entra pela varredura dos modelos (`lib/social/libraryScan.ts`) se ainda não estiver em `ELEMENT_PRESETS`.
 - O nome sai do arquivo. Para um nome melhor em português, use `content/social/biblioteca-nomes.json`.
 
+## Melhores modelos por nicho
+
+- A tela Modelos, o Início e Meus posts mostram primeiro o que serve ao nicho escolhido. A ordem é curadoria, em `lib/social/nicheRanking.ts` (`BEST_PACKS`). Pacote novo: olhe as capas em cada nicho e ponha o pacote nos nichos em que ele fica entre os melhores; fora da lista ele só aparece em "Outros estilos".
+- O nicho informado na spec de um modelo (`mesaTemplates.ts`) vira `madeFor`: nesse nicho, ele abre o pacote.
+
 ## Landing pages
 
 - Para criar ou refazer uma landing, use o agente `landing` (`.claude/agents/landing.md`). Ele segue a skill `.claude/skills/landing-page-design` (instalada com `npx skills add elayadesign/ai-design-skills@landing-page-design`), com a tipografia e as cores da Colagem Editorial vencendo as regras visuais da skill.

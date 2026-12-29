@@ -20,6 +20,7 @@ import { nextPaletteInFamily } from "@/lib/social/studioStyle";
 import type { CustomStudioTemplate } from "@/lib/social/customTemplates";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { familyTemplates, PACK_FAMILIES, packName } from "@/lib/social/familyPreview";
+import { rankPacks } from "@/lib/social/nicheRanking";
 import { STARTER_TEMPLATES } from "@/lib/social/starterTemplates";
 import { ASPECT_DIMENSIONS, readAspect, STARTER_STUDIO_DOC, STUDIO_ASPECTS, type StudioAspect } from "@/lib/social/studioTypes";
 import {
@@ -142,6 +143,7 @@ export default function AdminStudioList() {
   const [postAspectFilter, setPostAspectFilter] = useState<"all" | StudioAspect>("all");
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const niche = useNiche(theme.handle, theme.niche);
+  const families = useMemo(() => { const { best, others } = rankPacks(niche.kit); return [...best, ...others]; }, [niche.kit]);
   const [aiProvider, setAiProvider] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [busyLabel, setBusyLabel] = useState("");
@@ -792,7 +794,7 @@ export default function AdminStudioList() {
               </div>
             </div>
             <ul className={st.packStrip}>
-              {PACK_FAMILIES.map(family => {
+              {families.map(family => {
                 const template = familyTemplates(family, "carousel")[0];
                 return template ? (
                   <li key={family}>
