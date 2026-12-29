@@ -7273,13 +7273,13 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; category: AddCategoryId; l
     id: "letras",
     category: "letras",
     label: "Letras com efeito",
-    presets: ["manchete-condensada", "letra-adesivo", "letra-arco", "letra-onda", "letra-bojo", "letra-bandeira", "letra-funil", "letra-perspectiva", "letra-contorno", "adesivo-duplo", "letra-rasgada", "letra-espinho", "letra-gasta", "letra-desfocada", "letras-recorte", "micangas", "micangas-3d"],
+    presets: ["manchete-condensada", "letra-adesivo", "letra-arco", "letra-onda", "letra-bojo", "letra-bandeira", "letra-funil", "letra-perspectiva", "letra-contorno", "adesivo-duplo", "letra-rasgada", "letra-espinho", "letra-gasta", "letra-desfocada", "letras-recorte", "micangas", "micangas-3d", "letra-neon", "letra-abraco"],
   },
   {
     id: "letras-mao",
     category: "letras",
     label: "Letras desenhadas",
-    presets: ["letra-giz", "letra-pincel", "letra-caneta", "cursiva-giz", "cursiva-pincel", "frase-em-volta"],
+    presets: ["letra-giz", "letra-pincel", "letra-caneta", "cursiva-giz", "cursiva-pincel", "frase-em-volta", "texto-contorno"],
   },
   {
     id: "arranjos",
