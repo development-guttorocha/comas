@@ -6,14 +6,20 @@ import { getSocialPostById, getSocialTheme } from "@/lib/social/store";
 import { sessionWorkspaceId } from "@/lib/workspaces/request";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const refuse = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 
 /** Sem isto, a imagem de uma marca ficaria guardada no endereço de outra. */
 const STALE_BRAND = "A marca mudou. Recarregue a página.";
 
-/** Capa de um modelo (`modelo`, `nicho`, `marca`) ou de um post (`post`), em WebP. */
+/**
+ * "Ainda não há imagem": um GIF de 1 px. Um erro HTTP não serve, porque a tela não distingue num `<img>` a capa
+ * que falta do gerador fora do ar.
+ */
+const NOT_READY = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+
+/** Capa de um modelo (`modelo`, `nicho`, `marca`) ou de um post (`post`), em WebP. Nunca espera a geração. */
 export async function GET(request: NextRequest) {
   const ws = await sessionWorkspaceId();
   if (!ws) return refuse("Não autorizado.", 401);
@@ -38,11 +44,12 @@ export async function GET(request: NextRequest) {
     if (!art) return refuse("Capa não encontrada.", 404);
 
     const access = request.cookies.get("_vercel_jwt")?.value;
-    const { image, refresh } = await coverImage(art, request.nextUrl.origin, access ? `_vercel_jwt=${access}` : "");
-    if (refresh) after(() => refresh().catch(error => console.error("[capas]", error)));
+    const { image, fresh, render } = await coverImage(art, request.nextUrl.origin, access ? `_vercel_jwt=${access}` : "");
+    if (render) after(() => render().catch(error => console.error("[capas]", error)));
+    if (!image) return new NextResponse(new Uint8Array(NOT_READY), { headers: { "Content-Type": "image/gif", "Cache-Control": "no-store" } });
     // O endereço muda com o post, a marca e o código que desenha. O texto de um modelo pode mudar sem isso: vale um dia.
     // Modelo sem marca é igual para todo mundo e fica na rede da Vercel, perto de quem abre.
-    const cache = refresh ? "private, max-age=60"
+    const cache = !fresh ? "private, max-age=60"
       : postId ? "private, max-age=31536000, immutable"
       : branded ? "private, max-age=86400"
       : "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800";

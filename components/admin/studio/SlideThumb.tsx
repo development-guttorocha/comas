@@ -126,29 +126,41 @@ export const SlideArt = memo(function SlideArt({ slide, total, aspect, paletteId
 /** Falhas seguidas do gerador de capas: depois de algumas, as telas param de pedir e desenham ao vivo. */
 let failures = 0;
 const FAILURE_LIMIT = 3;
+/** Imagem que não chega nesse tempo dá lugar à arte viva: numa rede ruim o cartão não fica vazio. */
+const COVER_WAIT = 6000;
 
 /**
  * A capa pronta, buscada ao chegar perto da tela. `loading="lazy"` não serve aqui: ele não antecipa nada
  * dentro de uma área com rolagem própria nem dentro de `content-visibility`. Tudo direto no elemento,
  * porque um estado do React por imagem travava a rolagem com centenas delas.
  */
-function CoverImage({ src, onFail }: { src: string; onFail: () => void }) {
+function CoverImage({ src, onMissing }: { src: string; onMissing: () => void }) {
   const ref = useRef<HTMLImageElement>(null);
+  const missing = useRef(onMissing);
+  useEffect(() => { missing.current = onMissing; });
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const img = ref.current;
     // O que está dentro de um cartão com `content-visibility` nunca conta como visível: observa o cartão.
     const host = img?.closest<HTMLElement>("[data-cover-host]") ?? img?.parentElement;
     if (!img || !host) return;
     const io = new IntersectionObserver(entries => {
       if (entries[entries.length - 1]!.isIntersecting) {
-        if (!img.hasAttribute("src")) img.src = src;
+        if (!img.hasAttribute("src")) {
+          img.src = src;
+          timer = setTimeout(() => { if (img.dataset.loaded === undefined) missing.current(); }, COVER_WAIT);
+        }
       } else if (!img.complete) {
+        clearTimeout(timer);
         img.removeAttribute("src"); // passou direto: libera a vez para as capas que estão na tela
       }
       if (img.dataset.loaded !== undefined) io.disconnect();
     }, { root: scrollParent(host), rootMargin: NEAR });
     io.observe(host);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      clearTimeout(timer);
+    };
   }, [src]);
   return (
     // eslint-disable-next-line @next/next/no-img-element -- já vem no tamanho certo e em WebP; o otimizador só faria outra viagem
@@ -158,8 +170,13 @@ function CoverImage({ src, onFail }: { src: string; onFail: () => void }) {
       decoding="async"
       draggable={false}
       className={st.image}
-      onLoad={event => { failures = 0; event.currentTarget.dataset.loaded = ""; }}
-      onError={() => { failures++; onFail(); }}
+      onLoad={event => {
+        failures = 0;
+        // 1 px é a resposta para "esta capa ainda não foi gerada" (`/api/capas`): fica para a próxima visita.
+        if (event.currentTarget.naturalWidth <= 1) onMissing();
+        else event.currentTarget.dataset.loaded = "";
+      }}
+      onError={() => { failures++; onMissing(); }}
     />
   );
 }
@@ -198,7 +215,7 @@ function ScaledFrame({ aspect, image, color, live = false, children }: {
   return (
     <div ref={box} className={st.frame} style={{ aspectRatio: `${W} / ${H}`, backgroundColor: color }} aria-hidden>
       {image && showImage ? (
-        <CoverImage key={image} src={image} onFail={() => setMissing(image)} />
+        <CoverImage key={image} src={image} onMissing={() => setMissing(image)} />
       ) : null}
       {drawing && width ? (
         <div style={{ position: "absolute", top: 0, left: 0, width: W, height: H, transformOrigin: "top left", transform: `scale(${width / W})` }}>
