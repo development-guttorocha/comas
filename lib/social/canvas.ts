@@ -555,6 +555,18 @@ export type CanvasPathEl = ElBase & {
   hatch?: number;
   /** Id da foto que este traço contorna: sai junto quando a foto é trocada. */
   over?: string;
+  /** Cor de dentro: o traço vira uma forma pintada, com a linha por cima. */
+  fill?: CanvasColor;
+  /** O último ponto volta ao primeiro. */
+  closed?: boolean;
+  /** Liga os pontos em linha reta, com quina. */
+  sharp?: boolean;
+  /** Contorno do próprio traço: cobra, fita, fumaça. Onde ele cruza, a volta de cima cobre a de baixo. */
+  edge?: { color: CanvasColor; width: number };
+  /** Afina a ponta, de -100 (o começo) a 100 (o fim). */
+  taper?: number;
+  /** Tracinhos no meio do traço grosso. */
+  dash?: CanvasColor;
 };
 
 export type CanvasElement = CanvasTextEl | CanvasShapeEl | CanvasImageEl | CanvasIconEl | CanvasPathEl;
@@ -6123,7 +6135,10 @@ export function scaleElement<T extends CanvasElement>(el: T, k: number): T {
   const px = (v: number) => Math.round(v * k);
   const next = { ...el, x: px(el.x), y: px(el.y), w: Math.max(1, px(el.w)), h: Math.max(1, px(el.h)) } as CanvasElement;
   if (next.type === "text") next.size = Math.max(8, px(next.size));
-  if (next.type === "path") next.strokeWidth = Math.max(1, next.strokeWidth * k);
+  if (next.type === "path") {
+    next.strokeWidth = Math.max(next.strokeWidth ? 1 : 0, next.strokeWidth * k);
+    if (next.edge) next.edge = { ...next.edge, width: next.edge.width * k };
+  }
   if ("radius" in next && next.radius !== undefined) next.radius = px(next.radius);
   if ("borderWidth" in next && next.borderWidth) next.borderWidth = Math.max(1, next.borderWidth * k);
   return next as T;

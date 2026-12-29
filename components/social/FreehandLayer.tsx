@@ -5,6 +5,7 @@ import { resolveColor, type CanvasColor, type CanvasPathEl } from "@/lib/social/
 import { cleanStroke, pathElFromStroke, PATH_VIEWBOX, smoothPathD, type StrokePoint } from "@/lib/social/freehand";
 import { brushLayers, type BrushTip } from "@/lib/social/brush";
 import { curvePoints, hatchStrokes, pathStrokes } from "@/lib/social/pathPoints";
+import { tubeLayers } from "@/lib/social/tube";
 import { StrokeSheet } from "./SketchArt";
 import type { SocialPalette } from "@/lib/social/types";
 
@@ -13,16 +14,33 @@ export type PenMode = { color: CanvasColor; strokeWidth: number; opacity?: numbe
 
 /** Traço com ponta de giz ou pincel, sombra deslocada ou riscado por dentro: desenhado em px da página. */
 function BrushedPath({ el, color }: { el: CanvasPathEl; color: string }) {
-  const { d, w, h, strokeWidth, tip = "caneta", hatch } = el;
+  const { d, w, h, strokeWidth, tip = "caneta", hatch, closed, sharp } = el;
   const layers = useMemo(() => {
-    const lines = pathStrokes(d).map(s => curvePoints(s, w / PATH_VIEWBOX, h / PATH_VIEWBOX));
+    const lines = pathStrokes(d).map(s => curvePoints(s, w / PATH_VIEWBOX, h / PATH_VIEWBOX, 8, { closed, sharp }));
     const out = lines.flatMap((pts, i) => brushLayers(pts, strokeWidth, tip, i + 1));
     if (hatch) for (const [n, line] of lines.flatMap(pts => hatchStrokes(pts, Math.max(6, hatch))).entries()) out.push(...brushLayers(line, strokeWidth * 0.62, tip, n + 40));
     const by = new Map<number, string>();
     for (const l of out) by.set(l.width, (by.get(l.width) ?? "") + l.d);
     return [...by].map(([width, d]) => ({ width, d }));
-  }, [d, w, h, strokeWidth, tip, hatch]);
+  }, [d, w, h, strokeWidth, tip, hatch, closed, sharp]);
   return <StrokeSheet w={w} h={h} paint={[{ color, layers }]} tip={tip} shade={el.shade} reach={strokeWidth * 0.7} />;
+}
+
+/** Traço grosso com contorno e ponta fina: pedaços pintados do começo ao fim. */
+function TubePath({ el, color, edge, dash }: { el: CanvasPathEl; color: string; edge: string; dash: string }) {
+  const { d, w, h, strokeWidth, taper, closed, sharp } = el;
+  const edgeWidth = el.edge?.width ?? 0, dashed = Boolean(el.dash);
+  const layers = useMemo(
+    () => pathStrokes(d).flatMap(s => tubeLayers(curvePoints(s, w / PATH_VIEWBOX, h / PATH_VIEWBOX, 10, { closed, sharp }), { width: strokeWidth, edge: edgeWidth, taper, dash: dashed, loop: closed })),
+    [d, w, h, strokeWidth, edgeWidth, taper, dashed, closed, sharp],
+  );
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" overflow="visible" aria-hidden style={{ display: "block", overflow: "visible", pointerEvents: "none" }}>
+      {layers.map((l, i) => l.kind === "dash"
+        ? <path key={i} d={l.d} fill="none" stroke={dash} strokeWidth={l.width} strokeLinecap="round" />
+        : <path key={i} d={l.d} fill={l.kind === "edge" ? edge : color} />)}
+    </svg>
+  );
 }
 
 /**
@@ -34,7 +52,9 @@ export function PathArtwork({ el, palette, slideBg, hitArea = false }: { el: Can
   const color = resolveColor(el.color, palette, slideBg);
   const rough = el.roughness ?? 0;
   const filterId = rough > 0 ? `rough-${el.id}` : undefined;
-  const brushed = Boolean(el.shade || el.hatch || (el.tip && el.tip !== "caneta"));
+  const tube = Boolean(el.edge || el.taper || el.dash);
+  const brushed = tube || Boolean(el.shade || el.hatch || (el.tip && el.tip !== "caneta"));
+  const fill = el.fill ? resolveColor(el.fill, palette, slideBg) : "none";
   const flip = el.flipX || el.flipY ? `scale(${el.flipX ? -1 : 1}, ${el.flipY ? -1 : 1})` : undefined;
   const svg = (
     <svg
@@ -54,10 +74,10 @@ export function PathArtwork({ el, palette, slideBg, hitArea = false }: { el: Can
       ) : null}
       {brushed ? null : <path
         d={el.d}
-        fill="none"
-        stroke={color}
+        fill={fill}
+        stroke={el.strokeWidth ? color : "none"}
         strokeWidth={el.strokeWidth}
-        strokeOpacity={el.opacity ?? 1}
+        opacity={el.opacity ?? 1}
         strokeLinecap="round"
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
@@ -66,13 +86,13 @@ export function PathArtwork({ el, palette, slideBg, hitArea = false }: { el: Can
       {hitArea ? (
         <path
           d={el.d}
-          fill="none"
+          fill={el.fill ? "transparent" : "none"}
           stroke="transparent"
           strokeWidth={Math.max(28, el.strokeWidth + 16)}
           strokeLinecap="round"
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
-          style={{ pointerEvents: "stroke", cursor: "grab" }}
+          style={{ pointerEvents: el.fill ? "all" : "stroke", cursor: "grab" }}
         />
       ) : null}
     </svg>
@@ -80,7 +100,16 @@ export function PathArtwork({ el, palette, slideBg, hitArea = false }: { el: Can
   if (!brushed) return svg;
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", transform: flip }}>
-      <div style={{ position: "absolute", inset: 0, opacity: el.opacity ?? 1 }}><BrushedPath el={el} color={color} /></div>
+      <div style={{ position: "absolute", inset: 0, opacity: el.opacity ?? 1 }}>
+        {el.fill ? (
+          <svg viewBox={`0 0 ${PATH_VIEWBOX} ${PATH_VIEWBOX}`} preserveAspectRatio="none" width="100%" height="100%" overflow="visible" aria-hidden style={{ position: "absolute", inset: 0, overflow: "visible", pointerEvents: "none" }}>
+            <path d={el.d} fill={fill} />
+          </svg>
+        ) : null}
+        {tube
+          ? <TubePath el={el} color={color} edge={el.edge ? resolveColor(el.edge.color, palette, slideBg) : color} dash={el.dash ? resolveColor(el.dash, palette, slideBg) : color} />
+          : <BrushedPath el={el} color={color} />}
+      </div>
       {svg}
     </div>
   );
