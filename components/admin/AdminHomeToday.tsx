@@ -260,7 +260,7 @@ export default function AdminHomeToday() {
                   const template = familyTemplates(id, format === "story" ? "story" : "carousel")[0];
                   return (
                     <button key={id} type="button" className={h.styleOption} aria-pressed={family === id} onClick={() => setFamily(id)}>
-                      <span className={h.styleArt}>{template ? <TemplateThumb template={template} theme={theme} title={previewTitle || undefined} niche={niche.kit} /> : null}</span>
+                      <span className={h.styleArt}>{template ? <TemplateThumb template={template} theme={theme} title={previewTitle || undefined} niche={niche.kit} wait={!posts} /> : null}</span>
                       <span className={h.styleName}>{packName(id)}</span>
                     </button>
                   );

@@ -4,7 +4,7 @@ import { brandLook, brandStyle } from "@/lib/social/brandLook";
 import { copyStudioPost } from "@/lib/social/copyPost";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StudioOutputKind } from "@/lib/social/ai";
 import {
   applyLayout,
@@ -28,7 +28,8 @@ import {
   type TemplatePreset,
 } from "@/lib/social/types";
 import { ensurePostCanvas, summarizePost, type PostSummary } from "@/lib/social/postSummary";
-import { LazyArt, SlideArt, TemplateThumb } from "./SlideThumb";
+import { useGrowingList } from "./useGrowingList";
+import { LazyArt, PostThumb, SlideArt, TemplateThumb } from "./SlideThumb";
 import { useNiche } from "./useNiche";
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
@@ -60,6 +61,62 @@ const dayLabel = (iso: string) => {
     return "";
   }
 };
+
+/** Um post da lista. Separado e memorizado: somar um bloco à lista não refaz os cartões que já estão nela. */
+const PostCard = memo(function PostCard({ doc, theme, onDuplicate, onDelete }: {
+  doc: PostSummary;
+  theme: SocialTheme;
+  onDuplicate: (doc: PostSummary) => void;
+  onDelete: (doc: PostSummary) => void;
+}) {
+  const { aspect, cover, pageCount } = doc;
+  const href = `/admin/estudio/${encodeURIComponent(doc.id)}`;
+
+  return (
+    <article className={st.postCard} data-cover-host>
+      <Link href={href} className={st.postCardPreview} aria-label={`Abrir editor de ${doc.title}`}>
+        {cover ? (
+          <div
+            className={st.postCardPreviewZoom}
+            style={{ width: aspect === "story" ? 96 : 132, borderRadius: 9, overflow: "hidden", boxShadow: "0 6px 18px rgb(25 7 1 / 14%)" }}
+          >
+            <PostThumb post={doc} theme={theme} />
+          </div>
+        ) : null}
+      </Link>
+      <div className={st.postCardBody}>
+        <Link href={href} prefetch={false} className={st.postCardTitle}>{doc.title}</Link>
+        <span className={st.postCardMeta}>
+          {pageCount} {pageCount === 1 ? "pág." : "págs."} ·{" "}
+          {ASPECT_DIMENSIONS[aspect].label} · {dayLabel(doc.updatedAt)}
+        </span>
+        <div className={st.postCardActions}>
+          <Link href={href} prefetch={false} className={`${styles.button} ${styles.small}`}>
+            Abrir
+          </Link>
+          <button
+            type="button"
+            className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.iconButton}`}
+            title="Duplicar post"
+            aria-label={`Duplicar ${doc.title}`}
+            onClick={() => onDuplicate(doc)}
+          >
+            <CopyIcon />
+          </button>
+          <button
+            type="button"
+            className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.iconButton} ${styles.danger}`}
+            title="Mover post para a lixeira"
+            aria-label={`Mover ${doc.title} para a lixeira`}
+            onClick={() => onDelete(doc)}
+          >
+            <TrashIcon />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+});
 
 export default function AdminStudioList() {
   const router = useRouter();
@@ -159,6 +216,7 @@ export default function AdminStudioList() {
       return !q || `${d.title} ${d.caption}`.toLowerCase().includes(q);
     });
   }, [docs, query, postAspectFilter]);
+  const growing = useGrowingList(visible.length);
 
 
   function toggleOutput(kind: StudioOutputKind) {
@@ -498,6 +556,12 @@ export default function AdminStudioList() {
     }
   }
 
+  // Sempre a mesma função para os cartões, chamando a versão atual de cada ação.
+  const actions = useRef({ duplicatePost, deletePost });
+  useEffect(() => { actions.current = { duplicatePost, deletePost }; });
+  const duplicateStable = useCallback((doc: PostSummary) => void actions.current.duplicatePost(doc), []);
+  const deleteStable = useCallback((doc: PostSummary) => void actions.current.deletePost(doc), []);
+
 
   return (
     <AdminShell
@@ -651,75 +715,12 @@ export default function AdminStudioList() {
               </div>
             ) : (
               <div className={st.postsGrid}>
-                {visible.map(doc => {
-                  const { aspect, cover, pageCount } = doc;
-                  const { width: W, height: H } = CANVAS_SIZE[aspect];
-                  const cardW = aspect === "story" ? 96 : 132;
-                  const cardScale = cardW / W;
-                  const href = `/admin/estudio/${encodeURIComponent(doc.id)}`;
-
-                  return (
-                    <article key={doc.id} className={st.postCard}>
-                      <Link href={href} className={st.postCardPreview} aria-label={`Abrir editor de ${doc.title}`}>
-                        {cover ? (
-                          <LazyArt
-                            className={st.postCardPreviewZoom}
-                            style={{
-                              width: cardW,
-                              height: Math.round(H * cardScale),
-                              borderRadius: 9,
-                              overflow: "hidden",
-                              pointerEvents: "none",
-                              boxShadow: "0 6px 18px rgb(25 7 1 / 14%)",
-                            }}
-                          >
-                            <div style={{ width: W, height: H, transformOrigin: "top left", transform: `scale(${cardScale})` }}>
-                              <SlideArt
-                                slide={cover}
-                                total={pageCount}
-                                paletteId={doc.paletteId}
-                                aspect={aspect}
-                                theme={theme}
-                              />
-                            </div>
-                          </LazyArt>
-                        ) : null}
-                      </Link>
-                      <div className={st.postCardBody}>
-                        <Link href={href} className={st.postCardTitle}>{doc.title}</Link>
-                        <span className={st.postCardMeta}>
-                          {pageCount} {pageCount === 1 ? "pág." : "págs."} ·{" "}
-                          {ASPECT_DIMENSIONS[aspect].label} · {dayLabel(doc.updatedAt)}
-                        </span>
-                        <div className={st.postCardActions}>
-                          <Link href={href} className={`${styles.button} ${styles.small}`}>
-                            Abrir
-                          </Link>
-                          <button
-                            type="button"
-                            className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.iconButton}`}
-                            title="Duplicar post"
-                            aria-label={`Duplicar ${doc.title}`}
-                            onClick={() => void duplicatePost(doc)}
-                          >
-                            <CopyIcon />
-                          </button>
-                          <button
-                            type="button"
-                            className={`${styles.button} ${styles.ghost} ${styles.small} ${styles.iconButton} ${styles.danger}`}
-                            title="Mover post para a lixeira"
-                            aria-label={`Mover ${doc.title} para a lixeira`}
-                            onClick={() => void deletePost(doc)}
-                          >
-                            <TrashIcon />
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                {visible.slice(0, growing.count).map(doc => (
+                  <PostCard key={doc.id} doc={doc} theme={theme} onDuplicate={duplicateStable} onDelete={deleteStable} />
+                ))}
               </div>
             )}
+            <div ref={growing.ref} aria-hidden />
           </section>
 
           {/* MEUS MODELOS SALVOS */}
@@ -796,7 +797,7 @@ export default function AdminStudioList() {
                 return template ? (
                   <li key={family}>
                     <Link href={`/admin/modelos#pacote-${family}`} className={st.packStripItem}>
-                      <TemplateThumb template={template} theme={theme} niche={niche.kit} />
+                      <TemplateThumb template={template} theme={theme} niche={niche.kit} wait={!docs} />
                       <span>{packName(family)}</span>
                     </Link>
                   </li>
