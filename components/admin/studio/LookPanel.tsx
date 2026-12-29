@@ -29,10 +29,42 @@ export function ObjectChoice({ label, chosen, palette, photo = false, onPick }: 
   );
 }
 
-/** Fontes e objetos do post inteiro: o que, junto com a paleta, leva o mesmo modelo para outro nicho. */
-export function LookPanel({ look, palette, photo = false, brandSet, onChange }: { /** Id das fontes da marca (`brandTypeSetId`), quando ela tem fontes. */ brandSet?: string; /** Mostra os objetos em foto (pacote Ensaio). */ photo?: boolean; look: SlideLook; palette: SocialPalette; onChange: (look: SlideLook) => void }) {
+/** Nome da combinação de fontes em uso. */
+export function typeSetLabel(id: string | undefined): string {
+  return typeSetById(id)?.label ?? "Do modelo";
+}
+
+/** Combinação de fontes do post inteiro. */
+export function PostFonts({ brandSet, look, onChange }: { /** Id das fontes da marca (`brandTypeSetId`), quando ela tem fontes. */ brandSet?: string; look: SlideLook; onChange: (look: SlideLook) => void }) {
   useWebFonts(TYPE_SETS.flatMap(t => Object.values(t.fonts).map(f => ({ family: f.family, styles: f.styles }))));
   const brand = typeSetById(brandSet ?? (isBrandTypeSet(look.typeSet) ? look.typeSet : undefined));
+  return (
+    <div>
+      <span className={st.sectionLabel}>Combinação usada em todas as páginas</span>
+      <div className={p.sets}>
+        <button type="button" className={st.paletteCard} aria-pressed={!look.typeSet} onClick={() => onChange({ typeSet: "" })}>
+          <span className={p.setName}>Fontes do modelo</span>
+        </button>
+        {[...(brand ? [brand] : []), ...TYPE_SETS].map(t => {
+          const plain = t.fonts.serif ?? t.fonts.sans;
+          const script = t.fonts.script;
+          return (
+            <button key={t.id} type="button" className={st.paletteCard} aria-pressed={look.typeSet === t.id} title={t.hint} onClick={() => onChange({ typeSet: t.id })}>
+              <span className={p.setName}>{t.label}</span>
+              <span className={p.sample} aria-hidden>
+                {plain ? <span style={{ fontFamily: webFontStack(plain.family, FONT_STACK.serif) }}>Feito </span> : null}
+                {script ? <span style={{ fontFamily: webFontStack(script.family, FONT_STACK.script), fontSize: `${1.25 * script.scale}em`, fontStyle: script.italic ? "italic" : undefined }}>à mão</span> : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Objetos do nicho que o modelo mostra, trocados no post inteiro. */
+export function PostObjects({ photo = false, look, palette, onChange }: { /** Mostra os objetos em foto (pacote Ensaio). */ photo?: boolean; look: SlideLook; palette: SocialPalette; onChange: (look: SlideLook) => void }) {
   const chosen = (look.art ?? "").split(",").filter(Boolean);
   const toggle = (id: string) => {
     const next = chosen.includes(id) ? chosen.filter(x => x !== id) : [...chosen, id].slice(-MAX_OBJECTS);
@@ -40,28 +72,8 @@ export function LookPanel({ look, palette, photo = false, brandSet, onChange }: 
   };
   return (
     <>
-      <div>
-        <span className={st.sectionLabel}>Combinação de fontes do post inteiro</span>
-        <div className={p.sets}>
-          <button type="button" className={st.paletteCard} aria-pressed={!look.typeSet} onClick={() => onChange({ typeSet: "" })}>
-            <span className={p.setName}>Fontes do modelo</span>
-          </button>
-          {[...(brand ? [brand] : []), ...TYPE_SETS].map(t => {
-            const plain = t.fonts.serif ?? t.fonts.sans;
-            const script = t.fonts.script;
-            return (
-              <button key={t.id} type="button" className={st.paletteCard} aria-pressed={look.typeSet === t.id} title={t.hint} onClick={() => onChange({ typeSet: t.id })}>
-                <span className={p.setName}>{t.label}</span>
-                <span className={p.sample} aria-hidden>
-                  {plain ? <span style={{ fontFamily: webFontStack(plain.family, FONT_STACK.serif) }}>Feito </span> : null}
-                  {script ? <span style={{ fontFamily: webFontStack(script.family, FONT_STACK.script), fontSize: `${1.25 * script.scale}em`, fontStyle: script.italic ? "italic" : undefined }}>à mão</span> : null}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <ObjectChoice photo={photo} label={`Objetos do nicho (até ${MAX_OBJECTS})`} chosen={chosen} palette={palette} onPick={toggle} />
+      <p className={p.note}>Troca os objetos que o modelo já mostra, em todas as páginas. Para pôr um objeto a mais, use Adicionar.</p>
+      <ObjectChoice photo={photo} label={`Escolha até ${MAX_OBJECTS}`} chosen={chosen} palette={palette} onPick={toggle} />
     </>
   );
 }

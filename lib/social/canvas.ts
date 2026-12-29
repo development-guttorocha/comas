@@ -6531,6 +6531,14 @@ export function applyLookToCanvas(canvas: StudioCanvas, look: SlideLook, aspect:
   };
 }
 
+/** O modelo de alguma página mostra objetos do nicho (`look.art`)? Sem eles, trocar objetos não muda nada na arte. */
+export function canvasUsesObjects(canvas: StudioCanvas, aspect: StudioAspect): boolean {
+  const drawn = (slide: CanvasSlide, art: string) => JSON.stringify(
+    buildLayout(layoutById(slide.layoutId), { ...slide.content, art }, aspect).elements, (key, value) => (key === "id" || key === "groupId" ? undefined : value),
+  );
+  return canvas.slides.some(slide => drawn(slide, "camera") !== drawn(slide, "moedas"));
+}
+
 const IMAGE_REQUIRED_LAYOUTS = new Set(["foto-tarja", "foto-dividida", "foto-cheia", "split-vertical"]);
 
 /**
