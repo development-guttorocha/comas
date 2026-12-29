@@ -35,6 +35,8 @@ async function launch(): Promise<Browser> {
   const local = process.env.COVER_CHROMIUM?.trim();
   if (local && existsSync(local)) return puppeteer.launch({ executablePath: local, args: ["--no-sandbox"], headless: "shell", protocolTimeout: PROTOCOL_TIMEOUT });
   const { default: chromium } = await import("@sparticuz/chromium");
+  // Sem a placa de vídeo emulada: ela gasta o processador da função e as capas saem três vezes mais devagar.
+  chromium.setGraphicsMode = false;
   const executablePath = await chromium.executablePath();
   // Setas, símbolos e emojis: o servidor não tem fontes de sistema, e o Chromium lê as que estiverem aqui.
   await cp(path.join(process.cwd(), "assets", "fontes-capas"), path.join(tmpdir(), "fonts", "capas"), { recursive: true })
