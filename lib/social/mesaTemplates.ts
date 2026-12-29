@@ -456,6 +456,38 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
     nicheById(niche)!,
   );
 
+/** Entrelinhas: cada composição saiu da leitura de uma referência (palavra atrás do objeto, placa, moldura, selo, caderno, lembrete…). */
+const ENTRE: Record<TemplateFormatKind, Spec[]> = {
+  carousel: [
+    ["ent-palavra", "Palavra atrás", "A palavra forte passa por trás da pessoa; depois, caderno e lista.", "creator", "metodo", [["cover", "ent-atras"], ["step", "ent-caderno"], ["step", "ent-ficha"], ["step", "ent-caderno"], ["list", "ent-lista"], ["cta", "ent-cafe"]]],
+    ["ent-campo-aberto", "Campo aberto", "A palavra nasce atrás do morro e a relva passa na frente do objeto.", "nutricao", "metodo", [["cover", "ent-campo"], ["step", "ent-ficha"], ["step", "ent-campo"], ["list", "ent-lista"], ["cta", "ent-campo"]]],
+    ["ent-placa-rua", "Placa na porta", "A chamada numa placa pendurada e os passos no caderno.", "confeitaria", "metodo", [["cover", "ent-placa"], ["step", "ent-caderno"], ["step", "ent-caderno"], ["quote", "ent-moldura"], ["cta", "ent-placa"]]],
+    ["ent-exposicao", "Exposição", "Duas fotos emolduradas, a frase no vão e um quadro por ideia.", "arquitetura", "repertorio", [["cover", "ent-galeria"], ["step", "ent-moldura"], ["image", "ent-galeria"], ["compare", "ent-antes"], ["cta", "ent-moldura"]]],
+    ["ent-selo-carta", "Selo no edredom", "Foto em selo sobre tecido e fichas com foto presa.", "moda", "bastidores", [["cover", "ent-selo"], ["step", "ent-ficha"], ["step", "ent-ficha"], ["image", "ent-selo"], ["cta", "ent-cafe"]]],
+    ["ent-lembrete-dia", "Lembrete do dia", "Um lembrete de celular atrás da fruteira e a rotina em lista.", "psicologia", "engajamento", [["cover", "ent-lembrete"], ["step", "ent-caderno"], ["quote", "ent-mesa"], ["list", "ent-lista"], ["cta", "ent-selecao"]]],
+    ["ent-selecionado", "Selecionar tudo", "Uma palavra marcada com a barra de ações, dois lados e a conversa.", "advocacia", "correcao", [["cover", "ent-selecao"], ["compare", "ent-antes"], ["step", "ent-ficha"], ["list", "ent-lista"], ["cta", "ent-selecao"]]],
+    ["ent-fita-continua", "Fita contínua", "Uma fita atravessa as páginas e amarra um passo no outro.", "estetica", "metodo", [["cover", "ent-fita"], ["step", "ent-fita"], ["step", "ent-fita"], ["cta", "ent-fita"]]],
+    ["ent-resumo-mes", "Resumo em etiquetas", "Pessoa no centro com etiquetas e busca, depois a lista do mês.", "pet", "bastidores", [["cover", "ent-etiquetas"], ["image", "ent-galeria"], ["step", "ent-caderno"], ["list", "ent-lista"], ["cta", "ent-etiquetas"]]],
+    ["ent-noite", "Conversa à noite", "Luz de abajur na capa e na frase do meio, com tom de conversa.", "cursos", "engajamento", [["cover", "ent-mesa"], ["step", "ent-ficha"], ["compare", "ent-antes"], ["quote", "ent-mesa"], ["cta", "ent-lembrete"]]],
+  ],
+  single: [
+    ["ent-frase-moldura", "Frase emoldurada", "Uma frase numa moldura dourada, sobre tecido.", "psicologia", "engajamento", [["quote", "ent-moldura"]]],
+    ["ent-frase-xicara", "Pausa para o café", "A palavra atrás da xícara, sobre dois livros.", "concursos", "engajamento", [["quote", "ent-cafe"]]],
+    ["ent-lista-caderno", "Lista no caderno", "Itens para salvar na página do caderno.", "contabilidade", "checklist", [["list", "ent-lista"]]],
+    ["ent-dois-quadros", "Dois quadros", "Os dois lados da questão, um em cada quadro.", "idiomas", "correcao", [["compare", "ent-antes"]]],
+    ["ent-foto-selo", "Foto em selo", "A sua foto num selo, com capital de floreio.", "confeitaria", "bastidores", [["image", "ent-selo"]]],
+    ["ent-frase-campo", "Frase no campo", "A palavra atrás do morro, com o objeto na relva.", "fitness", "engajamento", [["quote", "ent-campo"]]],
+  ],
+  story: [
+    ["story-ent-atras", "Story palavra atrás", "A palavra enorme atrás da pessoa.", "moda", "engajamento", [["cover", "ent-atras"]]],
+    ["story-ent-lembrete", "Story lembrete", "O lembrete de celular e o objeto na frente.", "psicologia", "engajamento", [["quote", "ent-lembrete"]]],
+    ["story-ent-placa", "Story placa", "Convite escrito na placa.", "estetica", "metodo", [["cta", "ent-placa"]]],
+    ["story-ent-mesa", "Story à noite", "Frase no escuro com o abajur aceso.", "enem", "engajamento", [["quote", "ent-mesa"]]],
+    ["story-ent-campo", "Story no campo", "A palavra atrás do morro na tela inteira.", "pet", "engajamento", [["quote", "ent-campo"]]],
+    ["story-ent-lista", "Story caderno", "Lista do dia no caderno.", "nutricao", "checklist", [["list", "ent-lista"]]],
+  ],
+};
+
 /** Palavra de Ordem: cada modelo é o cartaz de uma causa; em outro nicho, a mesma composição recebe os textos dele. */
 type CauseSpec = [id: string, name: string, description: string, cause: string, category: TemplateCategory, palette: string, typeSet: string, pages: Array<[kind: Page, layout: string]>];
 const ORDEM: Record<TemplateFormatKind, CauseSpec[]> = {
@@ -507,6 +539,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...pack("entre", ENTRE),
     ...(["carousel", "single", "story"] as const).flatMap(format => ORDEM[format].map(buildCause(format))),
     ...(["carousel", "single", "story"] as const).flatMap(format => [...GENTE[format].map(buildIdea(format, "gente")), ...GENTE_FOTO[format].map(build(format, "gente"))]),
     ...(["carousel", "single", "story"] as const).flatMap(format => [...DENTRO[format].map(buildIdea(format, "dentro")), ...DENTRO_FOTO[format].map(build(format, "dentro"))]),

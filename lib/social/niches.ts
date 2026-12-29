@@ -358,8 +358,24 @@ const ORDEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "ord_sol", typeSet: "ordem" },
 };
 
+/** Entrelinhas: a cor tinge tecido, parede e fita; quatro serifas que trocam de reta para itálica. */
+const ENTRE_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "ent_azul", typeSet: "reticencia" },
+  mesa_contabil: { paletteId: "ent_petroleo", typeSet: "travessao" },
+  mesa_idiomas: { paletteId: "ent_tijolo", typeSet: "reticencia" },
+  mesa_estetica: { paletteId: "ent_rosa", typeSet: "parentese" },
+  mesa_psico: { paletteId: "ent_musgo", typeSet: "entrelinha" },
+  mesa_nutri: { paletteId: "ent_musgo", typeSet: "travessao" },
+  mesa_arquitetura: { paletteId: "ent_cafe", typeSet: "entrelinha" },
+  mesa_direito: { paletteId: "ent_vinho", typeSet: "travessao" },
+  mesa_fitness: { paletteId: "ent_petroleo", typeSet: "reticencia" },
+  mesa_doce: { paletteId: "ent_rosa", typeSet: "travessao" },
+  mesa_moda: { paletteId: "ent_vinho", typeSet: "parentese" },
+  mesa_pet: { paletteId: "ent_tijolo", typeSet: "entrelinha" },
+};
+
 /** Pacotes que mostram pessoa ou objeto recortado e cenas na mesma página. */
-const CUT_FAMILIES = ["letra", "rasgo", "mural"];
+const CUT_FAMILIES = ["letra", "rasgo", "mural", "entre"];
 
 /** Paleta e fontes que o nicho usa nos pacotes que mudam de cara com ele; null nos que têm cara própria. */
 export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; typeSet: string } | null {
@@ -371,6 +387,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
+  if (family === "entre") return ENTRE_LOOK[kit.paletteId] ?? ENTRE_LOOK.mesa_creator!;
   if (family === "ordem") return ORDEM_LOOK[kit.paletteId] ?? ORDEM_LOOK.mesa_creator!;
   if (family === "gente") return { paletteId: "gen_vermelhao", typeSet: "larga" };
   if (family === "dentro") return { paletteId: "den_oliva", typeSet: "vigilia" };

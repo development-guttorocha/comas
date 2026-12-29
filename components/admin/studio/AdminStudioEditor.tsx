@@ -55,6 +55,7 @@ import {
   type TextVariant,
 } from "@/lib/social/canvas";
 import { compileDocToSlides, compileSlidesToReel } from "@/lib/social/compileDoc";
+import { continueOnNextPage, placeCutoutInFront } from "@/lib/social/pageContinuity";
 import { applyBackgroundCutout, restoreBackgroundOriginal } from "@/lib/social/backgroundCutout";
 import {
   multiSelectable, reorderSelectedElements, scaleSelectedElements,
@@ -490,7 +491,7 @@ function StudioInner({
   /** Arrastando uma foto sobre a arte: id da foto que será trocada, ou "page" para entrar na página. */
   const [dropOver, setDropOver] = useState<string | null>(null);
   const [muapiTarget, setMuapiTarget] = useState<{ mode: "element"; elementId: string } | { mode: "new" } | null>(null);
-  const [cutoutTarget, setCutoutTarget] = useState<{ elementId: string; source: string; slideId: string } | null>(null);
+  const [cutoutTarget, setCutoutTarget] = useState<{ elementId: string; source: string; slideId: string; inFront?: boolean } | null>(null);
   const [customAiPrompt, setCustomAiPrompt] = useState("");
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
@@ -1436,17 +1437,28 @@ function StudioInner({
     };
   }, []);
 
-  function openBackgroundCutout() {
+  function openBackgroundCutout(inFront = false) {
     if (!selectedElement || selectedElement.type !== "image" || !selectedElement.src) return;
-    setCutoutTarget({ elementId: selectedElement.id, source: selectedElement.src, slideId: activeSlide.id });
+    setCutoutTarget({ elementId: selectedElement.id, source: selectedElement.src, slideId: activeSlide.id, inFront });
+  }
+
+  function continueSelection() {
+    const next = continueOnNextPage(slides, safeIdx, selectedElementIds, CANVAS_SIZE[aspect].width);
+    if (!next) return;
+    commitCanvas({ ...canvas, slides: next });
+    show(`Continua na página ${safeIdx + 2}. Para mudar o encaixe, mova a peça nas duas páginas.`, "good");
   }
 
   function applySelectedCutout(url: string): boolean {
     if (!cutoutTarget || activeSlide.id !== cutoutTarget.slideId) return false;
-    const next = applyBackgroundCutout(activeSlide, cutoutTarget.elementId, cutoutTarget.source, url);
+    const next = (cutoutTarget.inFront ? placeCutoutInFront : applyBackgroundCutout)(activeSlide, cutoutTarget.elementId, cutoutTarget.source, url);
     if (!next) return false;
     updateSlideAt(safeIdx, () => next);
     loadPhotos();
+    if (cutoutTarget.inFront) {
+      show("Pronto: o que estiver entre a foto e o recorte passa por trás. Arraste o texto para encaixar.", "good");
+      return true;
+    }
     show("Fundo removido e aplicado. É possível desfazer ou restaurar o original.", "good");
     return true;
   }
@@ -1613,7 +1625,10 @@ function StudioInner({
     const webFonts = new Map<string, string | undefined>();
     for (const slide of slides) {
       for (const el of slide.elements) {
-        if (el.type === "text" && el.webFont) webFonts.set(el.webFont, el.webFontStyles);
+        if (el.type !== "text") continue;
+        if (el.webFont) webFonts.set(el.webFont, el.webFontStyles);
+        if (el.mix?.family) webFonts.set(el.mix.family, el.mix.styles);
+        if (el.swash) webFonts.set(el.swash.family, "400");
       }
     }
     await Promise.all([...webFonts].map(([fam, styles]) => ensureWebFont(fam, styles).catch(() => {})));
@@ -2196,9 +2211,17 @@ function StudioInner({
                 type="button"
                 className={st.softChip}
                 disabled={!selectedElement.src || saving || Boolean(busyLabel)}
-                onClick={openBackgroundCutout}
+                onClick={() => openBackgroundCutout()}
               >
                 Remover fundo
+              </button>
+              <button
+                type="button"
+                className={st.softChip}
+                disabled={!selectedElement.src || saving || Boolean(busyLabel)}
+                onClick={() => openBackgroundCutout(true)}
+              >
+                Passar texto por trás
               </button>
               {selectedElement.backgroundOriginalSrc ? (
                 <button type="button" className={st.softChip} onClick={restoreSelectedImageOriginal}>
@@ -2318,7 +2341,7 @@ function StudioInner({
 
   // Nos pacotes que usam objetos e mistura de fontes, esses controles vêm antes da lista longa de paletas.
   const lookFamily = layoutById(activeSlide.layoutId).family;
-  const lookFirst = ["ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
+  const lookFirst = ["entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
   const brandFonts = themeFonts(theme);
   const lookPanel = <LookPanel brandSet={brandFonts ? brandTypeSetId(brandFonts) : undefined} photo={["mural", "respiro", "cena", "revista", "ensaio", "tiragem"].includes(lookFamily)} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
 
@@ -2662,6 +2685,9 @@ function StudioInner({
                       </button>
                       <button type="button" className={st.softChip} disabled={!selectedCount} onClick={() => changeLayerOrder("back")}>
                         Enviar para trás
+                      </button>
+                      <button type="button" className={st.softChip} disabled={!selectedCount || safeIdx >= slides.length - 1} onClick={continueSelection}>
+                        Continuar na próxima página
                       </button>
                     </div>
                     {selectedCount > 1 ? <div className={st.layersActions}>
@@ -3455,7 +3481,7 @@ function StudioInner({
                     type="button"
                     className={styles.button}
                     disabled={saving || Boolean(busyLabel)}
-                    onClick={openBackgroundCutout}
+                    onClick={() => openBackgroundCutout()}
                   >
                     Remover fundo
                   </button>
@@ -3664,7 +3690,7 @@ function StudioInner({
                       <button type="button" className={styles.button} onClick={() => void cropSelectedImage()}>
                         Recortar
                       </button>
-                      <button type="button" className={styles.button} onClick={openBackgroundCutout}>
+                      <button type="button" className={styles.button} onClick={() => openBackgroundCutout()}>
                         Tirar fundo
                       </button>
                     </>

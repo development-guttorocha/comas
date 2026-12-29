@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { FONT_WEIGHTS, type CanvasShadow, type CanvasTextEl } from "@/lib/social/canvas";
 import type { SocialPalette } from "@/lib/social/types";
-import { webFontWeights } from "@/lib/social/webFonts";
+import { SWASH_FONTS, type TextMix } from "@/lib/social/textMix";
+import { parseStyles, webFontWeights } from "@/lib/social/webFonts";
 import { POSTER_FONTS, posterFont, WARP_KINDS, WARP_LABELS } from "@/lib/social/warp";
 import st from "../studioEditor.module.css";
 import { ColorField } from "./ColorField";
@@ -46,6 +47,11 @@ const BOX_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", 
 /** Variantes em que o contorno aparece. */
 const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label", "bubble", "contour"]);
 const INKS: Array<{ id: CanvasTextEl["ink"]; label: string }> = [{ id: undefined, label: "Lisa" }, { id: "worn", label: "Gasta" }, { id: "blur", label: "Fora de foco" }, { id: "copy", label: "Fotocópia" }];
+
+const MIXES: Array<{ kind: TextMix["kind"] | undefined; label: string }> = [{ kind: undefined, label: "Uma só" }, { kind: "half", label: "Meia palavra" }, { kind: "words", label: "Palavra sim, palavra não" }];
+/** A segunda letra é o itálico da própria fonte; família sem itálico recebe a serifa itálica da casa. */
+const mixVoice = (el: CanvasTextEl): Omit<TextMix, "kind"> =>
+  el.mix ? el.mix : el.webFont && parseStyles(el.webFontStyles).italic.length ? {} : { family: "Instrument Serif", styles: "400,400i", weight: 400, italic: true };
 
 const posterStyles = (family: string | undefined) => POSTER_FONTS.find(f => f.family === posterFont(family))!.styles;
 
@@ -107,7 +113,7 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
                 className={st.softChip}
                 aria-pressed={el.warp === k}
                 onClick={() => patch({
-                  warp: k, arc: undefined, spread: undefined, dropCap: undefined,
+                  warp: k, arc: undefined, spread: undefined, dropCap: undefined, mix: undefined, swash: undefined,
                   // Só as fontes de cartaz têm o contorno pronto para deformar.
                   ...(el.warp ? {} : { warpAmount: 60, warpEdge: 20, upper: true, webFont: posterFont(el.webFont), webFontStyles: posterStyles(el.webFont), fontPicked: true }),
                 })}
@@ -211,12 +217,34 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
             </button>
           ) : null}
           {el.variant === "plain" && !el.measured && !el.list && !warped ? (
-            <button type="button" className={st.softChip} aria-pressed={Boolean(el.dropCap)} onClick={() => patch({ dropCap: el.dropCap ? undefined : {} })}>
+            <button type="button" className={st.softChip} aria-pressed={Boolean(el.dropCap)} onClick={() => patch({ dropCap: el.dropCap ? undefined : {}, swash: undefined })}>
               Letra capitular
             </button>
           ) : null}
         </div>
       </div>
+
+      {el.variant === "plain" && !el.list && !warped && !el.arc && !el.spread ? (
+        <>
+          <div>
+            <span className={st.sectionLabel}>Duas letras</span>
+            <div className={st.pillGrid}>
+              {MIXES.map(m => (
+                <button key={m.label} type="button" className={st.softChip} aria-pressed={el.mix?.kind === m.kind} onClick={() => patch({ mix: m.kind ? { ...mixVoice(el), kind: m.kind } : undefined })}>{m.label}</button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <span className={st.sectionLabel}>Primeira letra de floreio</span>
+            <div className={st.pillGrid}>
+              <button type="button" className={st.softChip} aria-pressed={!el.swash} onClick={() => patch({ swash: undefined })}>Nenhuma</button>
+              {SWASH_FONTS.map(f => (
+                <button key={f.family} type="button" className={st.softChip} aria-pressed={el.swash?.family === f.family} onClick={() => patch({ swash: { family: f.family, scale: f.scale }, dropCap: undefined })}>{f.label}</button>
+              ))}
+            </div>
+          </div>
+        </>
+      ) : null}
 
       {(el.variant === "plain" && !el.list) || el.variant === "contour" ? (
         <div>

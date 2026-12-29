@@ -309,6 +309,26 @@ export const TYPE_SETS: readonly TypeSet[] = [
     voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
   },
   {
+    id: "entrelinha", label: "Entrelinha", hint: "Serifa fina que troca de reta para itálica, com laço",
+    fonts: { serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 }, sans: INTER, script: { family: "Ephesis", styles: "400", scale: 1.1 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "parentese", label: "Parêntese", hint: "Serifa de moda com arabesco",
+    fonts: { serif: { family: "Bodoni Moda", styles: "500,500i", scale: 0.94 }, sans: HOST, script: { family: "Mea Culpa", styles: "400", scale: 1.3 } },
+    voices: { main: { font: "serif", weight: 500 }, alt: { font: "serif", weight: 500 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "travessao", label: "Travessão", hint: "Serifa de livro com letra de pena",
+    fonts: { serif: { family: "Playfair", styles: "500,500i", scale: 1.06 }, sans: FAMI, script: { family: "Vujahday Script", styles: "400", scale: 1.3 } },
+    voices: { main: { font: "serif", weight: 500 }, alt: { font: "serif", weight: 500 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "reticencia", label: "Reticência", hint: "Serifa macia com cursiva redonda",
+    fonts: { serif: { family: "Fraunces", styles: "600,500i", scale: 0.9 }, sans: HOST, script: { family: "Meow Script", styles: "400", scale: 1.1 } },
+    voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "script", weight: 400 } },
+  },
+  {
     id: "ordem", label: "Recortada", hint: "Letra de cartaz cortada à mão, com sem serifa",
     fonts: { sans: HOST, display: { family: "Londrina Solid", styles: "100,300,400,900", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
@@ -335,7 +355,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 
