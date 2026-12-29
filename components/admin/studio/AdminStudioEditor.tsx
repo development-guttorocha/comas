@@ -140,6 +140,7 @@ import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
 import AddPanel, { ADD_SEARCH_ID, AddSections, type AddView } from "./AddPanel";
 import { swapPhoto, traceOver } from "@/lib/social/photoTrace";
+import { pathStrokes, strokesD } from "@/lib/social/pathPoints";
 import { moveSketchEdits } from "@/lib/social/sketch";
 import type { FineEdit } from "@/components/social/FineEdit";
 import { tracePhoto } from "./tracePhoto";
@@ -1192,6 +1193,20 @@ function StudioInner({
     } finally {
       setBusyLabel("");
     }
+  }
+
+  /** A linha vira texto que segue o mesmo caminho, no mesmo lugar da pilha. */
+  function writeOnPath(line: Extract<CanvasElement, { type: "path" }>) {
+    const { x, y, w, h, rotation } = line, id = `w_${Date.now().toString(36)}`;
+    const strokes = pathStrokes(line.d).map(s => s.map(p => ({ x: line.flipX ? 1000 - p.x : p.x, y: line.flipY ? 1000 - p.y : p.y })));
+    // O texto anda da esquerda para a direita, qualquer que seja o sentido em que a linha foi riscada.
+    const main = [...strokes].sort((a, b) => b.length - a.length)[0]!;
+    if (main[0]!.x > main.at(-1)!.x) main.reverse();
+    const text: CanvasElement = { ...textEl("free", "escreva aqui a frase que segue o traço", { x, y, w, h }, { font: "hand", size: 64, weight: 400, color: line.color, lineHeight: 1 }), id, rotation, follow: strokesD([main]), spread: true };
+    updateSlideAt(safeIdx, s => ({ ...s, elements: s.elements.map(el => (el.id === line.id ? text : el)) }));
+    setFineEdit(null);
+    setSelectedElementIds([id]);
+    show("Agora é texto. Dois cliques para escrever; em Texto no traço dá para mudar o caminho.", "good");
   }
 
   function startDrawing() {
@@ -2443,7 +2458,7 @@ function StudioInner({
             <ShapeStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
           ) : null}
           {selectedElement.type === "path" ? (
-            <PathStyleInspector key={selectedElement.id} el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} point={fine ? fine.pick : undefined} onPoint={pickFine(selectedElement.id)} />
+            <PathStyleInspector key={selectedElement.id} el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} point={fine ? fine.pick : undefined} onPoint={pickFine(selectedElement.id)} onWrite={() => writeOnPath(selectedElement)} />
           ) : null}
           <EchoField echo={selectedElement.echo} onChange={echo => patchSelectedElement(selectedElement.id, { echo })} />
           <details>

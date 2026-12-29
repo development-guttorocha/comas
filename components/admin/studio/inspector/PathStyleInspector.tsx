@@ -15,12 +15,15 @@ export function PathStyleInspector({
   patch,
   point,
   onPoint,
+  onWrite,
 }: {
   el: CanvasPathEl;
   palette: SocialPalette;
   patch: (changes: Partial<CanvasPathEl>) => void;
   /** Ponto escolhido (`traço-ponto`); `undefined` com a edição de pontos desligada. */
   point?: string | null;
+  /** Troca a linha por um texto que segue o mesmo caminho. */
+  onWrite?: () => void;
   onPoint?: (point: string | null | undefined) => void;
 }) {
   const fine = point !== undefined;
@@ -42,6 +45,7 @@ export function PathStyleInspector({
           <span className={st.sectionLabel}>Forma do traço</span>
           <div className={st.pillGrid}>
             <button type="button" className={st.softChip} aria-pressed={fine} onClick={() => onPoint(fine ? undefined : null)}>{fine ? "Terminar edição" : "Editar pontos"}</button>
+            {onWrite && !el.fill ? <button type="button" className={st.softChip} onClick={onWrite}>Escrever neste traço</button> : null}
             {point ? <button type="button" className={st.softChip} onClick={erase}>Apagar este ponto</button> : null}
           </div>
           {fine ? <p style={{ fontSize: 11.5, opacity: 0.7, margin: "6px 0 0" }}>Arraste as bolinhas escuras para mudar o desenho. As claras, no meio, criam um ponto novo.</p> : null}
