@@ -24,6 +24,8 @@ export const ADD_SEARCH_ID = "studio-add-search";
 /** Quantas peças cada seção mostra antes do "Ver mais". */
 const FIRST = 6;
 const MORE = 24;
+/** Quantos resultados a busca dentro de uma categoria mostra por vez. */
+const PAGE_HITS = 60;
 
 const STOCK_IDEAS = ["trabalho", "pessoas", "café", "natureza", "comida", "casa", "livros", "papel"];
 const PROVIDERS: Array<{ id: StockProvider; label: string }> = [
@@ -32,22 +34,28 @@ const PROVIDERS: Array<{ id: StockProvider; label: string }> = [
   { id: "pexels", label: "Pexels" },
 ];
 
+/** Depois de "Ver mais", o foco segue na primeira peça nova. */
+function focusItem(list: () => HTMLElement | null, index: number) {
+  requestAnimationFrame(() => list()?.children[index]?.querySelector("button")?.focus({ preventScroll: true }));
+}
+
 type Picker = { look: ItemLook; onPick: (item: AddItem) => void; isFavorite?: (item: AddItem) => boolean; onFavorite?: (item: AddItem) => void };
 
 function Section({ section, only, ...picker }: { section: AddSection; only: boolean } & Picker) {
   const [limit, setLimit] = useState(only ? MORE : FIRST);
+  const listRef = useRef<HTMLUListElement>(null);
   const { label, items } = section;
   const rest = items.length - limit;
   return (
     <section className={st.group} aria-label={label}>
       <h3 className={st.groupTitle}>{label}<span>{items.length}</span></h3>
-      <ul className={lib.grid}>
+      <ul className={lib.grid} ref={listRef}>
         {items.slice(0, limit).map(item => (
           <AddItemTile key={item.key} item={item} look={picker.look} onPick={picker.onPick} favorite={picker.isFavorite?.(item)} onFavorite={picker.onFavorite} />
         ))}
       </ul>
       {rest > 0 ? (
-        <button type="button" className={st.more} aria-label={`Ver mais de ${label}`} onClick={() => setLimit(n => n + MORE)}>
+        <button type="button" className={st.more} aria-label={`Ver mais de ${label}`} onClick={() => { setLimit(n => n + MORE); focusItem(() => listRef.current, limit); }}>
           Ver mais {Math.min(rest, MORE)}
         </button>
       ) : null}
@@ -104,14 +112,21 @@ export default function AddPanel({
 }) {
   const [query, setQuery] = useState("");
   const [photoTab, setPhotoTab] = useState<"suas" | "banco" | "molduras">("suas");
+  const [hitLimit, setHitLimit] = useState(PAGE_HITS);
+  const [seenView, setSeenView] = useState(view);
   const [photoLimit, setPhotoLimit] = useState(MORE);
   const [provider, setProvider] = useState<StockProvider | "all">("all");
   const rootRef = useRef<HTMLDivElement>(null);
+  // Categoria aberta por fora do menu (o botão "Forma" da lateral) começa sem a busca anterior.
+  if (view !== seenView) {
+    setSeenView(view);
+    setQuery("");
+  }
   const saved = useSavedItems();
   const stock = useStockPhotos(onStockPhoto);
   const term = query.trim();
   const scope = view === "inicio" || view === "favoritos" ? undefined : view;
-  const results = useMemo(() => searchElements(term, scope ? 60 : 6, scope), [term, scope]);
+  const results = useMemo(() => searchElements(term, scope ? hitLimit : 6, scope), [term, scope, hitLimit]);
   const ownPhotos = useMemo(() => {
     const words = normalizeSearch(term).split(/\s+/).filter(Boolean);
     return words.length ? photos.filter(p => words.every(w => normalizeSearch(p.name).includes(w))).slice(0, 9) : [];
@@ -128,7 +143,16 @@ export default function AddPanel({
 
   function change(value: string) {
     setQuery(value);
+    setHitLimit(PAGE_HITS);
     if (stock.result || stock.error || stock.loading) stock.reset();
+  }
+
+  /** Troca de tela levando a busca junto. */
+  function searchIn(next: AddView) {
+    setHitLimit(PAGE_HITS);
+    setSeenView(next);
+    onView(next);
+    document.getElementById(ADD_SEARCH_ID)?.focus({ preventScroll: true });
   }
 
   function go(next: AddView) {
@@ -249,7 +273,7 @@ export default function AddPanel({
               : scope && scope !== "fotos" ? `Nada com “${term}” em ${title}.` : `Nada com “${term}” por aqui. Procure no banco de fotos.`}
           </p>
           {scope ? (
-            <button type="button" className={st.more} onClick={() => onView("inicio")}>Procurar “{term.slice(0, 24)}” em tudo</button>
+            <button type="button" className={st.more} onClick={() => searchIn("inicio")}>Procurar “{term.slice(0, 24)}” em tudo</button>
           ) : null}
 
           {showPhotos && ownPhotos.length ? (
@@ -266,7 +290,14 @@ export default function AddPanel({
                 {hits.map(item => <AddItemTile key={item.key} item={item} look={look} onPick={pick} favorite={picker.isFavorite!(item)} onFavorite={picker.onFavorite} />)}
               </ul>
               {/* Letras com efeito moram na ferramenta Texto, então não têm tela aqui. */}
-              {total > hits.length && !scope && category !== "letras" ? <button type="button" className={st.more} onClick={() => onView(category)}>Ver todos em {group}</button> : null}
+              {total > hits.length && !scope && category !== "letras" ? <button type="button" className={st.more} onClick={() => searchIn(category)}>Ver todos em {group}</button> : null}
+              {total > hits.length && scope ? (
+                <button type="button" className={st.more} onClick={event => {
+                  const list = event.currentTarget.parentElement!.querySelector("ul");
+                  setHitLimit(n => n + PAGE_HITS);
+                  focusItem(() => list, hits.length);
+                }}>Ver mais {Math.min(PAGE_HITS, total - hits.length)}</button>
+              ) : null}
             </section>
           ))}
 
@@ -343,7 +374,10 @@ export default function AddPanel({
       ) : view === "favoritos" ? (
         favorites.length ? (
           <ul className={lib.grid} aria-label="Favoritos">
-            {favorites.map(item => <AddItemTile key={item.key} item={item} look={look} onPick={pick} favorite onFavorite={picker.onFavorite} />)}
+            {favorites.map(item => <AddItemTile key={item.key} item={item} look={look} onPick={pick} favorite onFavorite={() => {
+              saved.toggleFavorite(item.fav);
+              rootRef.current?.querySelector<HTMLElement>("[data-back]")?.focus({ preventScroll: true });
+            }} />)}
           </ul>
         ) : (
           <p className={styles.hint} style={{ margin: 0 }}>Toque na estrela (☆) de qualquer peça para guardar aqui.</p>
