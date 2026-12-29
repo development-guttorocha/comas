@@ -334,7 +334,7 @@ const build = (format: TemplateFormatKind, family: StyleFamily = "mesa") => ([id
   let step = 0;
   return templateForNiche(
     {
-      id, name, description, format, category,
+      id, name, description, format, category, madeFor: niche,
       aspect: format === "story" ? "story" : "carousel",
       family,
       paletteId: palette ?? "mesa_creator",
@@ -446,7 +446,7 @@ const DENTRO_FOTO: Record<TemplateFormatKind, PackSpec[]> = {
 const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") => ([id, name, description, niche, category, idea, pages, phrase]: IdeaSpec): StarterTemplate =>
   templateForNiche(
     {
-      id, name, description, format, category, family,
+      id, name, description, format, category, madeFor: niche, family,
       aspect: format === "story" ? "story" : "carousel",
       paletteId: "",
       layouts: pages.map(([, layout]) => layout),

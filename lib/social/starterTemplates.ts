@@ -20,6 +20,8 @@ export type StarterTemplate = {
   format: TemplateFormatKind;
   aspect: StudioAspect;
   category: TemplateCategory;
+  /** Nicho para o qual o modelo foi desenhado: nele, vem na frente do pacote (`nicheRanking.ts`). */
+  madeFor?: string;
   family: StyleFamily;
   paletteId: string;
   /** Layout fixo de cada página (mesma ordem dos blocos); sem ele, o estúdio escolhe dentro da família. */
