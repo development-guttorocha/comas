@@ -17,7 +17,7 @@ import type { CoverArt } from "./coverArt";
 const WIDTH = 400;
 const BUCKET = "social-media";
 /** Páginas abertas ao mesmo tempo no navegador do servidor. */
-const PARALLEL = Number(process.env.COVER_PARALLEL) || 2;
+const PARALLEL = 3;
 /** Capas esperando a vez. Acima disso o pedido não entra na fila: uma visita a centenas de modelos passava do tempo da função. */
 const MAX_WAITING = 20;
 const VERSION = process.env.COVER_VERSION ?? "dev";
@@ -194,7 +194,7 @@ export async function fillCovers(arts: CoverArt[], origin: string, deadline: num
   const have = await storedKeys("ultima");
   const missing = new Map(arts.map(art => [coverKey(art), art] as const).filter(([key]) => !have.has(key)));
   const todo = [...missing];
-  const result = { missing: todo.length, done: 0, failed: 0 };
+  const result = { missing: todo.length, done: 0, failed: 0, left: 0 };
   // Mais tarefas do que páginas: enquanto umas guardam a imagem pela rede, outras já usam o navegador.
   await Promise.all(Array.from({ length: PARALLEL * 4 }, async () => {
     while (todo.length && Date.now() < deadline) {
@@ -204,6 +204,12 @@ export async function fillCovers(arts: CoverArt[], origin: string, deadline: num
       });
     }
   }));
-  await (await browser?.catch(() => null))?.close().catch(() => {});
+  // O navegador fica aberto: pedidos de capa podem estar usando o mesmo, nesta mesma instância.
+  result.left = todo.length;
   return result;
 }
+
+/** Marca de que uma publicação já passou por todas as capas. É um arquivo de nome conhecido, no mesmo lugar delas. */
+const filledFile = (release: string) => `capas/completas/${release}.webp`;
+export const wasFilled = async (release: string): Promise<boolean> => Boolean(await readStored(filledFile(release)));
+export const markFilled = (release: string): Promise<void> => store(filledFile(release), Buffer.from("ok"));

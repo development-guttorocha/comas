@@ -1,7 +1,8 @@
 import { templateForBrand } from "./brandLook";
 import { BRAND_PALETTE_ID, canvasFromCompiled, type CanvasSlide } from "./canvas";
 import { compileDocToSlides } from "./compileDoc";
-import { nicheById, templateForNiche } from "./niches";
+import { bestTemplates } from "./nicheRanking";
+import { ALL_NICHES, nicheById, templateForNiche } from "./niches";
 import type { PostSummary } from "./postSummary";
 import { DEFAULT_SOCIAL_THEME } from "./presets";
 import { STARTER_TEMPLATES } from "./starterTemplates";
@@ -48,6 +49,15 @@ export function templateCoverArt(templateId: string, nicheId: string, theme: Soc
   const slide = canvas.slides[0];
   if (!slide) return null;
   return { slide: steadyIds(slide), total: canvas.slides.length, aspect, paletteId: t.paletteId, theme: coverTheme(brand ?? { ...DEFAULT_SOCIAL_THEME, handle: "@seuperfil" }, t.paletteId) };
+}
+
+/** As capas sem marca de todos os modelos, em todos os nichos: primeiro as que cada nicho mostra ao abrir Modelos. */
+export function modelCovers(): CoverArt[] {
+  const art = (niche: string) => (t: { id: string }) => templateCoverArt(t.id, niche, null) ?? [];
+  return [
+    ...ALL_NICHES.flatMap(kit => (["carousel", "single", "story"] as const).flatMap(format => bestTemplates(kit, format, 12).flatMap(art(kit.id)))),
+    ...[...ALL_NICHES.map(kit => kit.id), ORIGINAL_NICHE].flatMap(niche => STARTER_TEMPLATES.flatMap(art(niche))),
+  ];
 }
 
 export function postCoverArt(post: PostSummary, theme: SocialTheme): CoverArt | null {

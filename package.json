@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "biblioteca": "node --import tsx scripts/biblioteca/gerar.ts",
-    "build": "node --import tsx scripts/biblioteca/gerar.ts --build && next build && node --import tsx scripts/capas.ts",
+    "build": "node --import tsx scripts/biblioteca/gerar.ts --build && next build",
     "start": "next start",
     "lint": "eslint",
     "notion:cases-plain": "tsx scripts/generate-notion-cases-plain-text.ts",
