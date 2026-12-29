@@ -492,7 +492,7 @@ const buildCause = (format: TemplateFormatKind) => ([id, name, description, caus
   let step = 0;
   return templateForNiche(
     {
-      id, name, description, format, category, family: "ordem", paletteId,
+      id, name, description, format, category, madeFor: "manifesto", family: "ordem", paletteId,
       aspect: format === "story" ? "story" : "carousel",
       layouts: pages.map(([, layout]) => layout),
       blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)),
