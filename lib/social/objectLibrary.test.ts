@@ -61,8 +61,9 @@ test("a peça entra com id próprio e dentro da página em todos os formatos", (
 });
 
 test("a busca acha o objeto em cada tipo que ele tem", () => {
-  const groups = searchElements("cupcake").map(g => g.group);
+  const sections = (q: string) => searchElements(q, 100).filter(g => g.group === "Objetos").flatMap(g => g.hits).map(h => h.section);
+  const groups = sections("cupcake");
   for (const g of ["Objetos 3D", "Adesivos", "Retícula"]) assert.ok(groups.includes(g), g);
-  assert.ok(searchElements("cachorro").some(g => g.group === "Recortes"));
+  assert.ok(sections("cachorro").includes("Recortes"));
   assert.ok(OBJECT_GROUPS.includes("Cenas 3D"));
 });
