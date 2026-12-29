@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- static WebP thumbnails and stock photo previews. */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { studioResources, studioResourceUrl, type StudioResource } from "@/lib/social/resources";
+import { isSigned, studioResources, studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { ResourceCollectionsState } from "@/lib/social/resourceCollections";
 import { SCENE_RESOURCES } from "@/lib/social/sceneResources";
 import type { StockProvider } from "@/lib/social/stockPhotos";
@@ -161,7 +161,7 @@ export default function StudioResourceLibrary({
   const curatedPhotos = useMemo(
     () =>
       studioResources.assets.filter(
-        a => a.category === "photos" && terms.every(term => normalize(`${a.label} ${a.keywords}`).includes(term)),
+        a => a.category === "photos" && !isSigned(a) && terms.every(term => normalize(`${a.label} ${a.keywords}`).includes(term)),
       ),
     [terms],
   );

@@ -66,7 +66,9 @@ export function letraLayouts(): LayoutDef[] {
         const cta = isCta(c);
         const y = t.end + 34;
         const h = ctx.H - y;
-        const box = { x: ctx.W - 690, y, w: 660, h };
+        // Com texto de apoio, a pessoa começa depois dele: livro aberto e paletó largo não cobrem a frase.
+        const left = sup ? sup.x + sup.w + 24 : ctx.W - 690;
+        const box = { x: left, y, w: ctx.W - 30 - left, h };
         const els: CanvasElement[] = [
           ...kicker(c, { x: f.x, y: f.y - 6, w: f.w, h: 40 }, { align: "center" }),
           cut(c, box, { tone: "bw", cutline: 12, borderColor: "accentSoft" }),

@@ -1,5 +1,5 @@
 import { ELEMENT_PRESETS } from "./canvas";
-import { studioResources, type StudioResource } from "./resources";
+import { isSigned, studioResources, type StudioResource } from "./resources";
 import { SCENE_RESOURCES } from "./sceneResources";
 import { ALL_VECTOR_ASSETS, type VectorAsset } from "./vectorCatalog";
 
@@ -77,7 +77,7 @@ function entries(): Entry[] {
       words: normalizeSearch(`${asset.label} ${asset.keywords}`),
     })),
     ...studioResources.assets
-      .filter(asset => asset.category !== "icons")
+      .filter(asset => asset.category !== "icons" && !isSigned(asset))
       .map((asset): Entry => ({
         hit: { key: `r:${asset.id}`, group: asset.category === "photos" ? "Fotos prontas" : "Ilustrações", label: asset.label, kind: "resource", asset },
         label: normalizeSearch(asset.label),

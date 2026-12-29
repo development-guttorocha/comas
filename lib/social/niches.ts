@@ -2,7 +2,7 @@ import { ideaById, ideaCover, ideaLook } from "./ideias";
 import type { SlideLook } from "./canvas";
 import { cutsAndScenes } from "./cutouts";
 import { NICHE_OBJECTS } from "./nicheObjects";
-import { scenesOf } from "./scenePhotos";
+import { isSignedScene, scenesOf } from "./scenePhotos";
 import type { StarterTemplate } from "./starterTemplates";
 import type { StudioBlockJson } from "./studioTypes";
 import { TYPE_SETS } from "./typeSets";
@@ -455,10 +455,10 @@ export function templateForNiche(template: StarterTemplate, kit: NicheKit | null
   const style = nicheStyle(kit, template.family);
   const look = nicheLook(kit, template.family);
   if (look.photos) {
-    // Recortes e cenas giram cada um na sua lista: o pacote não repete a mesma pessoa em todas as capas.
-    const turn = (ids: string[]) => { const k = ids.length ? start % ids.length : 0; return [...ids.slice(k), ...ids.slice(0, k)]; };
+    // Recortes, cenas autorais e cenas antigas giram cada um na sua lista, por modelo e por nicho: o pacote varia a capa e as autorais vêm antes.
+    const turn = (ids: string[]) => { const k = ids.length ? (start + hashOf(kit.id)) % ids.length : 0; return [...ids.slice(k), ...ids.slice(0, k)]; };
     const ids = look.photos.split(",");
-    look.photos = [...turn(ids.filter(id => !id.startsWith("cena-"))), ...turn(ids.filter(id => id.startsWith("cena-")))].join(",");
+    look.photos = [...turn(ids.filter(id => !id.startsWith("cena-"))), ...turn(ids.filter(isSignedScene)), ...turn(ids.filter(id => id.startsWith("cena-") && !isSignedScene(id)))].join(",");
   }
   return { ...template, blocks, look, ...(style ? { paletteId: style.paletteId } : {}) };
 }

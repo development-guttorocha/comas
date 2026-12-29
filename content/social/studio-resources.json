@@ -19,6 +19,18 @@
       "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
     }
   },
+  "signedSources": {
+    "pexels": {
+      "provider": "Pexels",
+      "license": "Licença do Pexels",
+      "licenseUrl": "https://www.pexels.com/license/"
+    },
+    "unsplash": {
+      "provider": "Unsplash",
+      "license": "Licença do Unsplash",
+      "licenseUrl": "https://unsplash.com/license"
+    }
+  },
   "assets": [
     {
       "id": "book-open",
@@ -191,6 +203,28 @@
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Coffee-desk-laptop-notebook_(24244320481).jpg"
     },
     {
+      "id": "cena-geral-6",
+      "label": "Queda com cara de caixa",
+      "keywords": "surreal caixa rua",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Ayomide Isaac",
+      "sourceUrl": "https://www.pexels.com/photo/16425758/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-geral-7",
+      "label": "Homem e balões",
+      "keywords": "balão retrato",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Moses Michael",
+      "sourceUrl": "https://www.pexels.com/photo/36966455/",
+      "source": "pexels"
+    },
+    {
       "id": "cena-geral-1",
       "label": "Trabalho com café e notebook",
       "keywords": "fundo trabalho mesa",
@@ -239,6 +273,50 @@
       "height": 1280,
       "author": "Via StockSnap",
       "sourceUrl": "https://stocksnap.io/photo/teacup-saucer-FP8JHTBPDL"
+    },
+    {
+      "id": "cena-creator-6",
+      "label": "Grito de perto",
+      "keywords": "boca grito preto e branco",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "P A U L A",
+      "sourceUrl": "https://unsplash.com/photos/C2CQmCcYJQc",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-creator-7",
+      "label": "Adesivos no rosto",
+      "keywords": "retrato azul careta",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Neve",
+      "sourceUrl": "https://www.pexels.com/photo/29036511/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-creator-8",
+      "label": "Meio rosto, meio desenho",
+      "keywords": "retrato papel desenho",
+      "category": "photos",
+      "width": 960,
+      "height": 1253,
+      "author": "Freddie Addery",
+      "sourceUrl": "https://unsplash.com/photos/VKwY-sOUi18",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-creator-9",
+      "label": "Trono de neon",
+      "keywords": "neon retrato",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Dynamic Wang",
+      "sourceUrl": "https://unsplash.com/photos/ISrx6MJ7XXI",
+      "source": "unsplash"
     },
     {
       "id": "cena-creator-1",
@@ -291,6 +369,50 @@
       "sourceUrl": "https://stocksnap.io/photo/recording-studio-QAHLFKE8GR"
     },
     {
+      "id": "cena-estudo-6",
+      "label": "Deitada entre livros",
+      "keywords": "livro leitura laranja",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "George Milton",
+      "sourceUrl": "https://www.pexels.com/photo/7034784/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-estudo-7",
+      "label": "Vencido pela leitura",
+      "keywords": "livro biblioteca cansaço",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Yaroslav Shuraev",
+      "sourceUrl": "https://www.pexels.com/photo/6279794/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-estudo-8",
+      "label": "Folha em branco",
+      "keywords": "papel lápis mão",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Kelly Sikkema",
+      "sourceUrl": "https://unsplash.com/photos/6ZvP_2v0wiI",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-estudo-9",
+      "label": "Cartão vermelho no asfalto",
+      "keywords": "cartão mão",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Jazmin Quaynor",
+      "sourceUrl": "https://unsplash.com/photos/0RPMnxVllPA",
+      "source": "unsplash"
+    },
+    {
       "id": "cena-estudo-1",
       "label": "Estante cheia de livros",
       "keywords": "fundo estudo escola livros educação",
@@ -339,6 +461,39 @@
       "height": 954,
       "author": "Raysonho @ Open Grid Scheduler / Grid Engine",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:LibraryReadingRoom4.jpg"
+    },
+    {
+      "id": "cena-contabilidade-6",
+      "label": "Jornal e céu azul",
+      "keywords": "jornal terno",
+      "category": "photos",
+      "width": 960,
+      "height": 1348,
+      "author": "Becky Sherburn",
+      "sourceUrl": "https://unsplash.com/photos/68fNpR-LMVc",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-contabilidade-7",
+      "label": "De terno no mar",
+      "keywords": "terno mar noite",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Ekam Juneja",
+      "sourceUrl": "https://www.pexels.com/photo/36444861/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-contabilidade-8",
+      "label": "Quina do prédio",
+      "keywords": "prédio céu",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Dima Mukhin",
+      "sourceUrl": "https://unsplash.com/photos/Y8mfFV0ITKs",
+      "source": "unsplash"
     },
     {
       "id": "cena-contabilidade-1",
@@ -391,6 +546,39 @@
       "sourceUrl": "https://stocksnap.io/photo/city-building-9PIB6CQX17"
     },
     {
+      "id": "cena-idiomas-6",
+      "label": "Sorriso de perto",
+      "keywords": "boca sorriso fala",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Vitaly Gariev",
+      "sourceUrl": "https://unsplash.com/photos/uUMcHRHBSw8",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-idiomas-7",
+      "label": "Janela entreaberta",
+      "keywords": "janela luz",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Kevin Christonar",
+      "sourceUrl": "https://www.pexels.com/photo/39293697/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-idiomas-8",
+      "label": "Sombras do portão",
+      "keywords": "sombra portão",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "View2020",
+      "sourceUrl": "https://www.pexels.com/photo/5271707/",
+      "source": "pexels"
+    },
+    {
       "id": "cena-idiomas-1",
       "label": "Rua de cidade antiga",
       "keywords": "fundo idiomas viagem cidade",
@@ -439,6 +627,50 @@
       "height": 1280,
       "author": "Via StockSnap",
       "sourceUrl": "https://stocksnap.io/photo/night-terrace-X4YS7BWRV2"
+    },
+    {
+      "id": "cena-estetica-6",
+      "label": "Boca de perto",
+      "keywords": "boca pele",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Dylann Hendricks",
+      "sourceUrl": "https://unsplash.com/photos/3gsLCaS5bts",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-estetica-7",
+      "label": "Pele de perto",
+      "keywords": "pele rosto",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Kold Shots",
+      "sourceUrl": "https://www.pexels.com/photo/34299108/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-estetica-8",
+      "label": "Sombra azul",
+      "keywords": "maquiagem retrato",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Ailin Policano",
+      "sourceUrl": "https://www.pexels.com/photo/36220082/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-estetica-9",
+      "label": "Olho na luz",
+      "keywords": "olho luz",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Jaredvandermeer",
+      "sourceUrl": "https://www.pexels.com/photo/8489578/",
+      "source": "pexels"
     },
     {
       "id": "cena-estetica-1",
@@ -491,6 +723,39 @@
       "sourceUrl": "https://stocksnap.io/photo/woman-makeup-6MPJMM8QPE"
     },
     {
+      "id": "cena-psicologia-6",
+      "label": "Rosto no espelho",
+      "keywords": "espelho flor",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Fidan Nazim Qizi",
+      "sourceUrl": "https://www.pexels.com/photo/39313492/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-psicologia-7",
+      "label": "Cabeça em movimento",
+      "keywords": "movimento retrato",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Dylannhendricks",
+      "sourceUrl": "https://www.pexels.com/photo/15528339/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-psicologia-8",
+      "label": "Cadeira na espuma do mar",
+      "keywords": "mar pausa cadeira",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Anastasia Shuraeva",
+      "sourceUrl": "https://www.pexels.com/photo/7538788/",
+      "source": "pexels"
+    },
+    {
       "id": "cena-psicologia-1",
       "label": "Cadeira em sala vazia",
       "keywords": "fundo psicologia calma casa",
@@ -539,6 +804,39 @@
       "height": 1438,
       "author": "Via StockSnap",
       "sourceUrl": "https://stocksnap.io/photo/woman-meditating-EWIPFTTJIW"
+    },
+    {
+      "id": "cena-nutricao-6",
+      "label": "Tomate na sombra",
+      "keywords": "tomate amarelo",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Ron Lach",
+      "sourceUrl": "https://www.pexels.com/photo/8857060/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-nutricao-7",
+      "label": "Tomates no escorredor",
+      "keywords": "tomate escuro",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Mccutcheon",
+      "sourceUrl": "https://www.pexels.com/photo/9841265/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-nutricao-8",
+      "label": "Macarrão e hashi",
+      "keywords": "macarrão laranja",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Ilgaryusifzade",
+      "sourceUrl": "https://www.pexels.com/photo/15926420/",
+      "source": "pexels"
     },
     {
       "id": "cena-nutricao-1",
@@ -591,6 +889,61 @@
       "sourceUrl": "https://stocksnap.io/photo/healthy-kiwi-HHXDCVCD7H"
     },
     {
+      "id": "cena-arquitetura-6",
+      "label": "Arcos e tijolos ao sol",
+      "keywords": "arcos tijolo sombra",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Roythephotographer",
+      "sourceUrl": "https://www.pexels.com/photo/36181958/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-arquitetura-7",
+      "label": "Curvas de concreto",
+      "keywords": "concreto curva",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Marina Reizberg",
+      "sourceUrl": "https://unsplash.com/photos/Yzqq5YssljQ",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-arquitetura-8",
+      "label": "Pergolado e sombras",
+      "keywords": "sombra listras",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Hasan Aboumelhem",
+      "sourceUrl": "https://www.pexels.com/photo/34207497/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-arquitetura-9",
+      "label": "Concreto e céu azul",
+      "keywords": "concreto céu",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Victor",
+      "sourceUrl": "https://unsplash.com/photos/4G6DOKSwO8U",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-arquitetura-10",
+      "label": "Corrimão e sombra",
+      "keywords": "corrimão sombra",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Senna Doe",
+      "sourceUrl": "https://www.pexels.com/photo/36831023/",
+      "source": "pexels"
+    },
+    {
       "id": "cena-arquitetura-1",
       "label": "Sala com parede de concreto",
       "keywords": "fundo arquitetura interiores casa",
@@ -639,6 +992,39 @@
       "height": 1438,
       "author": "Via StockSnap",
       "sourceUrl": "https://stocksnap.io/photo/minimalist-interior-6HFG9L6JGC"
+    },
+    {
+      "id": "cena-advocacia-6",
+      "label": "Assinatura no contrato",
+      "keywords": "contrato caneta",
+      "category": "photos",
+      "width": 960,
+      "height": 1434,
+      "author": "Jakub Zerdzicki",
+      "sourceUrl": "https://unsplash.com/photos/QI6NLgN5XnM",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-advocacia-7",
+      "label": "Chapéu-coco e nuvens",
+      "keywords": "chapéu gravata",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Guido Susmel",
+      "sourceUrl": "https://www.pexels.com/photo/18675899/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-advocacia-8",
+      "label": "Cabeça de esfera",
+      "keywords": "terno surreal",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Umar Faruq",
+      "sourceUrl": "https://www.pexels.com/photo/32919407/",
+      "source": "pexels"
     },
     {
       "id": "cena-advocacia-1",
@@ -691,6 +1077,28 @@
       "sourceUrl": "https://stocksnap.io/photo/columns-design-M6NWJIYPZB"
     },
     {
+      "id": "cena-fitness-6",
+      "label": "Corrida na luz",
+      "keywords": "corrida túnel",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Marlonretratos",
+      "sourceUrl": "https://www.pexels.com/photo/41244776/",
+      "source": "pexels"
+    },
+    {
+      "id": "cena-fitness-7",
+      "label": "Pés em velocidade",
+      "keywords": "corrida movimento",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Martin Gleizes",
+      "sourceUrl": "https://unsplash.com/photos/d1hwE7izU1g",
+      "source": "unsplash"
+    },
+    {
       "id": "cena-fitness-1",
       "label": "Corrida na escadaria",
       "keywords": "fundo treino academia corrida",
@@ -739,6 +1147,50 @@
       "height": 1440,
       "author": "Via StockSnap",
       "sourceUrl": "https://stocksnap.io/photo/female-fitness-ITO286W3JD"
+    },
+    {
+      "id": "cena-confeitaria-6",
+      "label": "Cereja com chantili",
+      "keywords": "cereja boca céu azul",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Logan Weaver Lgnwvr",
+      "sourceUrl": "https://unsplash.com/photos/B99jP_3KVpQ",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-confeitaria-7",
+      "label": "Torre de bolinhos",
+      "keywords": "bolinho açúcar",
+      "category": "photos",
+      "width": 960,
+      "height": 1439,
+      "author": "David Foodphototasty",
+      "sourceUrl": "https://unsplash.com/photos/xZ_IK68a2Io",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-confeitaria-8",
+      "label": "Bolo com faísca",
+      "keywords": "bolo festa",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Stories",
+      "sourceUrl": "https://unsplash.com/photos/ys8qztLjJyg",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-confeitaria-9",
+      "label": "Bolo de chocolate",
+      "keywords": "bolo chocolate",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Prchi Palwe",
+      "sourceUrl": "https://unsplash.com/photos/zbiuzfnCH3w",
+      "source": "unsplash"
     },
     {
       "id": "cena-confeitaria-1",
@@ -791,6 +1243,50 @@
       "sourceUrl": "https://stocksnap.io/photo/homemade-snack-BZCXM8TOHY"
     },
     {
+      "id": "cena-moda-6",
+      "label": "Amarelo no amarelo",
+      "keywords": "jaqueta amarela",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Carlos Vaz",
+      "sourceUrl": "https://unsplash.com/photos/x24l8GJUyNg",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-moda-7",
+      "label": "Luvas e blazer vinho",
+      "keywords": "blazer luvas",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Nicolas Ladino Silva",
+      "sourceUrl": "https://unsplash.com/photos/qUp0UsT89BY",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-moda-8",
+      "label": "Blazer verde",
+      "keywords": "blazer óculos",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Olena Bohovyk",
+      "sourceUrl": "https://unsplash.com/photos/0huyyKJ2Iog",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-moda-9",
+      "label": "Mangas rosa",
+      "keywords": "rosa dupla",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Tanya Layko",
+      "sourceUrl": "https://unsplash.com/photos/JDoa_IajZYA",
+      "source": "unsplash"
+    },
+    {
       "id": "cena-moda-1",
       "label": "Retrato em preto e branco",
       "keywords": "fundo moda estilo roupa",
@@ -839,6 +1335,50 @@
       "height": 1440,
       "author": "Via StockSnap",
       "sourceUrl": "https://stocksnap.io/photo/woman-hand-LCPTSTDLI7"
+    },
+    {
+      "id": "cena-pet-6",
+      "label": "Lambida no amarelo",
+      "keywords": "cachorro amarelo",
+      "category": "photos",
+      "width": 960,
+      "height": 1439,
+      "author": "Alvan Nee",
+      "sourceUrl": "https://unsplash.com/photos/8g0D8ZfFXyA",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-pet-7",
+      "label": "De barriga para cima",
+      "keywords": "cachorro grama",
+      "category": "photos",
+      "width": 960,
+      "height": 1280,
+      "author": "Ralu Gal",
+      "sourceUrl": "https://unsplash.com/photos/G8cB8hY3yvU",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-pet-8",
+      "label": "Cachorro de camisa",
+      "keywords": "cachorro camisa",
+      "category": "photos",
+      "width": 960,
+      "height": 1440,
+      "author": "Nail Gilfanov",
+      "sourceUrl": "https://unsplash.com/photos/8qq_QbZDSxg",
+      "source": "unsplash"
+    },
+    {
+      "id": "cena-pet-9",
+      "label": "Grito do gato",
+      "keywords": "gato grito",
+      "category": "photos",
+      "width": 960,
+      "height": 1200,
+      "author": "Kabita Darlami",
+      "sourceUrl": "https://www.pexels.com/photo/17564814/",
+      "source": "pexels"
     },
     {
       "id": "cena-pet-1",
