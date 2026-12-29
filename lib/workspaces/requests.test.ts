@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { isSpaceApprover } from "./approver";
 import { approveRequest, nameFromSlug, parsePanelRequest, rejectRequest, RequestStorageMissingError, saveWorkspaceRequest } from "./requests";
+import { addAccessEmail } from "@/lib/admin/apiKeys";
 import { changeWorkspaceOwner, clearMembershipCache, createWorkspace, listMembershipsFor, listWorkspaceDetails, listWorkspaceMembers, planForNewWorkspace, removeWorkspaceMember } from "./workspaces";
 
 type Row = Record<string, unknown>;
-type Tables = { comas_workspaces: Row[]; comas_workspace_members: Row[]; comas_workspace_requests: Row[] };
+type Tables = { comas_workspaces: Row[]; comas_workspace_members: Row[]; comas_workspace_requests: Row[]; social_settings: Row[] };
 const ID = "11111111-1111-4111-8111-111111111111";
 const APPROVER = "aprova@example.com";
 
@@ -15,7 +16,7 @@ const request = (over: Row = {}): Row => ({
 });
 
 /** Runs `fn` against an in-memory PostgREST with eq filters, inserts, patches and deletes. */
-async function withDb(tables: Tables, fn: () => Promise<void>, opts: { legacy?: boolean; failMembers?: boolean } = {}) {
+async function withDb(tables: Tables, fn: () => Promise<void>, opts: { legacy?: boolean; failMembers?: boolean; failLeave?: { on: boolean } } = {}) {
   const env = process.env as Record<string, string | undefined>;
   const set = { SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "sb_secret_t", SPACE_APPROVER_EMAIL: APPROVER, ALLOWED_ADMIN_EMAILS: "socio@example.com" };
   const prevEnv = Object.fromEntries(Object.keys(set).map(k => [k, env[k]]));
@@ -30,10 +31,12 @@ async function withDb(tables: Tables, fn: () => Promise<void>, opts: { legacy?: 
     if (opts.legacy && name === "comas_workspace_requests") return Response.json({ code: "PGRST205" }, { status: 404 });
     if (opts.legacy && name === "comas_workspaces" && newColumns) return Response.json({ code: method === "POST" ? "PGRST204" : "42703" }, { status: 400 });
     if (opts.failMembers && name === "comas_workspace_members" && method === "POST") return new Response("down", { status: 500 });
+    if (opts.failLeave?.on && name === "comas_workspace_members" && method === "DELETE") return new Response("down", { status: 500 });
     const filters = [...url.searchParams].filter(([, v]) => v.startsWith("eq."));
     const hits = tables[name].filter(row => filters.every(([k, v]) => String(row[k]) === v.slice(3)));
     if (method === "POST") {
       if (name === "comas_workspaces" && tables[name].some(r => r.id === body.id)) return Response.json({ code: "23505" }, { status: 409 });
+      if (name === "social_settings") tables[name] = tables[name].filter(r => r.id !== body.id); // saved with an upsert
       tables[name].push({ ...body });
       return new Response(null, { status: 201 });
     }
@@ -52,7 +55,7 @@ async function withDb(tables: Tables, fn: () => Promise<void>, opts: { legacy?: 
   }
 }
 
-const empty = (over: Partial<Tables> = {}): Tables => ({ comas_workspaces: [], comas_workspace_members: [], comas_workspace_requests: [], ...over });
+const empty = (over: Partial<Tables> = {}): Tables => ({ comas_workspaces: [], comas_workspace_members: [], comas_workspace_requests: [], social_settings: [], ...over });
 
 test("the first space is free, the second is paid", async () => {
   const db = empty({ comas_workspace_requests: [request(), request({ id: ID.replace("1", "2"), slug: "outra", space_name: "Outra" })] });
@@ -170,4 +173,39 @@ test("the administrator leaves the default space once it has its own owner and t
     // The last owner cannot leave the space without anyone.
     await assert.rejects(removeWorkspaceMember("default", "rita@example.com"), { status: 409 });
   });
+});
+
+test("a change of owner that fails halfway can be tried again and still removes the previous person", async () => {
+  const db = empty();
+  const failLeave = { on: true };
+  await withDb(db, async () => {
+    const { id } = await createWorkspace({ name: "Loja", ownerEmail: "ana@example.com", createdBy: APPROVER });
+    const change = () => changeWorkspaceOwner({ workspaceId: id, email: "bia@example.com", by: APPROVER });
+    await assert.rejects(change());
+    assert.equal(db.comas_workspaces[0]!.owner_email, "ana@example.com");
+    failLeave.on = false;
+    db.comas_workspace_members = db.comas_workspace_members.filter(m => m.email !== "bia@example.com"); // the fake has no upsert
+    await change();
+    assert.deepEqual(db.comas_workspace_members.map(m => m.email), ["bia@example.com"]);
+    assert.equal(db.comas_workspaces[0]!.owner_email, "bia@example.com");
+  }, { failLeave });
+});
+
+test("replacing the owner of the default space also takes back an invitation from Conexões", async () => {
+  const env = process.env as Record<string, string | undefined>;
+  const prev = { EXTRA_ADMIN_EMAILS: env.EXTRA_ADMIN_EMAILS, AUTH_SECRET: env.AUTH_SECRET, VERCEL: env.VERCEL };
+  Object.assign(env, { EXTRA_ADMIN_EMAILS: "", AUTH_SECRET: "requests-test", VERCEL: "1" }); // VERCEL: no local files
+  const db = empty({ comas_workspaces: [{ id: "default", name: "Texto em Ciclo", owner_email: null }] });
+  try {
+    await withDb(db, async () => {
+      clearMembershipCache();
+      await addAccessEmail("ana@example.com");
+      await changeWorkspaceOwner({ workspaceId: "default", email: "ana@example.com", by: APPROVER });
+      await changeWorkspaceOwner({ workspaceId: "default", email: "bia@example.com", by: APPROVER });
+      assert.deepEqual(await listMembershipsFor("ana@example.com", { fresh: true }), []);
+      assert.deepEqual((await listMembershipsFor("bia@example.com")).map(m => m.role), ["owner"]);
+    });
+  } finally {
+    for (const [k, v] of Object.entries(prev)) if (v === undefined) delete env[k]; else env[k] = v;
+  }
 });
