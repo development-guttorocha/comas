@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { CanvasElement } from "@/lib/social/canvas";
+import { ensureGlyphs, glyphsOf } from "./glyphLoader";
 import { cleanFamily, googleFontsCssUrl, nearestWeight, parseStyles } from "@/lib/social/webFonts";
 
 /**
@@ -87,7 +89,11 @@ export function ensureWebFont(familyRaw: string, styles?: string): Promise<void>
 }
 
 /** Um estilo de uma família: o que um texto de fato usa. */
-export type WebFontFace = { family: string; styles?: string; weight?: number; italic?: boolean };
+export type WebFontFace = { family: string; styles?: string; weight?: number; italic?: boolean; /** Letra deformada: precisa também dos contornos. */ warp?: boolean };
+
+/** As fontes que os textos de uma página usam. */
+export const facesOf = (elements: CanvasElement[]): WebFontFace[] => elements.flatMap(el =>
+  el.type === "text" && el.webFont ? [{ family: el.webFont, styles: el.webFontStyles, weight: el.weight, italic: el.italic, warp: Boolean(el.warp) }] : []);
 
 function exactFace(face: WebFontFace): { family: string; weight: number; italic: boolean } {
   const parsed = parseStyles(face.styles);
@@ -99,6 +105,7 @@ function exactFace(face: WebFontFace): { family: string; weight: number; italic:
 export function webFacesSettled(faces: WebFontFace[]): boolean {
   return faces.every(f => {
     const { family, weight, italic } = exactFace(f);
+    if (f.warp && !glyphsOf(f.family)) return false;
     return !family || settledFaces.has(`face:${family}|${weight}|${italic}`);
   });
 }
@@ -110,7 +117,10 @@ export function ensureWebFaces(faces: WebFontFace[]): Promise<void> {
     const f = exactFace(face);
     return f.family ? [{ ...f, styles: face.styles }] : [];
   });
-  return ensureSheets(exact).then(() => Promise.all(exact.map(f => ensureFace(f.family, f.styles, f.weight, f.italic)))).then(() => {});
+  return ensureSheets(exact).then(() => Promise.all([
+    ...exact.map(f => ensureFace(f.family, f.styles, f.weight, f.italic)),
+    ...faces.filter(f => f.warp).map(f => ensureGlyphs(f.family)),
+  ])).then(() => {});
 }
 
 /** Nome da família usada só na prévia do seletor (subconjunto com as letras do nome). */

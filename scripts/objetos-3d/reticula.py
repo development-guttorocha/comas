@@ -1,10 +1,11 @@
 """Gera a retícula (pontos de impressão) de cada objeto, só no canal alfa: a cor da tinta vem da paleta.
 
-Rodar na raiz do repositório: python3 scripts/objetos-3d/reticula.py
+Rodar na raiz do repositório: python3 scripts/objetos-3d/reticula.py [ids...]
 """
 import glob
 import math
 import os
+import sys
 
 from PIL import Image, ImageDraw
 
@@ -16,7 +17,7 @@ SCALE = 3  # desenha maior e reduz, para o ponto sair redondo
 ANGLE = math.radians(45)
 
 os.makedirs(OUT, exist_ok=True)
-for path in sorted(glob.glob(f"{SRC}/*.webp")):
+for path in [f"{SRC}/{i}.webp" for i in sys.argv[1:]] or sorted(glob.glob(f"{SRC}/*.webp")):
     im = Image.open(path).convert("RGBA").resize((SIDE, SIDE), Image.LANCZOS)
     alpha = im.getchannel("A")
     gray = im.convert("L")

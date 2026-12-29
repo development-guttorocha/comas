@@ -1,3 +1,4 @@
+import type { WarpKind } from "./warp";
 import { SOCIAL_PALETTE_PRESETS } from "./presets";
 import { VECTOR_ILLUSTRATIONS, type VectorAsset } from "./vectorCatalog";
 import { mesaLayouts } from "./mesaLayouts";
@@ -7,6 +8,7 @@ import { cenaLayouts } from "./cenaLayouts";
 import { letraLayouts } from "./letraLayouts";
 import { dentroLayouts } from "./dentroLayouts";
 import { genteLayouts } from "./genteLayouts";
+import { ordemLayouts } from "./ordemLayouts";
 import { ideiaLayouts } from "./ideiaLayouts";
 import { muralLayouts } from "./muralLayouts";
 import { rasgoLayouts } from "./rasgoLayouts";
@@ -34,7 +36,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -42,6 +44,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "ordem",
+    label: "Palavra de Ordem",
+    shortLabel: "Palavra de Ordem",
+    description: "Cartaz de rua. Uma frase curta em letra deformada enche a página, com objeto em xilogravura, arame, fita e impressão gasta, em poucas cores fortes. Escreva frases de até sete palavras, com verbo e lado claro, e explique em uma ou duas frases simples.",
+  },
   {
     id: "gente",
     label: "Mão de Gente",
@@ -199,7 +207,7 @@ export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "
 export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic" | "gingham" | "weave" | "scan" | "stripes" | "pixels";
 export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble" | "words" | "tiles" | "beads" | "beads3d" | "contour";
 /** Tinta da letra: gasta, como carimbo velho, ou nítida de um lado e fora de foco do outro. */
-export type TextInk = "worn" | "blur";
+export type TextInk = "worn" | "blur" | "copy";
 export type CanvasShadow = "none" | "soft" | "hard" | "note";
 
 export type ContentKey =
@@ -295,6 +303,14 @@ export type CanvasTextEl = ElBase & {
   measured?: boolean;
   /** Linha em curva: graus do arco entre a primeira e a última letra. Positivo sobe no meio, negativo desce. */
   arc?: number;
+  /**
+   * Letra deformada (`warp.ts`): o texto enche a caixa inteira e passa por uma deformação, desenhado pelos
+   * contornos da fonte. `size` só vale enquanto a pessoa digita. Intensidade de -100 a 100; borda e letras soltas de 0 a 100.
+   */
+  warp?: WarpKind;
+  warpAmount?: number;
+  warpEdge?: number;
+  warpLoose?: number;
   /** Espalha as palavras de cada linha de uma ponta à outra da caixa. */
   spread?: boolean;
   /** Tinta gasta ou desfocada. Vale para o texto livre e para o contorno de adesivo. */
@@ -313,7 +329,8 @@ export type MesaShape =
   | "ink-object" | "dot-fade" | "crop-marks" | "ink-bar"
   | "scrap" | "rip" | "ticks" | "loop" | "swash" | "fade"
   | "ribbon-wave" | "ribbon-front" | "ribbon-back" | "veil"
-  | "select-frame" | "menu" | "patch-oval" | "patch-tag";
+  | "select-frame" | "menu" | "patch-oval" | "patch-tag"
+  | "cut-object" | "print-wear" | "barbed-wire" | "clear-tape" | "ring-stamp";
 export const MESA_SHAPES: readonly MesaShape[] = [
   "sticker", "lanyard", "envelope-back", "envelope-front", "folder", "star-puffy", "player", "pushpin", "paper-clip",
   "binder-rings", "pocket", "postage", "ornament", "ghost-text", "barcode", "punched",
@@ -324,6 +341,7 @@ export const MESA_SHAPES: readonly MesaShape[] = [
   "scrap", "rip", "ticks", "loop", "swash", "fade",
   "ribbon-wave", "ribbon-front", "ribbon-back", "veil",
   "select-frame", "menu", "patch-oval", "patch-tag",
+  "cut-object", "print-wear", "barbed-wire", "clear-tape", "ring-stamp",
 ];
 export const isMesaShape = (shape: string): shape is MesaShape => (MESA_SHAPES as readonly string[]).includes(shape);
 
@@ -5988,6 +6006,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...ordemLayouts(),
   ...genteLayouts(),
   ...dentroLayouts(),
   ...ideiaLayouts(),
@@ -6019,7 +6038,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6147,7 +6166,7 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
 /* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
 
 /** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
-export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink"] as const;
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose"] as const;
 /** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
 export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity", "cutline", "stampLevel", "echo"] as const;
 const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
@@ -6774,6 +6793,25 @@ const centerBox = (aspect: StudioAspect, w: number, h: number): Frame => {
 };
 
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  { id: "letra-bojo", label: "Letra em bojo", make: a => ({ ...textEl("free", "sua palavra de ordem", centerBox(a, 860, 760), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "bojo", warpAmount: 72, warpEdge: 46, warpLoose: 12, ink: "copy", webFont: "Londrina Solid", webFontStyles: "100,300,400,900" }) },
+  { id: "letra-perspectiva", label: "Letra em perspectiva", make: a => ({ ...textEl("free", "vem com a gente", centerBox(a, 880, 620), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "perspectiva", warpAmount: 74, warpEdge: 24, warpLoose: 0, ink: "copy", webFont: "Protest Strike", webFontStyles: "400" }) },
+  { id: "letra-bandeira", label: "Letra em bandeira", make: a => ({ ...textEl("free", "nossa voz conta", centerBox(a, 880, 560), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "accent" }), warp: "bandeira", warpAmount: 60, warpEdge: 30, warpLoose: 0, ink: "copy", webFont: "Anton", webFontStyles: "400" }) },
+  { id: "letra-arco", label: "Letra em arco", make: a => ({ ...textEl("free", "juntos", centerBox(a, 880, 460), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "leque", warpAmount: 60, warpEdge: 26, warpLoose: 0, ink: "copy", webFont: "Dela Gothic One", webFontStyles: "400" }) },
+  { id: "letra-funil", label: "Letra em funil", make: a => ({ ...textEl("free", "gente é prioridade", centerBox(a, 860, 560), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "funil", warpAmount: 60, warpEdge: 34, warpLoose: 0, ink: "copy", webFont: "Protest Guerrilla", webFontStyles: "400" }) },
+  { id: "letra-onda", label: "Letra em onda", make: a => ({ ...textEl("free", "quem se junta não se cala", centerBox(a, 860, 720), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "accent" }), warp: "onda", warpAmount: 78, warpEdge: 40, warpLoose: 0, ink: "copy", webFont: "Protest Strike", webFontStyles: "400" }) },
+  { id: "letra-rasgada", label: "Letra rasgada", make: a => ({ ...textEl("free", "chega de esperar", centerBox(a, 860, 560), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "reto", warpAmount: 0, warpEdge: 92, warpLoose: 62, ink: "copy", webFont: "Londrina Solid", webFontStyles: "100,300,400,900" }) },
+  { id: "letra-espinho", label: "Letra de espinho", make: a => ({ ...textEl("free", "não se cale", centerBox(a, 860, 560), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "torto", warpAmount: 60, warpEdge: 14, warpLoose: 0, ink: "copy", webFont: "New Rocker", webFontStyles: "400" }) },
+  { id: "xilogravura", label: "Objeto em xilogravura", make: a => shapeEl("free", "cut-object", centerBox(a, 560, 560), "accentSoft", { glyph: "megafone" }) },
+  { id: "arame", label: "Arame farpado", make: a => shapeEl("free", "barbed-wire", { x: -40, y: CANVAS_SIZE[a].height * 0.45, w: CANVAS_SIZE[a].width + 80, h: 96 }, "primary", { glyph: "fio", borderWidth: 6 }) },
+  { id: "moldura-arame", label: "Moldura de arame", make: a => shapeEl("free", "barbed-wire", centerBox(a, 960, 900), "primary", { glyph: "moldura", borderWidth: 6 }) },
+  { id: "fita-transparente", label: "Fita transparente", make: a => shapeEl("free", "clear-tape", centerBox(a, 460, 96), "white", { rotation: -7 }) },
+  { id: "carimbo-redondo", label: "Carimbo redondo", make: a => shapeEl("free", "ring-stamp", centerBox(a, 260, 260), "accent", { glyph: "junto a gente pode", rotation: -10 }) },
+  { id: "nuvem-spray", label: "Nuvem de spray", make: a => shapeEl("free", "print-wear", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "accent", { glyph: "nuvem", opacity: 1 }) },
+  { id: "fumaca", label: "Fumaça de tinta", make: a => shapeEl("free", "print-wear", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "accent", { glyph: "fumaca", opacity: 1 }) },
+  { id: "fotocopia", label: "Sujeira de fotocópia", make: a => shapeEl("free", "print-wear", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "primary", { glyph: "fotocopia", opacity: 0.5 }) },
+  { id: "riscos", label: "Riscos", make: a => shapeEl("free", "print-wear", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "primary", { glyph: "riscos", opacity: 0.6 }) },
+  { id: "respingo", label: "Respingo de tinta", make: a => shapeEl("free", "print-wear", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "accent", { glyph: "respingo", opacity: 1 }) },
+  { id: "papel-gasto", label: "Papel gasto", make: a => shapeEl("free", "print-wear", { x: 0, y: 0, w: CANVAS_SIZE[a].width, h: CANVAS_SIZE[a].height }, "primary", { glyph: "papel-gasto", opacity: 0.35 }) },
   { id: "fita-palavras", label: "Fita de palavras", make: a => shapeEl("free", "ribbon-wave", { x: -40, y: CANVAS_SIZE[a].height * 0.36, w: CANVAS_SIZE[a].width + 80, h: 380 }, "accent", { glyph: "sua palavra", borderWidth: 92 }) },
   { id: "fita-frente", label: "Fita em volta (frente)", make: a => shapeEl("free", "ribbon-front", centerBox(a, 860, 260), "accent", { glyph: "sua palavra", borderWidth: 84 }) },
   { id: "fita-atras", label: "Fita em volta (atrás)", make: a => shapeEl("free", "ribbon-back", centerBox(a, 860, 260), "accent", { borderWidth: 84 }) },
@@ -6924,6 +6962,11 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
     id: "fotos",
     label: "Fotos",
     presets: ["foto-circulo", "foto-arco", "celular-foto"],
+  },
+  {
+    id: "cartaz",
+    label: "Cartaz de rua",
+    presets: ["letra-bojo", "letra-perspectiva", "letra-bandeira", "letra-arco", "letra-funil", "letra-onda", "letra-rasgada", "letra-espinho", "xilogravura", "arame", "moldura-arame", "fita-transparente", "carimbo-redondo", "nuvem-spray", "fumaca", "fotocopia", "riscos", "respingo", "papel-gasto"],
   },
   {
     id: "gente",

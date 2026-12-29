@@ -4,6 +4,7 @@ import type { CanvasShadow, CanvasShapeEl } from "@/lib/social/canvas";
 import { isMesaShape, SHAPE_STROKE_WIDTH, shapeStrokeKind, shapeStrokeWidth } from "@/lib/social/canvas";
 import { VEILS } from "@/lib/social/textureCss";
 import type { SocialPalette } from "@/lib/social/types";
+import { PRINTS } from "@/components/social/CartazShapes";
 import st from "../studioEditor.module.css";
 import { ColorField } from "./ColorField";
 import { ObjectChoice } from "../LookPanel";
@@ -28,13 +29,14 @@ const BUILT_IN_SHADOW = new Set<CanvasShapeEl["shape"]>(["receipt", "ticket", "s
 /** Peças desenhadas com duas cores. */
 const SECOND_COLOR = new Set<CanvasShapeEl["shape"]>([
   "sticker", "lanyard", "pocket", "ornament", "punched",
-  "fabric", "star-patch", "woven-label", "sew-button", "zipper", "hang-tag", "arches", "stripe-turn", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop", "menu", "patch-oval", "patch-tag",
+  "fabric", "star-patch", "woven-label", "sew-button", "zipper", "hang-tag", "arches", "stripe-turn", "vinyl", "retro-tv", "cassette", "bulb-sign", "scallop", "menu", "patch-oval", "patch-tag", "cut-object",
 ]);
 
 /** Formas que repetem uma palavra ou um símbolo escolhido pela pessoa. */
-const WORD_SHAPES = new Set<CanvasShapeEl["shape"]>(["ghost-text", "glyph-grid", "ribbon-wave", "ribbon-front", "menu", "patch-oval", "patch-tag"]);
+const WORD_SHAPES = new Set<CanvasShapeEl["shape"]>(["ghost-text", "glyph-grid", "ribbon-wave", "ribbon-front", "menu", "patch-oval", "patch-tag", "ring-stamp"]);
 const RIBBONS = new Set<CanvasShapeEl["shape"]>(["ribbon-wave", "ribbon-front", "ribbon-back"]);
 const FABRICS = [{ id: "jeans", label: "Jeans" }, { id: "xadrez", label: "Xadrez" }, { id: "poa", label: "Poá" }, { id: "listra", label: "Listra" }, { id: "liso", label: "Liso" }];
+const WIRES = [{ id: "fio", label: "Fio" }, { id: "moldura", label: "Moldura" }];
 const FADES = [{ id: "baixo", label: "Embaixo" }, { id: "cima", label: "Em cima" }, { id: "centro", label: "No centro" }];
 const LIGHTS = [{ id: "janela", label: "Janela" }, { id: "folhas", label: "Folhas" }];
 
@@ -72,7 +74,7 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
         <ColorField label="Cor de preenchimento" value={el.fill} palette={palette} allowNone onChange={v => patch({ fill: v ?? "transparent" })} />
       )}
 
-      {el.shape === "object-photo" || el.shape === "ink-object" ? <ObjectChoice photo label="Objeto" chosen={el.glyph ? [el.glyph] : []} palette={palette} onPick={id => patch({ glyph: id })} /> : null}
+      {el.shape === "object-photo" || el.shape === "ink-object" || el.shape === "cut-object" ? <ObjectChoice photo label="Objeto" chosen={el.glyph ? [el.glyph] : []} palette={palette} onPick={id => patch({ glyph: id })} /> : null}
       {el.shape === "sticker" ? <ObjectChoice label="Objeto" chosen={el.glyph ? [el.glyph] : []} palette={palette} onPick={id => patch({ glyph: id })} /> : null}
       {el.shape === "dot-fade" ? (
         <div>
@@ -96,7 +98,7 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
       ) : null}
       {WORD_SHAPES.has(el.shape) ? (
         <label style={{ display: "grid", gap: 6, fontSize: 11.5, fontWeight: 600 }}>
-          {el.shape === "glyph-grid" ? "Símbolo repetido" : el.shape === "menu" ? "Itens do menu (separe com / e marque o escolhido com *)" : el.shape.startsWith("patch-") ? "Texto da etiqueta" : "Texto repetido"}
+          {el.shape === "glyph-grid" ? "Símbolo repetido" : el.shape === "menu" ? "Itens do menu (separe com / e marque o escolhido com *)" : el.shape === "ring-stamp" ? "Texto do carimbo" : el.shape.startsWith("patch-") ? "Texto da etiqueta" : "Texto repetido"}
           <input style={{ minHeight: 40, padding: "0 10px", border: "1px solid var(--line)", borderRadius: 10, background: "var(--panel)", color: "var(--ink)", font: "inherit", fontSize: 14 }} value={el.glyph ?? ""} maxLength={60} onChange={event => patch({ glyph: event.target.value })} />
         </label>
       ) : null}
@@ -105,6 +107,29 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
         <>
           <Slider label="Largura da fita" value={el.borderWidth ?? 92} min={36} max={180} step={2} unit="px" onChange={v => patch({ borderWidth: v })} />
           {el.shape !== "ribbon-back" ? <ColorField label="Cor da letra" value={el.borderColor ?? "contrast"} palette={palette} onChange={v => patch({ borderColor: v })} /> : null}
+        </>
+      ) : null}
+      {el.shape === "print-wear" ? (
+        <div>
+          <span className={st.sectionLabel}>Textura de impressão</span>
+          <div className={st.pillGrid}>
+            {PRINTS.map(p => (
+              <button key={p.id} type="button" className={st.softChip} aria-pressed={(el.glyph || "nuvem") === p.id} onClick={() => patch({ glyph: p.id })}>{p.label}</button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {el.shape === "barbed-wire" ? (
+        <>
+          <div>
+            <span className={st.sectionLabel}>Arame</span>
+            <div className={st.pillGrid}>
+              {WIRES.map(w => (
+                <button key={w.id} type="button" className={st.softChip} aria-pressed={(el.glyph || "fio") === w.id} onClick={() => patch({ glyph: w.id })}>{w.label}</button>
+              ))}
+            </div>
+          </div>
+          <Slider label="Espessura" value={el.borderWidth ?? 5} min={2} max={16} step={1} unit="px" onChange={v => patch({ borderWidth: v })} />
         </>
       ) : null}
       {el.shape === "veil" ? (
@@ -133,7 +158,7 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
         </div>
       ) : null}
       {isMesaShape(el.shape) && SECOND_COLOR.has(el.shape) ? (
-        <ColorField label="Segunda cor" value={el.borderColor ?? "accentSoft"} palette={palette} onChange={v => patch({ borderColor: v ?? "accentSoft" })} />
+        <ColorField label="Segunda cor" value={el.borderColor ?? (el.shape === "cut-object" ? "black" : "accentSoft")} palette={palette} onChange={v => patch({ borderColor: v ?? "accentSoft" })} />
       ) : null}
 
       {kind === "outline" ? (

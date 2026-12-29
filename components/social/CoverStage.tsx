@@ -4,7 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { paletteById } from "@/lib/social/canvas";
 import type { CoverArt } from "@/lib/social/coverArt";
 import CanvasSlideView from "./CanvasSlideView";
-import { ensureWebFaces } from "./webFontLoader";
+import { ensureGlyphs } from "./glyphLoader";
+import { ensureWebFaces, facesOf } from "./webFontLoader";
 
 declare global {
   interface Window {
@@ -22,9 +23,8 @@ export default function CoverStage() {
 
   useEffect(() => {
     if (!art) return;
-    const faces = art.slide.elements.flatMap(el =>
-      el.type === "text" && el.webFont ? [{ family: el.webFont, styles: el.webFontStyles, weight: el.weight, italic: el.italic }] : []);
-    void ensureWebFaces(faces).then(() => setFonts(true));
+    const warped = art.slide.elements.flatMap(el => (el.type === "text" && el.warp ? [ensureGlyphs(el.webFont)] : []));
+    void Promise.all([ensureWebFaces(facesOf(art.slide.elements)), ...warped]).then(() => setFonts(true));
   }, [art]);
 
   if (!art || !fonts) return null;

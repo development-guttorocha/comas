@@ -3,6 +3,7 @@ import { contrastRatio, FONT_STACK, resolveColor, type CanvasColor, type CanvasS
 import { nicheObjectById, type NicheObject, type ObjectTone } from "@/lib/social/nicheObjects";
 import { darkest } from "./darkest";
 import { EnsaioShapeArt } from "./EnsaioShapes";
+import { CartazShapeArt } from "./CartazShapes";
 import { InkShapeArt } from "./InkShapes";
 import { RecorteShapeArt } from "./RecorteShapes";
 import { PackShapeArt } from "./PackShapes";
@@ -121,6 +122,12 @@ export function MesaShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; pale
     case "crop-marks":
     case "ink-bar":
       return <InkShapeArt el={el} palette={palette} slideBg={slideBg} />;
+    case "cut-object":
+    case "print-wear":
+    case "barbed-wire":
+    case "clear-tape":
+    case "ring-stamp":
+      return <CartazShapeArt el={el} palette={palette} slideBg={slideBg} />;
     case "scrap":
     case "rip":
     case "ticks":

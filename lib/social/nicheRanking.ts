@@ -9,22 +9,23 @@ import type { StarterTemplate, TemplateFormatKind } from "./starterTemplates";
  * O que não está na lista continua disponível, depois. Pacote novo: ponha aqui nos nichos em que ele brilha.
  */
 const BEST_PACKS: Record<string, readonly StyleFamily[]> = {
-  creator: ["gente", "mural", "cena", "ideia", "letra", "rasgo", "tiragem", "mesa"],
+  creator: ["gente", "mural", "cena", "ideia", "ordem", "letra", "rasgo", "tiragem", "mesa"],
   contabilidade: ["ideia", "tiragem", "ensaio", "revista", "gente", "respiro", "rasgo", "mesa"],
-  idiomas: ["letra", "rasgo", "mural", "ideia", "mesa", "tiragem", "gente", "ensaio"],
+  idiomas: ["letra", "rasgo", "mural", "ideia", "mesa", "ordem", "tiragem", "gente", "ensaio"],
   estetica: ["ensaio", "respiro", "revista", "cena", "tiragem", "mesa", "mural", "gente"],
   psicologia: ["dentro", "ideia", "respiro", "cena", "letra", "ensaio", "rasgo", "revista"],
   nutricao: ["cena", "ensaio", "respiro", "tiragem", "revista", "mesa", "mural", "setenta"],
   arquitetura: ["cena", "respiro", "revista", "tiragem", "ensaio", "mural", "mesa", "dentro"],
   advocacia: ["ensaio", "revista", "tiragem", "respiro", "cena", "ideia", "dentro", "mesa"],
-  fitness: ["revista", "tiragem", "cena", "ensaio", "letra", "mural", "rasgo", "gente"],
+  fitness: ["revista", "ordem", "tiragem", "cena", "ensaio", "letra", "mural", "rasgo", "gente"],
   confeitaria: ["ensaio", "tiragem", "revista", "cena", "respiro", "mesa", "setenta", "costura"],
   moda: ["revista", "cena", "respiro", "tiragem", "ensaio", "mural", "letra", "gente"],
   pet: ["cena", "letra", "ensaio", "respiro", "mesa", "revista", "mural", "rasgo"],
   enem: ["letra", "rasgo", "ideia", "mural", "colagem", "gente", "tiragem", "numerada"],
   exatas: ["ideia", "letra", "rasgo", "mural", "gente", "tiragem", "colagem", "numerada"],
-  concursos: ["ideia", "letra", "rasgo", "mural", "tiragem", "revista", "colagem", "datilo"],
+  concursos: ["ideia", "letra", "rasgo", "mural", "ordem", "tiragem", "revista", "colagem", "datilo"],
   reforco: ["letra", "rasgo", "mesa", "ideia", "mural", "costura", "numerada", "setenta"],
+  manifesto: ["ordem", "tiragem", "ideia", "rasgo", "gente", "letra", "mural", "revista"],
   cursos: ["mural", "gente", "letra", "ideia", "rasgo", "dentro", "revista", "tiragem"],
 };
 

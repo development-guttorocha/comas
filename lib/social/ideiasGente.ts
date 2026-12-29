@@ -53,6 +53,7 @@ export const GENTE_IDEAS: readonly Idea[] = [
 
 export const GENTE_COVERS: Record<"micanga" | "cromo" | "abas" | "vitrine", Record<string, Pair>> = {
   micanga: {
+    manifesto: ["Sozinho é conta solta. Junto é corrente.", "Cada pessoa segura a próxima"],
     geral: ["Você não perdeu o jeito. Ele só soltou do fio.", "Dá para juntar de novo"],
     creator: ["Você tem ideia de sobra. Falta o fio.", "Junte antes de criar mais uma"],
     contabilidade: ["Suas notas existem. Estão espalhadas.", "Junte tudo num fio só"],
@@ -73,6 +74,7 @@ export const GENTE_COVERS: Record<"micanga" | "cromo" | "abas" | "vitrine", Reco
     cursos: ["Trinta aulas soltas não são um curso", "Dê um fio para o aluno seguir"],
   },
   cromo: {
+    manifesto: ["Direito não perde o brilho com o tempo", "Só com o descuido"],
     geral: ["Cópia boa ainda é cópia", "A sua versão brilha mais"],
     creator: ["Por que criar, se dá para copiar?", "Porque a cópia ninguém lembra"],
     contabilidade: ["Seu negócio não cabe na planilha do vizinho", "Os números são seus"],
@@ -93,6 +95,7 @@ export const GENTE_COVERS: Record<"micanga" | "cromo" | "abas" | "vitrine", Reco
     cursos: ["Já existem mil cursos iguais ao seu", "O que só você ensina?"],
   },
   abas: {
+    manifesto: ["Muita pauta aberta, nenhuma na rua", "Escolha uma para começar"],
     geral: ["Tem 27 abas abertas. Nenhuma é sua.", "Feche uma por vez"],
     creator: ["Você salvou 200 referências. Postou quantas?", "Feche a pasta e abra o rascunho"],
     contabilidade: ["Seis planilhas abertas e nenhuma fecha", "Fique com uma"],
@@ -113,6 +116,7 @@ export const GENTE_COVERS: Record<"micanga" | "cromo" | "abas" | "vitrine", Reco
     cursos: ["O aluno abriu a aula e mais nove abas", "Dê uma tarefa que cabe em dez minutos"],
   },
   vitrine: {
+    manifesto: ["A cidade não é vitrine", "É lugar de morar"],
     geral: ["Seu negócio não é fraco. A vitrine está fechada.", "Levante a porta"],
     creator: ["Seu perfil parece fechado para balanço", "Mostre o que tem dentro"],
     contabilidade: ["Lucro não aparece com a porta fechada", "Mostre preço, prazo e serviço"],

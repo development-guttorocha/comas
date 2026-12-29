@@ -1,6 +1,6 @@
 "use client";
 
-import { ShapeThumb } from "@/components/social/CanvasSlideView";
+import { ShapeThumb, WarpText } from "@/components/social/CanvasSlideView";
 import { FONT_STACK, resolveColor, stripMarks, type CanvasElement } from "@/lib/social/canvas";
 import { photoMaskPath, readPhotoMask } from "@/lib/social/photoMask";
 import type { SocialPalette } from "@/lib/social/types";
@@ -39,6 +39,10 @@ export function ElementPresetThumb({ el, palette, slideBg }: { el: CanvasElement
   if (el.type === "text") {
     const ink = resolveColor(el.color, palette, el.fill ? resolveColor(el.fill, palette, slideBg) : slideBg);
     const bg = el.fill && el.variant !== "plain" ? resolveColor(el.fill, palette, slideBg) : undefined;
+    if (el.warp) {
+      const s = 46 / Math.max(el.w, el.h);
+      return <span aria-hidden style={{ width: el.w * s, height: el.h * s }}><WarpText el={el} text={el.text} color={ink} runColor={c => resolveColor(c, palette, slideBg)} /></span>;
+    }
     const sample = stripMarks(el.text).replace(/\s+/g, " ").trim();
     return (
       <span

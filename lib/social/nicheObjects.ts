@@ -215,6 +215,54 @@ export const NICHE_OBJECTS: NicheObject[] = [
       ["a", rr(30, 84, 140, 100, 8)], ["b", rr(20, 62, 160, 34, 6)], ["c", "M88 62 H112 V184 H88 Z"], ["c", "M100 62 C60 66 42 40 58 26 C76 14 96 40 100 62 C104 40 124 14 142 26 C158 40 140 66 100 62 Z"], ["b", "M88 52 C72 50 62 42 68 36 C76 32 84 42 88 52 Z"], ["b", "M112 52 C128 50 138 42 132 36 C124 32 116 42 112 52 Z"],
     ],
   },
+  {
+    id: "punho", label: "Punho erguido", keywords: "luta manifesto protesto forca uniao sindicato greve resistencia",
+    parts: [
+      ["b", "M70 112 L74 186 H132 L136 112 Z"], ["c", rr(66, 166, 74, 22, 6)], ["a", rr(52, 34, 26, 60, 12)], ["a", rr(78, 24, 26, 66, 12)], ["a", rr(104, 28, 26, 62, 12)], ["a", rr(130, 40, 24, 54, 11)],
+      ["a", "M52 80 H154 V112 q0 26 -28 26 H80 q-28 0 -28 -26 Z"], ["b", "M50 96 q30 -16 66 -4 q14 6 6 18 q-6 8 -20 4 q-24 -6 -50 10 Z"], ["l", "M78 40 V84 M104 34 V84 M130 44 V84", 4],
+    ],
+  },
+  {
+    id: "megafone", label: "Megafone", keywords: "voz protesto anuncio chamada convocacao manifesto ato assembleia",
+    parts: [
+      ["c", "M66 118 L82 170 H104 L92 118 Z"], ["b", rr(24, 78, 52, 48, 12)], ["a", "M72 78 L150 36 V166 L72 126 Z"], ["w", ellipse(152, 101, 15, 66)], ["c", ellipse(152, 101, 8, 44)], ["l", "M176 70 L192 58 M180 101 H198 M176 132 L192 144", 6],
+    ],
+  },
+  {
+    id: "corrente", label: "Corrente partida", keywords: "liberdade trabalho direito escravidao romper jornada",
+    parts: [
+      ["a", "M20 74 q0 -26 26 -26 H70 q26 0 26 26 V78 H78 V74 q0 -10 -10 -10 H48 q-10 0 -10 10 V92 q0 10 10 10 H64 V120 H46 q-26 0 -26 -26 Z"],
+      ["b", "M180 126 q0 26 -26 26 H130 q-26 0 -26 -26 V122 H122 V126 q0 10 10 10 H152 q10 0 10 -10 V108 q0 -10 -10 -10 H136 V80 H154 q26 0 26 26 Z"], ["l", "M100 84 L94 62 M112 88 L126 68 M88 112 L76 130 M102 116 L104 138", 6],
+    ],
+  },
+  {
+    id: "marmita", label: "Marmita", keywords: "comida almoco trabalho operario trabalhador fome refeicao cozinha",
+    parts: [
+      ["c", "M64 40 q0 -22 22 -22 h28 q22 0 22 22 v14 h-12 v-12 q0 -12 -12 -12 h-24 q-12 0 -12 12 v12 h-12 Z"], ["b", rr(40, 50, 120, 38, 10)], ["a", rr(36, 86, 128, 44, 8)], ["b", rr(36, 132, 128, 44, 12)], ["c", rr(28, 74, 14, 74, 5)], ["c", rr(158, 74, 14, 74, 5)], ["h", rr(52, 58, 40, 8, 4)],
+    ],
+  },
+  {
+    id: "rosa", label: "Rosa", keywords: "flor mulher feminismo amor afeto pao",
+    parts: [
+      ["l", "M100 96 V188", 8], ["b", "M100 150 q-44 -4 -48 -36 q38 -4 48 36 Z"], ["b", "M100 168 q40 -4 44 -32 q-34 -2 -44 32 Z"], ["a", "M54 46 q8 -26 46 -28 q38 2 46 28 q4 52 -46 62 q-50 -10 -46 -62 Z"], ["s", "M54 46 q20 34 46 34 q26 0 46 -34 q4 52 -46 62 q-50 -10 -46 -62 Z"], ["b", "M76 42 q24 -22 48 0 q-6 24 -24 26 q-18 -2 -24 -26 Z"], ["l", "M86 44 q14 -10 26 2 q-2 12 -12 12", 4],
+    ],
+  },
+  {
+    id: "tocha", label: "Tocha", keywords: "fogo chama luz luta memoria caminho",
+    parts: [["c", "M82 108 H118 L108 188 H92 Z"], ["b", rr(70, 92, 60, 22, 7)], ["a", "M100 12 q38 32 34 60 q-4 24 -34 24 q-30 0 -34 -24 q-2 -18 14 -32 q2 14 10 16 q-2 -26 10 -44 Z"], ["b", "M102 50 q18 16 14 30 q-4 12 -16 12 q-14 0 -16 -14 q0 -8 8 -14 q2 6 6 6 q0 -12 4 -20 Z"]],
+  },
+  {
+    id: "bandeira", label: "Bandeira", keywords: "marcha passeata ato movimento manifesto protesto",
+    parts: [["c", rr(34, 14, 12, 174, 5)], ["a", "M46 26 q34 -18 64 0 q32 18 66 0 V112 q-34 18 -66 0 q-30 -18 -64 0 Z"], ["s", "M110 26 q32 18 66 0 V112 q-34 18 -66 0 Z"], ["b", circle(40, 14, 9)]],
+  },
+  {
+    id: "trigo", label: "Trigo", keywords: "campo terra colheita agricultura alimento plantio pao reforma",
+    parts: [["l", "M100 70 V188", 7], ...[0, 1, 2, 3].flatMap(k => [["a", `M98 ${70 + k * 24} q-34 -4 -38 -34 q32 2 38 34 Z`], ["b", `M102 ${70 + k * 24} q34 -4 38 -34 q-32 2 -38 34 Z`]] as ObjectPart[]), ["a", "M100 44 q-16 -18 0 -36 q16 18 0 36 Z"]],
+  },
+  {
+    id: "onibus", label: "Ônibus", keywords: "transporte tarifa cidade passagem mobilidade catraca",
+    parts: [["a", rr(18, 44, 164, 104, 16)], ["w", rr(30, 58, 34, 36, 5)], ["w", rr(70, 58, 34, 36, 5)], ["w", rr(110, 58, 26, 78, 5)], ["w", rr(144, 58, 30, 42, 5)], ["b", rr(18, 106, 86, 12, 4)], ["c", circle(56, 150, 18)], ["c", circle(146, 150, 18)], ["w", circle(56, 150, 7)], ["w", circle(146, 150, 7)]],
+  },
 ];
 
 const BY_ID = new Map(NICHE_OBJECTS.map(o => [o.id, o]));
@@ -275,4 +323,5 @@ export const OBJECT_PHOTOS = [
   "camera", "celular", "calculadora", "moedas", "livro", "fone", "fala", "serum", "creme", "batom", "coracao",
   "vaso", "maca", "salada", "casa", "esquadro", "balanca", "pasta", "halter", "garrafa", "cupcake", "batedor",
   "cabide", "bolsa", "patinha", "osso", "dente", "cafe", "lapis", "presente", "oculos", "clipe", "tacha",
+  "punho", "megafone", "corrente", "marmita", "rosa", "tocha", "bandeira", "trigo", "onibus",
 ] as const;
