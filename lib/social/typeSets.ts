@@ -1,5 +1,6 @@
 import type { CanvasElement, CanvasFont, StyleFamily } from "./canvas";
 import { registerFontMeasure, type FontMeasure } from "./fontMetrics";
+import { hasOutline, posterFont } from "./warp";
 import { cleanFamily, formatStyles, nearestWeight, parseStyles, webFontWeights } from "./webFonts";
 
 /**
@@ -409,9 +410,10 @@ export function applyTypeSet(elements: CanvasElement[], id: string | undefined):
   if (!set) return elements;
   return elements.map(el => {
     if (el.type !== "text" || el.fontPicked) return el;
-    // Letra de cartaz escolhida pelo modelo dá lugar à fonte da marca, como em todo texto.
-    if (el.webFont && !(el.warp && set.id.startsWith(BRAND_PREFIX))) return el;
     const f = set.fonts[el.font];
+    // Letra deformada só sai nas fontes que têm contorno: outra fonte da combinação deixa a letra de cartaz como está.
+    if (el.warp && f && !hasOutline(f.family)) return el.webFont ? el : { ...el, webFont: posterFont(undefined), webFontStyles: "400" };
+    if (el.webFont && !(el.warp && set.id.startsWith(BRAND_PREFIX))) return el;
     if (!f) return el;
     const size = Math.round(el.size * f.scale);
     // Linha única de manchete: a letra menor continua centrada onde a original estava.

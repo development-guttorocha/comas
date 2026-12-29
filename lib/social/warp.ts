@@ -23,6 +23,7 @@ export const POSTER_FONTS: ReadonlyArray<{ family: string; styles: string; label
   { family: "Pirata One", styles: "400", label: "Gótica" },
   { family: "New Rocker", styles: "400", label: "Espinho" },
 ];
+export const hasOutline = (family: string): boolean => POSTER_FONTS.some(f => f.family === family);
 export const posterFont = (family: string | undefined): string => (POSTER_FONTS.some(f => f.family === family) ? family! : POSTER_FONTS[0]!.family);
 
 export type GlyphFile = { family: string; cap: number; glyphs: Record<string, [advance: number, path: string]> };
