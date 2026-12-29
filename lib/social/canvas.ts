@@ -624,6 +624,8 @@ export type CanvasSlide = {
   texture: CanvasTexture;
   content: SlideContent;
   elements: CanvasElement[];
+  /** Página sem modelo: formato em que foi desenhada. É a medida para trocar de formato e voltar sem encolher. */
+  native?: StudioAspect;
 };
 
 export type StudioCanvas = { version: 1; paletteId: string; slides: CanvasSlide[] };
@@ -6460,7 +6462,9 @@ export const FREE_LAYOUT = "free";
 function rebuildFreeSlide(slide: CanvasSlide, opts: RebuildOptions): CanvasSlide {
   const from = CANVAS_SIZE[opts.fromAspect];
   const to = CANVAS_SIZE[opts.toAspect];
-  const k = Math.min(1, to.height / from.height);
+  const native = slide.native ?? opts.fromAspect;
+  const fit = (page: { height: number }) => Math.min(1, page.height / CANVAS_SIZE[native].height);
+  const k = fit(to) / fit(from);
   const dx = Math.round((to.width - from.width * k) / 2);
   const dy = Math.round((to.height - from.height * k) / 2);
   const content: SlideContent = { ...slide.content, ...opts.content };
@@ -6468,18 +6472,22 @@ function rebuildFreeSlide(slide: CanvasSlide, opts: RebuildOptions): CanvasSlide
   const elements = slide.elements.map((el): CanvasElement => {
     const cover = !el.rotation && el.x <= 2 && el.y <= 2 && el.x + el.w >= from.width - 2 && el.y + el.h >= from.height - 2;
     const sized = scaleElement(el, k);
+    // O que foi posto na sobra de uma página mais alta não pode sumir na mais baixa.
+    const y = sized.y + dy;
+    const middle = y + sized.h / 2;
+    const inside = middle >= 0 && middle <= to.height ? y : Math.max(0, Math.min(to.height - sized.h, y));
     const moved = opts.fromAspect === opts.toAspect ? el
       : cover ? { ...el, x: 0, y: 0, w: to.width, h: to.height }
       // Assinatura e numeração ficam no pé da página nova.
       : el.role === "chrome" ? { ...el, y: Math.round(to.height - (from.height - el.y)) }
-      : { ...sized, x: sized.x + dx, y: sized.y + dy };
+      : { ...sized, x: sized.x + dx, y: inside };
     if (moved.type !== "text" || !opts.content || !isContentRole(moved.role)) return moved;
     const text = moved.role === "items" && moved.part !== undefined ? items[moved.part] : opts.content[moved.role];
     // Quebra em linhas é do desenho antigo: o texto novo volta a quebrar sozinho.
     if (!text || text === moved.text) return moved;
     return { ...moved, text, ...(moved.measured === "lines" && !text.includes("\n") ? { measured: undefined } : {}) };
   });
-  return { ...slide, content, elements };
+  return { ...slide, content, elements, ...(opts.fromAspect === opts.toAspect ? {} : { native }) };
 }
 
 /** Papéis cuja frase o layout fatia em linhas (as listas e parágrafos em linhas ficam de fora). */

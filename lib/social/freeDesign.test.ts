@@ -58,6 +58,30 @@ test("a página desenhada vai inteira para os outros formatos", () => {
   }
 });
 
+test("trocar de formato e voltar devolve o desenho no tamanho original", () => {
+  for (const start of ["carousel", "story", "square"] as const) {
+    const { slide } = compileFreePage({ elements: [text(), text({ y: 700, size: 40, text: "Fim da página", font: "Inter" })] }, { aspect: start });
+    let canvas = { version: 1 as const, paletteId: "x", slides: [slide] };
+    let at: "carousel" | "story" | "square" | "portrait" = start;
+    for (const to of ["story", "square", "portrait", "carousel", "square", start] as const) { canvas = reflowCanvas(canvas, at, to); at = to; }
+    canvas.slides[0]!.elements.forEach((el, i) => {
+      const was = slide.elements[i]!;
+      for (const key of ["x", "y", "w", "h"] as const) assert.ok(Math.abs(el[key] - was[key]) <= 4, `${start} ${key}: ${was[key]} virou ${el[key]}`);
+      if (el.type === "text" && was.type === "text") assert.ok(Math.abs(el.size - was.size) <= 2);
+    });
+  }
+});
+
+test("o que foi posto na sobra do Stories continua na página ao voltar para 4:5", () => {
+  const { slide } = compileFreePage({ elements: [text()] }, { aspect: "carousel" });
+  const story = reflowCanvas({ version: 1, paletteId: "x", slides: [slide] }, "carousel", "story");
+  const page = story.slides[0]!;
+  const extra = { ...page.elements.find(e => e.type === "text")!, id: "extra", role: "free" as const, y: 1800, h: 80 };
+  const [back] = reflowCanvas({ ...story, slides: [{ ...page, elements: [...page.elements, extra] }] }, "story", "carousel").slides;
+  const el = back!.elements.find(e => e.id === "extra")!;
+  assert.ok(el.y >= 0 && el.y + el.h <= CANVAS_SIZE.carousel.height);
+});
+
 test("a imagem criada entra no lugar; o recorte que falhou some e a foto que falhou deixa a moldura", () => {
   const { slide, wishes } = compileFreePage({ elements: [{ type: "image", prompt: "vaso de planta", cutout: true, x: 100, y: 100, w: 300, h: 300 }, { type: "image", prompt: "mesa vista de cima", x: 0, y: 600, w: 1080, h: 500 }] }, { aspect: "carousel" });
   assert.deepEqual(wishes.map(w => w.cutout), [true, false]);
