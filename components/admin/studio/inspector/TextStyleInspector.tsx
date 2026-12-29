@@ -350,6 +350,22 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
         onChange={markColor => patch({ markColor: markColor === "note" ? undefined : markColor })}
       />
 
+      {el.variant === "plain" && !el.follow && !el.arc && !el.sketch && !el.spread ? (
+        <button type="button" className={st.softChip} aria-pressed={Boolean(el.frontLine)} title="O contorno da letra aparece na frente da pessoa ou do objeto que cobre a palavra" onClick={() => patch({ frontLine: !el.frontLine || undefined })}>
+          Contorno por cima da foto
+        </button>
+      ) : null}
+      {el.variant === "plain" && !el.list && !el.follow && !el.arc && !el.sketch && !el.spread && !el.warp ? (
+        <div>
+          <span className={st.sectionLabel}>Colunas</span>
+          <div className={st.pillGrid}>
+            {[1, 2, 3, 4].map(n => (
+              <button key={n} type="button" className={st.softChip} aria-pressed={(el.columns ?? 1) === n} aria-label={n === 1 ? "Uma coluna" : `${n} colunas`} onClick={() => patch({ columns: n === 1 ? undefined : n })}>{n}</button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <SliderField label="Brilho neon" unit="%" min={0} max={100} step={1} value={el.glow ?? 0} onChange={(v, history) => patch({ glow: Math.round(v) || undefined }, { history })} />
       {el.glow ? <ColorField label="Cor do brilho" value={el.glowColor ?? el.color} palette={palette} onChange={glowColor => patch({ glowColor })} /> : null}
 

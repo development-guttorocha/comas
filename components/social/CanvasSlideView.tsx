@@ -44,6 +44,7 @@ import { useGlyphs } from "./glyphLoader";
 import { useWebFonts } from "./webFontLoader";
 import { DrawOverlay, PathArtwork, type PenMode } from "./FreehandLayer";
 import type { StudioAspect } from "@/lib/social/studioTypes";
+import { isFrontCutout } from "@/lib/social/photoTrace";
 import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
 import { SNAP_SCREEN_PX, snapGuides, snapMove, snapResize, snapTargets, STORY_SAFE, type SnapGuide, type SnapTargets } from "@/lib/social/snapping";
 import type { SocialPalette, SocialTheme } from "@/lib/social/types";
@@ -407,13 +408,27 @@ function contourShadow(fontSize: number, color: string, outer = 0, outerColor = 
 }
 
 /** Texto deformado, desenhado pelos contornos da fonte: cada linha enche a largura e o bloco enche a caixa. */
-export function WarpText({ el, text, color, runColor }: { el: CanvasTextEl; text: string; color: string; runColor: (c: CanvasColor) => string }) {
+/** Espessura do contorno que passa na frente da foto. */
+const FRONT_LINE = 3;
+
+/**
+ * Camada do contorno da palavra: logo acima do recorte que a cobre. Sem recorte alinhado, vale a última imagem
+ * grande por cima dela; emoji pequeno e cursiva continuam na frente do contorno.
+ */
+function frontLineLayer(elements: readonly CanvasElement[], at: number): number {
+  const word = elements[at]!;
+  const over = elements.flatMap((el, i) => (i > at && el.type === "image" && el.w >= word.w * 0.25
+    && el.x < word.x + word.w && el.x + el.w > word.x && el.y < word.y + word.h && el.y + el.h > word.y ? [{ i, front: isFrontCutout(el.src) }] : []));
+  return (over.findLast(o => o.front) ?? over.at(-1) ?? { i: at }).i + 1;
+}
+
+export function WarpText({ el, text, color, runColor, line }: { el: CanvasTextEl; text: string; color: string; runColor: (c: CanvasColor) => string; line?: number }) {
   const font = useGlyphs(el.webFont);
   const { w, h, warp, warpAmount, warpEdge, warpLoose, upper, letterSpacing } = el;
   const paths = useMemo(() => (font && warp ? warpText(text, font, w, h, { kind: warp, amount: warpAmount, edge: warpEdge, loose: warpLoose, upper, tracking: letterSpacing }) : []), [font, text, w, h, warp, warpAmount, warpEdge, warpLoose, upper, letterSpacing]);
   return (
     <svg role="img" aria-label={stripMarks(text)} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: "block", width: "100%", height: "100%", overflow: "visible" }}>
-      {paths.map((p, i) => <path key={i} d={p.d} fill={p.color ? runColor(p.color as CanvasColor) : color} />)}
+      {paths.map((p, i) => <path key={i} d={p.d} {...(line ? { fill: "none", stroke: color, strokeWidth: line, strokeLinejoin: "round" as const } : { fill: p.color ? runColor(p.color as CanvasColor) : color })} />)}
     </svg>
   );
 }
@@ -1477,7 +1492,7 @@ export default function CanvasSlideView({
     } catch { /* pointer capture may already have been released */ }
   }
 
-  function renderTextElement(el: CanvasTextEl, zIdx: number) {
+  function renderTextElement(el: CanvasTextEl, zIdx: number, lineOnly = false) {
     if (el.role === "chrome") {
       if (el.text.includes("{{handle}}") && theme?.showFooterHandle === false) return null;
       if (el.text.includes("{{counter}}") && theme?.showSlideNumbers === false) return null;
@@ -1521,7 +1536,9 @@ export default function CanvasSlideView({
     const markInk = customMark && customMark !== "transparent" ? resolveColor("contrast", palette, customMark) : onYellow ? "#FFFFFF" : "#120E1A";
 
     const resolvedFont = renderFont(el, slide.layoutId, theme?.displayFont);
-    const fontSize = autoFitFontSize({ ...el, font: resolvedFont }, resolved || el.text);
+    const cols = el.columns && el.columns > 1 && el.variant === "plain" && !el.list ? el.columns : 1;
+    // Em colunas, o texto tem a largura de uma e a altura de todas somadas.
+    const fontSize = autoFitFontSize({ ...el, font: resolvedFont, ...(cols > 1 ? { w: (el.w * 0.94) / cols, h: el.h * cols } : {}) }, resolved || el.text);
     const runColor = (c: CanvasColor) => resolveColor(c, palette, behind);
     const isEditing = interactive && editingElementId === el.id;
     const isDisplay = !el.webFont && (resolvedFont === "display" || resolvedFont === "condensed");
@@ -1622,7 +1639,9 @@ export default function CanvasSlideView({
       textTransform: el.upper ? "uppercase" : "none",
       lineHeight: el.lineHeight ?? 1.2,
       letterSpacing: tracking,
-      color: textHex,
+      color: lineOnly ? "transparent" : textHex,
+      WebkitTextFillColor: lineOnly ? "transparent" : undefined,
+      WebkitTextStroke: lineOnly ? `${FRONT_LINE}px ${textHex}` : undefined,
       textAlign: el.align,
       wordBreak: "break-word",
       whiteSpace: "pre-wrap",
@@ -1824,7 +1843,7 @@ export default function CanvasSlideView({
     if (el.sketch && el.variant === "plain") return <SketchText el={el} text={resolved} color={textHex} runColor={runColor} />;
 
     if (el.warp && el.variant === "plain") {
-      return <div style={{ position: "relative", width: "100%", height: "100%" }}><WarpText el={el} text={resolved} color={textHex} runColor={runColor} /></div>;
+      return <div style={{ position: "relative", width: "100%", height: "100%" }}><WarpText el={el} text={resolved} color={textHex} runColor={runColor} line={lineOnly ? FRONT_LINE : undefined} /></div>;
     }
 
     if (el.arc && el.variant === "plain" && !resolved.includes("\n")) {
@@ -1846,7 +1865,7 @@ export default function CanvasSlideView({
     } : undefined;
     const body = (
       <div style={boxStyle}>
-        <span>
+        <span style={cols > 1 ? { display: "block", width: "100%", columnCount: cols, columnGap: "6%" } : undefined}>
           {cap && el.swash ? (
             <span style={{ fontFamily: webFontStack(el.swash.family, FONT_STACK.script), fontWeight: 400, fontStyle: "normal", fontSize: `${el.swash.scale ?? 1.4}em`, lineHeight: 0, letterSpacing: 0, marginRight: `${-SWASH_TUCK / (el.swash.scale ?? 1.4)}em` }}>
               {el.upper ? cap.toUpperCase() : cap}
@@ -1970,6 +1989,10 @@ export default function CanvasSlideView({
         const isSelected = interactive && (selectedElementId === el.id || selectedElementIds.includes(el.id));
         const isEditing = interactive && editingElementId === el.id;
         const isFullBleedImg = el.type === "image" && el.x === 0 && el.y === 0 && el.w === W && el.h === H;
+        // Só a primeira foto de página inteira é o fundo: a que vem depois (recorte na frente do texto) fica na ordem dela.
+        const isBackdrop = isFullBleedImg && !slide.elements.slice(0, zIdx).some(b => b.type === "image" && b.x === 0 && b.y === 0 && b.w === W && b.h === H);
+        // O recorte alinhado deixa o clique passar para a palavra e a foto; ele se escolhe na lista de camadas.
+        const isClickThrough = el.type === "image" && !isSelected && isFrontCutout(el.src);
         const isPassiveDecor = isPassiveDecorEl(el);
         // Traço não selecionado: só a linha recebe clique (o miolo de um círculo não tapa o que está embaixo).
         const strokeOnlyHit = el.type === "path" && !isSelected;
@@ -2000,8 +2023,8 @@ export default function CanvasSlideView({
               height: `${el.h}px`,
               transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
               transformOrigin: "center center",
-              zIndex: isFullBleedImg ? 0 : zIdx + 1,
-              pointerEvents: isPassiveDecor || strokeOnlyHit || isLocked ? "none" : undefined,
+              zIndex: isBackdrop ? 0 : zIdx + 1,
+              pointerEvents: isPassiveDecor || strokeOnlyHit || isClickThrough || isLocked ? "none" : undefined,
               cursor: !interactive ? "default" : isEditing ? "text" : isFullBleedImg ? "pointer" : "grab",
               touchAction: interactive && !isEditing ? "none" : undefined,
               outline: isSelected ? "3px dashed #FFFFFF" : undefined,
@@ -2085,6 +2108,13 @@ export default function CanvasSlideView({
           </div>
         );
       })}
+
+      {/* O contorno passa por cima das fotos que cobrem a palavra; o que vem depois delas (cursiva, emoji) fica na frente. */}
+      {slide.elements.map((el, zIdx) => (el.type === "text" && el.frontLine && editingElementId !== el.id ? (
+        <div key={`linha-${el.id}`} aria-hidden style={{ position: "absolute", left: el.x, top: el.y, width: el.w, height: el.h, transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined, zIndex: frontLineLayer(slide.elements, zIdx), pointerEvents: "none", opacity: 0.9 }}>
+          {renderTextElement(el, zIdx, true)}
+        </div>
+      ) : null))}
 
       {selectionBox ? (
         <div

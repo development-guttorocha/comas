@@ -55,7 +55,7 @@ import {
   type TextVariant,
 } from "@/lib/social/canvas";
 import { compileDocToSlides, compileSlidesToReel } from "@/lib/social/compileDoc";
-import { continueOnNextPage, placeCutoutInFront } from "@/lib/social/pageContinuity";
+import { continueOnNextPage, placeCutoutInFront, syncRuns } from "@/lib/social/pageContinuity";
 import { applyBackgroundCutout, restoreBackgroundOriginal } from "@/lib/social/backgroundCutout";
 import {
   multiSelectable, reorderSelectedElements, scaleSelectedElements,
@@ -139,7 +139,7 @@ import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
 import AddPanel, { ADD_SEARCH_ID, AddSections, type AddView } from "./AddPanel";
-import { swapPhoto, traceOver } from "@/lib/social/photoTrace";
+import { followPhoto, swapPhoto, traceOver } from "@/lib/social/photoTrace";
 import { pathStrokes, strokesD } from "@/lib/social/pathPoints";
 import { moveSketchEdits } from "@/lib/social/sketch";
 import type { FineEdit } from "@/components/social/FineEdit";
@@ -685,10 +685,11 @@ function StudioInner({
       // Estilo/posição/foto mexidos pelo usuário ficam marcados (`edited`) para sobreviver à troca de layout.
       const nextSlides = slides.map((s, i) => {
         if (i !== idx) return s;
-        const next = updater(s);
+        const moved = updater(s), elements = followPhoto(s.elements, moved.elements);
+        const next = elements === moved.elements ? moved : { ...moved, elements };
         return syncContent(markEdits ? markEditedElements(s, next) : next);
       });
-      commitCanvas({ ...canvas, slides: nextSlides }, { recordHistory, coalesceKey });
+      commitCanvas({ ...canvas, slides: slides[idx] ? syncRuns(nextSlides, idx, slides[idx]) : nextSlides }, { recordHistory, coalesceKey });
     },
     [canvas, commitCanvas, slides],
   );

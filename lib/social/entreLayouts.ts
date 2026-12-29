@@ -79,10 +79,10 @@ function voices(c: SlideContent): { serif: Voice; sans: Voice; mix?: TextMix; sw
   };
 }
 
-type LineOpts = { voice: Voice; max: number; cap?: number; align?: CanvasTextEl["align"]; color?: CanvasColor; mix?: TextMix; swash?: { family: string; scale: number }; track?: number; part?: number; role: CanvasTextEl["role"] };
-type Line = { el: CanvasTextEl; top: number; base: number; drop: number; width: number };
+export type LineOpts = { voice: Voice; max: number; cap?: number; align?: CanvasTextEl["align"]; color?: CanvasColor; mix?: TextMix; swash?: { family: string; scale: number }; track?: number; part?: number; role: CanvasTextEl["role"] };
+export type Line = { el: CanvasTextEl; top: number; base: number; drop: number; width: number };
 /** Uma linha posta pela tinta: `top` é o alto da maiúscula. */
-function line(text: string, box: { x: number; w: number; top: number }, o: LineOpts): Line {
+export function line(text: string, box: { x: number; w: number; top: number }, o: LineOpts): Line {
   const { voice } = o;
   const track = o.track ?? -0.015;
   const look = { webFont: voice.family, weight: voice.weight, italic: voice.italic, letterSpacing: track, ...(o.mix ? { mix: o.mix } : {}), ...(o.swash ? { swash: o.swash } : {}) };

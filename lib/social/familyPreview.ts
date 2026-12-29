@@ -3,9 +3,10 @@ import { STYLE_FAMILIES } from "./canvas";
 import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
 
 /** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
-export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
 
 export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  dia: { name: "Dia Bom", blurb: "Lifestyle: foto de dia comum, palavra enorme por trás da pessoa, cursiva por cima e emojis 3D. Tudo continua texto." },
   voz: { name: "Voz Alta", blurb: "A frase vira a imagem: bloco no rosto, neon no corpo, texto no contorno da pessoa e letra gorda que abraça. Tudo continua texto." },
   figura: { name: "Figurinha", blurb: "Cor chapada, pessoa recortada e frase em letra de adesivo. Contorno, etiqueta, ícones e desenhos mudam de cor, espessura e forma." },
   metafora: { name: "Metáfora", blurb: "Um objeto em preto e branco sobre cor forte explica o problema: balde furado, outdoor, cartola, latas com barbante. Título, etiquetas e recados são texto." },

@@ -450,11 +450,42 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
       aspect: format === "story" ? "story" : "carousel",
       paletteId: "",
       layouts: pages.map(([, layout]) => layout),
-      blocks: pages.map(([kind]) => page(kind, 0)),
+      // Dia Bom numera os passos: a palavra do fundo começa no 1 e termina no 2.
+      blocks: pages.map(([kind], i) => page(kind, family === "dia" && kind === "step" ? pages.slice(0, i + 1).filter(p => p[0] === "step").length : 0)),
       idea: { id: idea, scenes: pages.map(([, , scene]) => scene), ...(["ide-virada", "dnt-metade", "mao-antes"].includes(pages[0]![1]) ? { turn: ["escada", "boneca", "vitrine"].includes(idea) ? 5 : 4 } : {}), ...(phrase ? { phrase } : {}) },
     },
     nicheById(niche)!,
   );
+
+/** Dia Bom: lifestyle, com a palavra por trás de quem está na foto. */
+const DIA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["dia-cafezinho-serie", "Primeiro o café", "A palavra passa por trás da xícara e o dia começa devagar.", "contabilidade", "metodo", "cafezinho", [["cover", "dia-foto", 1], ["step", "dia-objeto", 2], ["step", "dia-tela", 3], ["list", "dia-lista", 1], ["step", "dia-texto", 4], ["cta", "dia-janela", 5]]],
+    ["dia-rua-serie", "Lá fora", "Parede de sol, palavra enorme e uma pessoa na frente dela.", "moda", "engajamento", "rua", [["cover", "dia-foto", 1], ["step", "dia-tela", 2], ["step", "dia-objeto", 3], ["compare", "dia-dois", 1], ["step", "dia-pilha", 4], ["cta", "dia-linha", 5]]],
+    ["dia-folego-serie", "Pausa para respirar", "Um minuto de calma, com a palavra no horizonte.", "psicologia", "metodo", "folego", [["cover", "dia-foto", 1], ["step", "dia-texto", 2], ["step", "dia-objeto", 3], ["list", "dia-lista", 1], ["step", "dia-tela", 4], ["cta", "dia-janela", 5]]],
+    ["dia-ceu-serie", "Vá com confiança", "Céu aberto e uma chegada tranquila.", "advocacia", "metodo", "ceu", [["cover", "dia-linha", 1], ["step", "dia-tela", 2], ["step", "dia-texto", 3], ["compare", "dia-dois", 1], ["step", "dia-objeto", 4], ["cta", "dia-foto", 5]]],
+    ["dia-domingo-serie", "Hoje é folga", "Cadeira na beira do mar e nenhuma notificação.", "fitness", "engajamento", "domingo", [["cover", "dia-foto", 1], ["step", "dia-tela", 2], ["step", "dia-texto", 3], ["list", "dia-lista", 1], ["step", "dia-janela", 4], ["cta", "dia-foto", 5]]],
+    ["dia-juntas-serie", "Melhor em dupla", "Duas pessoas, uma palavra e muita cor.", "creator", "engajamento", "juntas", [["cover", "dia-janela", 1], ["step", "dia-tela", 2], ["step", "dia-objeto", 3], ["compare", "dia-dois", 1], ["step", "dia-pilha", 4], ["cta", "dia-foto", 5]]],
+    ["dia-offline-serie", "Chega de barulho", "Jornal na cara e a palavra por trás.", "enem", "metodo", "offline", [["cover", "dia-foto", 1], ["step", "dia-objeto", 2], ["step", "dia-texto", 3], ["list", "dia-lista", 1], ["step", "dia-tela", 4], ["cta", "dia-linha", 5]]],
+    ["dia-espelho-serie", "Olhe com carinho", "Rotina curta de cuidado, na luz da janela.", "estetica", "metodo", "espelho", [["cover", "dia-janela", 1], ["step", "dia-texto", 2], ["step", "dia-objeto", 3], ["compare", "dia-dois", 1], ["step", "dia-tela", 4], ["cta", "dia-foto", 5]]],
+  ],
+  single: [
+    ["dia-rua-frase", "Palavra e sol", "A palavra atrás de quem senta no sol.", "moda", "engajamento", "rua", [["quote", "dia-foto", 1]]],
+    ["dia-folego-frase", "Um minuto", "Foto calma e uma frase curta.", "psicologia", "engajamento", "folego", [["quote", "dia-foto", 1]], 1],
+    ["dia-ceu-frase", "Contorno na frente", "A letra passa por trás e o contorno volta na frente.", "advocacia", "engajamento", "ceu", [["quote", "dia-linha", 1]]],
+    ["dia-juntas-frase", "Marque a sua dupla", "Foto em janela, com as pessoas saindo da moldura.", "creator", "engajamento", "juntas", [["quote", "dia-janela", 1]]],
+    ["dia-espelho-frase", "Frase empilhada", "Só letra: bloco, cursiva e emojis.", "estetica", "engajamento", "espelho", [["quote", "dia-pilha", 1]]],
+    ["dia-offline-antes", "Dois jeitos", "O mesmo dia, de um jeito e de outro.", "concursos", "correcao", "offline", [["compare", "dia-dois", 1]]],
+  ],
+  story: [
+    ["story-dia-cafe", "Story do café", "A palavra atrás da xícara.", "confeitaria", "engajamento", "cafezinho", [["quote", "dia-foto", 1]]],
+    ["story-dia-rua", "Story na rua", "Cor na parede e palavra enorme.", "moda", "bastidores", "rua", [["quote", "dia-linha", 1]], 1],
+    ["story-dia-domingo", "Story de folga", "Mar, cadeira e uma frase.", "fitness", "bastidores", "domingo", [["quote", "dia-foto", 1]]],
+    ["story-dia-juntas", "Story em dupla", "Janela com as duas saindo da moldura.", "creator", "engajamento", "juntas", [["quote", "dia-janela", 1]], 1],
+    ["story-dia-espelho", "Story com carinho", "Pessoa recortada na cor e palavra por trás.", "estetica", "engajamento", "espelho", [["quote", "dia-tela", 1]]],
+    ["story-dia-folego", "Story respiro", "Bloco e cursiva empilhados.", "psicologia", "engajamento", "folego", [["quote", "dia-pilha", 1]], 1],
+  ],
+};
 
 /** Voz Alta: a frase é a personagem e a pessoa é o palco. */
 const VOZ: Record<TemplateFormatKind, IdeaSpec[]> = {
@@ -691,6 +722,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => DIA[format].map(buildIdea(format, "dia"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => VOZ[format].map(buildIdea(format, "voz"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => FIGURA[format].map(buildIdea(format, "figura"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => METAFORA[format].map(buildIdea(format, "metafora"))),
