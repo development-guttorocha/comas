@@ -1101,6 +1101,36 @@ export const SOCIAL_PALETTE_PRESETS: ReadonlyArray<{
     description: "Fundo escuro com uma cor de destaque.",
     palette: { background: "#0F0E11", surface: "#25222B", primary: "#F6F3EC", accent: "#FF85C0", accentSoft: "#FFC4E0", muted: "#C3BEC9", wrong: "#FFD2C8", right: "#D3F0C4" },
   },
+  {
+    id: "ord_rubro",
+    label: "Vermelho & Carvão (Palavra de Ordem)",
+    description: "Carvão, vermelho de cartaz e papel amarelado.",
+    palette: { background: "#151010", surface: "#2A1F1D", primary: "#F6EFDF", accent: "#E8412C", accentSoft: "#F3E7BC", muted: "#CDBCAF", wrong: "#FFB4A8", right: "#A9E8C6" },
+  },
+  {
+    id: "ord_papel",
+    label: "Papel & Vermelho (Palavra de Ordem)",
+    description: "Papel cru com preto e vermelho.",
+    palette: { background: "#EFE6D2", surface: "#FBF7EC", primary: "#1A1212", accent: "#C4261B", accentSoft: "#F2D9A6", muted: "#5E4C42", wrong: "#A32A20", right: "#17573F" },
+  },
+  {
+    id: "ord_mata",
+    label: "Mata & Limão (Palavra de Ordem)",
+    description: "Verde fechado com limão ácido.",
+    palette: { background: "#0E1F17", surface: "#1B3529", primary: "#F2F4DC", accent: "#3FA45B", accentSoft: "#DDF04A", muted: "#BFD0BC", wrong: "#FFB4A8", right: "#A9E8C6" },
+  },
+  {
+    id: "ord_lilas",
+    label: "Roxo & Lilás (Palavra de Ordem)",
+    description: "Roxo de marcha com lilás claro.",
+    palette: { background: "#1D1030", surface: "#33204E", primary: "#F6EEFF", accent: "#B06BE8", accentSoft: "#F0D3FF", muted: "#CDBBE0", wrong: "#FFB4A8", right: "#A9E8C6" },
+  },
+  {
+    id: "ord_sol",
+    label: "Mostarda & Preto (Palavra de Ordem)",
+    description: "Mostarda de feira com preto e tijolo.",
+    palette: { background: "#F1B82D", surface: "#FBE3A2", primary: "#1B130A", accent: "#A92B14", accentSoft: "#FBEBC0", muted: "#54400F", wrong: "#8C1D14", right: "#17573F" },
+  },
 ];
 
 export const DEFAULT_SOCIAL_THEME: SocialTheme = {

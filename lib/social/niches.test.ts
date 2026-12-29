@@ -1,3 +1,4 @@
+import { CAUSES, causeTexts } from "./manifestos";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
@@ -36,7 +37,8 @@ test("qualquer modelo, de qualquer pacote, é refeito para qualquer nicho sem so
       const t = templateForNiche(base, kit);
       const canvas = canvasOf(t);
       assert.equal(canvas.slides.length, canvasOf(base).slides.length, `${kit.id} ${base.id}`);
-      canvas.slides.forEach(s => assert.equal(s.content.art, kit.objects.join(",")));
+      const own = kit.id === "manifesto" && base.cause ? causeTexts(base.cause.id)! : kit;
+      canvas.slides.forEach(s => assert.equal(s.content.art, own.objects.join(",")));
       if (base.layouts) assert.deepEqual(canvas.slides.map(s => s.layoutId), base.layouts);
       const words = canvas.slides.flatMap(s => s.elements.filter((e): e is CanvasTextEl => e.type === "text").map(e => stripMarks(e.text))).join(" ");
       if (kit.photosFrom !== "estudo") assert.doesNotMatch(words, /reda[çc][aã]o|vestib|Fuvest|Vunesp|\bENEM\b|colet[âa]nea|\bProf?\b/i, `${kit.id} ${base.id}`);
@@ -107,7 +109,7 @@ test("Ateliê e Anos 70 vêm com as fontes do pacote e aceitam outra combinaçã
 });
 
 test("Ensaio: todo objeto de nicho tem foto e cada nicho tem a sua paleta com a sua combinação de fontes", () => {
-  for (const id of [...NICHE_OBJECTS.map(o => o.id), ...OBJECT_PHOTOS]) for (const dir of ["objetos", "reticula"]) assert.ok(existsSync(`public/studio-resources/${dir}/${id}.webp`), `${dir}/${id}`);
+  for (const id of [...NICHE_OBJECTS.map(o => o.id), ...OBJECT_PHOTOS]) for (const dir of ["objetos", "reticula", "xilogravura"]) assert.ok(existsSync(`public/studio-resources/${dir}/${id}.webp`), `${dir}/${id}`);
   const styles = NICHES.map(kit => nicheStyle(kit, "ensaio")!);
   assert.equal(new Set(styles.map(s => s.paletteId)).size, BASE_PALETTES);
   assert.equal(new Set(styles.map(s => s.typeSet)).size, BASE_PALETTES);
@@ -184,4 +186,24 @@ test("Ideia em Cena: toda cena existe, todo nicho tem a sua frase e a cor fica c
     // Uma cena por página, na ordem da história.
     assert.deepEqual(canvasOf(pet).slides.map(s => s.content.image), ideaUrls(pet.look!.photos).slice(0, pet.blocks.length), base.id);
   }
+});
+
+test("Palavra de Ordem: cada modelo defende uma causa só no manifesto e recebe cor, letra e texto do nicho nos outros", () => {
+  const own = STARTER_TEMPLATES.filter(t => t.family === "ordem");
+  assert.equal(own.length, 22);
+  for (const t of own) {
+    const cause = causeTexts(t.cause!.id)!;
+    const again = templateForNiche(t, nicheById("manifesto"));
+    assert.deepEqual([again.paletteId, again.look?.typeSet], [t.cause!.paletteId, t.cause!.typeSet], t.id);
+    const canvas = canvasOf(again);
+    const known = JSON.stringify(cause);
+    for (const s of canvas.slides) assert.ok(known.includes(s.content.title || s.content.quote || "?"), `${t.id}: ${s.content.title}`);
+    // Um carrossel não repete o mesmo passo.
+    const titles = canvas.slides.map(s => s.content.title || s.content.quote);
+    assert.equal(new Set(titles).size, titles.length, t.id);
+    const pet = templateForNiche(t, nicheById("pet"));
+    assert.equal(pet.paletteId, "ord_sol");
+    assert.ok(CANVAS_PALETTES.some(p => p.id === t.paletteId) && TYPE_SETS.some(x => x.id === t.cause!.typeSet));
+  }
+  for (const c of CAUSES) for (const id of c.objects) assert.ok(OBJECT_PHOTOS.includes(id as (typeof OBJECT_PHOTOS)[number]), id);
 });

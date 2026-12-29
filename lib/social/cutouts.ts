@@ -28,6 +28,7 @@ const BY_NICHE: Record<string, readonly FirstCutout[]> = {
   confeitaria: ["mensagem", "escrita"],
   moda: ["passeio", "pensativa", "espelho"],
   pet: ["atento", "abraco", "feliz"],
+  manifesto: ["pensativa", "leitura", "mensagem"],
   enem: ["pensativa", "escrita", "leitura"],
   exatas: ["notebook", "relogio", "escrita"],
   concursos: ["leitura", "relogio", "notebook"],

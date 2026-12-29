@@ -10,7 +10,8 @@ export type TemplateCategory =
   | "metodo"
   | "checklist"
   | "engajamento"
-  | "bastidores";
+  | "bastidores"
+  | "manifesto";
 
 export type StarterTemplate = {
   id: string;
@@ -28,6 +29,8 @@ export type StarterTemplate = {
   blocks: StudioBlockJson[];
   /** Objetos de nicho e combinação de fontes com que o modelo é montado. */
   look?: SlideLook;
+  /** Palavra de Ordem: a causa (`manifestos.ts`), a paleta e a letra do modelo no nicho de manifesto. */
+  cause?: { id: string; paletteId: string; typeSet: string };
   /** História da Ideia em Cena: as cenas, na ordem das páginas, e as frases saem de `ideias.ts`. */
   idea?: { id: IdeaId; scenes: number[]; phrase?: number; /** Antes e depois: a cena do segundo estado. */ turn?: number };
 };
@@ -39,6 +42,7 @@ export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
   checklist: "Checklist & Guia",
   engajamento: "Conversa & Quiz",
   bastidores: "Bastidores & Avisos",
+  manifesto: "Manifesto & Causas",
 };
 
 /** 32 modelos editoriais prontos (16 carrosséis 4:5, 8 posts únicos 4:5 e 8 stories 9:16), todos na linha "Colagem Editorial". */

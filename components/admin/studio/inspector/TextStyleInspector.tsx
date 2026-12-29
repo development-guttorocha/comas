@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { FONT_WEIGHTS, type CanvasShadow, type CanvasTextEl } from "@/lib/social/canvas";
 import type { SocialPalette } from "@/lib/social/types";
 import { webFontWeights } from "@/lib/social/webFonts";
+import { POSTER_FONTS, posterFont, WARP_KINDS, WARP_LABELS } from "@/lib/social/warp";
 import st from "../studioEditor.module.css";
 import { ColorField } from "./ColorField";
 
@@ -44,7 +45,9 @@ const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
 const BOX_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "marker", "label", "highlight", "bubble", "words", "tiles", "beads", "contour"]);
 /** Variantes em que o contorno aparece. */
 const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label", "bubble", "contour"]);
-const INKS: Array<{ id: CanvasTextEl["ink"]; label: string }> = [{ id: undefined, label: "Lisa" }, { id: "worn", label: "Gasta" }, { id: "blur", label: "Fora de foco" }];
+const INKS: Array<{ id: CanvasTextEl["ink"]; label: string }> = [{ id: undefined, label: "Lisa" }, { id: "worn", label: "Gasta" }, { id: "blur", label: "Fora de foco" }, { id: "copy", label: "Fotocópia" }];
+
+const posterStyles = (family: string | undefined) => POSTER_FONTS.find(f => f.family === posterFont(family))!.styles;
 
 const round = (v: number, step: number) => Math.round(v / step) * step;
 
@@ -54,6 +57,8 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
   const singleWeight = weights.length === 1;
   const hasBox = BOX_VARIANTS.has(el.variant);
   const hasBorder = BORDER_VARIANTS.has(el.variant);
+  /** Letra deformada: enche a caixa, então tamanho, peso, alinhamento e entrelinha não valem. */
+  const warped = Boolean(el.warp) && el.variant === "plain";
 
   return (
     <div style={{ display: "grid", gap: 14, marginTop: 6 }}>
@@ -90,6 +95,51 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
         </div>
       ) : null}
 
+      {el.variant === "plain" && !el.list ? (
+        <div>
+          <span className={st.sectionLabel}>Deformar a letra</span>
+          <div className={st.pillGrid}>
+            <button type="button" className={st.softChip} aria-pressed={!warped} onClick={() => patch({ warp: undefined })}>Sem deformar</button>
+            {WARP_KINDS.map(k => (
+              <button
+                key={k}
+                type="button"
+                className={st.softChip}
+                aria-pressed={el.warp === k}
+                onClick={() => patch({
+                  warp: k, arc: undefined, spread: undefined, dropCap: undefined,
+                  // Só as fontes de cartaz têm o contorno pronto para deformar.
+                  ...(el.warp ? {} : { warpAmount: 60, warpEdge: 20, upper: true, webFont: posterFont(el.webFont), webFontStyles: posterStyles(el.webFont), fontPicked: true }),
+                })}
+              >
+                {WARP_LABELS[k]}
+              </button>
+            ))}
+          </div>
+          {warped ? <Hint>A frase enche a caixa. Puxe os cantos para mudar a altura e a largura; quebre a linha no texto para escolher as linhas.</Hint> : null}
+        </div>
+      ) : null}
+
+      {warped ? (
+        <>
+          {el.warp !== "reto" ? (
+            <SliderField label="Intensidade" unit="%" min={-100} max={100} step={1} value={el.warpAmount ?? 60} format={v => v.toFixed(0)} onChange={(v, history) => patch({ warpAmount: Math.round(v) }, { history })} />
+          ) : null}
+          <SliderField label="Borda rasgada" unit="%" min={0} max={100} step={1} value={el.warpEdge ?? 0} format={v => v.toFixed(0)} onChange={(v, history) => patch({ warpEdge: Math.round(v) }, { history })} />
+          <SliderField label="Letras soltas" unit="%" min={0} max={100} step={1} value={el.warpLoose ?? 0} format={v => v.toFixed(0)} onChange={(v, history) => patch({ warpLoose: Math.round(v) || undefined }, { history })} />
+          <div>
+            <span className={st.sectionLabel}>Letra de cartaz</span>
+            <div className={st.pillGrid}>
+              {POSTER_FONTS.map(f => (
+                <button key={f.family} type="button" className={st.softChip} aria-pressed={posterFont(el.webFont) === f.family} onClick={() => patch({ webFont: f.family, webFontStyles: f.styles, fontPicked: true })}>{f.label}</button>
+              ))}
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      {warped ? null : (
+        <>
       <SliderField
         label="Tamanho da letra"
         unit="px"
@@ -135,12 +185,16 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
         </div>
       </div>
 
+        </>
+      )}
+
       <div>
         <span className={st.sectionLabel}>Estilo</span>
         <div className={st.pillGrid}>
           <button type="button" className={st.softChip} aria-pressed={Boolean(el.upper)} onClick={() => patch({ upper: !el.upper })}>
             CAIXA ALTA
           </button>
+          {warped ? null : (
           <button
             type="button"
             className={st.softChip}
@@ -150,12 +204,13 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
           >
             Itálico
           </button>
-          {el.variant === "plain" && !el.list ? (
+          )}
+          {el.variant === "plain" && !el.list && !warped ? (
             <button type="button" className={st.softChip} aria-pressed={Boolean(el.spread)} onClick={() => patch({ spread: el.spread ? undefined : true })}>
               Espalhar palavras
             </button>
           ) : null}
-          {el.variant === "plain" && !el.measured && !el.list ? (
+          {el.variant === "plain" && !el.measured && !el.list && !warped ? (
             <button type="button" className={st.softChip} aria-pressed={Boolean(el.dropCap)} onClick={() => patch({ dropCap: el.dropCap ? undefined : {} })}>
               Letra capitular
             </button>
@@ -174,7 +229,7 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
         </div>
       ) : null}
 
-      {el.variant === "plain" && !el.list && !el.text.includes("\n") ? (
+      {el.variant === "plain" && !el.list && !warped && !el.text.includes("\n") ? (
         <SliderField
           label="Curva"
           unit="°"
@@ -187,6 +242,7 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
         />
       ) : null}
 
+      {warped ? null : (
       <SliderField
         label="Entrelinha"
         min={0.7}
@@ -196,6 +252,7 @@ export function TextStyleInspector({ el, palette, patch }: TextInspectorProps) {
         format={v => v.toFixed(2)}
         onChange={(lineHeight, history) => patch({ lineHeight: round(lineHeight, 0.01) }, { history })}
       />
+      )}
 
       <SliderField
         label="Espaço entre letras"

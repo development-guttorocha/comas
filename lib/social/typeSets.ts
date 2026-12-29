@@ -1,5 +1,6 @@
 import type { CanvasElement, CanvasFont, StyleFamily } from "./canvas";
 import { registerFontMeasure, type FontMeasure } from "./fontMetrics";
+import { hasOutline, posterFont } from "./warp";
 import { cleanFamily, formatStyles, nearestWeight, parseStyles, webFontWeights } from "./webFonts";
 
 /**
@@ -307,10 +308,34 @@ export const TYPE_SETS: readonly TypeSet[] = [
     fonts: { serif: { family: "Special Gothic Expanded One", styles: "400", scale: 0.76 }, sans: INTER },
     voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
   },
+  {
+    id: "ordem", label: "Recortada", hint: "Letra de cartaz cortada à mão, com sem serifa",
+    fonts: { sans: HOST, display: { family: "Londrina Solid", styles: "100,300,400,900", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+  },
+  {
+    id: "passeata", label: "Passeata", hint: "Letra larga de faixa, com sem serifa",
+    fonts: { sans: HOST, display: { family: "Protest Strike", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+  },
+  {
+    id: "mutirao", label: "Mutirão", hint: "Estêncil de muro, com sem serifa",
+    fonts: { sans: HOST, display: { family: "Protest Guerrilla", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+  },
+  {
+    id: "lambe", label: "Lambe-lambe", hint: "Condensada pesada de cartaz de rua",
+    fonts: { sans: HOST, display: { family: "Anton", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+  },
+  {
+    id: "barricada", label: "Barricada", hint: "Letra larga e muito pesada",
+    fonts: { sans: HOST, display: { family: "Dela Gothic One", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+  },
+  {
+    id: "cordel", label: "Cordel gótico", hint: "Letra gótica de bico fino, com sem serifa",
+    fonts: { sans: HOST, display: { family: "Pirata One", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+  },
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 
@@ -384,8 +409,11 @@ export function applyTypeSet(elements: CanvasElement[], id: string | undefined):
   const set = typeSetById(id);
   if (!set) return elements;
   return elements.map(el => {
-    if (el.type !== "text" || el.webFont || el.fontPicked) return el;
+    if (el.type !== "text" || el.fontPicked) return el;
     const f = set.fonts[el.font];
+    // Letra deformada só sai nas fontes que têm contorno: outra fonte da combinação deixa a letra de cartaz como está.
+    if (el.warp && f && !hasOutline(f.family)) return el.webFont ? el : { ...el, webFont: posterFont(undefined), webFontStyles: "400" };
+    if (el.webFont && !(el.warp && set.id.startsWith(BRAND_PREFIX))) return el;
     if (!f) return el;
     const size = Math.round(el.size * f.scale);
     // Linha única de manchete: a letra menor continua centrada onde a original estava.

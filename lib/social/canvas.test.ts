@@ -199,8 +199,8 @@ test("parseMarks and resolveColor handle highlights and all @textoemciclo palett
   assert.notEqual(remixed, "manchete");
 });
 
-test("LAYOUTS covers all 23 graphic style families (ideia, letra, rasgo, mural, respiro, cena, revista, tiragem, ensaio, mesa, costura, setenta, colagem, poster, zine, duo, numerada, rosa, datilo, editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
-  const families: StyleFamily[] = ["gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo", "editorial", "minimal", "pop", "jornal"];
+test("LAYOUTS covers all 25 graphic style families (ordem, gente, dentro, ideia, letra, rasgo, mural, respiro, cena, revista, tiragem, ensaio, mesa, costura, setenta, colagem, poster, zine, duo, numerada, rosa, datilo, editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
+  const families: StyleFamily[] = ["ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo", "editorial", "minimal", "pop", "jornal"];
   assert.ok(LAYOUTS.length >= 24, `expected >= 24 layouts, got ${LAYOUTS.length}`);
   assert.deepEqual(
     STYLE_FAMILIES.map(f => f.id),
@@ -264,8 +264,9 @@ test("every non-decorative text element across all 24 layouts and 10 palettes me
         const textHex = resolveColor(el.color, pal, effectiveBg);
         const ratio = contrastRatio(textHex, effectiveBg);
 
+        // Letra deformada é sempre título enorme: vale a régua de texto grande da WCAG AA.
         assert.ok(
-          ratio >= 4.5,
+          ratio >= (el.warp ? 3 : 4.5),
           `WCAG fail (${ratio.toFixed(2)}:1) in layout "${layout.id}" palette "${preset.id}" role "${el.role}" (${textHex} on ${effectiveBg})`,
         );
       });

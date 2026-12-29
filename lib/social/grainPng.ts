@@ -117,6 +117,20 @@ export function wornMaskUrl(): string {
   return (worn = pngUrl(n, n, px));
 }
 
+let copied: string | undefined;
+/** Máscara de fotocópia: chuvisco duro de ponto cheio, com manchas onde o toner falhou. */
+export function copyMaskUrl(): string {
+  if (copied) return copied;
+  const n = 240, rand = dice(0x77a3d1), wide = blotches(n, 4, rand), mid = blotches(n, 30, rand), fine = blotches(n, 110, rand);
+  const px = new Uint8Array(n * n * 2);
+  for (let i = 0; i < n * n; i++) {
+    const x = i % n, y = Math.floor(i / n), patch = wide(x, y);
+    const miss = rand() < 0.05 + Math.max(0, patch - 0.5) * 0.55 || mid(x, y) * 0.5 + fine(x, y) * 0.5 + patch * 0.22 > 0.84;
+    px[i * 2 + 1] = miss ? 40 : 255;
+  }
+  return (copied = pngUrl(n, n, px));
+}
+
 /** Mosaico: cada pixel do PNG vira um quadrado grande, mais claro ou mais escuro que o fundo. */
 export const PIXEL_COLS = 24;
 export const PIXEL_ROWS = 48;

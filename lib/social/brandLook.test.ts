@@ -5,6 +5,7 @@ import { buildSlide, canvasFromCompiled, contrastRatio, LAYOUTS, photoIsDarkAt, 
 import { compileDocToSlides } from "./compileDoc";
 import { NEUTRAL_SOCIAL_THEME } from "./presets";
 import { STARTER_TEMPLATES } from "./starterTemplates";
+import { hasOutline } from "./warp";
 import { brandTypeSetId, readBrandFont, typeSetById, type BrandFonts } from "./typeSets";
 import type { SocialTheme } from "./types";
 
@@ -65,7 +66,8 @@ test("as fontes da marca vão e voltam pelo id e valem em todos os pacotes", () 
     assert.equal(canvas.paletteId, "brand");
     for (const slide of canvas.slides) for (const el of slide.elements) {
       if (el.type !== "text" || el.font === "hand") continue;
-      assert.ok(el.webFont && allowed.has(el.webFont), `${base.id} ${slide.layoutId} ${el.role}: ${el.webFont ?? el.font}`);
+      // Letra deformada só existe nas fontes com contorno: com outra fonte da marca, fica a letra de cartaz do modelo.
+      assert.ok(el.webFont && (el.warp ? hasOutline(el.webFont) : allowed.has(el.webFont)), `${base.id} ${slide.layoutId} ${el.role}: ${el.webFont ?? el.font}`);
       assert.ok(Number.isFinite(el.size) && Number.isFinite(el.y), `${base.id} ${slide.layoutId}`);
     }
   }
