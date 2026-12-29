@@ -14,6 +14,7 @@ import { entreLayouts } from "./entreLayouts";
 import { tracoLayouts } from "./tracoLayouts";
 import { interfLayouts } from "./interfLayouts";
 import { doodle } from "./doodles";
+import { ILLO_IDS, illoElements, ILLOS, type IlloId } from "./illustrations";
 import { relinkTraces } from "./pathPoints";
 import { ordemLayouts } from "./ordemLayouts";
 import { ideiaLayouts } from "./ideiaLayouts";
@@ -6853,14 +6854,26 @@ export function fillPlaceholders(text: string, vars: { handle: string; index: nu
 
 /* ---------------------------------------------------------------- elementos livres */
 
-export type ElementPreset = { id: string; label: string; make: (aspect: StudioAspect) => CanvasElement };
+export type ElementPreset = {
+  id: string; label: string; make: (aspect: StudioAspect) => CanvasElement;
+  /** Peça feita de várias partes, num grupo. `make` devolve só a primeira. */
+  all?: (aspect: StudioAspect) => CanvasElement[];
+};
 
 const centerBox = (aspect: StudioAspect, w: number, h: number): Frame => {
   const { width, height } = CANVAS_SIZE[aspect];
   return { x: (width - w) / 2, y: (height - h) / 2, w, h };
 };
 
+/** Ilustração em partes, no meio da página. */
+const illoPreset = (id: IlloId): ElementPreset => {
+  const { tall, label } = ILLOS[id], w = Math.min(560, 620 / tall);
+  const all = (a: StudioAspect) => illoElements(id, centerBox(a, w, w * tall), { role: "free" });
+  return { id: `ilustra-${id}`, label, make: a => all(a)[0]!, all };
+};
+
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  ...ILLO_IDS.map(illoPreset),
   { id: "letra-bojo", label: "Letra em bojo", make: a => ({ ...textEl("free", "sua palavra de ordem", centerBox(a, 860, 760), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "bojo", warpAmount: 72, warpEdge: 46, warpLoose: 12, ink: "copy", webFont: "Londrina Solid", webFontStyles: "100,300,400,900" }) },
   { id: "letra-perspectiva", label: "Letra em perspectiva", make: a => ({ ...textEl("free", "vem com a gente", centerBox(a, 880, 620), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "perspectiva", warpAmount: 74, warpEdge: 24, warpLoose: 0, ink: "copy", webFont: "Protest Strike", webFontStyles: "400" }) },
   { id: "letra-bandeira", label: "Letra em bandeira", make: a => ({ ...textEl("free", "nossa voz conta", centerBox(a, 880, 560), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "accent" }), warp: "bandeira", warpAmount: 60, warpEdge: 30, warpLoose: 0, ink: "copy", webFont: "Anton", webFontStyles: "400" }) },
@@ -7058,6 +7071,11 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
 
 /** Grupos do painel "Elementos" (ids de ELEMENT_PRESETS). */
 export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: string[] }> = [
+  {
+    id: "ilustracoes",
+    label: "Ilustrações editáveis",
+    presets: ILLO_IDS.map(id => `ilustra-${id}`),
+  },
   {
     id: "fotos",
     label: "Fotos",

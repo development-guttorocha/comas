@@ -39,6 +39,8 @@ export function tubeLayers(line: readonly Pt[], o: { width: number; edge: number
     const t = i / (n - 1), k = Math.max(0, ((taper < 0 ? 1 - t : t) - 0.42) / 0.58);
     return (width / 2) * (1 - (Math.abs(taper) / 100) * 0.94 * k ** 1.4);
   });
+  // A ponta que afina termina sempre redonda; a emenda fica na outra.
+  const open0 = butt && taper >= 0, open1 = butt && taper <= 0;
   const side = (i: number, r: number, s: number): Pt => [p[i]![0] - dir[i]![1] * r * s, p[i]![1] + dir[i]![0] * r * s];
   const cap = (i: number, r: number, out: 1 | -1): Pt[] => Array.from({ length: 7 }, (_, k) => {
     const a = ((k + 1) / 8) * Math.PI, c = Math.cos(a) * r, s = Math.sin(a) * r * out;
@@ -47,9 +49,9 @@ export function tubeLayers(line: readonly Pt[], o: { width: number; edge: number
   const strip = (from: number, to: number, extra: number): string => {
     const at = Array.from({ length: to - from + 1 }, (_, k) => from + k);
     return poly([
-      ...(from === 0 && !loop && !butt ? cap(0, half[0]! + extra, -1) : []),
+      ...(from === 0 && !loop && !open0 ? cap(0, half[0]! + extra, -1) : []),
       ...at.map(i => side(i, half[i]! + extra, 1)),
-      ...(to === n - 1 && !loop && !butt ? cap(to, half[to]! + extra, 1) : []),
+      ...(to === n - 1 && !loop && !open1 ? cap(to, half[to]! + extra, 1) : []),
       ...at.reverse().map(i => side(i, half[i]! + extra, -1)),
     ]);
   };
@@ -59,7 +61,8 @@ export function tubeLayers(line: readonly Pt[], o: { width: number; edge: number
   const beat = Math.max(4, Math.round((width * 0.9) / gap));
   for (let k = 0; k < count; k++) {
     const from = cut(k), to = cut(k + 1);
-    if (edge > 0) out.push({ kind: "edge", d: strip(from, to, edge) });
+    // Na emenda, o contorno para um ponto antes, para não riscar a peça de baixo.
+    if (edge > 0) out.push({ kind: "edge", d: strip(open0 && !from ? 1 : from, open1 && to === n - 1 ? to - 1 : to, edge) });
     // Um ponto para trás: o miolo emenda no pedaço anterior sem linha no meio.
     out.push({ kind: "body", d: strip(Math.max(0, from - 1), to, 0) });
     if (!dash) continue;

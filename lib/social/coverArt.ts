@@ -27,11 +27,11 @@ function coverTheme(theme: SocialTheme, paletteId: string): CoverTheme {
   };
 }
 
-/** Compilar uma página sorteia ids novos; a imagem não depende deles, e o resumo da arte precisa repetir. */
+/** Compilar uma página sorteia ids novos, também os de grupo das ilustrações; a imagem não depende deles, e o resumo da arte precisa repetir. */
 const steadyIds = (slide: CanvasSlide): CanvasSlide => ({
   ...slide,
   id: "capa",
-  elements: relinkTraces(slide.elements, slide.elements.map((el, i) => ({ ...el, id: `e${i}` }))),
+  elements: relinkTraces(slide.elements, slide.elements.map((el, i) => ({ ...el, id: `e${i}`, ...(el.type === "path" && el.groupId ? { groupId: undefined } : {}) }))),
 });
 
 /**

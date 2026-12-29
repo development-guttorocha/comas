@@ -50,7 +50,7 @@ export default function AddPanel({
   photos: MediaFile[];
   palette: SocialPalette;
   slideBg: string;
-  samples: Map<string, { label: string; el: CanvasElement }>;
+  samples: Map<string, { label: string; el: CanvasElement; all?: CanvasElement[] }>;
   onPreset: (id: string) => void;
   onVector: (asset: VectorAsset) => void;
   onResource: (asset: StudioResource) => void;
@@ -171,7 +171,7 @@ export default function AddPanel({
                       {hit.kind === "object" ? <ObjectPreview object={hit.object} palette={palette} slideBg={slideBg} /> : null}
                       {hit.kind === "preset" && samples.has(hit.presetId) ? (
                         <span className={st.presetArt} style={{ background: slideBg }}>
-                          <ElementPresetThumb el={samples.get(hit.presetId)!.el} palette={palette} slideBg={slideBg} />
+                          <ElementPresetThumb {...samples.get(hit.presetId)!} palette={palette} slideBg={slideBg} />
                         </span>
                       ) : null}
                       <span>{hit.label}</span>

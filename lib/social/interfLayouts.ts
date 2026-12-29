@@ -269,7 +269,7 @@ export function interfLayouts(): LayoutDef[] {
         const rows = rowsOf(c, 5), mark = MARKS[/recortes\/([\w-]+)\.webp$/.exec(cutSrc(c))?.[1] ?? ""] ?? "raio";
         const t = title(c, { x: M, y: top, w: w - 60, h: (bottom - top) * 0.24 }, { max: 100, lines: 3 });
         const note = c.note ? read(c, "note", c.note, { x: M, y: 0, w, h: 90 }, { size: 34 }) : null;
-        const from = t.end + 50, to = bottom - (note ? note.h + 24 : 0), row = Math.min(isStory(ctx) ? 220 : 190, (to - from) / Math.max(1, rows.length));
+        const from = t.end + 50, to = bottom - (note ? note.h + 56 : 0), row = Math.min(isStory(ctx) ? 220 : 190, (to - from) / Math.max(1, rows.length));
         return page("background", [
           rect({ x: 0, y: from - 14, w: ctx.W, h: row * rows.length + 28 }, "accent", { radius: 0 }), ...t.lines,
           ...rows.flatMap((r, i): CanvasElement[] => {
