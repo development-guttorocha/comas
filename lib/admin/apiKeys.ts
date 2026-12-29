@@ -586,6 +586,27 @@ export async function listKeys(workspaceId: string = DEFAULT_WORKSPACE_ID): Prom
   });
 }
 
+/**
+ * The keys a person sees in Conexões: those of the space they are in and, for platform administrators in any
+ * space, the platform's. An owner of `default` who does not administer the platform never sees the latter.
+ */
+export async function listKeysFor(ws: string, platformAdmin: boolean): Promise<KeyRow[]> {
+  const [own, platform] = await Promise.all([
+    listKeys(ws),
+    platformAdmin && !isDefault(ws) ? listKeys(DEFAULT_WORKSPACE_ID) : Promise.resolve([]),
+  ]);
+  const mine = platformAdmin && isDefault(ws) ? own : own.filter(k => !isPlatformKey(k.env));
+  return [...mine, ...platform.filter(k => isPlatformKey(k.env))];
+}
+
+/** Whether this request is about a platform key, by its id in the list or by the variable of a new key. */
+export async function targetsPlatformKey(input: { id?: string; env?: string }): Promise<boolean> {
+  if (input.env && isPlatformKey(input.env.trim().toUpperCase())) return true;
+  if (!input.id) return false;
+  const { provider } = await findProvider(DEFAULT_WORKSPACE_ID, input.id);
+  return Boolean(provider && isPlatformKey(provider.env));
+}
+
 async function findProvider(ws: string, id: string) {
   const { store, localEnv } = await readCombinedState(ws);
   return {

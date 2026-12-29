@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { connectAi, getRuntimeEnv, listKeys, saveKey, workspaceBaseEnv } from "./apiKeys";
+import { connectAi, getRuntimeEnv, listKeys, listKeysFor, saveKey, targetsPlatformKey, workspaceBaseEnv } from "./apiKeys";
 
 test("other workspaces start without the deploy's provider keys but keep the platform ones", () => {
   const env = workspaceBaseEnv({
@@ -74,6 +74,17 @@ test("each workspace reads and writes only its own keys", async () => {
 
     await assert.rejects(saveKey({ label: "Convites", env: "EXTRA_ADMIN_EMAILS", value: "x@y.com" }, "cliente-a"), /plataforma/);
     await assert.rejects(saveKey({ id: "supabase-key", value: "outra" }, "cliente-a"));
+
+    // The platform's keys follow the administrator to any space, and no owner sees them, not even in `default`.
+    const hasPlatform = async (ws: string, admin: boolean) => (await listKeysFor(ws, admin)).filter(r => r.id === "supabase-key").length;
+    assert.equal(await hasPlatform("cliente-a", true), 1);
+    assert.equal(await hasPlatform("default", true), 1);
+    assert.equal(await hasPlatform("default", false), 0);
+    assert.equal(await hasPlatform("cliente-a", false), 0);
+    assert.equal(await targetsPlatformKey({ id: "supabase-key" }), true);
+    assert.equal(await targetsPlatformKey({ env: " extra_admin_emails " }), true);
+    assert.equal(await targetsPlatformKey({ id: "openai" }), false);
+
     await assert.rejects(getRuntimeEnv("../default"), /Espaço inválido/);
   } finally {
     globalThis.fetch = prev.fetch;

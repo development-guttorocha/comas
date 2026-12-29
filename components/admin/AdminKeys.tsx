@@ -45,7 +45,7 @@ export default function AdminKeys({
   currentUserEmail?: string;
   initialOpen?: string;
   googleStatus?: GoogleCardStatus;
-  /** The global access list belongs to the platform: only its admins see it, in the default workspace. */
+  /** The global access list belongs to the platform: only its admins see it, in any space. */
   showAccessEmails?: boolean;
 }) {
   const [keys, setKeys] = useState(initial);
@@ -264,10 +264,10 @@ export default function AdminKeys({
           >
             <div>
               <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--ink)" }}>
-                Pessoas com acesso ao Estúdio
+                Pessoas convidadas para Texto em Ciclo
               </h2>
               <p className={styles.subtitle} style={{ marginTop: 4 }}>
-                Quem estiver nesta lista entra em <code className={styles.mono}>/admin</code> digitando apenas o próprio e-mail e o código de 6 dígitos enviado na hora.
+                Quem estiver nesta lista é editor de Texto em Ciclo e entra em <code className={styles.mono}>/admin</code> digitando apenas o próprio e-mail e o código de 6 dígitos enviado na hora. Para os outros espaços, use Espaços.
               </p>
             </div>
 
@@ -279,7 +279,7 @@ export default function AdminKeys({
                 type="email"
                 className={styles.input}
                 style={{ flex: "1 1 260px" }}
-                placeholder="Digite o e-mail da Renata (ex.: renata@dominio.com)"
+                placeholder="E-mail da pessoa"
                 value={newEmail}
                 onChange={e => setNewEmail(e.target.value)}
               />

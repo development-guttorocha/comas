@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSocialSession, setSessionCookie } from "@/lib/social/auth";
 import { sameOrigin } from "@/lib/translations/auth";
 import {
+  changeWorkspaceOwner,
   createWorkspace,
   listMembershipsFor,
   listWorkspaceMembers,
@@ -87,7 +88,8 @@ export async function GET(request: NextRequest) {
  * - add_domain {host} / remove_domain {host}: owners; the domain then shows this workspace's public site;
  * - rename {name}: owners of the active workspace;
  * - request_space {name, slug?}: anyone signed in asks for a space of their own;
- * - approve_request {requestId, name?, slug?} / reject_request {requestId, reason?} / create {name, ownerEmail, id?}:
+ * - approve_request {requestId, name?, slug?} / reject_request {requestId, reason?} / create {name, ownerEmail, id?} /
+ *   change_owner {workspaceId, email}:
  *   the approver only (lib/workspaces/approver.ts).
  */
 export async function POST(request: NextRequest) {
@@ -176,6 +178,10 @@ export async function POST(request: NextRequest) {
         id: typeof body.id === "string" ? body.id : undefined,
       });
       return json({ workspace }, 201);
+    }
+
+    if (body.action === "change_owner") {
+      return json(await changeWorkspaceOwner({ workspaceId: String(body.workspaceId ?? ""), email: String(body.email ?? ""), by: email }));
     }
 
     return json({ error: "Ação inválida." }, 400);

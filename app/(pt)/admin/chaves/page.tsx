@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import AdminKeys, { type GoogleCardStatus } from "@/components/admin/AdminKeys";
-import { getRuntimeEnvSafe, listAccessEmails, listKeys } from "@/lib/admin/apiKeys";
+import { getRuntimeEnvSafe, listAccessEmails, listKeysFor } from "@/lib/admin/apiKeys";
 import { requireSocialSession, workspaceIdOf } from "@/lib/social/auth";
-import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { loadGoogleConfig, missingGoogleSettings } from "@/lib/social/googleCalendar/oauth";
 import { getGoogleConnection, googleOwnerKey, GoogleStorageMissingError } from "@/lib/social/googleCalendar/store";
 import { getSupabaseConfig } from "@/lib/supabase";
@@ -56,10 +55,10 @@ export default async function AdminKeysPage({
 }) {
   const session = await requireSocialSession("/admin/chaves");
   const ws = workspaceIdOf(session);
-  const showAccessEmails = ws === DEFAULT_WORKSPACE_ID && session.platformAdmin === true;
+  const showAccessEmails = session.platformAdmin === true;
   const [{ abrir }, keys, accessEmails] = await Promise.all([
     searchParams,
-    listKeys(ws),
+    listKeysFor(ws, showAccessEmails),
     showAccessEmails ? listAccessEmails() : Promise.resolve([]),
   ]);
   const googleStatus = await loadGoogleCardStatus(ws, session.email);
