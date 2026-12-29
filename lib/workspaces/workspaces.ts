@@ -363,17 +363,24 @@ export async function changeWorkspaceOwner(input: { workspaceId: string; email: 
   const plan = workspaceId === DEFAULT_WORKSPACE.id ? {} : { plan: await planForNewWorkspace(email) };
   // The new owner enters before the previous one leaves, so a failure midway never leaves the space without one.
   await upsertWorkspaceMember(workspaceId, email, "owner", input.by);
-  await rest(`comas_workspaces?id=eq.${workspaceId}`, {
-    method: "PATCH",
-    headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ owner_email: email, ...plan }),
-  });
+  // `owner_email` changes last: if a step above it fails, trying again still knows who has to leave.
   if (previous) {
     await rest(`comas_workspace_members?workspace_id=eq.${workspaceId}&email=eq.${encodeURIComponent(previous)}`, {
       method: "DELETE",
       headers: { Prefer: "return=minimal" },
     });
+    if (workspaceId === DEFAULT_WORKSPACE.id) {
+      // An invitation from Conexões also opens this space, so it goes with the membership.
+      const { hydrateExtraAdminEmails, removeAccessEmail } = await import("@/lib/admin/apiKeys");
+      await hydrateExtraAdminEmails(true);
+      if (getExtraAllowedEmails().includes(previous)) await removeAccessEmail(previous);
+    }
   }
+  await rest(`comas_workspaces?id=eq.${workspaceId}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ owner_email: email, ...plan }),
+  });
   // Everyone, because giving `default` an owner also changes what the administrators belong to.
   clearMembershipCache();
   return { workspace: { id: space.id, name: space.name }, email };
