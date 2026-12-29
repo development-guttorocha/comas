@@ -5,7 +5,7 @@ import { AiError, explainFailure, shouldTryNextModel } from "./textModels";
 /**
  * Criação de imagem com a chave que o espaço já tem: OpenAI, Google ou MuAPI. É o único lugar que sabe o
  * modelo e o formato do pedido de cada um. Claude e DeepSeek não criam imagens.
- * Modelos conferidos nas páginas dos provedores em 29/dez/2026.
+ * Modelos conferidos nas páginas dos provedores (e, na MuAPI, em api.muapi.ai/openapi.json) em 29/dez/2026.
  */
 export type ImageProvider = "openai" | "gemini" | "muapi";
 export type ImageAspect = "1:1" | "4:5" | "3:4" | "9:16" | "16:9";
@@ -74,7 +74,7 @@ export function geminiImageRequest(env: RuntimeEnv, model: string, input: ImageI
 /** Pedidos da MuAPI, do melhor para o mais simples. O nome do endereço e os campos mudam de modelo para modelo. */
 export function muapiImageJobs(input: ImageInput): Array<{ model: string; params: Record<string, unknown> }> {
   const { aspect, transparent } = input;
-  const banana = { model: "nano-banana-3", params: { aspect_ratio: aspect, resolution: transparent || input.quality === "fast" ? "1K" : "2K", output_format: transparent ? "png" : "jpeg", ...(transparent ? { background: "transparent" } : {}) } };
+  const banana = { model: "nano-banana-3", params: { size: aspect, resolution: transparent || input.quality === "fast" ? "1K" : "2K", output_format: transparent ? "png" : "jpeg", ...(transparent ? { background: "transparent" } : {}) } };
   // Na GPT Image da MuAPI, o fundo transparente só vale em 1K.
   const gpt = { model: "gpt-image-2.6-sunburst-text-to-image", params: { aspect_ratio: aspect, resolution: "1K", quality: "high", output_format: "png", ...(transparent ? { background: "transparent" } : {}) } };
   if (transparent) return [banana, gpt];

@@ -64,3 +64,12 @@ test("a MuAPI espera o pedido ficar pronto e baixa o arquivo", async () => {
   assert.equal(image.bytes.toString("base64"), PIXEL);
   assert.equal(polls, 2);
 });
+
+test("cada modelo da MuAPI recebe o formato no campo que ele conhece", () => {
+  const jobs = muapiImageJobs({ prompt: "x", aspect: "4:5" });
+  const params = (model: string) => jobs.find(j => j.model.startsWith(model))!.params;
+  assert.equal(params("nano-banana-3").size, "4:5");
+  assert.equal("aspect_ratio" in params("nano-banana-3"), false);
+  assert.equal(params("gpt-image").aspect_ratio, "4:5");
+  assert.ok([params("z-image").width, params("z-image").height].every(n => Number(n) >= 256 && Number(n) <= 1536));
+});
