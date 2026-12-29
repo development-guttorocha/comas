@@ -144,10 +144,10 @@ test("Pacotes com manchete medida: cada linha da manchete cabe na caixa pela lar
   }
 });
 
-test("Cena: cada nicho tem cinco fotos, próprias ou do grupo dele, com o arquivo no projeto", () => {
+test("Cena: cada nicho tem ao menos cinco fotos, próprias ou do grupo dele, com o arquivo no projeto", () => {
   for (const id of KITS.map(k => k.photosFrom ?? k.id)) {
     const photos = scenesOf(id);
-    assert.equal(photos.length, 5, id);
+    assert.ok(photos.length >= 5, id);
     assert.ok(photos.every(p => p.startsWith(`cena-${id}-`)), id);
     for (const url of sceneUrls(photos.join(","))) assert.ok(existsSync(`public${url}`), url);
   }

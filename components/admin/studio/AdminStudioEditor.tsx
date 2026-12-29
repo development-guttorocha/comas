@@ -1213,10 +1213,10 @@ function StudioInner({
     show(`${asset.label} · adicionado! Você pode trocar a cor no painel.`, "good");
   }
 
-  function insertStockPhoto(url: string, label: string) {
+  function insertStockPhoto(url: string, label: string, linked = false) {
     latestRef.current.insertImage(url);
-    loadPhotos();
-    show(`Foto "${label.slice(0, 36)}" salva em Fotos e aplicada na arte!`, "good");
+    if (!linked) loadPhotos();
+    show(linked ? `Foto "${label.slice(0, 36)}" aplicada na arte!` : `Foto "${label.slice(0, 36)}" salva em Fotos e aplicada na arte!`, "good");
   }
 
   async function cropSelectedImage() {

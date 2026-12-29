@@ -1,6 +1,6 @@
 import { ELEMENT_PRESETS } from "./canvas";
 import { OBJECT_LIBRARY, type LibraryObject } from "./objectLibrary";
-import { studioResources, type StudioResource } from "./resources";
+import { isSigned, studioResources, type StudioResource } from "./resources";
 import { ALL_VECTOR_ASSETS, type VectorAsset } from "./vectorCatalog";
 
 /** Busca única do painel Adicionar: textos, formas, objetos, ícones, grafismos, ilustrações e fotos. */
@@ -78,7 +78,7 @@ function entries(): Entry[] {
       words: normalizeSearch(`${object.label} ${object.group} ${object.keywords}`),
     })),
     ...studioResources.assets
-      .filter(asset => asset.category !== "icons")
+      .filter(asset => asset.category !== "icons" && !isSigned(asset))
       .map((asset): Entry => ({
         hit: { key: `r:${asset.id}`, group: asset.category === "photos" ? "Fotos prontas" : "Ilustrações", label: asset.label, kind: "resource", asset },
         label: normalizeSearch(asset.label),

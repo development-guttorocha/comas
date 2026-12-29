@@ -4,8 +4,8 @@ import { useRef, useState } from "react";
 import type { StockPhoto, StockProvider, StockSearchResult } from "@/lib/social/stockPhotos";
 import { api } from "../client";
 
-/** Busca no banco gratuito de fotos e guarda a escolhida na biblioteca do espaço antes de usar. */
-export function useStockPhotos(onInsert?: (url: string, label: string) => void) {
+/** Busca no banco gratuito de fotos. A escolhida vai para a biblioteca do espaço; a do Unsplash fica no endereço original (`linked`). */
+export function useStockPhotos(onInsert?: (url: string, label: string, linked?: boolean) => void) {
   const [loading, setLoading] = useState(false);
   const [importingId, setImportingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -33,8 +33,8 @@ export function useStockPhotos(onInsert?: (url: string, label: string) => void) 
     setImportingId(photo.id);
     setError("");
     try {
-      const saved = await api<{ url: string }>("/api/social/stock", { method: "POST", body: { url: photo.fullUrl, title: photo.title } });
-      onInsert?.(saved.url, photo.title);
+      const saved = await api<{ url: string; linked?: boolean }>("/api/social/stock", { method: "POST", body: { url: photo.fullUrl, title: photo.title, downloadLocation: photo.downloadLocation } });
+      onInsert?.(saved.url, photo.title, saved.linked);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível importar essa foto. Tente outra.");
     } finally {

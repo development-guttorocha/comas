@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- static WebP thumbnails and stock photo previews. */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { studioResources, studioResourceUrl, type StudioResource } from "@/lib/social/resources";
+import { isSigned, studioResources, studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { ResourceCollectionsState } from "@/lib/social/resourceCollections";
 import { OBJECT_GROUPS, OBJECT_LIBRARY, type LibraryObject } from "@/lib/social/objectLibrary";
 import type { StockProvider } from "@/lib/social/stockPhotos";
@@ -16,6 +16,7 @@ import {
 } from "@/lib/social/vectorCatalog";
 import { api } from "../client";
 import { SearchIcon } from "../icons";
+import StockCredit from "./StockCredit";
 import { ObjectPreview } from "./ObjectPreview";
 import { useStockPhotos } from "./useStockPhotos";
 import styles from "../admin.module.css";
@@ -89,7 +90,7 @@ export default function StudioResourceLibrary({
   palette: SocialPalette;
   slideBg: string;
   onInsertVector?: (asset: VectorAsset) => void;
-  onInsertStockUrl?: (url: string, label: string) => void;
+  onInsertStockUrl?: (url: string, label: string, linked?: boolean) => void;
 }) {
   const [tab, setTab] = useState<ResourceTab>("objects");
   const [iconGroup, setIconGroup] = useState("Todos");
@@ -173,7 +174,7 @@ export default function StudioResourceLibrary({
   const curatedPhotos = useMemo(
     () =>
       studioResources.assets.filter(
-        a => a.category === "photos" && terms.every(term => normalize(`${a.label} ${a.keywords}`).includes(term)),
+        a => a.category === "photos" && !isSigned(a) && terms.every(term => normalize(`${a.label} ${a.keywords}`).includes(term)),
       ),
     [terms],
   );
@@ -509,7 +510,7 @@ export default function StudioResourceLibrary({
             {(
               [
                 { id: "all", label: "Todos os bancos" },
-                { id: "openverse", label: "Openverse (CC0)" },
+                { id: "openverse", label: "Openverse (domínio público)" },
                 ...(stockResult?.providers.unsplash ? [{ id: "unsplash", label: "Unsplash" }] : []),
                 ...(stockResult?.providers.pexels ? [{ id: "pexels", label: "Pexels" }] : []),
               ] as Array<{ id: StockProvider | "all"; label: string }>
@@ -530,7 +531,7 @@ export default function StudioResourceLibrary({
           </div>
 
           <p className={st.source}>
-            Openverse (CC0) ativo sem chave · adicione Unsplash ou Pexels em <a href="/admin/chaves">Conexões</a> para ampliar ainda mais. Ao escolher, a foto é salva na sua biblioteca para exportar sem falhas.
+            O Openverse traz só fotos em domínio público e funciona sem chave. Adicione o Unsplash em <a href="/admin/chaves">Conexões</a> para ter mais opções. A foto escolhida vai para a sua biblioteca, menos a do Unsplash, que continua no endereço original.
           </p>
 
           {stockError ? (
@@ -552,12 +553,7 @@ export default function StudioResourceLibrary({
                     <img src={photo.thumbUrl} alt="" loading="lazy" decoding="async" />
                     <span>{stockImportingId === photo.id ? "Salvando foto…" : photo.title}</span>
                   </button>
-                  <div className={st.stockMeta}>
-                    <span className={st.providerBadge}>{photo.provider}</span>
-                    <a href={photo.sourceUrl} className={st.credit} target="_blank" rel="noreferrer">
-                      {photo.author}
-                    </a>
-                  </div>
+                  <StockCredit photo={photo} />
                 </li>
               ))}
             </ul>

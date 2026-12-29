@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { searchElements } from "./elementSearch";
+import { isSigned, studioResources } from "./resources";
 
 const first = (q: string) => searchElements(q)[0]?.hits[0]?.label;
 
@@ -23,5 +24,14 @@ test("cada grupo respeita o limite e informa o total", () => {
   for (const group of searchElements("a", 3)) {
     assert.ok(group.hits.length <= 3);
     assert.ok(group.total >= group.hits.length);
+  }
+});
+
+test("cenas com `source` não aparecem soltas na busca", () => {
+  const signed = studioResources.assets.filter(isSigned);
+  assert.ok(signed.length);
+  for (const asset of signed) {
+    const keys = searchElements(asset.label, 1000).flatMap(g => g.hits).map(h => h.key);
+    assert.ok(!keys.includes(`r:${asset.id}`), asset.id);
   }
 });

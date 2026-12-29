@@ -1,0 +1,607 @@
+[
+  {
+    "id": "careta",
+    "label": "Careta com corações",
+    "keywords": "mulher careta língua coração humor festa",
+    "niches": [
+      "creator",
+      "cursos"
+    ],
+    "width": 841,
+    "height": 1250,
+    "author": "Alex Green",
+    "sourceUrl": "https://www.pexels.com/photo/6626050/",
+    "source": "pexels"
+  },
+  {
+    "id": "melancia",
+    "label": "Vesga com melancia",
+    "keywords": "mulher melancia fruta careta humor verão",
+    "niches": [
+      "nutricao"
+    ],
+    "width": 990,
+    "height": 1250,
+    "author": "Beccacorreiaph",
+    "sourceUrl": "https://www.pexels.com/photo/30562457/",
+    "source": "pexels"
+  },
+  {
+    "id": "bico",
+    "label": "Fazendo bico",
+    "keywords": "homem bico beijo careta humor",
+    "niches": [
+      "idiomas",
+      "estetica"
+    ],
+    "width": 908,
+    "height": 1250,
+    "author": "Cottonbro",
+    "sourceUrl": "https://www.pexels.com/photo/8261587/",
+    "source": "pexels"
+  },
+  {
+    "id": "duvida",
+    "label": "Cara de dúvida",
+    "keywords": "homem dúvida sem jeito careta humor",
+    "niches": [
+      "geral",
+      "exatas"
+    ],
+    "width": 874,
+    "height": 1250,
+    "author": "Ketut Subiyanto",
+    "sourceUrl": "https://www.pexels.com/photo/4584156/",
+    "source": "pexels"
+  },
+  {
+    "id": "gargalhada",
+    "label": "Gargalhada",
+    "keywords": "mulher riso alegria gargalhada",
+    "niches": [
+      "geral",
+      "cursos",
+      "idiomas"
+    ],
+    "width": 1000,
+    "height": 1142,
+    "author": "Lucaspezeta",
+    "sourceUrl": "https://www.pexels.com/photo/3336302/",
+    "source": "pexels"
+  },
+  {
+    "id": "adesivos",
+    "label": "Adesivos no rosto",
+    "keywords": "homem língua adesivo careta energia humor",
+    "niches": [
+      "creator",
+      "enem"
+    ],
+    "width": 991,
+    "height": 1250,
+    "author": "Neve",
+    "sourceUrl": "https://www.pexels.com/photo/29036511/",
+    "source": "pexels"
+  },
+  {
+    "id": "piscada",
+    "label": "Piscada de gravata",
+    "keywords": "mulher piscada gravata atitude",
+    "niches": [
+      "advocacia",
+      "concursos"
+    ],
+    "width": 732,
+    "height": 1250,
+    "author": "Nishar Multani",
+    "sourceUrl": "https://www.pexels.com/photo/37638493/",
+    "source": "pexels"
+  },
+  {
+    "id": "lingua",
+    "label": "Língua para fora",
+    "keywords": "mulher língua piscada careta humor",
+    "niches": [
+      "geral",
+      "enem",
+      "idiomas"
+    ],
+    "width": 906,
+    "height": 1250,
+    "author": "Tima Miroshnichenko",
+    "sourceUrl": "https://www.pexels.com/photo/8727371/",
+    "source": "pexels"
+  },
+  {
+    "id": "encarada",
+    "label": "Encarada",
+    "keywords": "homem sério olhar preto e branco",
+    "niches": [
+      "exatas"
+    ],
+    "width": 966,
+    "height": 1250,
+    "author": "Alyona Grishina",
+    "sourceUrl": "https://unsplash.com/photos/BBmi4nJjKk8",
+    "source": "unsplash"
+  },
+  {
+    "id": "jaqueta",
+    "label": "Jaqueta amarela",
+    "keywords": "homem jaqueta amarelo moda atitude",
+    "niches": [
+      "moda"
+    ],
+    "width": 1000,
+    "height": 1000,
+    "author": "Carlos Vaz",
+    "sourceUrl": "https://unsplash.com/photos/x24l8GJUyNg",
+    "source": "unsplash"
+  },
+  {
+    "id": "blazer",
+    "label": "Blazer de baixo para cima",
+    "keywords": "mulher blazer moda preto e branco pose",
+    "niches": [
+      "moda"
+    ],
+    "width": 956,
+    "height": 1250,
+    "author": "Chyntia Juls",
+    "sourceUrl": "https://unsplash.com/photos/HlVjI5WmoQY",
+    "source": "unsplash"
+  },
+  {
+    "id": "costas",
+    "label": "Costas com costas",
+    "keywords": "dupla pose moda casal",
+    "niches": [
+      "moda"
+    ],
+    "width": 987,
+    "height": 1250,
+    "author": "Alexi Romano",
+    "sourceUrl": "https://unsplash.com/photos/aUQodNIZktU",
+    "source": "unsplash"
+  },
+  {
+    "id": "oculos",
+    "label": "Blazer verde e óculos",
+    "keywords": "mulher óculos verde moda atitude",
+    "niches": [
+      "estetica",
+      "moda"
+    ],
+    "width": 763,
+    "height": 1250,
+    "author": "Olena Bohovyk",
+    "sourceUrl": "https://unsplash.com/photos/0huyyKJ2Iog",
+    "source": "unsplash"
+  },
+  {
+    "id": "mangas",
+    "label": "Mangas rosa",
+    "keywords": "dupla mulheres rosa moda maquiagem",
+    "niches": [
+      "moda",
+      "estetica"
+    ],
+    "width": 1000,
+    "height": 1029,
+    "author": "Tanya Layko",
+    "sourceUrl": "https://unsplash.com/photos/JDoa_IajZYA",
+    "source": "unsplash"
+  },
+  {
+    "id": "vestido",
+    "label": "Vestido de cetim",
+    "keywords": "mulher vestido óculos luvas moda festa",
+    "niches": [
+      "moda"
+    ],
+    "width": 570,
+    "height": 1250,
+    "author": "Lauro Rodriguez",
+    "sourceUrl": "https://unsplash.com/photos/XIzZ0eRDUuo",
+    "source": "unsplash"
+  },
+  {
+    "id": "esfera",
+    "label": "Cabeça de esfera",
+    "keywords": "homem terno surreal bola ideia",
+    "niches": [
+      "arquitetura",
+      "contabilidade",
+      "advocacia"
+    ],
+    "width": 688,
+    "height": 1250,
+    "author": "Umar Faruq",
+    "sourceUrl": "https://www.pexels.com/photo/32919407/",
+    "source": "pexels"
+  },
+  {
+    "id": "chapeu-rosa",
+    "label": "Chapéu que flutua",
+    "keywords": "surreal chapéu rosa bola ideia",
+    "niches": [
+      "arquitetura",
+      "creator"
+    ],
+    "width": 788,
+    "height": 1250,
+    "author": "Valentin Ivantsov",
+    "sourceUrl": "https://www.pexels.com/photo/38140822/",
+    "source": "pexels"
+  },
+  {
+    "id": "espelho-flor",
+    "label": "Espelho de flor",
+    "keywords": "mulher espelho flor surreal calma",
+    "niches": [
+      "psicologia"
+    ],
+    "width": 767,
+    "height": 1200,
+    "author": "Fidan Nazim Qizi",
+    "sourceUrl": "https://www.pexels.com/photo/39313492/",
+    "source": "pexels"
+  },
+  {
+    "id": "baloes",
+    "label": "Balão no colo",
+    "keywords": "homem balão festa sorriso surreal",
+    "niches": [
+      "cursos"
+    ],
+    "width": 984,
+    "height": 1250,
+    "author": "Moses Michael",
+    "sourceUrl": "https://www.pexels.com/photo/36966455/",
+    "source": "pexels"
+  },
+  {
+    "id": "poltrona-festa",
+    "label": "Sentada na festa",
+    "keywords": "mulher óculos cadeira festa bolo",
+    "niches": [
+      "confeitaria"
+    ],
+    "width": 623,
+    "height": 1250,
+    "author": "Polina Tankilevitch",
+    "sourceUrl": "https://www.pexels.com/photo/5849001/",
+    "source": "pexels"
+  },
+  {
+    "id": "dupla-bolo",
+    "label": "Dupla do bolo",
+    "keywords": "amigas bolo colher festa",
+    "niches": [
+      "confeitaria",
+      "nutricao"
+    ],
+    "width": 1000,
+    "height": 1097,
+    "author": "Polina Tankilevitch",
+    "sourceUrl": "https://www.pexels.com/photo/5848947/",
+    "source": "pexels"
+  },
+  {
+    "id": "mordida",
+    "label": "Mordida no bolo",
+    "keywords": "mulher bolo mordida doce",
+    "niches": [
+      "confeitaria",
+      "nutricao"
+    ],
+    "width": 925,
+    "height": 1250,
+    "author": "Cottonbro",
+    "sourceUrl": "https://www.pexels.com/photo/5491340/",
+    "source": "pexels"
+  },
+  {
+    "id": "noiva",
+    "label": "Noiva com bolo",
+    "keywords": "mulher noiva véu bolo humor",
+    "niches": [
+      "confeitaria"
+    ],
+    "width": 938,
+    "height": 1250,
+    "author": "Morysshots",
+    "sourceUrl": "https://www.pexels.com/photo/41583272/",
+    "source": "pexels"
+  },
+  {
+    "id": "jornal",
+    "label": "Jornal na cara",
+    "keywords": "pessoa terno jornal notícia surreal",
+    "niches": [
+      "contabilidade",
+      "geral",
+      "concursos",
+      "advocacia"
+    ],
+    "width": 1000,
+    "height": 1243,
+    "author": "Becky Sherburn",
+    "sourceUrl": "https://unsplash.com/photos/68fNpR-LMVc",
+    "source": "unsplash"
+  },
+  {
+    "id": "caixa-triste",
+    "label": "Cara de caixa",
+    "keywords": "pessoa terno caixa triste queda humor",
+    "niches": [
+      "geral",
+      "psicologia",
+      "exatas",
+      "enem",
+      "reforco"
+    ],
+    "width": 1000,
+    "height": 784,
+    "author": "Ayomide Isaac",
+    "sourceUrl": "https://www.pexels.com/photo/16425758/",
+    "source": "pexels"
+  },
+  {
+    "id": "livro-verde",
+    "label": "Livro verde na cara",
+    "keywords": "pessoa livro leitura cansaço estudo",
+    "niches": [
+      "enem",
+      "concursos",
+      "reforco"
+    ],
+    "width": 930,
+    "height": 1250,
+    "author": "Mikhail Nilov",
+    "sourceUrl": "https://www.pexels.com/photo/7776964/",
+    "source": "pexels"
+  },
+  {
+    "id": "livro-aberto",
+    "label": "Atrás do livro",
+    "keywords": "mulher livro leitura estudo",
+    "niches": [
+      "enem",
+      "reforco",
+      "cursos",
+      "concursos"
+    ],
+    "width": 1000,
+    "height": 1205,
+    "author": "George Milton",
+    "sourceUrl": "https://www.pexels.com/photo/7034061/",
+    "source": "pexels"
+  },
+  {
+    "id": "livro-rosa",
+    "label": "Só os olhos",
+    "keywords": "mulher livro rosa olhar leitura",
+    "niches": [
+      "exatas",
+      "concursos",
+      "idiomas",
+      "cursos"
+    ],
+    "width": 822,
+    "height": 1250,
+    "author": "Shaantanu Bhatt",
+    "sourceUrl": "https://www.pexels.com/photo/10716771/",
+    "source": "pexels"
+  },
+  {
+    "id": "cadeira-mar",
+    "label": "De costas na cadeira",
+    "keywords": "homem cadeira chapéu descanso pausa",
+    "niches": [
+      "psicologia",
+      "arquitetura"
+    ],
+    "width": 908,
+    "height": 922,
+    "author": "Anastasia Shuraeva",
+    "sourceUrl": "https://www.pexels.com/photo/7538788/",
+    "source": "pexels"
+  },
+  {
+    "id": "chapeu-coco",
+    "label": "Chapéu-coco",
+    "keywords": "homem chapéu gravata paletó",
+    "niches": [
+      "arquitetura",
+      "advocacia"
+    ],
+    "width": 491,
+    "height": 1250,
+    "author": "Guido Susmel",
+    "sourceUrl": "https://www.pexels.com/photo/18675899/",
+    "source": "pexels"
+  },
+  {
+    "id": "skate",
+    "label": "Manobra no ar",
+    "keywords": "homem skate salto energia",
+    "niches": [
+      "fitness"
+    ],
+    "width": 1000,
+    "height": 714,
+    "author": "Who0Ne",
+    "sourceUrl": "https://www.pexels.com/photo/33951378/",
+    "source": "pexels"
+  },
+  {
+    "id": "lambida",
+    "label": "Lambida",
+    "keywords": "cachorro schnauzer língua humor",
+    "niches": [
+      "pet"
+    ],
+    "width": 919,
+    "height": 1250,
+    "author": "Alvan Nee",
+    "sourceUrl": "https://unsplash.com/photos/8g0D8ZfFXyA",
+    "source": "unsplash"
+  },
+  {
+    "id": "pug",
+    "label": "Pug de óculos",
+    "keywords": "cachorro pug óculos estudo humor",
+    "niches": [
+      "pet"
+    ],
+    "width": 933,
+    "height": 1250,
+    "author": "Charlesdeluvio",
+    "sourceUrl": "https://unsplash.com/photos/pOUA8Xay514",
+    "source": "unsplash"
+  },
+  {
+    "id": "camisa",
+    "label": "Cachorro de camisa",
+    "keywords": "cachorro camisa laranja humor",
+    "niches": [
+      "pet"
+    ],
+    "width": 1000,
+    "height": 1139,
+    "author": "Nail Gilfanov",
+    "sourceUrl": "https://unsplash.com/photos/8qq_QbZDSxg",
+    "source": "unsplash"
+  },
+  {
+    "id": "estrelas",
+    "label": "Cachorro de estrelas",
+    "keywords": "cachorro camisa estrela humor",
+    "niches": [
+      "pet"
+    ],
+    "width": 999,
+    "height": 1250,
+    "author": "Nail Gilfanov",
+    "sourceUrl": "https://unsplash.com/photos/nqWi9UtUN5I",
+    "source": "unsplash"
+  },
+  {
+    "id": "akita",
+    "label": "Akita de olho fechado",
+    "keywords": "cachorro akita sorriso",
+    "niches": [
+      "pet"
+    ],
+    "width": 830,
+    "height": 1250,
+    "author": "Charles Gaudreault",
+    "sourceUrl": "https://unsplash.com/photos/_vE72cSk4GE",
+    "source": "unsplash"
+  },
+  {
+    "id": "grito",
+    "label": "Grito do gato",
+    "keywords": "gato grito bocejo humor",
+    "niches": [
+      "pet"
+    ],
+    "width": 1000,
+    "height": 1250,
+    "author": "Kabita Darlami",
+    "sourceUrl": "https://www.pexels.com/photo/17564814/",
+    "source": "pexels"
+  },
+  {
+    "id": "bocejo",
+    "label": "Bocejo",
+    "keywords": "gato bocejo sono humor",
+    "niches": [
+      "pet"
+    ],
+    "width": 957,
+    "height": 1250,
+    "author": "Shotbyrain",
+    "sourceUrl": "https://www.pexels.com/photo/4067840/",
+    "source": "pexels"
+  },
+  {
+    "id": "orelhas",
+    "label": "Orelhas ao vento",
+    "keywords": "cachorro orelhas alegria barriga",
+    "niches": [
+      "pet"
+    ],
+    "width": 917,
+    "height": 1250,
+    "author": "Ralu Gal",
+    "sourceUrl": "https://unsplash.com/photos/G8cB8hY3yvU",
+    "source": "unsplash"
+  },
+  {
+    "id": "miado",
+    "label": "Gato no meio do miado",
+    "keywords": "gato miado bigode humor",
+    "niches": [
+      "pet"
+    ],
+    "width": 920,
+    "height": 1250,
+    "author": "Anna Tosca",
+    "sourceUrl": "https://www.pexels.com/photo/5959498/",
+    "source": "pexels"
+  },
+  {
+    "id": "pernas",
+    "label": "Pernas de corrida",
+    "keywords": "pernas tênis corrida treino",
+    "niches": [
+      "fitness"
+    ],
+    "width": 752,
+    "height": 1250,
+    "author": "Caleb Hodgkins",
+    "sourceUrl": "https://unsplash.com/photos/C4sQDnMGhvg",
+    "source": "unsplash"
+  },
+  {
+    "id": "bolo-chocolate",
+    "label": "Bolo de chocolate",
+    "keywords": "bolo chocolate festa",
+    "niches": [
+      "confeitaria"
+    ],
+    "width": 837,
+    "height": 752,
+    "author": "Prchi Palwe",
+    "sourceUrl": "https://unsplash.com/photos/zbiuzfnCH3w",
+    "source": "unsplash"
+  },
+  {
+    "id": "framboesa",
+    "label": "Doce de framboesa",
+    "keywords": "framboesa doce sobremesa",
+    "niches": [
+      "confeitaria"
+    ],
+    "width": 514,
+    "height": 553,
+    "author": "Sarah Khan",
+    "sourceUrl": "https://unsplash.com/photos/Jh1el4l4_8g",
+    "source": "unsplash"
+  },
+  {
+    "id": "bolo-velas",
+    "label": "Bolo com faísca",
+    "keywords": "bolo festa faísca doce",
+    "niches": [
+      "confeitaria"
+    ],
+    "width": 755,
+    "height": 1003,
+    "author": "Stories",
+    "sourceUrl": "https://unsplash.com/photos/ys8qztLjJyg",
+    "source": "unsplash"
+  }
+]

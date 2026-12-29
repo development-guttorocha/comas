@@ -35,6 +35,7 @@ These defaults are optimized for AI coding agents (and humans) working on apps t
 
 - Todo objeto entra sozinho na aba Objetos e na busca do editor. `scripts/biblioteca/gerar.ts` roda em `npm run dev`, `npm test`, `npm run build` e à mão com `npm run biblioteca`, e grava `content/social/biblioteca.json` (não edite; faça commit dele).
 - Objeto novo em imagem: um `.webp` com fundo transparente em `public/studio-resources/<pasta>/`. Pasta nova vira um grupo novo. Imagem sem transparência fica de fora e o comando avisa quais foram.
+- Foto ou recorte do Pexels e do Unsplash (campo `source` em `studio-resources.json`, ou item de `content/social/recortes.json`) entra só nos modelos, nunca solto na busca ou em Objetos: a licença não permite oferecer a foto avulsa.
 - Forma, texto ou tratamento de foto novo que um modelo usa: entra pela varredura dos modelos (`lib/social/libraryScan.ts`) se ainda não estiver em `ELEMENT_PRESETS`.
 - O nome sai do arquivo. Para um nome melhor em português, use `content/social/biblioteca-nomes.json`.
 

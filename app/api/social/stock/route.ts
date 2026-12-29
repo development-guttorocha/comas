@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requestWorkspaceId } from "@/lib/workspaces/request";
 import { uploadSocialMedia } from "@/lib/social/media";
+import { isUnsplashImageUrl } from "@/lib/social/stockCredit";
 import {
   isAllowedStockImageUrl,
   searchStockPhotos,
+  trackUnsplashDownload,
   type StockProvider,
 } from "@/lib/social/stockPhotos";
 
@@ -35,17 +37,28 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/** Downloads a chosen stock image server-side and mirrors it into izibizi Media so PNG export never hits CORS. */
+/**
+ * Downloads a chosen stock image server-side and mirrors it into izibizi Media so PNG export never hits CORS.
+ * Unsplash is the exception: its API terms require the original address plus a download notice.
+ */
 export async function POST(request: NextRequest) {
   const ws = await authorized(request);
   if (!ws) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
   }
-  const body = (await request.json().catch(() => null)) as { url?: unknown; title?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { url?: unknown; title?: unknown; downloadLocation?: unknown } | null;
   const rawUrl = typeof body?.url === "string" ? body.url.trim() : "";
   const title = typeof body?.title === "string" ? body.title.trim().slice(0, 60) : "foto-gratuita";
   if (!rawUrl || !isAllowedStockImageUrl(rawUrl)) {
     return NextResponse.json({ error: "Endereço de imagem inválido." }, { status: 400, headers: NO_STORE });
+  }
+
+  if (isUnsplashImageUrl(rawUrl)) {
+    const location = typeof body?.downloadLocation === "string" ? body.downloadLocation : "";
+    if (!(await trackUnsplashDownload(location))) {
+      return NextResponse.json({ error: "O Unsplash não confirmou o uso desta foto. Confira a chave em Conexões e tente de novo." }, { status: 502, headers: NO_STORE });
+    }
+    return NextResponse.json({ url: rawUrl, linked: true }, { headers: NO_STORE });
   }
 
   try {

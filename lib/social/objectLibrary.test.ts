@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
 import { test } from "node:test";
+import licensedCuts from "@/content/social/recortes.json";
 import { CANVAS_SIZE } from "./canvas";
 import { searchElements } from "./elementSearch";
 import { pieceKeys, presetKeys, scanTemplates } from "./libraryScan";
@@ -9,6 +10,13 @@ import { studioResources, studioResourceUrl } from "./resources";
 import { STARTER_TEMPLATES } from "./starterTemplates";
 
 const urls = new Set(OBJECT_LIBRARY.flatMap(o => (o.kind === "image" ? [studioResourceUrl(o.asset)] : [])));
+/** Recortes de fotos do Pexels e do Unsplash: entram nos modelos, nunca soltos. */
+const licensed = new Set(licensedCuts.map(c => `/studio-resources/recortes/${c.id}.webp`));
+
+test("recorte com licença só para a arte não aparece solto", () => {
+  assert.ok(licensed.size);
+  for (const url of licensed) assert.ok(!urls.has(url), url);
+});
 
 test("todo objeto tem id único, nome e arquivo", () => {
   assert.equal(new Set(OBJECT_LIBRARY.map(o => o.id)).size, OBJECT_LIBRARY.length);
@@ -18,13 +26,16 @@ test("todo objeto tem id único, nome e arquivo", () => {
 
 test("toda imagem das pastas de objetos está na biblioteca", () => {
   for (const folder of ["ideias", "objetos", "recortes"])
-    for (const file of readdirSync(`public/studio-resources/${folder}`)) assert.ok(urls.has(`/studio-resources/${folder}/${file}`), `${folder}/${file}`);
+    for (const file of readdirSync(`public/studio-resources/${folder}`)) {
+      const url = `/studio-resources/${folder}/${file}`;
+      assert.ok(urls.has(url) || licensed.has(url), url);
+    }
 });
 
 test("tudo que um modelo usa pode ser pego solto: imagem na biblioteca, peça no painel ou na biblioteca", () => {
   const { pieces, images } = scanTemplates();
   const photos = new Set(studioResources.assets.map(a => studioResourceUrl(a)));
-  for (const src of images) assert.ok(urls.has(src) || photos.has(src), src);
+  for (const src of images) assert.ok(urls.has(src) || photos.has(src) || licensed.has(src), src);
   const ids = new Set(OBJECT_LIBRARY.map(o => o.id));
   for (const p of pieces) assert.ok(ids.has(`peca/${p.key}`), p.key);
 });

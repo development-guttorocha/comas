@@ -1,3 +1,4 @@
+import people from "@/content/social/recortes.json";
 import type { SlideContent } from "./canvas";
 import { ideaUrls, isIdeaScene } from "./ideias";
 import { sceneUrls, scenesOf } from "./scenePhotos";
@@ -7,10 +8,13 @@ import { sceneUrls, scenesOf } from "./scenePhotos";
  * uso livre da biblioteca. Vão na mesma lista das fotos de exemplo da página, com o prefixo `corte-`:
  * o layout escolhe se mostra a cena inteira ou o recorte.
  */
-export const CUTOUTS = ["pensativa", "estudio", "notebook", "leitura", "relogio", "perfil", "passeio", "mensagem", "espelho", "pausa", "poltrona", "planta", "cadeira", "filme", "atento", "feliz", "abraco", "pote", "rabanete", "escrita"] as const;
-type Cutout = (typeof CUTOUTS)[number];
+const FIRST_CUTOUTS = ["pensativa", "estudio", "notebook", "leitura", "relogio", "perfil", "passeio", "mensagem", "espelho", "pausa", "poltrona", "planta", "cadeira", "filme", "atento", "feliz", "abraco", "pote", "rabanete", "escrita"] as const;
+type FirstCutout = (typeof FIRST_CUTOUTS)[number];
 
-const BY_NICHE: Record<string, readonly Cutout[]> = {
+/** Segunda leva, com autor, origem e nichos em `content/social/recortes.json`: abre a lista de cada nicho. */
+export const CUTOUTS: readonly string[] = [...FIRST_CUTOUTS, ...people.map(p => p.id)];
+
+const BY_NICHE: Record<string, readonly FirstCutout[]> = {
   geral: ["pensativa", "leitura", "notebook"],
   creator: ["estudio", "mensagem", "filme"],
   contabilidade: ["notebook", "escrita", "leitura"],
@@ -34,13 +38,20 @@ const BY_NICHE: Record<string, readonly Cutout[]> = {
 /** Cenas de outros nichos que também servem ao estudo: o Mural precisa de variedade para não repetir foto. */
 const EXTRA_SCENES: Record<string, readonly string[]> = { estudo: ["cena-contabilidade-1", "cena-contabilidade-4", "cena-geral-4", "cena-creator-5"] };
 
+/** Recortes do nicho: os novos primeiro; os da primeira leva só completam quando há poucos. */
+function cutsOf(nicheId: string | undefined): readonly string[] {
+  const id = nicheId && BY_NICHE[nicheId] ? nicheId : "geral";
+  const fresh = people.filter(p => p.niches.includes(id)).map(p => p.id);
+  return fresh.length >= 3 ? fresh : [...fresh, ...BY_NICHE[id]!];
+}
+
 const PREFIX = "corte-";
 const DIR = "/studio-resources/recortes/";
-const isCut = (id: string) => id.startsWith(PREFIX) && (CUTOUTS as readonly string[]).includes(id.slice(PREFIX.length));
+const isCut = (id: string) => id.startsWith(PREFIX) && CUTOUTS.includes(id.slice(PREFIX.length));
 
 /** Lista de exemplo do nicho: recortes e cenas. */
 export const cutsAndScenes = (nicheId: string | undefined, scenesFrom: string | undefined): string[] =>
-  [...(BY_NICHE[nicheId ?? ""] ?? BY_NICHE.geral!).map(id => PREFIX + id), ...scenesOf(scenesFrom ?? nicheId), ...(EXTRA_SCENES[scenesFrom ?? ""] ?? [])];
+  [...cutsOf(nicheId).map(id => PREFIX + id), ...scenesOf(scenesFrom ?? nicheId), ...(EXTRA_SCENES[scenesFrom ?? ""] ?? [])];
 
 export const cutUrls = (ids: string | undefined | null): string[] =>
   (ids ?? "").split(",").map(id => id.trim()).filter(isCut).map(id => `${DIR}${id.slice(PREFIX.length)}.webp`);

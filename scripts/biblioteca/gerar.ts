@@ -5,7 +5,7 @@
  * Grava content/social/biblioteca.json. Roda sozinho em `npm run dev`, `npm test` e `npm run build`;
  * à mão: `npm run biblioteca`. Nome em português é opcional: content/social/biblioteca-nomes.json.
  */
-import { existsSync, promises as fs } from "node:fs";
+import { existsSync, promises as fs, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -15,6 +15,8 @@ const RESOURCES = path.join(ROOT, "public/studio-resources");
 const CONTENT = path.join(ROOT, "content/social");
 /** Têm aba própria (icons, photos, illustrations) ou são máscara e luz que só funcionam dentro de uma forma. */
 const SKIP = new Set(["icons", "photos", "illustrations", "reticula", "luz"]);
+/** Recortes de fotos do Pexels e do Unsplash: a licença vale para a arte pronta, não para a foto oferecida solta. */
+const LICENSED = new Set((JSON.parse(readFileSync(path.join(CONTENT, "recortes.json"), "utf8")) as { id: string }[]).map(c => `recortes/${c.id}`));
 
 /** Nome, palavras de busca e, nas peças de texto, a frase de exemplo. */
 type Name = [label: string, keywords: string, sample?: string];
@@ -45,7 +47,8 @@ async function isCutOut(file: string): Promise<{ ok: boolean; width: number; hei
 async function scanFolders(): Promise<{ found: Scan[]; opaque: string[] }> {
   const folders = (await fs.readdir(RESOURCES, { withFileTypes: true })).filter(d => d.isDirectory() && !SKIP.has(d.name)).map(d => d.name).sort();
   const files = (await Promise.all(folders.map(async folder =>
-    (await fs.readdir(path.join(RESOURCES, folder))).filter(f => f.endsWith(".webp")).map(f => ({ folder, id: f.slice(0, -5) }))))).flat();
+    (await fs.readdir(path.join(RESOURCES, folder))).filter(f => f.endsWith(".webp")).map(f => ({ folder, id: f.slice(0, -5) }))))).flat()
+    .filter(f => !LICENSED.has(`${f.folder}/${f.id}`));
   const found: Scan[] = [];
   const opaque: string[] = [];
   for (const f of files.sort((a, b) => `${a.folder}/${a.id}`.localeCompare(`${b.folder}/${b.id}`, "pt-BR", { numeric: true }))) {

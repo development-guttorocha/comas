@@ -16,6 +16,7 @@ import { ObjectPreview } from "./ObjectPreview";
 import { VectorPreview } from "./StudioResourceLibrary";
 import lib from "./studioResources.module.css";
 import st from "./addPanel.module.css";
+import StockCredit from "./StockCredit";
 import { useStockPhotos } from "./useStockPhotos";
 
 export type AddTab = "elementos" | "recursos" | "fotos";
@@ -55,7 +56,7 @@ export default function AddPanel({
   onResource: (asset: StudioResource) => void;
   onObject: (object: LibraryObject) => void;
   onPhoto: (url: string) => void;
-  onStockPhoto: (url: string, label: string) => void;
+  onStockPhoto: (url: string, label: string, linked?: boolean) => void;
   children: ReactNode;
 }) {
   const [query, setQuery] = useState("");
@@ -193,10 +194,7 @@ export default function AddPanel({
                       <img src={photo.thumbUrl} alt="" loading="lazy" decoding="async" />
                       <span>{stock.importingId === photo.id ? "Salvando foto…" : photo.title}</span>
                     </button>
-                    <div className={lib.stockMeta}>
-                      <span className={lib.providerBadge}>{photo.provider}</span>
-                      <a href={photo.sourceUrl} className={lib.credit} target="_blank" rel="noreferrer">{photo.author}</a>
-                    </div>
+                    <StockCredit photo={photo} />
                   </li>
                 ))}
               </ul>
