@@ -92,6 +92,11 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
     return Math.max(16, Math.min(el.size, Math.floor(el.w / (em + (rows.length > 1 ? 0.8 : 0.46))), Math.floor(el.h / (rows.length * 1.25))));
   }
   // Linha medida na fonte real: só encolhe quando o texto passa da caixa, e nunca por estimativa.
+  if (el.measured === "lines") {
+    const rows = (el.upper ? plain.toUpperCase() : plain).split("\n").map(r => measuredWidth(el.webFont, el.weight, Boolean(el.italic), r, el.letterSpacing ?? 0) ?? liveWidth(el, r));
+    const em = Math.max(...rows.map(r => r ?? 0));
+    return em > 0 ? Math.max(12, Math.min(el.size, Math.floor((el.w * 1.02) / em))) : el.size;
+  }
   if (el.measured) {
     const shown = el.upper ? plain.toUpperCase() : plain;
     const em = el.mix || el.swash ? mixedWidth(el, plain) : (hasExactWidths(el.webFont, el.weight, Boolean(el.italic)) ? null : liveWidth(el, shown)) ?? measuredWidth(el.webFont, el.weight, Boolean(el.italic), shown, el.letterSpacing ?? 0);

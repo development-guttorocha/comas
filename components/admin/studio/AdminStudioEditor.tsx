@@ -516,7 +516,7 @@ function StudioInner({
   const artFrameRef = useRef<HTMLDivElement>(null);
   /** Arrastando uma foto sobre a arte: id da foto que será trocada, ou "page" para entrar na página. */
   const [dropOver, setDropOver] = useState<string | null>(null);
-  const [muapiTarget, setMuapiTarget] = useState<{ mode: "element"; elementId: string } | { mode: "new" } | null>(null);
+  const [muapiTarget, setMuapiTarget] = useState<{ mode: "element"; elementId: string } | { mode: "new"; object?: boolean } | null>(null);
   const [cutoutTarget, setCutoutTarget] = useState<{ elementId: string; source: string; slideId: string; inFront?: boolean } | null>(null);
   const [customAiPrompt, setCustomAiPrompt] = useState("");
   const [recording, setRecording] = useState(false);
@@ -591,6 +591,15 @@ function StudioInner({
   useEffect(() => {
     loadPhotos();
   }, [loadPhotos]);
+
+  // Aviso deixado por quem criou o post (a IA não conseguiu fazer uma das imagens, por exemplo).
+  useEffect(() => {
+    const key = `estudio-aviso:${post.id}`;
+    const notice = sessionStorage.getItem(key);
+    if (!notice) return;
+    sessionStorage.removeItem(key);
+    show(notice);
+  }, [post.id, show]);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -1263,6 +1272,17 @@ function StudioInner({
     setEditingElementId(null);
     closeCompactPanel();
     show(`${asset.label} · adicionado à arte.`, "good");
+  }
+
+  /** Objeto criado pela IA: entra inteiro, na proporção dele, como os da biblioteca. */
+  function insertCreatedObject(url: string, width = 1, height = 1) {
+    const factor = (W * 0.52) / Math.max(width, height);
+    const w = width * factor;
+    const h = height * factor;
+    const made = imageEl("free", url, { x: (W - w) / 2, y: (H - h) / 2, w, h }, { fit: "contain" });
+    updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, made] }));
+    setSelectedElementId(made.id);
+    closeCompactPanel();
   }
 
   function insertObject(object: LibraryObject) {
@@ -4052,10 +4072,18 @@ function StudioInner({
       <MuapiGeneratorDialog
         open={muapiTarget !== null}
         kindFilter="image"
-        inlineDataUrl
+        object={muapiTarget?.mode === "new" && muapiTarget.object}
+        defaultAspect={({ carousel: "4:5", portrait: "3:4", square: "1:1", story: "9:16" } as const)[aspect]}
         defaultPrompt={`Ilustração ou fotografia editorial delicada sobre ${post.title.trim() || "o tema do post"}, paleta ${palette.background} e ${palette.accent}, sem palavras escritas`}
         onClose={() => setMuapiTarget(null)}
-        onResult={url => {
+        onResult={(url, meta) => {
+          if (muapiTarget?.mode === "new" && muapiTarget.object) {
+            insertCreatedObject(url, meta.width, meta.height);
+            loadPhotos();
+            setMuapiTarget(null);
+            show(meta.opaque ? "Objeto criado, mas a IA deixou um fundo. Use Remover fundo na foto." : "Objeto criado e colocado na página!", meta.opaque ? undefined : "good");
+            return;
+          }
           if (muapiTarget?.mode === "element") {
             updateSlideAt(safeIdx, s => ({
               ...s,

@@ -347,8 +347,8 @@ export type CanvasTextEl = ElBase & {
   webFont?: string;
   /** Estilos que a família `webFont` tem no Google Fonts, ex.: "400,400i,700". */
   webFontStyles?: string;
-  /** Linha dimensionada pela largura real da fonte (`fontMetrics.ts`), e não pela largura média da casa. */
-  measured?: boolean;
+  /** Linha dimensionada pela largura real da fonte (`fontMetrics.ts`), e não pela largura média da casa. `"lines"`: várias linhas já quebradas, e vale a mais comprida. */
+  measured?: boolean | "lines";
   /** Linha em curva: graus do arco entre a primeira e a última letra. Positivo sobe no meio, negativo desce. */
   arc?: number;
   /**
@@ -6397,6 +6397,7 @@ export type RebuildOptions = {
  */
 export function rebuildSlide(slide: CanvasSlide, opts: RebuildOptions): CanvasSlide {
   const synced = syncContent(slide);
+  if (slide.layoutId === FREE_LAYOUT && opts.layoutId === FREE_LAYOUT) return rebuildFreeSlide(synced, opts);
   const content: SlideContent = { ...(opts.content ?? synced.content) };
   const sameLayout = layoutById(opts.layoutId).id === layoutById(slide.layoutId).id;
   const toPage = <T extends CanvasElement>(e: T): T => moveToAspect(e, opts.fromAspect, opts.toAspect);
@@ -6434,6 +6435,35 @@ export function rebuildSlide(slide: CanvasSlide, opts: RebuildOptions): CanvasSl
   }
 
   return { ...built, content, elements: [...behind, ...elements, ...keep] };
+}
+
+/** Página sem modelo: desenhada do zero pela IA ou importada. */
+export const FREE_LAYOUT = "free";
+
+/** Sem modelo não há o que remontar: o desenho vai inteiro para o formato novo e só os textos trocam. */
+function rebuildFreeSlide(slide: CanvasSlide, opts: RebuildOptions): CanvasSlide {
+  const from = CANVAS_SIZE[opts.fromAspect];
+  const to = CANVAS_SIZE[opts.toAspect];
+  const k = Math.min(1, to.height / from.height);
+  const dx = Math.round((to.width - from.width * k) / 2);
+  const dy = Math.round((to.height - from.height * k) / 2);
+  const content: SlideContent = { ...slide.content, ...opts.content };
+  const items = (content.items ?? "").split("\n");
+  const elements = slide.elements.map((el): CanvasElement => {
+    const cover = !el.rotation && el.x <= 2 && el.y <= 2 && el.x + el.w >= from.width - 2 && el.y + el.h >= from.height - 2;
+    const sized = scaleElement(el, k);
+    const moved = opts.fromAspect === opts.toAspect ? el
+      : cover ? { ...el, x: 0, y: 0, w: to.width, h: to.height }
+      // Assinatura e numeração ficam no pé da página nova.
+      : el.role === "chrome" ? { ...el, y: Math.round(to.height - (from.height - el.y)) }
+      : { ...sized, x: sized.x + dx, y: sized.y + dy };
+    if (moved.type !== "text" || !opts.content || !isContentRole(moved.role)) return moved;
+    const text = moved.role === "items" && moved.part !== undefined ? items[moved.part] : opts.content[moved.role];
+    // Quebra em linhas é do desenho antigo: o texto novo volta a quebrar sozinho.
+    if (!text || text === moved.text) return moved;
+    return { ...moved, text, ...(moved.measured === "lines" && !text.includes("\n") ? { measured: undefined } : {}) };
+  });
+  return { ...slide, content, elements };
 }
 
 /** Papéis cuja frase o layout fatia em linhas (as listas e parágrafos em linhas ficam de fora). */

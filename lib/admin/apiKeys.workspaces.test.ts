@@ -98,7 +98,7 @@ test("each workspace reads and writes only its own keys", async () => {
   }
 });
 
-test("connectAi refuses a bad key without saving, and saves a good one with a model it can reach", async () => {
+test("connectAi refuses a bad key without saving, and saves a good one on automatic, falling back to a model it can reach", async () => {
   const prev = { fetch: globalThis.fetch, url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY, secret: process.env.AUTH_SECRET, vercel: process.env.VERCEL };
   process.env.SUPABASE_URL = "https://example.supabase.co";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test_key";
@@ -111,8 +111,9 @@ test("connectAi refuses a bad key without saving, and saves a good one with a mo
     if (url.hostname === "generativelanguage.googleapis.com") {
       const key = new Headers(init?.headers).get("x-goog-api-key");
       if (key !== "AIza-chave-boa-de-teste") return Response.json({ error: { message: "API key not valid" } }, { status: 400 });
-      if (url.pathname.endsWith("/models")) return Response.json({ models: [{ name: "models/gemini-3.6-flash", supportedGenerationMethods: ["generateContent"] }] });
-      assert.match(url.pathname, /gemini-3\.6-flash:generateContent$/);
+      if (url.pathname.endsWith("/models")) return Response.json({ models: [{ name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"] }] });
+      // Esta chave não abre os modelos de cima da lista: a pergunta desce até o que ela alcança.
+      if (!url.pathname.endsWith("/gemini-3.5-flash-lite:generateContent")) return Response.json({ error: { message: "model not found", status: "NOT_FOUND" } }, { status: 404 });
       return broke ? Response.json({}, { status: 429 }) : Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] } }] });
     }
     if (!url.pathname.endsWith("/rest/v1/social_settings")) return new Response("[]", { status: 404 });
@@ -130,7 +131,7 @@ test("connectAi refuses a bad key without saving, and saves a good one with a mo
     assert.equal((await connectAi("antigravity", "curta", "cliente-c")).saved, false);
     const good = await connectAi("antigravity", " AIza-chave-boa-de-teste\n", "cliente-c");
     assert.deepEqual([good.saved, good.ok], [true, true]);
-    assert.equal((await getRuntimeEnv("cliente-c", true)).GEMINI_MODEL, "gemini-3.6-flash");
+    assert.equal((await getRuntimeEnv("cliente-c", true)).GEMINI_MODEL ?? "", "");
     broke = true;
     const limited = await connectAi("antigravity", "AIza-chave-boa-de-teste", "cliente-c");
     assert.deepEqual([limited.saved, limited.ok], [true, false]);

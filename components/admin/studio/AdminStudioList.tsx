@@ -154,6 +154,7 @@ export default function AdminStudioList() {
   const [newsUrl, setNewsUrl] = useState("");
   const [preset, setPreset] = useState<TemplatePreset>("repertorio_banca");
   const [outputs, setOutputs] = useState<StudioOutputKind[]>(["carousel"]);
+  const [design, setDesign] = useState<"new" | "templates">("new");
   const [variations, setVariations] = useState<SocialPost[]>([]);
 
   const [recording, setRecording] = useState(false);
@@ -425,8 +426,8 @@ export default function AdminStudioList() {
       return;
     }
 
-    if (outputs.length === 1) {
-      setBusyLabel("Montando seu post com as cores e o jeito da sua marca…");
+    if (design === "new" || outputs.length === 1) {
+      setBusyLabel(design === "new" ? "Desenhando um post do zero. Pode levar até quatro minutos…" : "Montando seu post com as cores e o jeito da sua marca…");
       try {
         const res = await fetch("/api/social/generate", {
           method: "POST",
@@ -436,14 +437,17 @@ export default function AdminStudioList() {
             idea: idea.trim(),
             preset,
             output: outputs[0],
+            design,
             look: brandLook(undefined, theme),
             paletteId: brandStyle(theme)?.paletteId,
             save: true,
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({ error: "A IA demorou demais. Tente de novo, com uma ideia mais curta ou menos páginas." }));
         if (!res.ok) throw new Error(data.error || "Erro ao criar post");
         closeAiModal();
+        // O aviso (uma imagem que não ficou pronta, por exemplo) aparece no editor, que abre em seguida.
+        if (data.notice) sessionStorage.setItem(`estudio-aviso:${data.post.id}`, String(data.notice));
         router.push(String(data.editUrl || `/admin/estudio/${encodeURIComponent(data.post.id)}`));
       } catch (err) {
         show(err);
@@ -570,7 +574,7 @@ export default function AdminStudioList() {
       crumbs={[{ label: "Meus posts" }]}
       actions={
         <>
-          <Link href="/admin/estudio/importar-layout" className={styles.button}>Importar layout</Link>
+          <Link href="/admin/estudio/importar-layout" className={styles.button}>Importar post</Link>
           <Link href="/admin/estudio/lixeira" className={styles.button}><TrashIcon />Lixeira</Link>
           <button type="button" className={styles.button} onClick={() => void createPost(false)}>
             <PlusIcon />Em branco
@@ -912,7 +916,19 @@ export default function AdminStudioList() {
           </div>
 
           <div style={{ display: "grid", gap: 10 }}>
-            <label className={styles.field}>
+            <div className={styles.field}>
+              <span className={styles.label}>Visual</span>
+              <div className={st.formatCardsRow}>
+                {([["new", "Desenho novo"], ["templates", "Com os modelos"]] as const).map(([id, label]) => (
+                  <button key={id} type="button" className={st.softChip} style={{ borderRadius: 999 }} aria-pressed={design === id} onClick={() => { setDesign(id); if (id === "new") setOutputs(o => o.slice(0, 1)); }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <span className={styles.hint}>{design === "new" ? "A IA inventa uma composição para esta ideia. Todas as camadas são editáveis." : "A IA escreve os textos e usa os modelos prontos do izibizi."}</span>
+            </div>
+
+            {design === "templates" ? <label className={styles.field}>
               <span className={styles.label}>Tipo de aula / estrutura</span>
               <select
                 className={styles.select}
@@ -926,10 +942,10 @@ export default function AdminStudioList() {
                   </option>
                 ))}
               </select>
-            </label>
+            </label> : null}
 
             <div className={styles.field}>
-              <span className={styles.label}>Formato(s) para gerar</span>
+              <span className={styles.label}>{design === "new" ? "Formato" : "Formato(s) para gerar"}</span>
               <div className={st.formatCardsRow}>
                 {(["carousel", "single", "story"] as StudioOutputKind[]).map(out => {
                   const active = outputs.includes(out);
@@ -940,7 +956,7 @@ export default function AdminStudioList() {
                       className={st.softChip}
                       style={{ borderRadius: 999 }}
                       aria-pressed={active}
-                      onClick={() => toggleOutput(out)}
+                      onClick={() => (design === "new" ? setOutputs([out]) : toggleOutput(out))}
                     >
                       {OUTPUT_LABELS[out]}
                     </button>

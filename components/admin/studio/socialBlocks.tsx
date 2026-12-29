@@ -111,7 +111,6 @@ function SocialCoverView({
       <MuapiGeneratorDialog
         open={muapiOpen}
         kindFilter="image"
-        inlineDataUrl
         defaultPrompt={`Fotografia editorial minimalista sobre escrita, caderno de papel creme e luz natural, sem texto, inspirado em: ${props.title}`}
         onResult={url => set({ imageUrl: url })}
         onClose={() => setMuapiOpen(false)}
@@ -450,7 +449,6 @@ function SocialImageView({
       <MuapiGeneratorDialog
         open={muapiOpen}
         kindFilter="image"
-        inlineDataUrl
         defaultPrompt={props.title || props.caption || "Fotografia editorial minimalista de caderno, café e livros"}
         onResult={url => set({ imageUrl: url })}
         onClose={() => setMuapiOpen(false)}

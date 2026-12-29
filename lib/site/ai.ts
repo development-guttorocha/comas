@@ -1,5 +1,5 @@
 import { getRuntimeEnv, type RuntimeEnv } from "@/lib/admin/apiKeys";
-import { askText } from "@/lib/ai/textModels";
+import { askAnyAi, NO_AI } from "@/lib/ai/textModels";
 import { getConfiguredAiProvider } from "@/lib/social/ai";
 import { brandIntro, currentBrandVoice, type BrandVoice } from "@/lib/social/brandVoice";
 import { getSocialKnowledgeBase } from "@/lib/social/knowledgeBase";
@@ -7,12 +7,11 @@ import { applyAiText, blockTextForAi } from "./aiText";
 import { normalizeSiteDocumentV2, type SiteDocumentV2, type SiteNiche } from "./schema";
 
 async function runPrompt(env: RuntimeEnv, systemPrompt: string, userPrompt: string): Promise<string> {
-  const provider = getConfiguredAiProvider(env);
-  if (!provider) {
-    throw new Error("A IA ainda não está conectada neste espaço. Conecte em Conexões, Conectar IA.");
+  if (!getConfiguredAiProvider(env)) {
+    throw new Error(NO_AI);
   }
 
-  return askText(env, provider, { system: systemPrompt, prompt: userPrompt, json: true });
+  return askAnyAi(env, { system: systemPrompt, prompt: userPrompt, json: true });
 }
 
 function parseJsonObject(raw: string): Record<string, unknown> {
