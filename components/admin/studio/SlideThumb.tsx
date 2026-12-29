@@ -108,7 +108,7 @@ export const SlideArt = memo(function SlideArt({ slide, total, aspect, paletteId
     };
   }, [faces, drawn]);
 
-  if (!drawn) return <div ref={holder} style={{ width: "100%", height: "100%" }} />;
+  if (!drawn) return <div ref={holder} className={st.holder}><span className={st.loading} /></div>;
   return (
     <CanvasSlideView
       slide={slide}
@@ -181,19 +181,42 @@ function CoverImage({ src, onMissing }: { src: string; onMissing: () => void }) 
   );
 }
 
+/** Fotos da arte viva que demoram mais que isso deixam de segurar a animação de carregamento. */
+const PHOTO_WAIT = 10_000;
+
+/** Vira true quando a arte viva já foi desenhada e as fotos dela chegaram. `subject` muda quando ela passa a ser outra. */
+function useArtLoaded(art: RefObject<HTMLElement | null>, drawing: boolean, subject: string): boolean {
+  const [loadedSubject, setLoadedSubject] = useState<string | null>(null);
+  const loaded = loadedSubject === subject;
+  useEffect(() => {
+    if (!drawing || loaded) return;
+    const started = performance.now();
+    const timer = setInterval(() => {
+      const drawn = art.current?.querySelector(`:scope > :not(.${st.holder}) *`);
+      const photos = [...(art.current?.querySelectorAll("img") ?? [])];
+      if (drawn && (photos.every(img => img.complete) || performance.now() - started > PHOTO_WAIT)) setLoadedSubject(subject);
+    }, 200);
+    return () => clearInterval(timer);
+  }, [art, drawing, loaded, subject]);
+  return loaded;
+}
+
 /**
  * Quadro na largura de quem o contém, preenchido só perto da tela. Com `image`, mostra a capa pronta,
  * e a arte viva (`children`, em 1080 px reduzida por escala) entra com `live` ou quando a imagem não vem.
  */
-function ScaledFrame({ aspect, image, color, live = false, children }: {
+function ScaledFrame({ aspect, image, color, live = false, wait = false, children }: {
   aspect: StudioAspect;
   image?: string;
   /** Cor da arte, que segura o lugar enquanto a capa não chega. */
   color?: string;
   live?: boolean;
+  /** Ainda não se sabe o que mostrar, mas vem alguma coisa. */
+  wait?: boolean;
   children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const art = useRef<HTMLDivElement>(null);
   const [missing, setMissing] = useState("");
   const [giveUp] = useState(() => failures >= FAILURE_LIMIT);
   const showImage = Boolean(image) && missing !== image && !giveUp;
@@ -202,6 +225,8 @@ function ScaledFrame({ aspect, image, color, live = false, children }: {
 
   const [width, setWidth] = useState(0);
   const { width: W, height: H } = CANVAS_SIZE[aspect];
+  const artLoaded = useArtLoaded(art, drawing && width > 0, image ?? "");
+  const loading = wait || (Boolean(children) && !(needsArt && artLoaded));
 
   useEffect(() => {
     const el = box.current;
@@ -218,10 +243,11 @@ function ScaledFrame({ aspect, image, color, live = false, children }: {
         <CoverImage key={image} src={image} onMissing={() => setMissing(image)} />
       ) : null}
       {drawing && width ? (
-        <div style={{ position: "absolute", top: 0, left: 0, width: W, height: H, transformOrigin: "top left", transform: `scale(${width / W})` }}>
+        <div ref={art} style={{ position: "absolute", top: 0, left: 0, width: W, height: H, transformOrigin: "top left", transform: `scale(${width / W})` }}>
           {children}
         </div>
       ) : null}
+      {loading ? <span className={st.loading} /> : null}
     </div>
   );
 }
@@ -271,7 +297,7 @@ function TemplateArt({ template: base, theme, title: nextTitle, niche }: Templat
 export const TemplateThumb = memo(function TemplateThumb(props: TemplateThumbProps) {
   const { template, theme, title, niche, wait, draft } = props;
   const aspect = template.aspect || "carousel";
-  if (wait) return <ScaledFrame aspect={aspect} />;
+  if (wait) return <ScaledFrame aspect={aspect} wait />;
   // Nicho criado com IA só existe no navegador de quem criou: não há imagem pronta para ele.
   const known = !draft && (!niche || nicheById(niche.id) === niche);
   const image = known ? templateCoverUrl(template.id, niche?.id ?? ORIGINAL_NICHE, theme) : undefined;
