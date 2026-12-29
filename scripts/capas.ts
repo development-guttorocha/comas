@@ -23,7 +23,7 @@ async function main() {
   process.env.COVER_PARALLEL ??= "4";
   const { getSupabaseConfig } = await import("../lib/supabase");
   const { canRenderCovers, fillCovers } = await import("../lib/social/coverRender");
-  if (process.env.VERCEL_ENV !== "preview" && !getSupabaseConfig() || !canRenderCovers()) return console.log("Capas: sem armazenamento ou navegador neste ambiente, nada a gerar.");
+  if (!getSupabaseConfig() || !canRenderCovers()) return console.log("Capas: sem armazenamento ou navegador neste ambiente, nada a gerar.");
 
   const { ORIGINAL_NICHE, templateCoverArt } = await import("../lib/social/coverArt");
   const { ALL_NICHES } = await import("../lib/social/niches");
@@ -41,7 +41,6 @@ async function main() {
       if (i > 60 || server.exitCode !== null) throw new Error("O site não respondeu para gerar as capas.");
       await new Promise(r => setTimeout(r, 500));
     }
-    if (!getSupabaseConfig()) { const { fillCovers: f } = await import("../lib/social/coverRender"); console.log("TESTE", JSON.stringify(await f(arts(first!).slice(0, 40), origin, Date.now() + 90000)), Date.now() - started); return; }
     const { missing, done, failed } = await fillCovers([first!, ORIGINAL_NICHE, ...rest].flatMap(arts), origin, started + BUDGET);
     console.log(`Capas: ${missing} faltavam, ${done} geradas, ${failed} falharam, em ${Math.round((Date.now() - started) / 1000)} s.`);
   } finally {
