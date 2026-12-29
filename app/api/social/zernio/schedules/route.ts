@@ -6,6 +6,10 @@ import {
   requireConfig, requireSameOrigin, requireZernioOwner,
 } from "@/lib/social/zernio/server";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
 function dateParam(value: string | null): number {
   if (!value || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value)) return NaN;
   return Date.parse(value);

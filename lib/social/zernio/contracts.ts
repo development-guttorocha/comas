@@ -10,12 +10,13 @@ export const POST_STATUSES = [
 export type PostStatus = (typeof POST_STATUSES)[number];
 export type ConnectedAccount = { id: string; username: string };
 export type ImageUpload = { bytes: Buffer; contentType: "image/jpeg" | "image/png" };
-export type ProviderPost = { id: string; status: PostStatus; updatedAt: string };
+export type ProviderPost = { id: string; status: PostStatus; updatedAt: string; platformPostUrl?: string };
 export type ScheduleInput = {
   id: string;
   studioPostId: string;
   accountId: string;
   scheduledFor: string;
+  publishNow?: boolean;
   caption: string;
   images: File[];
 };
@@ -56,23 +57,38 @@ export function assertLeadTime(scheduledFor: string, now = Date.now()) {
   }
 }
 
-export function parseSchedule(form: FormData): ScheduleInput {
-  const [id, studioPostId, accountId, date, caption, confirmation] = [
-    "id", "studioPostId", "accountId", "scheduledFor", "caption", "confirm",
-  ].map(field => form.get(field));
-  if (
-    typeof id !== "string" || !OPERATION_ID.test(id) ||
-    typeof studioPostId !== "string" || !/^[\w-]{1,128}$/.test(studioPostId) ||
-    typeof accountId !== "string" || !OBJECT_ID.test(accountId) ||
-    typeof date !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/.test(date) ||
-    !Number.isFinite(Date.parse(date)) || typeof caption !== "string" ||
-    Array.from(caption).length > 2200 || confirmation !== "schedule"
-  ) {
-    throw new IntegrationError("invalid_schedule");
+const ISO_DATE_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/;
+
+function parseIsoInstant(date: FormDataEntryValue | null): string | null {
+  if (typeof date !== "string" || !ISO_DATE_TIME.test(date) || !Number.isFinite(Date.parse(date))) {
+    return null;
   }
   // Date.parse normalizes impossible calendar dates such as February 30.
   const day = date.slice(0, 10);
   if (new Date(day + "T00:00:00Z").toISOString().slice(0, 10) !== day) {
+    return null;
+  }
+  return new Date(date).toISOString();
+}
+
+export function parseSchedule(form: FormData, now = Date.now()): ScheduleInput {
+  const [id, studioPostId, accountId, date, caption, confirmation] = [
+    "id", "studioPostId", "accountId", "scheduledFor", "caption", "confirm",
+  ].map(field => form.get(field));
+  const publishNow = confirmation === "publish_now";
+  if (
+    typeof id !== "string" || !OPERATION_ID.test(id) ||
+    typeof studioPostId !== "string" || !/^[\w-]{1,128}$/.test(studioPostId) ||
+    typeof accountId !== "string" || !OBJECT_ID.test(accountId) ||
+    typeof caption !== "string" || Array.from(caption).length > 2200 ||
+    (confirmation !== "schedule" && !publishNow)
+  ) {
+    throw new IntegrationError("invalid_schedule");
+  }
+  const scheduledFor = publishNow && (date === null || date === "")
+    ? new Date(now).toISOString()
+    : parseIsoInstant(date);
+  if (!scheduledFor) {
     throw new IntegrationError("invalid_schedule");
   }
   const images = form.getAll("images");
@@ -84,5 +100,13 @@ export function parseSchedule(form: FormData): ScheduleInput {
   if (images.reduce((total, file) => total + file.size, 0) > MAX_FORM_BYTES) {
     throw new IntegrationError("images_too_large", 413);
   }
-  return { id, studioPostId, accountId, scheduledFor: new Date(date).toISOString(), caption, images };
+  return {
+    id,
+    studioPostId,
+    accountId,
+    scheduledFor,
+    ...(publishNow ? { publishNow: true } : {}),
+    caption,
+    images,
+  };
 }

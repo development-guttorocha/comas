@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CloseIcon, SparkIcon } from "../icons";
 import { ASPECT_DIMENSIONS, canScheduleAspect, type StudioAspect } from "@/lib/social/studioTypes";
 import styles from "../admin.module.css";
@@ -14,11 +14,61 @@ type ZernioAccountsResponse = {
   accounts?: Array<{ id: string; username?: string }>;
 };
 
+type PublishMode = "now" | "schedule";
+
+export type ZernioPublishResult = {
+  mode: PublishMode;
+  plannedDate: string;
+  status?: string;
+  platformPostUrl?: string;
+};
+
+type ScheduleApiResponse = {
+  id?: string;
+  status?: string;
+  platformPostUrl?: string;
+  message?: string;
+  error?: string;
+};
+
+const TERMINAL_ATTEMPT_ERRORS = new Set([
+  "provider_publish_failed",
+  "provider_conflict",
+  "schedule_payload_changed",
+  "schedule_conflict",
+  "invalid_schedule",
+  "insufficient_schedule_lead",
+  "invalid_images",
+  "images_too_large",
+]);
+
+const ERROR_MESSAGES: Record<string, string> = {
+  invalid_origin: "A origem deste endereço não corresponde a ZERNIO_APP_ORIGIN no servidor.",
+  provider_publish_failed: "O Instagram não concluiu a publicação. Confira a conta em Conexões e tente novamente.",
+  provider_write_pending: "O envio anterior ainda está sendo processado na Zernio. Aguarde alguns segundos e confirme de novo.",
+  provider_conflict: "Este mesmo conteúdo já foi enviado para esta conta nas últimas 24 horas.",
+  provider_billing_required: "A Zernio pede faturamento ativo neste workspace antes de publicar.",
+  provider_rate_limited: "A Zernio limitou os envios por alguns instantes. Aguarde um minuto e tente de novo.",
+  provider_unavailable: "A conexão com a Zernio oscilou. Confirme novamente para verificar sem duplicar o post.",
+  provider_upload_failed: "Falha ao enviar as imagens para a Zernio. Tente confirmar novamente.",
+  account_not_connected: "A conta do Instagram precisa ser conectada ou reautorizada em Conexões.",
+  account_not_enabled: "Esta conta do Instagram não está habilitada para publicação neste espaço.",
+  scheduling_disabled: "A publicação direta está desligada neste ambiente (ZERNIO_SCHEDULING_ENABLED).",
+  insufficient_schedule_lead: "Escolha um horário com pelo menos 10 minutos de antecedência.",
+  invalid_images: "As imagens exportadas não atenderam ao formato ou proporção aceitos pelo Instagram.",
+  images_too_large: "As imagens exportadas ultrapassaram o limite de tamanho do envio.",
+};
+
+function formatLocalDate(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 function defaultScheduleDateTime() {
   const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
   d.setHours(18, 0, 0, 0);
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${formatLocalDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export default function ZernioScheduleDialog({
@@ -37,19 +87,28 @@ export default function ZernioScheduleDialog({
   slideCount: number;
   aspect: StudioAspect;
   onExportBlobs: () => Promise<Blob[]>;
-  onScheduled: (plannedDate: string) => void;
+  onScheduled: (plannedDate: string, result?: ZernioPublishResult) => void;
   onClose: () => void;
 }) {
   const [status, setStatus] = useState<ZernioAccountsResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<PublishMode>("now");
   const [accountId, setAccountId] = useState("");
   const [scheduledLocal, setScheduledLocal] = useState(defaultScheduleDateTime);
   const [caption, setCaption] = useState(initialCaption);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
+  const attemptRef = useRef<{ key: string; id: string; startedAt: string } | null>(null);
 
   useEffect(() => {
-    if (!open || !canScheduleAspect(aspect)) return;
+    if (!open) {
+      attemptRef.current = null;
+      return;
+    }
+    attemptRef.current = null;
+    setPublishedUrl(null);
+    if (!canScheduleAspect(aspect)) return;
     setCaption(initialCaption);
     setError("");
     setLoading(true);
@@ -67,32 +126,60 @@ export default function ZernioScheduleDialog({
       .finally(() => setLoading(false));
   }, [open, initialCaption, aspect]);
 
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && !submitting) onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, submitting, onClose]);
+
   if (!open) return null;
 
   const accounts = status?.accounts ?? [];
   const canSchedule = status?.state === "connected" && status?.canSchedule !== false && accounts.length > 0;
+  const chosenAccount = accounts.find(acc => acc.id === accountId) ?? accounts[0];
+  const chosenLabel = chosenAccount?.username ? `@${chosenAccount.username}` : "sua conta conectada";
+
+  function requestClose() {
+    if (!submitting) onClose();
+  }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!canSchedule || submitting) return;
-    const targetMs = Date.parse(scheduledLocal);
-    if (!Number.isFinite(targetMs) || targetMs < Date.now() + 10 * 60_000) {
+    const immediate = mode === "now";
+    const targetMs = immediate ? Date.now() : Date.parse(scheduledLocal);
+    if (!immediate && (!Number.isFinite(targetMs) || targetMs < Date.now() + 10 * 60_000)) {
       setError("Escolha um horário com pelo menos 10 minutos de antecedência.");
       return;
     }
     setSubmitting(true);
     setError("");
+    let errorCode: string | undefined;
     try {
+      const targetAccountId = accountId || accounts[0]!.id;
+      const attemptKey = JSON.stringify([mode, postId, targetAccountId, immediate ? "now" : scheduledLocal, caption, slideCount]);
+      if (attemptRef.current?.key !== attemptKey) {
+        attemptRef.current = {
+          key: attemptKey,
+          id: crypto.randomUUID(),
+          startedAt: new Date().toISOString(),
+        };
+      }
+      const attempt = attemptRef.current;
+
       const blobs = await onExportBlobs();
       if (!blobs.length) throw new Error("Nenhuma página encontrada para enviar.");
-      const isoUtc = new Date(targetMs).toISOString();
+      const isoUtc = immediate ? attempt.startedAt : new Date(targetMs).toISOString();
       const form = new FormData();
-      form.set("id", crypto.randomUUID());
+      form.set("id", attempt.id);
       form.set("studioPostId", postId);
-      form.set("accountId", accountId || accounts[0]!.id);
+      form.set("accountId", targetAccountId);
       form.set("scheduledFor", isoUtc);
       form.set("caption", caption);
-      form.set("confirm", "schedule");
+      form.set("confirm", immediate ? "publish_now" : "schedule");
       blobs.forEach((blob, idx) => {
         form.append("images", blob, `pagina-${String(idx + 1).padStart(2, "0")}.png`);
       });
@@ -101,25 +188,41 @@ export default function ZernioScheduleDialog({
         method: "POST",
         body: form,
       });
-      const data = await res.json().catch(() => null);
+      const data = (await res.json().catch(() => null)) as ScheduleApiResponse | null;
       if (!res.ok) {
-        const msg = (data as { message?: string; error?: string } | null)?.message
-          || (data as { error?: string } | null)?.error
-          || "Não foi possível agendar no Instagram agora.";
+        errorCode = data?.error;
+        if (errorCode && TERMINAL_ATTEMPT_ERRORS.has(errorCode)) {
+          attemptRef.current = null;
+        }
+        const msg = (errorCode ? ERROR_MESSAGES[errorCode] : undefined)
+          || data?.message
+          || errorCode
+          || (immediate ? "Não foi possível publicar no Instagram agora." : "Não foi possível agendar no Instagram agora.");
         throw new Error(msg);
       }
 
-      const plannedDate = scheduledLocal.slice(0, 10);
+      attemptRef.current = null;
+      const plannedDate = immediate ? formatLocalDate(new Date()) : scheduledLocal.slice(0, 10);
       await fetch("/api/social/calendar", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: postId, plannedDate }),
       }).catch(() => {});
 
-      onScheduled(plannedDate);
-      onClose();
+      const publishResult: ZernioPublishResult = {
+        mode,
+        plannedDate,
+        status: data?.status,
+        platformPostUrl: typeof data?.platformPostUrl === "string" ? data.platformPostUrl : undefined,
+      };
+      onScheduled(plannedDate, publishResult);
+      if (immediate && publishResult.platformPostUrl) {
+        setPublishedUrl(publishResult.platformPostUrl);
+      } else {
+        onClose();
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro ao agendar publicação.");
+      setError(err instanceof Error ? err.message : (mode === "now" ? "Erro ao publicar agora." : "Erro ao agendar publicação."));
     } finally {
       setSubmitting(false);
     }
@@ -130,7 +233,7 @@ export default function ZernioScheduleDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="zernio-schedule-title"
-      onClick={onClose}
+      onClick={requestClose}
       style={{
         position: "fixed",
         inset: 0,
@@ -157,13 +260,33 @@ export default function ZernioScheduleDialog({
           <h2 id="zernio-schedule-title" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
             Publicar no Instagram
           </h2>
-          <button type="button" className={`${styles.button} ${styles.ghost} ${styles.iconButton}`} aria-label="Fechar" onClick={onClose}>
+          <button type="button" className={`${styles.button} ${styles.ghost} ${styles.iconButton}`} aria-label="Fechar" disabled={submitting} onClick={requestClose}>
             <CloseIcon />
           </button>
         </div>
 
         <div style={{ padding: "16px 18px 20px", display: "grid", gap: 14 }}>
-          {!canScheduleAspect(aspect) ? (
+          {publishedUrl ? (
+            <div style={{ display: "grid", gap: 12 }} role="status">
+              <p style={{ margin: 0, fontSize: 14 }}>
+                <strong style={{ color: "var(--good)" }}>Publicado no Instagram!</strong> Seu post já está no ar em <strong>{chosenLabel}</strong>.
+              </p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                <button type="button" className={styles.button} onClick={onClose}>
+                  Fechar
+                </button>
+                <a
+                  href={publishedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${styles.button} ${styles.primary}`}
+                  onClick={onClose}
+                >
+                  Ver no Instagram ↗
+                </a>
+              </div>
+            </div>
+          ) : !canScheduleAspect(aspect) ? (
             <div style={{ display: "grid", gap: 10 }}>
               <p style={{ margin: 0, fontSize: 14 }}>
                 {aspect === "story"
@@ -182,8 +305,8 @@ export default function ZernioScheduleDialog({
                   : status?.state === "unconfigured"
                   ? "O Instagram ainda não está conectado neste espaço. Conecte uma vez para agendar os posts direto daqui."
                   : status?.state === "connected" && status?.canSchedule === false
-                    ? "Conta conectada, mas o agendamento automático ainda está desligado neste espaço."
-                    : "Conecte uma conta Business ou Creator do Instagram para agendar direto do estúdio."}
+                    ? "Conta conectada, mas a publicação direta ainda está desligada neste espaço."
+                    : "Conecte uma conta Business ou Creator do Instagram para publicar direto do estúdio."}
               </p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <Link href="/admin/integracoes/zernio" className={`${styles.button} ${styles.primary}`} onClick={onClose}>
@@ -194,13 +317,53 @@ export default function ZernioScheduleDialog({
             </div>
           ) : (
             <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12 }}>
+              <div style={{ display: "grid", gap: 6 }}>
+                <span className={styles.label}>Quando publicar</span>
+                <div
+                  className={styles.tabs}
+                  role="tablist"
+                  aria-label="Quando publicar"
+                  onKeyDown={e => {
+                    if (submitting) return;
+                    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                      e.preventDefault();
+                      setError("");
+                      setMode(prev => (prev === "now" ? "schedule" : "now"));
+                    }
+                  }}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    className={styles.tab}
+                    aria-selected={mode === "now"}
+                    disabled={submitting}
+                    onClick={() => { setError(""); setMode("now"); }}
+                  >
+                    Publicar agora
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    className={styles.tab}
+                    aria-selected={mode === "schedule"}
+                    disabled={submitting}
+                    onClick={() => { setError(""); setMode("schedule"); }}
+                  >
+                    Agendar horário
+                  </button>
+                </div>
+              </div>
+
               <p className={styles.hint} style={{ margin: 0 }}>
-                Serão exportadas {slideCount} {slideCount === 1 ? "imagem" : "imagens"} em alta resolução para publicação automática.
+                {mode === "now"
+                  ? `Serão exportadas ${slideCount} ${slideCount === 1 ? "imagem" : "imagens"} em alta resolução e publicadas imediatamente em ${chosenLabel}.`
+                  : `Serão exportadas ${slideCount} ${slideCount === 1 ? "imagem" : "imagens"} em alta resolução para publicação automática no horário escolhido.`}
               </p>
 
               <label className={styles.field}>
                 <span className={styles.label}>Conta do Instagram</span>
-                <select className={styles.select} value={accountId} onChange={e => setAccountId(e.target.value)} required>
+                <select className={styles.select} value={accountId} disabled={submitting} onChange={e => setAccountId(e.target.value)} required>
                   {accounts.map(acc => (
                     <option key={acc.id} value={acc.id}>
                       {acc.username ? `@${acc.username}` : acc.id}
@@ -209,16 +372,19 @@ export default function ZernioScheduleDialog({
                 </select>
               </label>
 
-              <label className={styles.field}>
-                <span className={styles.label}>Data e horário da publicação</span>
-                <input
-                  type="datetime-local"
-                  className={styles.input}
-                  value={scheduledLocal}
-                  onChange={e => setScheduledLocal(e.target.value)}
-                  required
-                />
-              </label>
+              {mode === "schedule" ? (
+                <label className={styles.field}>
+                  <span className={styles.label}>Data e horário da publicação</span>
+                  <input
+                    type="datetime-local"
+                    className={styles.input}
+                    value={scheduledLocal}
+                    disabled={submitting}
+                    onChange={e => setScheduledLocal(e.target.value)}
+                    required
+                  />
+                </label>
+              ) : null}
 
               <label className={styles.field}>
                 <span className={styles.label}>Legenda ({caption.length}/2200)</span>
@@ -227,6 +393,7 @@ export default function ZernioScheduleDialog({
                   rows={5}
                   maxLength={2200}
                   value={caption}
+                  disabled={submitting}
                   onChange={e => setCaption(e.target.value)}
                   placeholder="Escreva a legenda do post…"
                 />
@@ -235,11 +402,14 @@ export default function ZernioScheduleDialog({
               {error ? <p className={styles.error} role="alert" style={{ margin: 0 }}>{error}</p> : null}
 
               <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
-                <button type="button" className={styles.button} disabled={submitting} onClick={onClose}>
+                <button type="button" className={styles.button} disabled={submitting} onClick={requestClose}>
                   Cancelar
                 </button>
                 <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={submitting}>
-                  <SparkIcon />{submitting ? "Exportando e agendando…" : "Confirmar agendamento"}
+                  <SparkIcon />
+                  {submitting
+                    ? (mode === "now" ? "Exportando e publicando…" : "Exportando e agendando…")
+                    : (mode === "now" ? "Publicar agora" : "Confirmar agendamento")}
                 </button>
               </div>
             </form>
