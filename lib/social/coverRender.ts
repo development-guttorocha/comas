@@ -157,9 +157,11 @@ export const coverKey = (art: CoverArt): string =>
 export async function coverImage(art: CoverArt, origin: string, cookie = ""): Promise<{ image: Buffer | null; fresh: boolean; render?: () => Promise<unknown> }> {
   const key = coverKey(art);
   const { current, latest } = paths(key);
+  // As duas de uma vez: uma capa que falta é a que mais demora para aparecer, e não pode esperar duas viagens em fila.
+  const older = readStored(latest).catch(() => null);
   const stored = await readStored(current);
   if (stored) return { image: stored, fresh: true };
-  const image = await readStored(latest);
+  const image = await older;
   const full = line.length >= MAX_WAITING;
   return { image, fresh: false, render: full ? undefined : () => renderOnce(key, art, origin, cookie) };
 }
@@ -193,7 +195,8 @@ export async function fillCovers(arts: CoverArt[], origin: string, deadline: num
   const missing = new Map(arts.map(art => [coverKey(art), art] as const).filter(([key]) => !have.has(key)));
   const todo = [...missing];
   const result = { missing: todo.length, done: 0, failed: 0 };
-  await Promise.all(Array.from({ length: PARALLEL }, async () => {
+  // Mais tarefas do que páginas: enquanto umas guardam a imagem pela rede, outras já usam o navegador.
+  await Promise.all(Array.from({ length: PARALLEL * 4 }, async () => {
     while (todo.length && Date.now() < deadline) {
       const [key, art] = todo.shift()!;
       await renderOnce(key, art, origin, "").then(() => result.done++, error => {
