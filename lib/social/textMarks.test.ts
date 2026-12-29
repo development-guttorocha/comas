@@ -129,12 +129,12 @@ test("bubbleText e presets de balão", () => {
   assert.equal(right.fill, "#ffcc00");
   const ids = ["balao-recebido", "balao-enviado"];
   for (const id of ids) assert.ok(ELEMENT_PRESETS.some(p => p.id === id), id);
-  assert.deepEqual(ELEMENT_DOCK_GROUPS.find(g => g.id === "destaques")!.presets.filter(p => ids.includes(p)), ids);
+  assert.deepEqual(ELEMENT_DOCK_GROUPS.find(g => g.id === "baloes")!.presets.filter(p => ids.includes(p)), ids);
   assert.ok(measureTextHeight("oi", { w: 400, size: 34, variant: "bubble" }) > measureTextHeight("oi", { w: 400, size: 34 }));
 });
 
 test("renderFont: tema sans só troca serif em modelos antigos", () => {
-  const legacy = LAYOUTS.find(l => !["figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"].includes(l.family));
+  const legacy = LAYOUTS.find(l => !["voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"].includes(l.family));
   const fresh = LAYOUTS.find(l => l.family === "rosa") ?? LAYOUTS.find(l => l.family === "colagem")!;
   const el = { font: "serif" as const, role: "title" as const };
   assert.equal(layoutFamilyOf("nao-existe"), undefined);

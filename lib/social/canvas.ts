@@ -14,10 +14,11 @@ import { entreLayouts } from "./entreLayouts";
 import { tracoLayouts } from "./tracoLayouts";
 import { interfLayouts } from "./interfLayouts";
 import { metaforaLayouts, propSet, type PropSet } from "./metaforaLayouts";
+import { vozLayouts } from "./vozLayouts";
 import { figurinhaLayouts, stickerSet, type StickerSet } from "./figurinhaLayouts";
 import { doodle } from "./doodles";
 import { ILLO_IDS, illoElements, ILLOS, type IlloId } from "./illustrations";
-import { relinkTraces } from "./pathPoints";
+import { relinkTraces, strokesD } from "./pathPoints";
 import { ordemLayouts } from "./ordemLayouts";
 import { ideiaLayouts } from "./ideiaLayouts";
 import { muralLayouts } from "./muralLayouts";
@@ -47,7 +48,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -55,6 +56,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "voz",
+    label: "Voz Alta",
+    shortLabel: "Voz Alta",
+    description: "A letra é a personagem: ela cobre o rosto em bloco, acende em neon sobre o corpo, anda pelo contorno da pessoa ou cresce até abraçar a cabeça. Pessoa em preto e branco, uma cor forte por post e título muito curto, de no máximo cinco palavras. O apoio é uma frase corrida, que pode dar a volta na pessoa.",
+  },
   {
     id: "figura",
     label: "Figurinha",
@@ -359,6 +366,14 @@ export type CanvasTextEl = ElBase & {
   warpAmount?: number;
   warpEdge?: number;
   warpLoose?: number;
+  /**
+   * Texto que segue um traço: `d` no mesmo formato do desenho livre (0–1000 na caixa), com pontos editáveis.
+   * A letra encolhe quando a frase é maior que o traço; `spread` espalha a frase de uma ponta à outra.
+   */
+  follow?: string;
+  /** Brilho neon em volta da letra, de 0 a 100, na cor `glowColor` (vazio: a da letra). */
+  glow?: number;
+  glowColor?: CanvasColor;
   /** Letra desenhada (`sketch.ts`): o texto vira traços de giz, pincel ou caneta e enche a caixa. Cada letra pode ser ajustada sozinha. */
   sketch?: SketchStyle;
   /** Espalha as palavras de cada linha de uma ponta à outra da caixa. */
@@ -6089,6 +6104,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...vozLayouts(),
   ...figurinhaLayouts(),
   ...metaforaLayouts(),
   ...interfLayouts(),
@@ -6126,7 +6142,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6257,7 +6273,7 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
 /* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
 
 /** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
-export const TEXT_STYLE_KEYS = ["font", "color", "fill", "fillAlt", "rim", "rimFlat", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose", "sketch", "mix", "swash"] as const;
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "fillAlt", "rim", "rimFlat", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose", "glow", "glowColor", "sketch", "mix", "swash"] as const;
 /** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
 export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity", "cutline", "stampLevel", "echo"] as const;
 const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
@@ -6946,6 +6962,9 @@ const stickerPreset = (id: StickerSet, label: string): ElementPreset => {
 };
 
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  { id: "texto-contorno", label: "Texto que anda num traço", make: a => ({ ...textEl("free", "escreva aqui e arraste os pontos", centerBox(a, 820, 320), { font: "hand", size: 84, weight: 400, align: "center", lineHeight: 1, color: "contrast" }), follow: strokesD([[{ x: 20, y: 760 }, { x: 260, y: 300 }, { x: 500, y: 420 }, { x: 740, y: 680 }, { x: 980, y: 240 }]]), spread: true }) },
+  { id: "letra-neon", label: "Letra neon", make: a => ({ ...textEl("free", "ACESO", centerBox(a, 760, 230), { font: "hand", size: 180, weight: 400, align: "center", lineHeight: 1.2, color: "accent" }), webFont: "Permanent Marker", webFontStyles: "400", glow: 60 }) },
+  { id: "letra-abraco", label: "Letra que abraça", make: a => ({ ...textEl("free", "ABRAÇO", centerBox(a, 860, 420), { font: "display", size: 180, weight: 400, align: "center", lineHeight: 1, color: "contrast" }), webFont: "Chango", webFontStyles: "400", warp: "abraco", warpAmount: 72, warpEdge: 0 }) },
   { id: "letra-adesivo", label: "Letra de adesivo", make: a => ({ ...textEl("free", "cola aqui", centerBox(a, 820, 220), { variant: "contour", font: "display", fill: "surface", color: "primary", size: 150, weight: 400, align: "center", lineHeight: 1.2 }), webFont: "Chango", webFontStyles: "400", rim: 7.5, rimFlat: true }) },
   stickerPreset("giro", "Carinha com texto girando"),
   stickerPreset("icones", "Ícones do feed"),
@@ -7152,107 +7171,150 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "grafico", label: "Gráfico subindo", make: a => shapeEl("free", "chart-arrow", centerBox(a, 500, 300), "accent") },
 ];
 
-/** Grupos do painel "Elementos" (ids de ELEMENT_PRESETS). */
-export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: string[] }> = [
-  {
-    id: "ilustracoes",
-    label: "Ilustrações editáveis",
-    presets: ILLO_IDS.map(id => `ilustra-${id}`),
-  },
+/** Seções do menu Adicionar e da ferramenta Texto. `letras` fica só em Texto. */
+export type AddCategoryId = "fotos" | "objetos" | "ilustracoes" | "icones" | "formas" | "papel" | "etiquetas" | "letras";
+
+/**
+ * Onde cada elemento pronto (id de ELEMENT_PRESETS) aparece. O agrupamento é pelo que a coisa é, nunca
+ * pelo pacote de modelos de onde ela veio. Elemento novo entra em um grupo, e só em um.
+ */
+export const ELEMENT_DOCK_GROUPS: Array<{ id: string; category: AddCategoryId; label: string; presets: string[] }> = [
   {
     id: "fotos",
-    label: "Fotos",
+    category: "fotos",
+    label: "Molduras para foto",
     presets: ["foto-circulo", "foto-arco", "celular-foto"],
   },
   {
-    id: "cartaz",
-    label: "Cartaz de rua",
-    presets: ["letra-bojo", "letra-perspectiva", "letra-bandeira", "letra-arco", "letra-funil", "letra-onda", "letra-rasgada", "letra-espinho", "xilogravura", "arame", "moldura-arame", "fita-transparente", "carimbo-redondo", "nuvem-spray", "fumaca", "fotocopia", "riscos", "respingo", "papel-gasto"],
+    id: "fotos-efeito",
+    category: "fotos",
+    label: "Efeitos de foto",
+    presets: ["foto-pb"],
   },
   {
-    id: "traco",
-    label: "Traço Vivo",
-    presets: ["letra-giz", "letra-pincel", "letra-caneta", "cursiva-giz", "cursiva-pincel", "frase-em-volta", "traco-raios", "traco-raios-lado", "traco-seta-laco", "traco-seta-curva", "traco-seta", "traco-risco", "traco-risco-duplo", "traco-nuvem", "traco-volta", "traco-balao", "traco-certo", "traco-errado", "traco-asterisco", "traco-espiral", "traco-moldura", "traco-coracao", "traco-estrela", "traco-chave"],
+    id: "desenhados",
+    category: "objetos",
+    label: "Desenhados na sua paleta",
+    presets: ["objeto", "celular", "pasta", "televisao", "cassete", "disco", "letreiro", "xilogravura", "objeto-reticula", "objeto-foto"],
   },
   {
-    id: "entre",
-    label: "Entrelinhas",
-    presets: ["duas-letras", "palavras-alternadas", "capital-floreio", "lembrete", "barra-acoes", "busca", "texto-selecionado", "etiqueta-colchete"],
+    id: "com-frase",
+    category: "objetos",
+    label: "Com a sua frase",
+    presets: ["metafora-outdoor", "metafora-monitor", "metafora-maquina", "metafora-pastas"],
   },
   {
-    id: "gente",
-    label: "Feito por gente",
-    presets: ["micangas-3d", "adesivo-duplo", "letra-gasta", "letra-desfocada", "patch-oval", "patch-tag", "moldura-selecao", "menu-cursor", "luz-vazada", "mosaico"],
-  },
-  {
-    id: "dentro",
-    label: "Fita, cascata e trama",
-    presets: ["fita-palavras", "fita-frente", "fita-atras", "cascata", "veu-trama", "veu-varredura"],
-  },
-  {
-    id: "figurinha",
-    label: "Figurinhas",
-    presets: ["letra-adesivo", "figurinha-giro", "figurinha-icones", "figurinha-papel", "figurinha-certo"],
-  },
-  {
-    id: "metafora",
-    label: "Metáforas com texto",
-    presets: ["metafora-outdoor", "metafora-monitor", "metafora-maquina", "metafora-pastas", "frase-etiquetas"],
-  },
-  {
-    id: "caneta",
-    label: "Caneta e papel rasgado",
-    presets: ["tira-rasgada", "borda-rasgada", "tracos", "laco", "risco-duplo", "degrade"],
-  },
-  {
-    id: "tiragem",
-    label: "Tiragem",
-    presets: ["objeto-reticula", "reticula", "marcas-corte", "barra-tintas"],
-  },
-  {
-    id: "ensaio",
-    label: "Ensaio",
-    presets: ["objeto-foto", "pedestal", "luz-janela", "luz-folhas", "estudio"],
-  },
-  {
-    id: "mesa",
-    label: "Mesa criativa",
-    presets: [
-      "objeto", "estrela-fofa", "palavras-etiqueta", "letras-recorte", "micangas", "cordao", "envelope-fundo", "envelope-frente", "pasta", "player",
-      "tachinha", "clipe", "argolas", "bolso", "selo-picotado", "bordado", "texto-fantasma", "codigo-barras", "folha-furada",
-    ],
-  },
-  {
-    id: "costura",
-    label: "Ateliê",
-    presets: ["tecido-jeans", "tecido-xadrez", "remendo-estrela", "etiqueta-bordada", "bastidor", "fita-metrica", "botao", "ziper", "tag", "pregador", "agulha", "lavagem", "letra-contorno"],
-  },
-  {
-    id: "setenta",
-    label: "Anos 70",
-    presets: ["arcos", "raios", "listra-curva", "quadriculado", "disco", "televisao", "cassete", "letreiro", "selo-ondulado"],
+    id: "ilustracoes",
+    category: "ilustracoes",
+    label: "Editáveis em partes",
+    presets: ILLO_IDS.map(id => `ilustra-${id}`),
   },
   {
     id: "formas",
+    category: "formas",
     label: "Formas",
-    presets: ["retangulo", "circulo", "explosao", "estrela", "asterisco", "asterisco-grosso", "brilho", "mais", "pixels", "mancha", "ondas", "padrao-simbolos", "feixe"],
+    presets: ["retangulo", "circulo", "estrela", "explosao", "asterisco", "asterisco-grosso", "brilho", "mais", "estrela-fofa", "selo-ondulado", "mancha", "pixels", "ondas", "arcos", "raios", "listra-curva", "quadriculado", "padrao-simbolos", "mosaico"],
+  },
+  {
+    id: "setas",
+    category: "formas",
+    label: "Setas",
+    presets: ["seta", "traco-seta", "traco-seta-curva", "traco-seta-laco", "grafico"],
+  },
+  {
+    id: "linhas",
+    category: "formas",
+    label: "Linhas e grifos",
+    presets: ["linha", "tracejado", "sublinhado", "traco-risco", "traco-risco-duplo", "risco-duplo", "rasura", "laco", "traco-volta", "traco-nuvem", "tracos", "traco-raios", "traco-raios-lado", "hachura", "zigue-zague", "fita-sinuosa"],
   },
   {
     id: "rabiscos",
-    label: "Rabiscos e marcações",
-    presets: [
-      "seta", "sublinhado", "rabisco", "fita-sinuosa", "rasura", "coroa", "raio", "estrela-rabiscada",
-      "hachura", "zigue-zague", "chamas", "maos", "grafico", "balao", "linha", "tracejado",
-    ],
+    category: "formas",
+    label: "Rabiscos",
+    presets: ["rabisco", "coroa", "raio", "estrela-rabiscada", "chamas", "maos", "traco-certo", "traco-errado", "traco-asterisco", "traco-espiral", "traco-coracao", "traco-estrela", "traco-chave", "aspas"],
+  },
+  {
+    id: "molduras",
+    category: "formas",
+    label: "Molduras",
+    presets: ["moldura", "traco-moldura", "moldura-selecao", "moldura-arame", "arame", "marcas-corte"],
   },
   {
     id: "papelaria",
-    label: "Papelaria",
-    presets: ["post-it", "fita", "papel-rasgado", "recibo", "ingresso", "selo-postal", "cartao", "moldura", "margem", "celular"],
+    category: "papel",
+    label: "Papel e fitas",
+    presets: ["papel-rasgado", "tira-rasgada", "borda-rasgada", "papel-gasto", "folha-furada", "margem", "fita", "fita-transparente", "fita-palavras", "fita-frente", "fita-atras", "envelope-fundo", "envelope-frente", "recibo", "ingresso", "selo-postal", "selo-picotado", "codigo-barras"],
+  },
+  {
+    id: "prender",
+    category: "papel",
+    label: "Para prender",
+    presets: ["tachinha", "clipe", "argolas", "pregador", "cordao"],
+  },
+  {
+    id: "costura",
+    category: "papel",
+    label: "Tecido e costura",
+    presets: ["tecido-jeans", "tecido-xadrez", "remendo-estrela", "bolso", "bordado", "bastidor", "fita-metrica", "botao", "ziper", "agulha", "lavagem"],
+  },
+  {
+    id: "texturas",
+    category: "papel",
+    label: "Texturas e tintas",
+    presets: ["reticula", "veu-trama", "veu-varredura", "fotocopia", "riscos", "respingo", "nuvem-spray", "fumaca", "barra-tintas", "texto-fantasma"],
+  },
+  {
+    id: "luz",
+    category: "papel",
+    label: "Luz e cenário",
+    presets: ["degrade", "feixe", "luz-janela", "luz-folhas", "luz-vazada", "pedestal", "estudio"],
   },
   {
     id: "destaques",
-    label: "Destaques",
-    presets: ["pilula", "tarja", "etiqueta", "grifo", "balao-recebido", "balao-enviado", "manchete-condensada", "aspas", "sticker", "foto-pb"],
+    category: "etiquetas",
+    label: "Etiquetas e tarjas",
+    presets: ["pilula", "tarja", "etiqueta", "grifo", "etiqueta-colchete", "palavras-etiqueta", "frase-etiquetas", "etiqueta-bordada", "patch-oval", "patch-tag", "tag"],
+  },
+  {
+    id: "baloes",
+    category: "etiquetas",
+    label: "Balões de conversa",
+    presets: ["balao-recebido", "balao-enviado", "balao", "traco-balao"],
+  },
+  {
+    id: "recados",
+    category: "etiquetas",
+    label: "Recados e selos",
+    presets: ["post-it", "cartao", "figurinha-papel", "sticker", "figurinha-giro", "figurinha-certo", "carimbo-redondo"],
+  },
+  {
+    id: "telas",
+    category: "etiquetas",
+    label: "Telas de aplicativo",
+    presets: ["lembrete", "barra-acoes", "busca", "texto-selecionado", "menu-cursor", "player", "figurinha-icones"],
+  },
+  {
+    id: "textos",
+    category: "letras",
+    label: "Textos",
+    presets: ["titulo", "texto", "mao", "erro", "acerto"],
+  },
+  {
+    id: "letras",
+    category: "letras",
+    label: "Letras com efeito",
+    presets: ["manchete-condensada", "letra-adesivo", "letra-arco", "letra-onda", "letra-bojo", "letra-bandeira", "letra-funil", "letra-perspectiva", "letra-contorno", "adesivo-duplo", "letra-rasgada", "letra-espinho", "letra-gasta", "letra-desfocada", "letras-recorte", "micangas", "micangas-3d", "letra-neon", "letra-abraco"],
+  },
+  {
+    id: "letras-mao",
+    category: "letras",
+    label: "Letras desenhadas",
+    presets: ["letra-giz", "letra-pincel", "letra-caneta", "cursiva-giz", "cursiva-pincel", "frase-em-volta", "texto-contorno"],
+  },
+  {
+    id: "arranjos",
+    category: "letras",
+    label: "Arranjos de palavras",
+    presets: ["duas-letras", "palavras-alternadas", "capital-floreio", "cascata"],
   },
 ];

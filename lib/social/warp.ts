@@ -7,10 +7,10 @@ import { parseMarks } from "./canvas";
  * Tudo aqui é conta pura e sempre igual: a tela, a capa e o PNG saem com o mesmo desenho.
  */
 
-export const WARP_KINDS = ["reto", "bojo", "funil", "perspectiva", "onda", "bandeira", "leque", "torto"] as const;
+export const WARP_KINDS = ["reto", "bojo", "funil", "perspectiva", "onda", "bandeira", "leque", "torto", "abraco"] as const;
 export type WarpKind = (typeof WARP_KINDS)[number];
 export const WARP_LABELS: Record<WarpKind, string> = {
-  reto: "Bloco reto", bojo: "Bojo", funil: "Funil", perspectiva: "Perspectiva", onda: "Onda", bandeira: "Bandeira", leque: "Arco", torto: "Torto",
+  reto: "Bloco reto", bojo: "Bojo", funil: "Funil", perspectiva: "Perspectiva", onda: "Onda", bandeira: "Bandeira", leque: "Arco", torto: "Torto", abraco: "Abraço",
 };
 
 /** Fontes com contorno pronto: a primeira é a reserva de quando o texto usa outra. */
@@ -22,6 +22,9 @@ export const POSTER_FONTS: ReadonlyArray<{ family: string; styles: string; label
   { family: "Dela Gothic One", styles: "400", label: "Larga" },
   { family: "Pirata One", styles: "400", label: "Gótica" },
   { family: "New Rocker", styles: "400", label: "Espinho" },
+  { family: "Modak", styles: "400", label: "Gorda" },
+  { family: "Chango", styles: "400", label: "Desenho animado" },
+  { family: "Bagel Fat One", styles: "400", label: "Fofa" },
 ];
 export const hasOutline = (family: string): boolean => POSTER_FONTS.some(f => f.family === family);
 export const posterFont = (family: string | undefined): string => (POSTER_FONTS.some(f => f.family === family) ? family! : POSTER_FONTS[0]!.family);
@@ -167,6 +170,8 @@ function bend(kind: WarpKind, k: number, u: number, v: number): Pt {
     case "bandeira": { const s = k >= 0 ? u : 1 - u, a = Math.abs(k); return [x, y * (1 + a * 0.35 * s) - a * (0.24 * s + 0.07 * Math.sin(s * Math.PI * 2))]; }
     case "leque": { const span = Math.max(0.02, Math.abs(k)) * 2.7, r = 1.25 / Math.max(0.35, Math.abs(k)) + (k >= 0 ? 1 - v : v), a = x * span; return [r * Math.sin(a), (k >= 0 ? -1 : 1) * r * Math.cos(a)]; }
     case "torto": return [x - k * 0.16 * y, y - k * 0.26 * x + k * 0.07 * x * y];
+    // Um lado reto e o outro cavado em cúpula: a letra das pontas cresce em volta do que está no meio.
+    case "abraco": { const dome = Math.max(0, 1 - (2 * x) ** 2) ** 0.62 * Math.abs(k) * 0.72; return [x, k >= 0 ? v * (1 - dome) : 1 - (1 - v) * (1 - dome)]; }
     default: return [x, y];
   }
 }

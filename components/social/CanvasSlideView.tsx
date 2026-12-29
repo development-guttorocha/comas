@@ -47,7 +47,8 @@ import type { StudioAspect } from "@/lib/social/studioTypes";
 import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
 import { SNAP_SCREEN_PX, snapGuides, snapMove, snapResize, snapTargets, STORY_SAFE, type SnapGuide, type SnapTargets } from "@/lib/social/snapping";
 import type { SocialPalette, SocialTheme } from "@/lib/social/types";
-import { insidePath } from "@/lib/social/pathPoints";
+import { PATH_VIEWBOX } from "@/lib/social/freehand";
+import { curvePoints, followPath, insidePath, pathStrokes } from "@/lib/social/pathPoints";
 
 type HandleKind = "move" | "rotate" | "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
@@ -440,6 +441,43 @@ function ArcText({ el, text, fontSize, tracking }: { el: CanvasTextEl; text: str
           <span key={i} aria-hidden style={{ display: "inline-block", width: advance[i], textAlign: "center", whiteSpace: "pre", transformOrigin: "50% 78%", transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${((a * 180) / Math.PI).toFixed(2)}deg)` }}>
             {c}
           </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** Texto que segue um traço livre: uma letra por vez, com a base na linha. */
+function FollowText({ el, text, tracking }: { el: CanvasTextEl; text: string; tracking: number }) {
+  const { follow, w, h } = el;
+  const line = useMemo(() => {
+    const pts = pathStrokes(follow ?? "").flatMap(s => curvePoints(s, w / PATH_VIEWBOX, h / PATH_VIEWBOX, 10));
+    const at = [0];
+    for (let i = 1; i < pts.length; i++) at.push(at[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
+    return { pts, at, total: at.at(-1) ?? 0 };
+  }, [follow, w, h]);
+  const chars = [...(el.upper ? text.toUpperCase() : text)];
+  const em = chars.map(c => measuredWidth(el.webFont, el.weight, Boolean(el.italic), c, tracking) ?? liveWidth(el, c) ?? (measuredWidth("Inter Tight", 400, false, c, tracking) ?? 0.55 + tracking));
+  const sum = em.reduce((a, b) => a + b, 0);
+  if (!sum || line.pts.length < 2) return null;
+  const size = Math.min(el.size, line.total / sum), spare = line.total - sum * size;
+  const gap = el.spread ? spare / Math.max(1, chars.length - 1) : 0;
+  let run = el.spread || el.align === "left" ? 0 : el.align === "right" ? spare : spare / 2, seg = 0;
+  return (
+    <span aria-label={text} style={{ position: "absolute", inset: 0, fontSize: size, lineHeight: 1, fontKerning: "none", textTransform: "none" }}>
+      {chars.map((c, i) => {
+        const wide = em[i]! * size, s = run + wide / 2;
+        run += wide + gap;
+        while (seg < line.pts.length - 2 && line.at[seg + 1]! < s) seg++;
+        const [ax, ay] = line.pts[seg]!, [bx, by] = line.pts[seg + 1]!;
+        const k = (s - line.at[seg]!) / Math.max(0.001, line.at[seg + 1]! - line.at[seg]!), x = ax + (bx - ax) * k, y = ay + (by - ay) * k;
+        // O giro usa um trecho do tamanho da letra: em curva fechada a letra não treme de um ponto para o outro.
+        let p = seg, q = seg + 1;
+        while (p > 0 && line.at[p]! > s - wide * 0.6) p--;
+        while (q < line.pts.length - 1 && line.at[q]! < s + wide * 0.6) q++;
+        const turn = Math.atan2(line.pts[q]![1] - line.pts[p]![1], line.pts[q]![0] - line.pts[p]![0]);
+        return (
+          <span key={i} aria-hidden style={{ position: "absolute", left: (x - wide / 2).toFixed(2) + "px", top: (y - size * 0.8).toFixed(2) + "px", width: wide, textAlign: "center", whiteSpace: "pre", transformOrigin: "50% 80%", transform: `rotate(${((turn * 180) / Math.PI).toFixed(2)}deg)` }}>{c}</span>
         );
       })}
     </span>
@@ -1724,7 +1762,7 @@ export default function CanvasSlideView({
       );
     }
 
-    if (el.spread && el.variant === "plain") {
+    if (el.spread && el.variant === "plain" && !el.follow) {
       return (
         <div style={{ ...boxStyle, overflow: "visible", alignItems: "stretch" }}>
           {resolved.split("\n").map((line, i) => (
@@ -1777,6 +1815,10 @@ export default function CanvasSlideView({
           </span>
         </div>
       );
+    }
+
+    if (el.follow && el.variant === "plain") {
+      return <div style={{ ...boxStyle, overflow: "visible", position: "relative" }}><FollowText el={el} text={stripMarks(resolved).replace(/\s*\n\s*/g, " ")} tracking={el.letterSpacing ?? 0} /></div>;
     }
 
     if (el.sketch && el.variant === "plain") return <SketchText el={el} text={resolved} color={textHex} runColor={runColor} />;
@@ -1883,11 +1925,18 @@ export default function CanvasSlideView({
     return <CanvasImageArt el={el} palette={palette} />;
   }
 
+  /** Brilho neon: duas sombras de luz em volta do desenho da letra. */
+  function lit(el: CanvasTextEl, node: ReactNode): ReactNode {
+    if (!el.glow) return node;
+    const hex = resolveColor(el.glowColor ?? el.color, palette, slideBg), r = 4 + el.glow * 0.42;
+    return <div style={{ width: "100%", height: "100%", filter: `drop-shadow(0 0 ${(r * 0.35).toFixed(1)}px ${hex}) drop-shadow(0 0 ${r.toFixed(1)}px ${hex})` }}>{node}</div>;
+  }
+
   function art(el: CanvasElement, zIdx: number) {
     if (el.type === "shape") return <ShapeArtwork el={el} palette={palette} slideBg={slideBg} />;
     if (el.type === "path") return <PathArtwork el={el} palette={palette} slideBg={slideBg} hitArea={interactive && selectedElementId !== el.id && !selectedElementIds.includes(el.id)} />;
     if (el.type === "icon") return <IconArtwork el={el} palette={palette} slideBg={slideBg} />;
-    return el.type === "image" ? renderImageElement(el) : editingElementId === el.id ? renderTextElement(el, zIdx) : inked(el, renderTextElement(el, zIdx));
+    return el.type === "image" ? renderImageElement(el) : editingElementId === el.id ? renderTextElement(el, zIdx) : lit(el, inked(el, renderTextElement(el, zIdx)));
   }
 
   const guidesVisible = interactive && (showSafeGuides || dragging);
@@ -2083,6 +2132,7 @@ export default function CanvasSlideView({
       {interactive && fineEdit && !drawMode && !editingElementId ? slide.elements.filter(el => el.id === fineEdit.id && !el.locked).map(el => {
         const shared = { scale, pick: fineEdit.pick, onPick: (pick: string | null) => onFineEdit?.({ id: el.id, pick }), onChange: (patch: Partial<CanvasElement>, history: boolean) => onChangeElement?.(el.id, patch, history) };
         if (el.type === "text" && el.sketch) return <LetterOverlay key={el.id} el={el} {...shared} />;
+        if (el.type === "text" && el.follow) return <PointOverlay key={el.id} el={followPath(el)} {...shared} onChange={(patch, history) => { const { d, ...box } = patch as Partial<CanvasPathEl>; onChangeElement?.(el.id, { ...box, ...(d ? { follow: d } : {}) }, history); }} />;
         return el.type === "path" ? <PointOverlay key={el.id} el={el} {...shared} /> : null;
       }) : null}
 

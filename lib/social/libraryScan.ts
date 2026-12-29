@@ -41,7 +41,7 @@ export function pieceKeys(el: CanvasElement): string[] {
       ...(el.warp ? [`texto:warp-${el.warp}`] : []),
       ...(el.sketch ? [`texto:desenhada-${el.sketch.voice}-${el.sketch.tip}`] : []),
       ...(el.arc ? ["texto:arco"] : []),
-      ...(el.spread ? ["texto:espalhado"] : []),
+      ...(el.spread && !el.follow ? ["texto:espalhado"] : []),
       ...(el.dropCap ? ["texto:capitular"] : []),
     ];
   }

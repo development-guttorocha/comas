@@ -456,6 +456,36 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
     nicheById(niche)!,
   );
 
+/** Voz Alta: a frase é a personagem e a pessoa é o palco. */
+const VOZ: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["voz-fala-serie", "Fale alto", "A frase em bloco cobre o rosto e vira a imagem.", "creator", "metodo", "fala", [["cover", "voz-rosto", 1], ["step", "voz-tela", 2], ["step", "voz-parede", 3], ["compare", "voz-dois", 1], ["step", "voz-desenho", 4], ["cta", "voz-rosto", 5]]],
+    ["voz-aceso-serie", "Ideia acesa", "Palavras em neon acendem sobre o corpo, no escuro.", "psicologia", "engajamento", "aceso", [["cover", "voz-neon", 1], ["step", "voz-parede", 2], ["step", "voz-desenho", 3], ["list", "voz-lista", 1], ["step", "voz-volta", 4], ["cta", "voz-neon", 5]]],
+    ["voz-colo-serie", "Letra que abraça", "Letra gorda em volta de uma risada.", "confeitaria", "engajamento", "colo", [["cover", "voz-abraco", 1], ["step", "voz-abraca", 2], ["step", "voz-desenho", 3], ["compare", "voz-dois", 1], ["step", "voz-tela", 4], ["cta", "voz-abraco", 5]]],
+    ["voz-tamanho-serie", "Palavra gigante", "Uma palavra enorme passa por cima do retrato.", "arquitetura", "metodo", "tamanho", [["cover", "voz-gigante", 1], ["step", "voz-tela", 2], ["step", "voz-desenho", 3], ["list", "voz-lista", 1], ["step", "voz-parede", 4], ["cta", "voz-gigante", 5]]],
+    ["voz-eco-serie", "Diga de novo", "Voz de estúdio e uma ideia repetida de vários jeitos.", "idiomas", "metodo", "eco", [["cover", "voz-rosto", 1], ["step", "voz-parede", 2], ["step", "voz-tela", 3], ["compare", "voz-dois", 1], ["step", "voz-desenho", 4], ["cta", "voz-rosto", 5]]],
+    ["voz-agora-serie", "A hora é agora", "A frase dá a volta na pessoa que olha o relógio.", "contabilidade", "metodo", "agora", [["cover", "voz-volta", 1], ["step", "voz-desenho", 2], ["step", "voz-parede", 3], ["list", "voz-lista", 1], ["step", "voz-abraca", 4], ["cta", "voz-volta", 5]]],
+    ["voz-ginga-serie", "Do seu jeito", "Texto que acompanha a silhueta, com pose de gala.", "moda", "engajamento", "ginga", [["cover", "voz-volta", 1], ["step", "voz-abraca", 2], ["step", "voz-tela", 3], ["compare", "voz-dois", 1], ["step", "voz-desenho", 4], ["cta", "voz-volta", 5]]],
+    ["voz-salto-serie", "Vai com medo", "Palavras acesas no corpo de quem se prepara para ir.", "fitness", "engajamento", "salto", [["cover", "voz-neon", 1], ["step", "voz-parede", 2], ["step", "voz-desenho", 3], ["list", "voz-lista", 1], ["step", "voz-tela", 4], ["cta", "voz-neon", 5]]],
+  ],
+  single: [
+    ["voz-fala-frase", "Rosto e frase", "Bloco pesado e linha à mão sobre o retrato.", "creator", "engajamento", "fala", [["quote", "voz-rosto", 1]]],
+    ["voz-aceso-frase", "Letreiro no escuro", "Palavras em neon sobre o corpo.", "moda", "engajamento", "aceso", [["quote", "voz-neon", 1]]],
+    ["voz-agora-frase", "Volta na silhueta", "O apoio anda pelo contorno da pessoa.", "concursos", "engajamento", "agora", [["quote", "voz-volta", 1]]],
+    ["voz-colo-frase", "Risada abraçada", "Letra gorda em volta do rosto.", "nutricao", "engajamento", "colo", [["quote", "voz-abraco", 1]]],
+    ["voz-tamanho-frase", "Uma palavra só", "A palavra enorme por cima do retrato, em cartão de cor.", "estetica", "engajamento", "tamanho", [["quote", "voz-gigante", 1]]],
+    ["voz-eco-antes", "Baixo e alto", "Um lado sussurra e o outro grita.", "advocacia", "correcao", "eco", [["compare", "voz-dois", 1]]],
+  ],
+  story: [
+    ["story-voz-fala", "Story em bloco", "A frase cobre o rosto.", "creator", "engajamento", "fala", [["quote", "voz-rosto", 1]], 1],
+    ["story-voz-aceso", "Story aceso", "Palavras em neon no escuro.", "psicologia", "engajamento", "aceso", [["quote", "voz-neon", 1]], 1],
+    ["story-voz-colo", "Story abraço", "Letra gorda em volta da risada.", "confeitaria", "engajamento", "colo", [["quote", "voz-abraco", 1]], 1],
+    ["story-voz-ginga", "Story silhueta", "O texto acompanha o contorno da pessoa.", "moda", "engajamento", "ginga", [["quote", "voz-volta", 1]]],
+    ["story-voz-tamanho", "Story gigante", "Uma palavra enorme num cartão de cor.", "arquitetura", "engajamento", "tamanho", [["quote", "voz-gigante", 1]], 1],
+    ["story-voz-salto", "Story desenho", "Frase em arco e um desenho grande.", "fitness", "engajamento", "salto", [["quote", "voz-desenho", 1]]],
+  ],
+};
+
 /** Figurinha: o gesto da pessoa é a piada e a frase vem colada por cima. */
 const FIGURA: Record<TemplateFormatKind, IdeaSpec[]> = {
   carousel: [
@@ -661,6 +691,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => VOZ[format].map(buildIdea(format, "voz"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => FIGURA[format].map(buildIdea(format, "figura"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => METAFORA[format].map(buildIdea(format, "metafora"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => INTERF[format].map(buildIdea(format, "interf"))),

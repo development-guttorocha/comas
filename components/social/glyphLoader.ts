@@ -12,6 +12,9 @@ const FILES: Record<string, () => Promise<{ default: unknown }>> = {
   "Dela Gothic One": () => import("@/content/social/contornos/dela-gothic-one.json"),
   "Pirata One": () => import("@/content/social/contornos/pirata-one.json"),
   "New Rocker": () => import("@/content/social/contornos/new-rocker.json"),
+  Modak: () => import("@/content/social/contornos/modak.json"),
+  Chango: () => import("@/content/social/contornos/chango.json"),
+  "Bagel Fat One": () => import("@/content/social/contornos/bagel-fat-one.json"),
 };
 const ready = new Map<string, GlyphFile>();
 const waiting = new Map<string, Promise<void>>();

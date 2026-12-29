@@ -43,7 +43,7 @@ const faceOf = (src: string) => FACES[/recortes\/([\w-]+)\.webp$/.exec(src)?.[1]
 type Spot = { l: [number, number]; e: [number, number]; m: [number, number]; chin: number; left: number; right: number; top: number; cx: number; w: number; cy: number };
 
 /** Retrato que ocupa a largura da caixa (ou mais) e é cortado no pé. Solto, `want` é a altura da cabeça e sobra cor dos lados. `chin` é a altura do queixo na página. */
-function person(c: SlideContent, box: Frame, chin: number, want: number, loose = false): { img: CanvasImageEl; at: Spot } {
+export function person(c: SlideContent, box: Frame, chin: number, want: number, loose = false): { img: CanvasImageEl; at: Spot } {
   const src = cutSrc(c), known = faceOf(src), f = known ?? ANY;
   const own = !known;
   const scale = own ? box.w : loose ? (want / (f.chin - f.top)) * f.r : Math.max(box.w, want / (f.side[1] - f.side[0]));
