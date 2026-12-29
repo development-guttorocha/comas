@@ -322,6 +322,13 @@ export const PLATFORM_KEY_ENVS: ReadonlySet<string> = new Set([
 
 export const isPlatformKey = (name: string) => PLATFORM_KEY_ENVS.has(name);
 
+/** Where a platform key's current value came from: Conexões overrides the Vercel variable when both exist. */
+export function platformKeySource(name: string): "conexoes" | "vercel" | "ausente" {
+  const current = process.env[name]?.trim();
+  if (!current) return "ausente";
+  return current === PLATFORM_ENV[name]?.trim() ? "vercel" : "conexoes";
+}
+
 function applyPlatformVar(name: string, value: string | null | undefined) {
   if (!isPlatformKey(name)) return;
   if (value === null) {

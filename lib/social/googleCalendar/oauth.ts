@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
-import { getRuntimeEnvSafe, type RuntimeEnv } from "@/lib/admin/apiKeys";
+import { getRuntimeEnvSafe, type RuntimeEnv, platformKeySource } from "@/lib/admin/apiKeys";
 
 export const GOOGLE_STATE_COOKIE = "comas_google_calendar_oauth";
 export const CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
@@ -170,6 +170,21 @@ export function tokenErrorStatus(reason: string | undefined): string {
   return "token";
 }
 
+/**
+ * Safe description of the OAuth client in use, for logs and the error message: where each value came from,
+ * the start of the client ID (its project number, public anyway) and the shape of the secret, never the secret.
+ */
+export function describeGoogleClient(config: Pick<GoogleConfig, "clientId" | "clientSecret">) {
+  const secret = config.clientSecret;
+  return {
+    clientId: config.clientId.length > 16 ? `${config.clientId.slice(0, 12)}…` : "curto demais",
+    idFrom: platformKeySource("GOOGLE_OAUTH_CLIENT_ID"),
+    secretFrom: platformKeySource("GOOGLE_OAUTH_CLIENT_SECRET"),
+    secretShape: `${secret.startsWith("GOCSPX-") ? "GOCSPX-" : "sem prefixo GOCSPX-"}, ${secret.length} caracteres`,
+    sameValue: config.clientId === secret,
+  };
+}
+
 async function tokenRequest(config: GoogleConfig, fields: Record<string, string>): Promise<TokenPayload> {
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -180,7 +195,8 @@ async function tokenRequest(config: GoogleConfig, fields: Record<string, string>
   }).catch(() => { throw new GoogleTokenError("unavailable"); });
   if (!response.ok) {
     const reason = await googleErrorCode(response);
-    console.warn(`[google] token endpoint ${response.status} (${fields.grant_type}): ${reason ?? "sem código"}`);
+    console.warn(`[google] token endpoint ${response.status} (${fields.grant_type}): ${reason ?? "sem código"}`,
+      reason === "invalid_client" ? describeGoogleClient(config) : "");
     throw new GoogleTokenError(response.status >= 500 || response.status === 429 ? "unavailable" : "invalid", reason);
   }
   return await response.json() as TokenPayload;
