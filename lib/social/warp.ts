@@ -199,8 +199,12 @@ export function warpText(text: string, font: GlyphFile, w: number, h: number, o:
   const spans = lines.map((line, i) => {
     const [top, foot] = inkOf(font, line);
     const spare = wide[i]! - lineWidth(line);
-    // A sobra vai para os espaços; palavra sozinha abre as letras.
-    return { top, foot, scale: w / wide[i]!, space: SPACE + (line.length > 1 ? spare / (line.length - 1) : 0), open: line.length > 1 ? 0 : spare / Math.max(1, line[0]!.letters.length - 1) };
+    // A sobra vai primeiro para os espaços e depois alarga as letras: sem o teto, "O SUS" abre um buraco no meio.
+    const gaps = line.length - 1;
+    const extra = gaps ? Math.min(spare / gaps, 0.22) : 0;
+    const stretchX = gaps ? wide[i]! / (lineWidth(line) + extra * gaps) : 1;
+    // Palavra sozinha abre as letras.
+    return { top, foot, scale: w / wide[i]!, stretchX, space: SPACE + extra, open: line.length > 1 ? 0 : spare / Math.max(1, line[0]!.letters.length - 1) };
   });
   const total = spans.reduce((a, s) => a + (s.foot - s.top) * s.scale, 0) + spans.slice(1).reduce((a, s) => a + GAP * s.scale, 0);
   const stretch = h / total;
@@ -219,7 +223,7 @@ export function warpText(text: string, font: GlyphFile, w: number, h: number, o:
   const paths = new Map<string | undefined, string[]>();
   let y = 0, count = 0;
   lines.forEach((line, i) => {
-    const { top, foot, scale, space, open } = spans[i]!;
+    const { top, foot, scale, stretchX, space, open } = spans[i]!;
     if (i) y += GAP * scale * stretch;
     const base = y - top * scale * stretch;
     let x = 0;
@@ -232,7 +236,7 @@ export function warpText(text: string, font: GlyphFile, w: number, h: number, o:
         for (const contour of contours(font, ch)) {
           const pts = contour.map(([gx, gy]): Pt => {
             const ox = gx - adv / 2, oy = gy + 0.5;
-            return [(x + adv / 2 + ox * cos - oy * sin) * scale, base + (oy * cos + ox * sin - 0.5 + lift) * scale * stretch];
+            return [(x + adv / 2 + ox * cos - oy * sin) * scale * stretchX, base + (oy * cos + ox * sin - 0.5 + lift) * scale * stretch];
           });
           let out = "";
           pts.forEach((p, n) => {
