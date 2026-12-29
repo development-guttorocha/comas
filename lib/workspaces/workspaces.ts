@@ -8,7 +8,8 @@ import { isReservedWorkspaceId } from "./sitePath";
  *
  * - Um espaço é uma marca/cliente; uma pessoa (e-mail) pode estar em vários, com papel `owner` ou `editor`.
  * - O espaço de hoje tem id `default`, o mesmo id que os dados já usam em `social_settings`.
- * - Quem está em ALLOWED_ADMIN_EMAILS é dono do `default` e administra a plataforma; só o aprovador
+ * - Quem está em ALLOWED_ADMIN_EMAILS administra a plataforma e é dono do `default` enquanto ele não tem dono
+ *   próprio no banco, ou enquanto a pessoa não tem outro espaço (`adminLeftDefault`); só o aprovador
  *   (lib/workspaces/approver.ts) cria espaços, direto ou aprovando um pedido (./requests.ts); quem foi
  *   convidado em /admin/chaves (EXTRA_ADMIN_EMAILS) é editor do `default`. Isso vale com ou sem as tabelas
  *   de supabase/comas_workspaces.sql, para ninguém ficar trancado fora durante a troca.
@@ -143,7 +144,26 @@ async function databaseMemberships(email: string): Promise<Membership[]> {
   }
 }
 
-const cache = new Map<string, { at: number; memberships: Membership[] }>();
+/** Whether `default` has an owner of its own in the database, not only the platform administrators. */
+async function defaultHasOwner(): Promise<boolean> {
+  try {
+    const rows = await rest<MemberRow[]>(`comas_workspace_members?workspace_id=eq.${DEFAULT_WORKSPACE.id}&role=eq.owner&select=email&limit=1`);
+    return rows.length > 0;
+  } catch (error) {
+    if (error instanceof WorkspaceStorageMissingError) return false;
+    throw error;
+  }
+}
+
+/**
+ * Administering the platform is not owning a client's space: once `default` has its own owner, an administrator
+ * who has another space to work in stops being a member of it. Until both are true they stay, so nobody is locked out.
+ */
+async function adminLeftDefault(email: string, fromDb: Membership[]): Promise<boolean> {
+  return isPlatformAdmin(email) && fromDb.some(m => m.workspace.id !== DEFAULT_WORKSPACE.id) && defaultHasOwner();
+}
+
+const cache = new Map<string, { at: number; memberships: Membership[]; leftDefault: boolean }>();
 
 export function clearMembershipCache(email?: string) {
   if (email) cache.delete(normalizeAuthEmail(email));
@@ -156,17 +176,32 @@ export async function listMembershipsFor(rawEmail: string, opts?: { fresh?: bool
   if (!EMAIL_RE.test(email)) return [];
   const hit = cache.get(email);
   if (!opts?.fresh && hit && Date.now() - hit.at < CACHE_TTL_MS) {
-    return mergeMemberships(envMemberships(email), hit.memberships);
+    return mergeMemberships(hit.leftDefault ? [] : envMemberships(email), hit.memberships);
   }
   const fromDb = await databaseMemberships(email);
-  cache.set(email, { at: Date.now(), memberships: fromDb });
-  return mergeMemberships(envMemberships(email), fromDb);
+  const leftDefault = await adminLeftDefault(email, fromDb);
+  cache.set(email, { at: Date.now(), memberships: fromDb, leftDefault });
+  return mergeMemberships(leftDefault ? [] : envMemberships(email), fromDb);
+}
+
+/** The administrators who are still members of `default` (see adminLeftDefault). */
+async function adminsInDefault(): Promise<string[]> {
+  const present = await Promise.all(
+    getEnvAllowedEmails().map(async email => !(await adminLeftDefault(email, await databaseMemberships(email)))),
+  );
+  return getEnvAllowedEmails().filter((_, i) => present[i]);
 }
 
 export async function listWorkspaceMembers(workspaceId: string): Promise<Array<{ email: string; role: WorkspaceRole; source: "env" | "database" }>> {
+  if (workspaceId === DEFAULT_WORKSPACE.id) {
+    // The invited e-mails are saved in the panel; an instance that has not read them yet would list only the owners.
+    const { hydrateExtraAdminEmails } = await import("@/lib/admin/apiKeys");
+    await hydrateExtraAdminEmails(false).catch(() => undefined);
+  }
+  const admins = workspaceId === DEFAULT_WORKSPACE.id ? await adminsInDefault() : [];
   const env = workspaceId === DEFAULT_WORKSPACE.id
     ? [
-        ...getEnvAllowedEmails().map(email => ({ email, role: "owner" as const, source: "env" as const })),
+        ...admins.map(email => ({ email, role: "owner" as const, source: "env" as const })),
         ...getExtraAllowedEmails().map(email => ({ email, role: "editor" as const, source: "env" as const })),
       ]
     : [];
@@ -307,6 +342,41 @@ export async function createWorkspace(input: { name: string; ownerEmail: string;
   });
   clearMembershipCache(owner);
   return { id, name };
+}
+
+/**
+ * Moves a space to another responsible e-mail, for when it was created for the wrong address. The new person
+ * becomes owner and the previous one leaves the space; its content stays. Only the approver may call this.
+ */
+export async function changeWorkspaceOwner(input: { workspaceId: string; email: string; by: string }): Promise<{ workspace: Workspace; email: string }> {
+  if (!isSpaceApprover(input.by)) throw new WorkspaceError("Só quem administra o izibizi troca o responsável de um espaço.", 403);
+  const { workspaceId } = input;
+  if (!WORKSPACE_ID.test(workspaceId)) throw new WorkspaceError("Espaço inválido.");
+  const email = normalizeAuthEmail(input.email);
+  if (!EMAIL_RE.test(email)) throw new WorkspaceError("Informe um e-mail válido.");
+  const [space] = await rest<DetailsRow[]>(`comas_workspaces?id=eq.${workspaceId}&select=id,name,owner_email`);
+  if (!space) throw new WorkspaceError("Este espaço não existe mais.", 404);
+  const previous = space.owner_email ?? null;
+  if (previous === email) throw new WorkspaceError("Essa pessoa já é a responsável pelo espaço.", 409);
+
+  // `default` came before the plans, so it keeps the one it has.
+  const plan = workspaceId === DEFAULT_WORKSPACE.id ? {} : { plan: await planForNewWorkspace(email) };
+  // The new owner enters before the previous one leaves, so a failure midway never leaves the space without one.
+  await upsertWorkspaceMember(workspaceId, email, "owner", input.by);
+  await rest(`comas_workspaces?id=eq.${workspaceId}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ owner_email: email, ...plan }),
+  });
+  if (previous) {
+    await rest(`comas_workspace_members?workspace_id=eq.${workspaceId}&email=eq.${encodeURIComponent(previous)}`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" },
+    });
+  }
+  // Everyone, because giving `default` an owner also changes what the administrators belong to.
+  clearMembershipCache();
+  return { workspace: { id: space.id, name: space.name }, email };
 }
 
 /** Adds or updates a member. The caller must be owner of the workspace (checked by requireWorkspaceOwner). */

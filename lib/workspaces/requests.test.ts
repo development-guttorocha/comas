@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { isSpaceApprover } from "./approver";
 import { approveRequest, nameFromSlug, parsePanelRequest, rejectRequest, RequestStorageMissingError, saveWorkspaceRequest } from "./requests";
-import { createWorkspace, listWorkspaceDetails, planForNewWorkspace } from "./workspaces";
+import { changeWorkspaceOwner, clearMembershipCache, createWorkspace, listMembershipsFor, listWorkspaceDetails, listWorkspaceMembers, planForNewWorkspace, removeWorkspaceMember } from "./workspaces";
 
 type Row = Record<string, unknown>;
 type Tables = { comas_workspaces: Row[]; comas_workspace_members: Row[]; comas_workspace_requests: Row[] };
@@ -39,6 +39,9 @@ async function withDb(tables: Tables, fn: () => Promise<void>, opts: { legacy?: 
     }
     if (method === "PATCH") hits.forEach(row => Object.assign(row, body));
     if (method === "DELETE") tables[name] = tables[name].filter(row => !hits.includes(row));
+    if (url.searchParams.get("select")?.includes("comas_workspaces(")) {
+      return Response.json(hits.map(row => ({ ...row, workspace: tables.comas_workspaces.find(w => w.id === row.workspace_id) ?? null })));
+    }
     return Response.json(hits);
   }) as typeof fetch;
   try {
@@ -126,4 +129,45 @@ test("a panel request needs a name and a free, usable address", async () => {
     await assert.rejects(parsePanelRequest({ name: "Outro", slug: "em-uso" }), { status: 409 });
   });
   assert.equal(nameFromSlug("estudio-da-ana"), "Estudio da ana");
+});
+
+test("the approver moves a space created for the wrong e-mail to the one the person signs in with", async () => {
+  const wrong = "ana@hotmail.example.com";
+  const right = "ana@gmail.example.com";
+  const db = empty();
+  await withDb(db, async () => {
+    clearMembershipCache();
+    const { id } = await createWorkspace({ name: "Loja da Ana", ownerEmail: wrong, createdBy: APPROVER });
+    for (const by of ["socio@example.com", wrong]) {
+      await assert.rejects(changeWorkspaceOwner({ workspaceId: id, email: by, by }), { status: 403 });
+    }
+    await assert.rejects(changeWorkspaceOwner({ workspaceId: "nao-existe", email: right, by: APPROVER }), { status: 404 });
+    await assert.rejects(changeWorkspaceOwner({ workspaceId: id, email: wrong, by: APPROVER }), { status: 409 });
+
+    await changeWorkspaceOwner({ workspaceId: id, email: ` ${right.toUpperCase()} `, by: APPROVER });
+    assert.deepEqual(db.comas_workspace_members.map(m => [m.workspace_id, m.email, m.role]), [[id, right, "owner"]]);
+    assert.equal(db.comas_workspaces[0]!.owner_email, right);
+    assert.equal(db.comas_workspaces[0]!.plan, "free");
+    assert.deepEqual((await listMembershipsFor(right)).map(m => m.workspace.id), [id]);
+    assert.deepEqual(await listMembershipsFor(wrong), []);
+  });
+});
+
+test("the administrator leaves the default space once it has its own owner and they have another space", async () => {
+  const admin = "socio@example.com";
+  const ids = async () => (await listMembershipsFor(admin, { fresh: true })).map(m => m.workspace.id);
+  const db = empty({ comas_workspaces: [{ id: "default", name: "Texto em Ciclo", plan: "free", owner_email: null }] });
+  await withDb(db, async () => {
+    clearMembershipCache();
+    // An owner of its own is not enough: without another space the administrator would be locked out.
+    await changeWorkspaceOwner({ workspaceId: "default", email: "rita@example.com", by: APPROVER });
+    assert.equal(db.comas_workspaces[0]!.plan, "free");
+    assert.deepEqual(await ids(), ["default"]);
+
+    await createWorkspace({ name: "Testes", ownerEmail: admin, createdBy: APPROVER });
+    assert.deepEqual(await ids(), ["testes"]);
+    assert.deepEqual((await listWorkspaceMembers("default")).map(m => [m.email, m.role]), [["rita@example.com", "owner"]]);
+    // The last owner cannot leave the space without anyone.
+    await assert.rejects(removeWorkspaceMember("default", "rita@example.com"), { status: 409 });
+  });
 });

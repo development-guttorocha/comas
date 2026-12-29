@@ -44,7 +44,7 @@ export default function SpacesAdmin({ data, busy, run, show, reload }: {
         )}
       </Section>
 
-      <AllSpaces spaces={data.spaces} />
+      <AllSpaces spaces={data.spaces} busy={busy} run={run} show={show} reload={reload} />
       <CreateSpace busy={busy} run={run} show={show} reload={reload} />
     </>
   );
@@ -131,7 +131,15 @@ function RequestCard({ request: r, busy, run, show, reload }: {
   );
 }
 
-function AllSpaces({ spaces }: { spaces: WorkspaceOverview[] }) {
+function AllSpaces({ spaces, busy, run, show, reload }: {
+  spaces: WorkspaceOverview[];
+  busy: boolean;
+  run: Run;
+  show: Show;
+  reload: () => Promise<void>;
+}) {
+  const [changingId, setChangingId] = useState("");
+  const changing = spaces.find(w => w.id === changingId);
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const shown = q ? spaces.filter(w => `${w.name} ${w.id} ${w.ownerEmail ?? ""}`.toLowerCase().includes(q)) : spaces;
@@ -162,7 +170,20 @@ function AllSpaces({ spaces }: { spaces: WorkspaceOverview[] }) {
             {shown.map(w => (
               <tr key={w.id}>
                 <th scope="row">{w.name}<span>{spaceAddress(w.id)}</span></th>
-                <td>{w.ownerEmail ?? "—"}</td>
+                <td>
+                  <span className={s.owner}>
+                    {w.ownerEmail ?? "—"}
+                    <button
+                      type="button"
+                      className={`${styles.button} ${styles.ghost} ${styles.small}`}
+                      aria-label={`${w.ownerEmail ? "Trocar" : "Definir"} o responsável por ${w.name}`}
+                      disabled={busy}
+                      onClick={() => setChangingId(w.id)}
+                    >
+                      {w.ownerEmail ? "Trocar" : "Definir"}
+                    </button>
+                  </span>
+                </td>
                 <td><PlanTag plan={w.plan} /></td>
                 <td data-number>{number(w.stats.posts)}</td>
                 <td data-number>{number(w.stats.publishedPages)}</td>
@@ -174,7 +195,48 @@ function AllSpaces({ spaces }: { spaces: WorkspaceOverview[] }) {
         </table>
       </div>
       {q && !shown.length ? <p className={s.lead}>Nenhum espaço com “{query.trim()}”.</p> : null}
+      {changing ? (
+        <ChangeOwner key={changing.id} space={changing} busy={busy} run={run} show={show} reload={reload} onClose={() => setChangingId("")} />
+      ) : null}
     </Section>
+  );
+}
+
+function ChangeOwner({ space, busy, run, show, reload, onClose }: {
+  space: WorkspaceOverview;
+  busy: boolean;
+  run: Run;
+  show: Show;
+  reload: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [email, setEmail] = useState("");
+
+  async function change(event: FormEvent) {
+    event.preventDefault();
+    await run(async () => {
+      const done = await post<{ workspace: Workspace; email: string }>({ action: "change_owner", workspaceId: space.id, email });
+      show(`${done.workspace.name} agora é de ${done.email}. Ninguém é avisado, então avise a pessoa.`);
+      onClose();
+      await reload();
+    });
+  }
+
+  return (
+    <form className={s.request} onSubmit={change}>
+      <div>
+        <strong>{space.ownerEmail ? "Trocar" : "Definir"} o responsável por {space.name}</strong>
+        <p className={s.lead}>
+          Use o e-mail com que a pessoa entra no painel. {space.ownerEmail ? `${space.ownerEmail} deixa de ver o espaço. ` : ""}
+          {space.id === "default" ? "Você também sai dele, se já tiver outro espaço seu. " : ""}Posts, site e fotos continuam lá.
+        </p>
+      </div>
+      <div className={s.inline}>
+        <input type="email" required autoFocus className={styles.input} aria-label="E-mail do novo responsável" placeholder="E-mail do novo responsável" value={email} onChange={e => setEmail(e.target.value)} />
+        <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={busy}>Salvar responsável</button>
+        <button type="button" className={`${styles.button} ${styles.ghost}`} onClick={onClose}>Cancelar</button>
+      </div>
+    </form>
   );
 }
 
@@ -193,7 +255,7 @@ function CreateSpace({ busy, run, show, reload }: { busy: boolean; run: Run; sho
   }
 
   return (
-    <Section title="Criar sem pedido" lead="Já nasce aprovado e vazio. Deixe o e-mail em branco para ser você o dono. Ninguém é avisado.">
+    <Section title="Criar sem pedido" lead="Já nasce aprovado e vazio. Use o e-mail com que a pessoa entra no painel, ou deixe em branco para ser você o dono. Ninguém é avisado.">
       <form className={s.inline} onSubmit={create}>
         <input required maxLength={80} className={styles.input} aria-label="Nome do espaço" placeholder="Nome do espaço" value={name} onChange={e => setName(e.target.value)} />
         <input type="email" className={styles.input} aria-label="E-mail do dono" placeholder="E-mail do dono" value={ownerEmail} onChange={e => setOwnerEmail(e.target.value)} />
