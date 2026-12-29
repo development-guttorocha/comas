@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { postCoverUrl, templateCoverArt, templateCoverUrl } from "./coverArt";
+import { modelCovers, postCoverUrl, templateCoverArt, templateCoverUrl } from "./coverArt";
 import { coverMayFetch } from "./coverRender";
+import { bestTemplates } from "./nicheRanking";
+import { NICHES } from "./niches";
 import { DEFAULT_SOCIAL_THEME } from "./presets";
 import { STARTER_TEMPLATES } from "./starterTemplates";
 
@@ -43,4 +45,13 @@ test("o navegador do servidor não busca endereços internos", () => {
   for (const no of ["http://169.254.169.254/latest", "https://127.0.0.1/", "https://2130706433/", "https://[::1]/", "https://db.internal/", "https://localhost/", "file:///etc/passwd", "https://a.com:8443/"]) {
     assert.equal(coverMayFetch(no, origin), false, no);
   }
+});
+
+test("a geração em lotes cobre todos os modelos em todos os nichos e começa pelos indicados", () => {
+  const covers = new Set(modelCovers().map(art => JSON.stringify(art)));
+  for (const t of STARTER_TEMPLATES) for (const niche of ["original", "geral", "moda"]) {
+    assert.ok(covers.has(JSON.stringify(templateCoverArt(t.id, niche, null))), `${t.id} em ${niche}`);
+  }
+  const first = bestTemplates(NICHES[0], "carousel", 1)[0]!;
+  assert.deepEqual(modelCovers()[0], templateCoverArt(first.id, NICHES[0]!.id, null));
 });
