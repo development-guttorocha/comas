@@ -216,8 +216,8 @@ export const NICHES: readonly NicheKit[] = [
   },
 ];
 
-const ALL = [GENERAL_NICHE, ...NICHES];
-export const nicheById = (id: string | undefined | null): NicheKit | undefined => (id ? ALL.find(n => n.id === id) : undefined);
+export const ALL_NICHES = [GENERAL_NICHE, ...NICHES];
+export const nicheById = (id: string | undefined | null): NicheKit | undefined => (id ? ALL_NICHES.find(n => n.id === id) : undefined);
 
 /** No Ensaio, cada paleta da Mesa Criativa tem uma irmã mais fechada, com a sua combinação de fontes. */
 const ENSAIO_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
@@ -477,7 +477,7 @@ function rows<T extends readonly unknown[]>(raw: unknown, limits: number[], fall
   return ok.length ? ok.slice(0, 6) : [...fallback];
 }
 
-const MESA_PALETTES = ALL.map(n => n.paletteId);
+const MESA_PALETTES = ALL_NICHES.map(n => n.paletteId);
 
 /** Confere o que veio da IA (ou do navegador) e devolve um nicho seguro de usar; null sem o mínimo. */
 export function readNicheKit(raw: unknown, label: string): NicheKit | null {
@@ -502,7 +502,7 @@ export function readNicheKit(raw: unknown, label: string): NicheKit | null {
     paletteId: MESA_PALETTES.includes(String(v.paletteId)) ? String(v.paletteId) : MESA_PALETTES[hashOf(name) % MESA_PALETTES.length]!,
     typeSet: TYPE_SETS.some(t => t.id === v.typeSet) ? String(v.typeSet) : TYPE_SETS[hashOf(name) % TYPE_SETS.length]!.id,
     objects: objects.length ? objects.slice(0, 4) : GENERAL_NICHE.objects,
-    photosFrom: ALL.some(n => n.id === v.photosFrom) ? String(v.photosFrom) : GENERAL_NICHE.id,
+    photosFrom: ALL_NICHES.some(n => n.id === v.photosFrom) ? String(v.photosFrom) : GENERAL_NICHE.id,
     covers,
     steps,
     compares: rows<NicheKit["compares"][number]>(v.compares, [50, 24, 110, 24, 110, 50], GENERAL_NICHE.compares),
@@ -523,7 +523,7 @@ Responda só com um JSON neste formato:
   "paletteId": "uma de: ${[...new Set(MESA_PALETTES)].join(", ")}",
   "typeSet": "uma de: ${TYPE_SETS.map(t => `${t.id} (${t.hint})`).join(", ")}",
   "objects": ["3 ou 4 ids desta lista que mais lembram o nicho: ${NICHE_OBJECTS.map(o => o.id).join(", ")}"],
-  "photosFrom": "o nicho desta lista com fotos mais parecidas, ou geral: ${ALL.map(n => n.id).join(", ")}",
+  "photosFrom": "o nicho desta lista com fotos mais parecidas, ou geral: ${ALL_NICHES.map(n => n.id).join(", ")}",
   "covers": [["título de até 40 letras", "apoio de até 45 letras"], 4 no total],
   "steps": [["título de até 28 letras", "explicação de até 90 letras", "dica de até 28 letras"], 4 no total],
   "compares": [["título", "rótulo ruim", "exemplo ruim de até 60 letras", "rótulo bom", "exemplo bom de até 60 letras", "nota de até 30 letras"], 2 no total],

@@ -17,7 +17,9 @@ import type { CoverArt } from "./coverArt";
 const WIDTH = 400;
 const BUCKET = "social-media";
 /** Páginas abertas ao mesmo tempo no navegador do servidor. */
-const PARALLEL = 3;
+const PARALLEL = Number(process.env.COVER_PARALLEL) || 2;
+/** Capas esperando a vez. Acima disso o pedido não entra na fila: uma visita a centenas de modelos passava do tempo da função. */
+const MAX_WAITING = 20;
 const VERSION = process.env.COVER_VERSION ?? "dev";
 
 let browser: Promise<Browser> | null = null;
@@ -143,16 +145,62 @@ function renderOnce(key: string, art: CoverArt, origin: string, cookie: string):
   return work;
 }
 
+/** O nome do arquivo é o resumo da própria arte: capas iguais dividem a mesma imagem. */
+export const coverKey = (art: CoverArt): string =>
+  createHash("sha256").update(JSON.stringify([art, paletteById(art.paletteId, art.theme)])).digest("hex");
+
 /**
- * A imagem de uma capa; o nome do arquivo é o resumo da própria arte. Quando só o código que desenha mudou,
- * entrega a imagem anterior na hora, e `refresh` troca por uma nova depois da resposta.
+ * A imagem guardada de uma capa, sem nunca esperar a geração. `image` é null quando ela ainda não existe, e
+ * pode ser a anterior quando só o código que desenha mudou. Nos dois casos, `render` gera a nova depois da
+ * resposta; sem `render`, a imagem é a atual ou a fila já está cheia.
  */
-export async function coverImage(art: CoverArt, origin: string, cookie = ""): Promise<{ image: Buffer; refresh?: () => Promise<unknown> }> {
-  const key = createHash("sha256").update(JSON.stringify([art, paletteById(art.paletteId, art.theme)])).digest("hex");
+export async function coverImage(art: CoverArt, origin: string, cookie = ""): Promise<{ image: Buffer | null; fresh: boolean; render?: () => Promise<unknown> }> {
+  const key = coverKey(art);
   const { current, latest } = paths(key);
   const stored = await readStored(current);
-  if (stored) return { image: stored };
-  const previous = await readStored(latest);
-  if (previous) return { image: previous, refresh: () => renderOnce(key, art, origin, cookie) };
-  return { image: await renderOnce(key, art, origin, cookie) };
+  if (stored) return { image: stored, fresh: true };
+  const image = await readStored(latest);
+  const full = line.length >= MAX_WAITING;
+  return { image, fresh: false, render: full ? undefined : () => renderOnce(key, art, origin, cookie) };
+}
+
+/** Nomes já guardados numa pasta de `capas/`. */
+async function storedKeys(folder: string): Promise<Set<string>> {
+  const keys = new Set<string>();
+  const sb = getSupabaseConfig();
+  if (!sb) return keys;
+  const headers: Record<string, string> = { apikey: sb.key, "Content-Type": "application/json" };
+  if (sb.key.startsWith("eyJ")) headers.Authorization = `Bearer ${sb.key}`;
+  const PAGE = 1000;
+  for (let offset = 0; ; offset += PAGE) {
+    const res = await fetch(`${sb.url}/storage/v1/object/list/${BUCKET}`, {
+      method: "POST", headers, signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ prefix: `capas/${folder}`, limit: PAGE, offset, sortBy: { column: "name", order: "asc" } }),
+    });
+    if (!res.ok) throw new Error(`Não foi possível listar as capas guardadas (${res.status}).`);
+    const page = await res.json() as Array<{ name: string }>;
+    for (const file of page) keys.add(file.name.replace(/\.webp$/, ""));
+    if (page.length < PAGE) return keys;
+  }
+}
+
+/**
+ * Gera de uma vez, na ordem recebida e até `deadline`, as capas que ainda não têm imagem nenhuma. As desenhadas
+ * por um código anterior continuam valendo: a rota atualiza cada uma quando alguém a vê.
+ */
+export async function fillCovers(arts: CoverArt[], origin: string, deadline: number) {
+  const have = await storedKeys("ultima");
+  const missing = new Map(arts.map(art => [coverKey(art), art] as const).filter(([key]) => !have.has(key)));
+  const todo = [...missing];
+  const result = { missing: todo.length, done: 0, failed: 0 };
+  await Promise.all(Array.from({ length: PARALLEL }, async () => {
+    while (todo.length && Date.now() < deadline) {
+      const [key, art] = todo.shift()!;
+      await renderOnce(key, art, origin, "").then(() => result.done++, error => {
+        if (!result.failed++) console.error("[capas]", error);
+      });
+    }
+  }));
+  await (await browser?.catch(() => null))?.close().catch(() => {});
+  return result;
 }
