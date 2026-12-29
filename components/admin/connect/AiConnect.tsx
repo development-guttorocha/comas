@@ -5,22 +5,25 @@ import { api } from "../client";
 import styles from "../admin.module.css";
 import c from "./connect.module.css";
 
-type Service = { id: string; name: string; tag: string; url: string; place: string; steps: string[]; start: string; note: string };
+type Service = { id: string; name: string; tag: string; url: string; place: string; steps: string[]; start: string; does: string; note: string };
 
 const SERVICES: Service[] = [
   {
     id: "antigravity", name: "Google Gemini", tag: "Tem uso grátis", url: "https://aistudio.google.com/apikey", place: "Google AI Studio", start: "AIza…",
     steps: ["Entre com a sua conta do Google.", "Clique em criar chave de API (Create API key).", "Copie a chave que aparece."],
+    does: "Escreve, desenha posts novos e importa posts. Para criar imagens e objetos, o Google pede uma conta com cobrança ativa.",
     note: "No uso grátis, o Google pode usar o que você escreve para melhorar os produtos dele. Não envie dados de clientes ou pacientes.",
   },
   {
     id: "openai", name: "ChatGPT", tag: "Pago por uso", url: "https://platform.openai.com/api-keys", place: "OpenAI", start: "sk-…",
     steps: ["Entre com a sua conta da OpenAI.", "Clique em criar chave (Create new secret key).", "Copie na hora: ela não aparece de novo."],
+    does: "Faz tudo com uma chave só: escreve, desenha posts novos, importa posts e cria imagens e objetos.",
     note: "A assinatura do ChatGPT não inclui a chave. É preciso colocar créditos na conta da OpenAI para desenvolvedores.",
   },
   {
     id: "anthropic", name: "Claude", tag: "Pago por uso", url: "https://console.anthropic.com/settings/keys", place: "Anthropic", start: "sk-ant-…",
     steps: ["Entre com a sua conta da Anthropic.", "Clique em criar chave (Create Key).", "Copie na hora: ela não aparece de novo."],
+    does: "Escreve, desenha posts novos e importa posts. Não cria imagens: para isso, conecte também o ChatGPT, o Gemini ou a MuAPI.",
     note: "A assinatura do Claude não inclui a chave. É preciso colocar créditos na conta da Anthropic para desenvolvedores.",
   },
 ];
@@ -54,7 +57,7 @@ export default function AiConnect({ onConnected }: { onConnected: () => void }) 
   return (
     <form className={c.connect} onSubmit={event => void connect(event)}>
       <fieldset className={c.services}>
-        <legend className={styles.label}>Qual IA vai escrever com você?</legend>
+        <legend className={styles.label}>Qual IA vai criar com você?</legend>
         {SERVICES.map(s => (
           <label key={s.id} className={c.service}>
             <input type="radio" name={`${field}-service`} checked={s.id === id} onChange={() => { setId(s.id); setProblem(null); setValue(""); }} />
@@ -64,6 +67,7 @@ export default function AiConnect({ onConnected }: { onConnected: () => void }) 
         ))}
       </fieldset>
       <div className={c.guide}>
+        <p>{service.does}</p>
         <a className={styles.button} href={service.url} target="_blank" rel="noreferrer">Abrir {service.place} em outra aba</a>
         <ol>{service.steps.map(s => <li key={s}>{s}</li>)}</ol>
         <p className={styles.hint}>{service.note}</p>
