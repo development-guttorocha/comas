@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
+import nextConfig from "../next.config";
 
 /**
  * Gera na publicação as capas dos modelos que ainda não estão guardadas, para ninguém esperar por elas na
@@ -19,8 +19,7 @@ const freePort = () => new Promise<number>((resolve, reject) => {
 
 async function main() {
   // A mesma versão que o build gravou no site: sem ela, as capas iriam para uma pasta que ninguém lê.
-  const built = JSON.parse(readFileSync(path.join(".next", "required-server-files.json"), "utf8")) as { config: { env: Record<string, string> } };
-  process.env.COVER_VERSION = built.config.env.COVER_VERSION;
+  process.env.COVER_VERSION = nextConfig().env?.COVER_VERSION;
   process.env.COVER_PARALLEL ??= "4";
   const { getSupabaseConfig } = await import("../lib/supabase");
   const { canRenderCovers, fillCovers } = await import("../lib/social/coverRender");
