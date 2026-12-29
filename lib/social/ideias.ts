@@ -1,6 +1,7 @@
 import sizes from "@/content/social/cenas-3d.json";
 import type { SlideLook } from "./canvas";
 import { DENTRO_COVERS, DENTRO_IDEAS } from "./ideiasDentro";
+import { DIA_COVERS, DIA_IDEAS, DIA_NICHE } from "./ideiasDia";
 import { VOZ_COVERS, VOZ_IDEAS } from "./ideiasVoz";
 import { FIGURINHA_COVERS, FIGURINHA_IDEAS } from "./ideiasFigurinha";
 import { GENTE_COVERS, GENTE_IDEAS } from "./ideiasGente";
@@ -12,7 +13,7 @@ import { RETRATO_COVERS, RETRATO_IDEAS } from "./ideiasRetrato";
  * objeto muda de estado de página em página. Cena, cor e fonte são da história e não mudam com o nicho;
  * o que muda é a frase da capa, a lista e o convite.
  */
-export type IdeaId = "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta" | "micanga" | "cromo" | "abas" | "vitrine" | "cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo" | "outdoor" | "cartola" | "maquina" | "monitor" | "balde" | "latas" | "anzol" | "pedra" | "esconde" | "deboche" | "pedaco" | "segredo" | "susto" | "extra" | "trono" | "festa" | "fala" | "aceso" | "colo" | "tamanho" | "eco" | "agora" | "ginga" | "salto";
+export type IdeaId = "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta" | "micanga" | "cromo" | "abas" | "vitrine" | "cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo" | "outdoor" | "cartola" | "maquina" | "monitor" | "balde" | "latas" | "anzol" | "pedra" | "esconde" | "deboche" | "pedaco" | "segredo" | "susto" | "extra" | "trono" | "festa" | "fala" | "aceso" | "colo" | "tamanho" | "eco" | "agora" | "ginga" | "salto" | "cafezinho" | "rua" | "folego" | "ceu" | "domingo" | "juntas" | "offline" | "espelho";
 export type Pair = readonly [title: string, body: string];
 
 export type Idea = {
@@ -23,6 +24,8 @@ export type Idea = {
   scenes: number;
   /** Retratos recortados (`recortes/<id>.webp`) das histórias de pessoa, no lugar das cenas. */
   cuts?: readonly string[];
+  /** Fotos inteiras da história (`photos/cena-<id>.webp`), com o recorte da frente em `frente/<id>.webp`. */
+  shots?: readonly string[];
   /** O que cada cena diz, da segunda em diante; a última é o fecho. */
   beats: readonly Pair[];
   /** Frases soltas para post único e stories. */
@@ -131,6 +134,7 @@ export const IDEAS: readonly Idea[] = [
   ...RETRATO_IDEAS,
   ...METAFORA_IDEAS,
   ...FIGURINHA_IDEAS,
+  ...DIA_IDEAS,
   ...VOZ_IDEAS,
 ];
 
@@ -149,8 +153,12 @@ export const ideaUrls = (ids: string | undefined | null): string[] =>
   (ids ?? "").split(",").map(id => id.trim()).filter(id => IDEA_SCENES.includes(id)).map(id => `${DIR}${id.slice(PREFIX.length)}.webp`);
 
 /** Cenas, fontes e nada mais: a cor vem da paleta da história. */
-export const ideaLook = (idea: Idea, scenes: readonly number[] = Array.from({ length: idea.scenes }, (_, i) => i + 1)): SlideLook =>
-  ({ typeSet: idea.typeSet, photos: idea.cuts ? idea.cuts.map(id => `corte-${id}`).join(",") : scenes.map(n => ideaSceneId(idea, n)).join(",") });
+export const ideaLook = (idea: Idea, scenes: readonly number[] = Array.from({ length: idea.scenes }, (_, i) => i + 1), niche?: { id: string; seed: number }): SlideLook => {
+  // Nas histórias com foto inteira, o nicho que tem foto própria usa a dele.
+  const own = idea.shots && niche ? DIA_NICHE[niche.id] : undefined, turn = (list: readonly string[]) => [list[(niche?.seed ?? 0) % list.length]!];
+  const cuts = own ? turn(own.cuts) : idea.cuts, shots = own ? turn(own.shots) : idea.shots ?? [];
+  return { typeSet: idea.typeSet, photos: cuts ? [...cuts.map(id => `corte-${id}`), ...shots.map(id => `cena-${id}`)].join(",") : scenes.map(n => ideaSceneId(idea, n)).join(",") };
+};
 
 /* ---------------------------------------------------------------- a frase da capa em cada nicho */
 
@@ -390,6 +398,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
   ...GENTE_COVERS,
   ...(RETRATO_COVERS as Record<"cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo", Record<string, Pair>>),
   ...(FIGURINHA_COVERS as Record<"esconde" | "deboche" | "pedaco" | "segredo" | "susto" | "extra" | "trono" | "festa", Record<string, Pair>>),
+  ...(DIA_COVERS as Record<"cafezinho" | "rua" | "folego" | "ceu" | "domingo" | "juntas" | "offline" | "espelho", Record<string, Pair>>),
   ...(VOZ_COVERS as Record<"fala" | "aceso" | "colo" | "tamanho" | "eco" | "agora" | "ginga" | "salto", Record<string, Pair>>),
   ...(METAFORA_COVERS as Record<"outdoor" | "cartola" | "maquina" | "monitor" | "balde" | "latas" | "anzol" | "pedra", Record<string, Pair>>),
   cadeiras: {

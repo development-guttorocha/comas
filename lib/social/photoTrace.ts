@@ -1,3 +1,4 @@
+import frentes from "@/content/social/frentes.json";
 import { cropFromText } from "@/lib/mediaCrop";
 import traces from "@/content/social/tracos.json";
 import type { CanvasColor, CanvasElement, CanvasImageEl, CanvasPathEl } from "./canvas";
@@ -47,8 +48,53 @@ export function traceOver(img: CanvasImageEl, ratio: number, groups: readonly St
   });
 }
 
-/** Troca a foto de um elemento: o enquadramento volta ao começo e os traços da foto antiga saem. */
+const FRONT_DIR = "/studio-resources/frente/";
+const sceneIdOf = (src: string) => /\/studio-resources\/photos\/cena-([\w-]+)\.webp/.exec(src)?.[1];
+/** Recorte alinhado de uma foto de cena, quando existe: por cima dela, faz a palavra passar por trás da pessoa. */
+/** Recorte da pessoa que fica na frente da palavra: nunca vira fundo da página. */
+export const isFrontCutout = (src: string) => src.startsWith(FRONT_DIR);
+export const frontSrc = (src: string): string | null => { const id = sceneIdOf(src); return id && id in frentes ? `${FRONT_DIR}${id}.webp` : null; };
+
+/**
+ * Troca a foto de um elemento: o enquadramento volta ao começo e os traços da foto antiga saem. O recorte
+ * que ficava na frente dela vira o da foto nova; sem um, sai também, para a pessoa antiga não sobrar na página.
+ */
 export function swapPhoto(elements: readonly CanvasElement[], id: string, src: string): CanvasElement[] {
-  return elements.filter(el => !(el.type === "path" && el.over === id)).map(el => (el.id === id && el.type === "image"
-    ? { ...el, src, backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined } : el));
+  const old = elements.find(el => el.id === id), was = old?.type === "image" ? frontSrc(old.src) : null, now = frontSrc(src);
+  const fresh = { backgroundOriginalSrc: undefined, crop: undefined, focusX: undefined, focusY: undefined, zoom: undefined };
+  return elements.flatMap((el): CanvasElement[] => {
+    if (el.type === "path" && el.over === id) return [];
+    if (el.type !== "image") return [el];
+    if (el.id === id) return [{ ...el, src, ...fresh }];
+    if (was && el.src === was) return now ? [{ ...el, src: now, ...fresh }] : [];
+    return [el];
+  });
+}
+
+type FrontSize = readonly [w: number, h: number, ...rest: number[]];
+/**
+ * Quando a foto muda de lugar, tamanho ou enquadramento, o recorte da frente acompanha. A pessoa pode passar do
+ * alto da moldura (`up`): essa sobra cresce ou diminui junto com a foto.
+ */
+export function followPhoto(before: readonly CanvasElement[], after: CanvasElement[]): CanvasElement[] {
+  let next = after;
+  for (const photo of after) {
+    if (photo.type !== "image") continue;
+    const front = frontSrc(photo.src), old = before.find(el => el.id === photo.id);
+    if (!front || old?.type !== "image" || old === photo || old.src !== photo.src) continue;
+    if ((["x", "y", "w", "h", "rotation", "focusX", "focusY", "zoom", "crop", "opacity", "tone"] as const).every(k => old[k] === photo[k])) continue;
+    const was = before.find(el => el.type === "image" && el.src === front), now = next.find(el => el.type === "image" && el.src === front);
+    // Os dois mudaram juntos (seleção múltipla): já estão alinhados.
+    if (!was || !now || was.x !== now.x || was.y !== now.y || was.w !== now.w || was.h !== now.h) continue;
+    const [iw, ih] = (frentes as unknown as Record<string, FrontSize>)[sceneIdOf(photo.src)!]!;
+    const fh = ih * Math.max(photo.w / iw, photo.h / ih), cut = (fh - photo.h) * (photo.focusY ?? 50) / 100;
+    const plain = !photo.crop && !photo.rotation && (photo.zoom ?? 1) === 1;
+    const up = plain ? Math.max(0, Math.min(cut, ((old.y - was.y) * photo.h) / old.h)) : 0, h = photo.h + up, slack = fh - h;
+    const at = {
+      x: photo.x, y: photo.y - up, w: photo.w, h, rotation: photo.rotation, focusX: photo.focusX, zoom: photo.zoom, crop: photo.crop, opacity: photo.opacity, tone: photo.tone,
+      focusY: up && slack > 1 ? ((cut - up) / slack) * 100 : photo.focusY,
+    };
+    next = next.map(el => (el.id === now.id ? { ...el, ...at } as CanvasElement : el));
+  }
+  return next;
 }

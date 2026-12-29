@@ -1,5 +1,6 @@
 {
   "pastas": {
+    "figurinhas": "Emojis 3D",
     "metaforas": "Metáforas visuais",
     "cenarios": "Cenários e molduras",
     "cromados": "Cromados",
@@ -10,6 +11,20 @@
     "recortes": "Recortes"
   },
   "imagens": {
+    "figurinhas/olhos": ["Olhos 3D", "emoji olhar curioso atenção veja"],
+    "figurinhas/flor": ["Flor 3D", "emoji flor primavera rosa delicado"],
+    "figurinhas/brilhos": ["Brilhos 3D", "emoji brilho estrela novo destaque"],
+    "figurinhas/estrela": ["Estrela 3D", "emoji estrela favorito nota avaliação"],
+    "figurinhas/fogo": ["Fogo 3D", "emoji fogo quente em alta tendência"],
+    "figurinhas/raio": ["Raio 3D", "emoji raio energia rápido força"],
+    "figurinhas/cereja": ["Cereja 3D", "emoji cereja fruta doce"],
+    "figurinhas/laco": ["Laço 3D", "emoji laço presente delicado fita"],
+    "figurinhas/sacola": ["Sacola 3D", "emoji sacola compras loja"],
+    "figurinhas/gelado": ["Café gelado 3D", "emoji copo café gelado bebida canudo"],
+    "figurinhas/croissant": ["Croissant 3D", "emoji croissant padaria café da manhã"],
+    "figurinhas/globo": ["Globo de espelhos 3D", "emoji globo festa disco balada"],
+    "figurinhas/selo": ["Selo de verificado 3D", "emoji verificado certo confirmado perfil"],
+    "figurinhas/sino": ["Sino 3D", "emoji sino aviso notificação lembrete"],
     "metaforas/outdoor": ["Outdoor", "placa painel anuncio propaganda publicidade"],
     "metaforas/cartola": ["Cartola", "chapeu magico magica truque"],
     "metaforas/cartola-frente": ["Frente da cartola", "chapeu magico cobre objeto saindo"],

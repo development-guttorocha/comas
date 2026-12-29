@@ -1,3 +1,4 @@
+import { isFrontCutout } from "./photoTrace";
 import { canvasFromCompiled, CANVAS_SIZE, ELEMENT_PRESETS, stripMarks, type CanvasElement } from "./canvas";
 import { compileDocToSlides } from "./compileDoc";
 import { NICHE_OBJECTS, OBJECT_PHOTOS } from "./nicheObjects";
@@ -91,7 +92,7 @@ export function scanTemplates(templates: readonly StarterTemplate[] = STARTER_TE
   for (const t of templates) {
     const canvas = canvasFromCompiled(compileDocToSlides(t.blocks), t.aspect, t.paletteId, 0, t.family, t.layouts, t.look);
     for (const el of canvas.slides.flatMap(s => s.elements)) {
-      if (el.type === "image" && el.src) images.add(el.src);
+      if (el.type === "image" && el.src && !isFrontCutout(el.src)) images.add(el.src);
       for (const key of pieceKeys(el)) {
         const held = pieces.get(key);
         const poor = isBackground(el, t.aspect);
