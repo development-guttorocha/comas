@@ -360,7 +360,7 @@ const ORDEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
 
 /** Dia Bom, para páginas soltas: os modelos prontos seguem a cor da própria história. */
 const DIA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
-  mesa_creator: { paletteId: "dia_chiclete", typeSet: "vitrola" },
+  mesa_creator: { paletteId: "dia_chiclete", typeSet: "vitrola_pop" },
   mesa_contabil: { paletteId: "dia_papel", typeSet: "banca" },
   mesa_idiomas: { paletteId: "dia_sol", typeSet: "calcada" },
   mesa_estetica: { paletteId: "dia_oliva", typeSet: "camarim" },
@@ -370,7 +370,7 @@ const DIA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_direito: { paletteId: "dia_ceu", typeSet: "domingo_cedo" },
   mesa_fitness: { paletteId: "dia_sol", typeSet: "calcada" },
   mesa_doce: { paletteId: "dia_cafe", typeSet: "padaria" },
-  mesa_moda: { paletteId: "dia_chiclete", typeSet: "vitrola" },
+  mesa_moda: { paletteId: "dia_chiclete", typeSet: "vitrola_pop" },
   mesa_pet: { paletteId: "dia_ceu", typeSet: "domingo_cedo" },
 };
 
