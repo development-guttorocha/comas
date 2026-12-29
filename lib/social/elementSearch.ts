@@ -1,16 +1,17 @@
 import { ELEMENT_PRESETS } from "./canvas";
+import { OBJECT_LIBRARY, type LibraryObject } from "./objectLibrary";
 import { isSigned, studioResources, type StudioResource } from "./resources";
-import { SCENE_RESOURCES } from "./sceneResources";
 import { ALL_VECTOR_ASSETS, type VectorAsset } from "./vectorCatalog";
 
-/** Busca única do painel Adicionar: textos, formas, ícones, grafismos, ilustrações e fotos. */
+/** Busca única do painel Adicionar: textos, formas, objetos, ícones, grafismos, ilustrações e fotos. */
 
-export type SearchGroup = "Textos" | "Elementos" | "Ícones" | "Grafismos" | "Ilustrações" | "Cenas 3D" | "Fotos prontas";
+export type SearchGroup = "Textos" | "Elementos" | "Ícones" | "Grafismos" | "Ilustrações" | "Fotos prontas" | (string & {});
 
 export type SearchHit =
   | { key: string; group: SearchGroup; label: string; kind: "preset"; presetId: string }
   | { key: string; group: SearchGroup; label: string; kind: "vector"; asset: VectorAsset }
-  | { key: string; group: SearchGroup; label: string; kind: "resource"; asset: StudioResource };
+  | { key: string; group: SearchGroup; label: string; kind: "resource"; asset: StudioResource }
+  | { key: string; group: SearchGroup; label: string; kind: "object"; object: LibraryObject };
 
 const TEXT_PRESETS = new Set(["texto", "titulo", "mao", "erro", "acerto", "manchete-condensada", "cartao", "post-it", "pilula", "tarja", "etiqueta", "grifo", "balao-recebido", "balao-enviado"]);
 
@@ -71,10 +72,10 @@ function entries(): Entry[] {
       label: normalizeSearch(asset.label),
       words: normalizeSearch(`${asset.label} ${asset.group} ${asset.keywords}`),
     })),
-    ...SCENE_RESOURCES.map((asset): Entry => ({
-      hit: { key: `c:${asset.id}`, group: "Cenas 3D", label: asset.label, kind: "resource", asset },
-      label: normalizeSearch(asset.label),
-      words: normalizeSearch(`${asset.label} ${asset.keywords}`),
+    ...OBJECT_LIBRARY.map((object): Entry => ({
+      hit: { key: `o:${object.id}`, group: object.group, label: object.label, kind: "object", object },
+      label: normalizeSearch(object.label),
+      words: normalizeSearch(`${object.label} ${object.group} ${object.keywords}`),
     })),
     ...studioResources.assets
       .filter(asset => asset.category !== "icons" && !isSigned(asset))

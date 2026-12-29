@@ -129,6 +129,10 @@ export function MesaShapeArt({ el, palette, slideBg }: { el: CanvasShapeEl; pale
     case "ribbon-front":
     case "ribbon-back":
     case "veil":
+    case "select-frame":
+    case "menu":
+    case "patch-oval":
+    case "patch-tag":
     case "swash":
     case "fade":
       return <RecorteShapeArt el={el} palette={palette} slideBg={slideBg} />;

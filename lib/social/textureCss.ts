@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { CanvasImageEl, CanvasTexture } from "./canvas";
-import { GRAIN_TILE, photoGrainUrl } from "./grainPng";
+import { GRAIN_TILE, PIXEL_COLS, photoGrainUrl, pixelMosaicUrl } from "./grainPng";
 
 /** Ruído fotográfico (feTurbulence) usado como grão de impressão nos posts de colagem. */
 export const GRAIN_URL = `url("data:image/svg+xml;utf8,${encodeURIComponent(
@@ -58,6 +58,8 @@ export function textureCss(texture: CanvasTexture, ink: string): CSSProperties {
     case "weave":
     case "scan":
       return { ...veilCss(texture, ink, 0.13) };
+    case "pixels":
+      return veilCss("pixels", ink, 0.2);
     case "stripes":
       return { ...veilCss("stripes", ink, 0.055) };
     default:
@@ -65,12 +67,14 @@ export function textureCss(texture: CanvasTexture, ink: string): CSSProperties {
   }
 }
 
-export type VeilKind = "weave" | "scan" | "stripes" | "halftone";
+export type VeilKind = "weave" | "scan" | "stripes" | "halftone" | "leak" | "pixels";
 export const VEILS: ReadonlyArray<{ id: VeilKind; label: string }> = [
   { id: "weave", label: "Trama" },
   { id: "scan", label: "Varredura" },
   { id: "stripes", label: "Listras" },
   { id: "halftone", label: "Retícula" },
+  { id: "leak", label: "Luz vazada" },
+  { id: "pixels", label: "Mosaico" },
 ];
 
 /** Textura de impressão numa cor só, para o fundo, para a foto ou por cima da página inteira. */
@@ -80,6 +84,12 @@ export function veilCss(kind: VeilKind, hex: string, strength = 1): CSSPropertie
     return {
       backgroundImage: `repeating-linear-gradient(to bottom, ${at(1)} 0px, ${at(1)} 2px, transparent 2px, transparent 6px), repeating-linear-gradient(to bottom, transparent 0px, transparent 210px, ${at(0.55)} 212px, ${at(0.2)} 238px, transparent 240px, transparent 330px)`,
     };
+  // Luz que entra pela borda do filme: miolo quase branco e a cor em volta.
+  if (kind === "leak")
+    return {
+      backgroundImage: `radial-gradient(26% 44% at -4% 66%, rgba(255,246,214,${0.95 * strength}) 0%, rgba(255,246,214,0) 100%), radial-gradient(62% 58% at -8% 64%, ${at(0.95)} 0%, ${at(0.5)} 45%, ${at(0)} 100%), radial-gradient(18% 34% at 104% 14%, rgba(255,246,214,${0.8 * strength}) 0%, rgba(255,246,214,0) 100%), radial-gradient(46% 44% at 108% 12%, ${at(0.85)} 0%, ${at(0.35)} 50%, ${at(0)} 100%)`,
+    };
+  if (kind === "pixels") return { backgroundImage: pixelMosaicUrl(strength), backgroundSize: `${PIXEL_COLS * 45}px auto`, imageRendering: "pixelated" };
   if (kind === "stripes")
     return { backgroundImage: `repeating-linear-gradient(to right, ${at(1)} 0px, ${at(1)} 46px, transparent 46px, transparent 92px)` };
   if (kind === "halftone") return { backgroundImage: `radial-gradient(${at(1)} 2.4px, transparent 2.9px)`, backgroundSize: "13px 13px" };

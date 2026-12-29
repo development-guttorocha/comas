@@ -33,6 +33,8 @@ import { logoTone, signatureOf } from "@/lib/social/brandLook";
 import { InkPhoto } from "./InkShapes";
 import { MesaShapeArt, ObjectSticker } from "./MesaShapes";
 import { textureCss } from "@/lib/social/textureCss";
+import { wornMaskUrl } from "@/lib/social/grainPng";
+import { beadSrc } from "@/lib/social/letterBeads";
 import { nearestWeight, webFontStack, webFontWeights } from "@/lib/social/webFonts";
 import { useWebFonts } from "./webFontLoader";
 import { DrawOverlay, PathArtwork, type PenMode } from "./FreehandLayer";
@@ -263,6 +265,34 @@ function PieceText({ text, el, palette, parentBg, fontSize }: { text: string; el
         : [main, palette.surface, palette.accentSoft, palette.primary].filter((c, i, all) => all.indexOf(c) === i && contrastRatio(c, parentBg) >= 1.12);
   const pool = colors.length ? colors : [main];
   const justify = el.align === "center" ? "center" : el.align === "right" ? "flex-end" : "flex-start";
+  if (el.variant === "beads3d") {
+    return (
+      <div role="img" aria-label={stripMarks(text)} style={{ width: "100%", display: "flex", flexDirection: "column", fontSize }}>
+        {stripMarks(text).split("\n").filter(l => l.trim()).map((line, li) => (
+          <div key={li} style={{ display: "flex", flexWrap: "wrap", justifyContent: justify, columnGap: "0.42em" }}>
+            {line.trim().split(/\s+/).map((word, wi) => (
+              <span key={wi} style={{ display: "inline-flex" }}>
+                {[...word].map((ch, i) => {
+                  const src = beadSrc(ch);
+                  const at = li * 5 + wi * 3 + i;
+                  return (
+                    <span key={i} aria-hidden style={{ position: "relative", width: "0.98em", height: "1.06em", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", transform: `translateY(${[0, 0.03, -0.03, 0.02, -0.02][at % 5]}em) rotate(${PIECE_TILT[at % PIECE_TILT.length]! * 1.6}deg)` }}>
+                      {src ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- peça pequena, exportada em PNG junto com a página
+                        <img src={src} alt="" draggable={false} style={{ position: "absolute", width: "1.28em", height: "1.28em", maxWidth: "none", left: "-0.15em", top: "-0.11em" }} />
+                      ) : (
+                        <span style={{ width: "0.96em", height: "0.96em", borderRadius: "50%", background: "#F8F6F1", color: "#17161B", display: "flex", alignItems: "center", justifyContent: "center" }}><span style={{ fontSize: "0.62em", lineHeight: 1 }}>{ch}</span></span>
+                      )}
+                    </span>
+                  );
+                })}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  }
   let k = 0;
   const piece = (chars: string, css: CSSProperties) => {
     const i = k++;
@@ -297,13 +327,31 @@ function PieceText({ text, el, palette, parentBg, fontSize }: { text: string; el
   );
 }
 
+/** Tinta da letra. A máscara tem folga em volta para não cortar acento nem perna de letra. */
+function inked(el: CanvasTextEl, content: ReactNode): ReactNode {
+  if (!el.ink || (el.variant !== "plain" && el.variant !== "contour")) return content;
+  const gap = Math.round(el.size * 0.5);
+  const layer = (mask: CSSProperties, extra?: CSSProperties, key?: string) => (
+    <div key={key} aria-hidden={key === "b" || undefined} style={{ position: "absolute", inset: -gap, padding: gap, boxSizing: "border-box", ...mask, ...extra }}>{content}</div>
+  );
+  const masked = (image: string, size = "100% 100%"): CSSProperties => ({ maskImage: image, WebkitMaskImage: image, maskSize: size, WebkitMaskSize: size });
+  if (el.ink === "worn") return layer(masked(wornMaskUrl(), "340px 340px"));
+  return [
+    layer(masked("linear-gradient(98deg, #000 34%, transparent 62%)"), undefined, "a"),
+    layer(masked("linear-gradient(98deg, transparent 34%, #000 62%)"), { filter: `blur(${Math.max(2, el.size * 0.055).toFixed(1)}px)` }, "b"),
+  ];
+}
+
 /** Contorno de adesivo em volta das letras, feito com sombras (sai igual no PNG) e uma sombra curta embaixo. */
-function contourShadow(fontSize: number, color: string): string {
-  const r = Math.max(4, fontSize * 0.055);
-  const ring = Array.from({ length: 20 }, (_, i) => {
-    const t = (i / 20) * Math.PI * 2;
-    return `${(Math.cos(t) * r).toFixed(1)}px ${(Math.sin(t) * r).toFixed(1)}px 0 ${color}`;
+function contourShadow(fontSize: number, color: string, outer = 0, outerColor = color): string {
+  const base = Math.max(4, fontSize * 0.055);
+  const r = base + outer;
+  const lap = (radius: number, hex: string, n: number) => Array.from({ length: n }, (_, i) => {
+    const t = (i / n) * Math.PI * 2;
+    return `${(Math.cos(t) * radius).toFixed(1)}px ${(Math.sin(t) * radius).toFixed(1)}px 0 ${hex}`;
   });
+  // O contorno de fora vem depois na lista: as sombras do começo ficam por cima.
+  const ring = [...lap(base, color, 20), ...(outer ? [...lap(base + outer / 2, outerColor, 24), ...lap(r, outerColor, 32)] : [])];
   return [...ring, `0 ${Math.round(r * 1.9)}px ${Math.round(r * 1.4)}px rgba(20,12,18,0.38)`].join(", ");
 }
 
@@ -1621,7 +1669,7 @@ export default function CanvasSlideView({
       );
     }
 
-    if (el.variant === "words" || el.variant === "tiles" || el.variant === "beads") {
+    if (el.variant === "words" || el.variant === "tiles" || el.variant === "beads" || el.variant === "beads3d") {
       return (
         <div style={{ ...boxStyle, overflow: "visible", justifyContent: "center" }}>
           <PieceText text={resolved} el={el} palette={palette} parentBg={parentBg} fontSize={fontSize} />
@@ -1631,7 +1679,7 @@ export default function CanvasSlideView({
 
     if (el.variant === "contour") {
       return (
-        <div style={{ ...boxStyle, overflow: "visible", textShadow: contourShadow(fontSize, fillHex === "transparent" ? palette.surface : fillHex) }}>
+        <div style={{ ...boxStyle, overflow: "visible", textShadow: contourShadow(fontSize, fillHex === "transparent" ? palette.surface : fillHex, el.borderWidth, el.borderWidth ? borderHex : undefined) }}>
           <span><RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} /></span>
         </div>
       );
@@ -1746,7 +1794,7 @@ export default function CanvasSlideView({
     if (el.type === "shape") return <ShapeArtwork el={el} palette={palette} slideBg={slideBg} />;
     if (el.type === "path") return <PathArtwork el={el} palette={palette} slideBg={slideBg} hitArea={interactive && selectedElementId !== el.id && !selectedElementIds.includes(el.id)} />;
     if (el.type === "icon") return <IconArtwork el={el} palette={palette} slideBg={slideBg} />;
-    return el.type === "image" ? renderImageElement(el) : renderTextElement(el, zIdx);
+    return el.type === "image" ? renderImageElement(el) : editingElementId === el.id ? renderTextElement(el, zIdx) : inked(el, renderTextElement(el, zIdx));
   }
 
   const guidesVisible = interactive && (showSafeGuides || dragging);

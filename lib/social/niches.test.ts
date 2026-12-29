@@ -131,7 +131,7 @@ test("Tiragem e Revista: cada nicho tem a sua paleta e uma combinação de fonte
 
 test("Pacotes com manchete medida: cada linha da manchete cabe na caixa pela largura real da fonte, em todos os nichos", () => {
   for (const kit of KITS) {
-    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena", "respiro", "letra", "rasgo", "mural", "ideia", "dentro"].includes(t.family))) {
+    for (const base of STARTER_TEMPLATES.filter(t => ["ensaio", "tiragem", "revista", "cena", "respiro", "letra", "rasgo", "mural", "ideia", "dentro", "gente"].includes(t.family))) {
       for (const slide of canvasOf(templateForNiche(base, kit)).slides) {
         const lines = slide.elements.filter((e): e is CanvasTextEl => e.type === "text" && Boolean(e.measured));
         assert.ok(lines.length, `${base.id} ${slide.layoutId}`);

@@ -67,6 +67,7 @@ import {
 } from "@/lib/social/composition";
 import { CompositionBar } from "./CompositionBar";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
+import { placePiece, type LibraryObject } from "@/lib/social/objectLibrary";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { VectorAsset } from "@/lib/social/vectorCatalog";
 import {
@@ -181,6 +182,7 @@ const TEXTURES: Array<{ id: CanvasTexture; label: string }> = [
   { id: "weave", label: "Trama" },
   { id: "scan", label: "Varredura" },
   { id: "stripes", label: "Listras" },
+  { id: "pixels", label: "Mosaico" },
   { id: "none", label: "Liso" },
 ];
 
@@ -1083,8 +1085,10 @@ function StudioInner({
 
   function addPresetElement(presetId: string) {
     const preset = ELEMENT_PRESETS.find(p => p.id === presetId);
-    if (!preset) return;
-    const made = preset.make(aspect);
+    if (preset) addMadeElement(preset.make(aspect));
+  }
+
+  function addMadeElement(made: CanvasElement) {
     if (made.type === "image" && !made.src) {
       // Foto pronta (imagem, círculo, arco, celular…): escolhe a foto antes de colocar na página.
       void (async () => {
@@ -1167,6 +1171,16 @@ function StudioInner({
     setEditingElementId(null);
     closeCompactPanel();
     show(`${asset.label} · adicionado à arte.`, "good");
+  }
+
+  function insertObject(object: LibraryObject) {
+    if (object.kind === "image") {
+      insertResource(object.asset);
+      return;
+    }
+    addMadeElement(placePiece(object.el, aspect));
+    // Peça de foto ainda vai pedir a imagem.
+    if (object.el.type !== "image") show(`${object.label} · adicionado à arte.`, "good");
   }
 
   function insertVector(asset: VectorAsset) {
@@ -2118,6 +2132,7 @@ function StudioInner({
                       { id: "words", label: "Palavras coladas" },
                       { id: "tiles", label: "Letras recortadas" },
                       { id: "beads", label: "Miçangas" },
+                      { id: "beads3d", label: "Miçangas 3D" },
                       { id: "contour", label: "Contorno de adesivo" },
                     ] as Array<{ id: TextVariant; label: string }>
                   ).map(v => (
@@ -2301,7 +2316,7 @@ function StudioInner({
 
   // Nos pacotes que usam objetos e mistura de fontes, esses controles vêm antes da lista longa de paletas.
   const lookFamily = layoutById(activeSlide.layoutId).family;
-  const lookFirst = ["dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
+  const lookFirst = ["gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
   const brandFonts = themeFonts(theme);
   const lookPanel = <LookPanel brandSet={brandFonts ? brandTypeSetId(brandFonts) : undefined} photo={["mural", "respiro", "cena", "revista", "ensaio", "tiragem"].includes(lookFamily)} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
 
@@ -2808,6 +2823,7 @@ function StudioInner({
                     onPreset={addPresetElement}
                     onVector={insertVector}
                     onResource={insertResource}
+                    onObject={insertObject}
                     onPhoto={insertImageOnSlide}
                     onStockPhoto={insertStockPhoto}
                   >
@@ -3021,6 +3037,9 @@ function StudioInner({
                 {addTab === "recursos" ? (
                   <StudioResourceLibrary
                     onInsert={insertResource}
+                    onInsertObject={insertObject}
+                    palette={palette}
+                    slideBg={elementThumbBg}
                     onInsertVector={insertVector}
                     onInsertStockUrl={insertStockPhoto}
                   />

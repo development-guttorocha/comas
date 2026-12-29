@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -29,6 +29,8 @@ if (existing) {
   console.log(`O preview deste projeto já está ativo (PID ${existing.pid}).`);
   console.log("Abra http://127.0.0.1:3000/ — não é necessário iniciar outra instância.");
 } else {
+  // Objetos e peças novos entram na biblioteca do editor antes de abrir o preview.
+  spawnSync(process.execPath, ["--import", "tsx", path.join(projectDir, "scripts/biblioteca/gerar.ts"), "--build"], { cwd: projectDir, stdio: "inherit" });
   const child = spawn(process.execPath, [
     path.join(projectDir, "node_modules/next/dist/bin/next"),
     "dev", "--webpack", "--hostname", "127.0.0.1", "--port", "3000",
