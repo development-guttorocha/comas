@@ -11,3 +11,7 @@
 }
 
 .lazy { content-visibility: auto; }
+
+.image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 160ms ease-out; }
+.image[data-loaded] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .image { transition: none; } }

@@ -1906,6 +1906,9 @@
 }
 
 .postCard {
+  /* Cartão fora da tela não entra no cálculo da página; a altura guardada mantém a barra de rolagem estável. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 290px;
   display: flex;
   flex-direction: column;
   border-radius: 16px;

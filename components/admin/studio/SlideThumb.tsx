@@ -5,9 +5,10 @@ import { applyLayout, CANVAS_SIZE, canvasFromCompiled, paletteById, type CanvasS
 import { compileDocToSlides } from "@/lib/social/compileDoc";
 import { templateWithTitle } from "@/lib/social/familyPreview";
 import { templateForBrand } from "@/lib/social/brandLook";
-import { templateForNiche, type NicheKit } from "@/lib/social/niches";
+import { nicheById, templateForNiche, type NicheKit } from "@/lib/social/niches";
 import type { StarterTemplate } from "@/lib/social/starterTemplates";
 import type { StudioAspect } from "@/lib/social/studioTypes";
+import { ORIGINAL_NICHE, postCoverUrl, templateCoverUrl } from "@/lib/social/coverArt";
 import type { PostSummary } from "@/lib/social/postSummary";
 import type { SocialTheme } from "@/lib/social/types";
 import CanvasSlideView from "@/components/social/CanvasSlideView";
@@ -18,7 +19,7 @@ import st from "./slideThumb.module.css";
 /** Quanto antes de aparecer a arte começa a ser desenhada, para a rolagem não mostrar quadros vazios. */
 const NEAR = "1200px";
 
-function scrollParent(el: HTMLElement): HTMLElement | null {
+export function scrollParent(el: HTMLElement): HTMLElement | null {
   for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
     if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node;
   }
@@ -29,11 +30,11 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
  * Vira true quando o elemento está perto da tela e chega a vez dele na fila, e continua true.
  * Quem sai de perto antes da vez (rolagem rápida) deixa a fila sem ser desenhado.
  */
-function useNearViewport(ref: RefObject<HTMLElement | null>): boolean {
+function useNearViewport(ref: RefObject<HTMLElement | null>, enabled = true): boolean {
   const [near, setNear] = useState(false);
   useEffect(() => {
     const el = ref.current;
-    if (!el || near) return;
+    if (!el || near || !enabled) return;
     let leave: (() => void) | undefined;
     // A margem só vale para o `root`, e o admin rola dentro de uma área própria, não na página.
     const io = new IntersectionObserver(entries => {
@@ -49,7 +50,7 @@ function useNearViewport(ref: RefObject<HTMLElement | null>): boolean {
       io.disconnect();
       leave?.();
     };
-  }, [ref, near]);
+  }, [ref, near, enabled]);
   return near;
 }
 
@@ -122,25 +123,84 @@ export const SlideArt = memo(function SlideArt({ slide, total, aspect, paletteId
   );
 });
 
-/** Quadro na largura de quem o contém; a arte em 1080 px entra reduzida por escala, só perto da tela. */
-function ScaledFrame({ aspect, children }: { aspect: StudioAspect; children?: ReactNode }) {
+/** Falhas seguidas do gerador de capas: depois de algumas, as telas param de pedir e desenham ao vivo. */
+let failures = 0;
+const FAILURE_LIMIT = 3;
+
+/**
+ * A capa pronta, buscada ao chegar perto da tela. `loading="lazy"` não serve aqui: ele não antecipa nada
+ * dentro de uma área com rolagem própria nem dentro de `content-visibility`. Tudo direto no elemento,
+ * porque um estado do React por imagem travava a rolagem com centenas delas.
+ */
+function CoverImage({ src, onFail }: { src: string; onFail: () => void }) {
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const img = ref.current;
+    // O que está dentro de um cartão com `content-visibility` nunca conta como visível: observa o cartão.
+    const host = img?.closest<HTMLElement>("[data-cover-host]") ?? img?.parentElement;
+    if (!img || !host) return;
+    const io = new IntersectionObserver(entries => {
+      if (entries[entries.length - 1]!.isIntersecting) {
+        if (!img.hasAttribute("src")) img.src = src;
+      } else if (!img.complete) {
+        img.removeAttribute("src"); // passou direto: libera a vez para as capas que estão na tela
+      }
+      if (img.dataset.loaded !== undefined) io.disconnect();
+    }, { root: scrollParent(host), rootMargin: NEAR });
+    io.observe(host);
+    return () => io.disconnect();
+  }, [src]);
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- já vem no tamanho certo e em WebP; o otimizador só faria outra viagem
+    <img
+      ref={ref}
+      alt=""
+      decoding="async"
+      draggable={false}
+      className={st.image}
+      onLoad={event => { failures = 0; event.currentTarget.dataset.loaded = ""; }}
+      onError={() => { failures++; onFail(); }}
+    />
+  );
+}
+
+/**
+ * Quadro na largura de quem o contém, preenchido só perto da tela. Com `image`, mostra a capa pronta,
+ * e a arte viva (`children`, em 1080 px reduzida por escala) entra com `live` ou quando a imagem não vem.
+ */
+function ScaledFrame({ aspect, image, color, live = false, children }: {
+  aspect: StudioAspect;
+  image?: string;
+  /** Cor da arte, que segura o lugar enquanto a capa não chega. */
+  color?: string;
+  live?: boolean;
+  children?: ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
-  const near = useNearViewport(box);
+  const [missing, setMissing] = useState("");
+  const [giveUp] = useState(() => failures >= FAILURE_LIMIT);
+  const showImage = Boolean(image) && missing !== image && !giveUp;
+  const needsArt = live || !showImage;
+  const drawing = useNearViewport(box, needsArt) && needsArt;
+
   const [width, setWidth] = useState(0);
   const { width: W, height: H } = CANVAS_SIZE[aspect];
 
   useEffect(() => {
     const el = box.current;
-    if (!el || !near) return;
+    if (!el || !drawing) return;
     // O observador entrega o tamanho já calculado; ler `clientWidth` aqui forçaria um layout por capa.
     const ro = new ResizeObserver(entries => setWidth(entries[entries.length - 1]!.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [near]);
+  }, [drawing]);
 
   return (
-    <div ref={box} className={st.frame} style={{ aspectRatio: `${W} / ${H}` }} aria-hidden>
-      {width ? (
+    <div ref={box} className={st.frame} style={{ aspectRatio: `${W} / ${H}`, backgroundColor: color }} aria-hidden>
+      {image && showImage ? (
+        <CoverImage key={image} src={image} onFail={() => setMissing(image)} />
+      ) : null}
+      {drawing && width ? (
         <div style={{ position: "absolute", top: 0, left: 0, width: W, height: H, transformOrigin: "top left", transform: `scale(${width / W})` }}>
           {children}
         </div>
@@ -149,7 +209,18 @@ function ScaledFrame({ aspect, children }: { aspect: StudioAspect; children?: Re
   );
 }
 
-type TemplateThumbProps = { template: StarterTemplate; theme: SocialTheme; title?: string; niche?: NicheKit | null };
+const artColor = (paletteId: string, theme: SocialTheme) => paletteById(paletteId, theme).background;
+
+type TemplateThumbProps = {
+  template: StarterTemplate;
+  theme: SocialTheme;
+  title?: string;
+  niche?: NicheKit | null;
+  /** A marca ainda não chegou: segura a capa para não pedir uma imagem que vai mudar em seguida. */
+  wait?: boolean;
+  /** A marca está sendo editada e ainda não foi salva: o servidor não a conhece, então desenha ao vivo. */
+  draft?: boolean;
+};
 
 /** O valor mais novo, adotado quando chega a vez de cada capa: digitar um título não redesenha todas de uma vez. */
 function useValueInTurn<T>(value: T, ref: RefObject<HTMLElement | null>): T {
@@ -181,13 +252,19 @@ function TemplateArt({ template: base, theme, title: nextTitle, niche }: Templat
 
 /** A capa de um modelo, opcionalmente no nicho e com o título de quem escolhe. Só para olhar: não recebe cliques. */
 export const TemplateThumb = memo(function TemplateThumb(props: TemplateThumbProps) {
-  return <ScaledFrame aspect={props.template.aspect || "carousel"}><TemplateArt {...props} /></ScaledFrame>;
+  const { template, theme, title, niche, wait, draft } = props;
+  const aspect = template.aspect || "carousel";
+  if (wait) return <ScaledFrame aspect={aspect} />;
+  // Nicho criado com IA só existe no navegador de quem criou: não há imagem pronta para ele.
+  const known = !draft && (!niche || nicheById(niche.id) === niche);
+  const image = known ? templateCoverUrl(template.id, niche?.id ?? ORIGINAL_NICHE, theme) : undefined;
+  return <ScaledFrame aspect={aspect} image={image} color={artColor(template.paletteId, theme)} live={Boolean(title)}><TemplateArt {...props} /></ScaledFrame>;
 });
 
 /** A primeira página de um post salvo; sem arte, um quadro vazio do mesmo tamanho. */
 export const PostThumb = memo(function PostThumb({ post, theme }: { post: PostSummary; theme: SocialTheme }) {
   return (
-    <ScaledFrame aspect={post.aspect}>
+    <ScaledFrame aspect={post.aspect} color={artColor(post.paletteId, theme)} image={post.cover ? postCoverUrl(post, theme) : undefined}>
       {post.cover ? <SlideArt slide={post.cover} total={post.pageCount} aspect={post.aspect} paletteId={post.paletteId} theme={theme} /> : null}
     </ScaledFrame>
   );

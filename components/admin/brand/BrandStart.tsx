@@ -246,7 +246,7 @@ export default function BrandStart() {
                 </div>
               </div>
               <aside className={b.preview} aria-label="Prévia com a sua marca">
-                {options.map(t => <div key={t.id}><TemplateThumb template={t} theme={theme} niche={niche.kit} /></div>)}
+                {options.map(t => <div key={t.id}><TemplateThumb draft template={t} theme={theme} niche={niche.kit} /></div>)}
               </aside>
             </form>
           ) : null}
@@ -267,7 +267,7 @@ export default function BrandStart() {
                 {options.map(t => (
                   <li key={t.id}>
                     <button type="button" className={b.option} disabled={Boolean(busy)} onClick={() => void create(t)}>
-                      <TemplateThumb template={t} theme={theme} niche={niche.kit} title={title || undefined} />
+                      <TemplateThumb draft template={t} theme={theme} niche={niche.kit} title={title || undefined} />
                       <strong>{packName(t.family!)}</strong>
                       <span className={styles.hint}>{t.blocks.length} páginas prontas para editar</span>
                     </button>
