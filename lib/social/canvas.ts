@@ -13,6 +13,7 @@ import { genteLayouts } from "./genteLayouts";
 import { entreLayouts } from "./entreLayouts";
 import { tracoLayouts } from "./tracoLayouts";
 import { interfLayouts } from "./interfLayouts";
+import { metaforaLayouts, propSet, type PropSet } from "./metaforaLayouts";
 import { doodle } from "./doodles";
 import { ILLO_IDS, illoElements, ILLOS, type IlloId } from "./illustrations";
 import { relinkTraces } from "./pathPoints";
@@ -45,7 +46,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -53,6 +54,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "metafora",
+    label: "Metáfora",
+    shortLabel: "Metáfora",
+    description: "Um objeto em preto e branco sobre cor forte faz o papel do problema: balde que vaza, outdoor que ninguém lê, latas com barbante frouxo, pedra parada. O objeto muda de estado até resolver. Título condensado e curto, com uma linha em etiqueta inclinada e um recado à mão. A frase usa o objeto, nunca explica a metáfora.",
+  },
   {
     id: "interf",
     label: "Interferência",
@@ -232,7 +239,7 @@ export const STYLE_FAMILIES: ReadonlyArray<{
 export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | "pop" | "paper" | `#${string}`;
 export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono" | "script";
 export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic" | "gingham" | "weave" | "scan" | "stripes" | "pixels";
-export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble" | "words" | "tiles" | "beads" | "beads3d" | "contour";
+export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble" | "words" | "tags" | "tiles" | "beads" | "beads3d" | "contour";
 /** Tinta da letra: gasta, como carimbo velho, ou nítida de um lado e fora de foco do outro. */
 export type TextInk = "worn" | "blur" | "copy";
 export type CanvasShadow = "none" | "soft" | "hard" | "note";
@@ -298,6 +305,8 @@ export type CanvasTextEl = ElBase & {
   weight: number;
   color: CanvasColor;
   fill?: CanvasColor;
+  /** Etiqueta por linha (`variant: "tags"`): cor das linhas pares. Sem valor, repete `fill`. */
+  fillAlt?: CanvasColor;
   variant: TextVariant;
   align: "left" | "center" | "right";
   hug?: boolean;
@@ -6068,6 +6077,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...metaforaLayouts(),
   ...interfLayouts(),
   ...tracoLayouts(),
   ...entreLayouts(),
@@ -6103,7 +6113,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6234,7 +6244,7 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
 /* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
 
 /** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
-export const TEXT_STYLE_KEYS = ["font", "color", "fill", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose", "sketch", "mix", "swash"] as const;
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "fillAlt", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose", "sketch", "mix", "swash"] as const;
 /** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
 export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity", "cutline", "stampLevel", "echo"] as const;
 const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
@@ -6880,7 +6890,17 @@ const illoPreset = (id: IlloId): ElementPreset => {
   return { id: `ilustra-${id}`, label, make: a => all(a)[0]!, all };
 };
 
+/** Objeto da Metáfora já com a frase no lugar. */
+const propPreset = (id: PropSet, label: string): ElementPreset => {
+  const all = (a: StudioAspect) => propSet(id, CANVAS_SIZE[a].width, CANVAS_SIZE[a].height);
+  return { id: `metafora-${id}`, label, make: a => all(a)[0]!, all };
+};
+
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  propPreset("outdoor", "Outdoor com frase"),
+  propPreset("monitor", "Tela com busca"),
+  propPreset("maquina", "Folha na máquina de escrever"),
+  propPreset("pastas", "Pastas com abas"),
   ...ILLO_IDS.map(illoPreset),
   { id: "letra-bojo", label: "Letra em bojo", make: a => ({ ...textEl("free", "sua palavra de ordem", centerBox(a, 860, 760), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "bojo", warpAmount: 72, warpEdge: 46, warpLoose: 12, ink: "copy", webFont: "Londrina Solid", webFontStyles: "100,300,400,900" }) },
   { id: "letra-perspectiva", label: "Letra em perspectiva", make: a => ({ ...textEl("free", "vem com a gente", centerBox(a, 880, 620), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "perspectiva", warpAmount: 74, warpEdge: 24, warpLoose: 0, ink: "copy", webFont: "Protest Strike", webFontStyles: "400" }) },
@@ -7003,6 +7023,7 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "selo-ondulado", label: "Selo ondulado", make: a => shapeEl("free", "scallop", centerBox(a, 300, 300), "accent", { borderColor: "surface" }) },
   { id: "letra-contorno", label: "Letra com contorno", make: a => textEl("free", "Feito à mão", centerBox(a, 820, 190), { variant: "contour", font: "script", fill: "surface", color: "pop", size: 130, weight: 400, align: "center", lineHeight: 1.3 }) },
   { id: "palavras-etiqueta", label: "Palavras em etiqueta", make: a => textEl("free", "cada palavra colada", centerBox(a, 760, 280), { variant: "words", fill: "surface", size: 84, weight: 700, align: "center", lineHeight: 1.36 }) },
+  { id: "frase-etiquetas", label: "Frase em etiquetas", make: a => ({ ...textEl("free", "não é sobre\npostar mais", centerBox(a, 820, 300), { variant: "tags", fill: "accentSoft", font: "display", size: 104, weight: 400, upper: true, align: "left", lineHeight: 1.2, color: "contrast" }) }) },
   { id: "letras-recorte", label: "Letras recortadas", make: a => textEl("free", "RECORTE", centerBox(a, 860, 150), { variant: "tiles", fill: "accent", font: "display", size: 92, weight: 400, upper: true, align: "center", lineHeight: 1.36 }) },
   { id: "micangas", label: "Miçangas", make: a => textEl("free", "AMIZADE", centerBox(a, 760, 120), { variant: "beads", fill: "surface", size: 72, weight: 700, upper: true, align: "center", lineHeight: 1.4 }) },
   { id: "texto", label: "Texto", make: a => textEl("free", "Novo texto", centerBox(a, 640, 140), { size: 48, weight: 600, color: "contrast" }) },
@@ -7113,6 +7134,11 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
     id: "dentro",
     label: "Fita, cascata e trama",
     presets: ["fita-palavras", "fita-frente", "fita-atras", "cascata", "veu-trama", "veu-varredura"],
+  },
+  {
+    id: "metafora",
+    label: "Metáforas com texto",
+    presets: ["metafora-outdoor", "metafora-monitor", "metafora-maquina", "metafora-pastas", "frase-etiquetas"],
   },
   {
     id: "caneta",

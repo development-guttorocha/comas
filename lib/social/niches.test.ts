@@ -191,6 +191,8 @@ test("Ideia em Cena: toda cena existe, todo nicho tem a sua frase e a cor fica c
     assert.equal(pet.look?.photos, base.look?.photos);
     // História de retrato: o recorte existe e a pessoa é a mesma em todas as páginas.
     if (base.family === "interf") { assert.equal(cutUrls(pet.look!.photos).length, 1, base.id); continue; }
+    // Metáfora não usa foto: o objeto faz parte da página.
+    if (base.family === "metafora") { assert.ok(!canvasOf(pet).slides.some(s => s.content.image), base.id); continue; }
     // Uma cena por página, na ordem da história.
     assert.deepEqual(canvasOf(pet).slides.map(s => s.content.image), ideaUrls(pet.look!.photos).slice(0, pet.blocks.length), base.id);
   }

@@ -345,17 +345,33 @@ const MURAL_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
 /** Palavra de Ordem: cinco pares de cor e seis letras de cartaz. No nicho de manifesto cada modelo traz a cor da sua causa. */
 const ORDEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_creator: { paletteId: "ord_sol", typeSet: "passeata" },
-  mesa_contabil: { paletteId: "ord_papel", typeSet: "lambe" },
+  mesa_contabil: { paletteId: "ord_papel", typeSet: "lambelambe" },
   mesa_idiomas: { paletteId: "ord_lilas", typeSet: "passeata" },
   mesa_estetica: { paletteId: "ord_lilas", typeSet: "ordem" },
   mesa_psico: { paletteId: "ord_mata", typeSet: "ordem" },
   mesa_nutri: { paletteId: "ord_mata", typeSet: "passeata" },
   mesa_arquitetura: { paletteId: "ord_papel", typeSet: "mutirao" },
-  mesa_direito: { paletteId: "ord_rubro", typeSet: "lambe" },
+  mesa_direito: { paletteId: "ord_rubro", typeSet: "lambelambe" },
   mesa_fitness: { paletteId: "ord_sol", typeSet: "barricada" },
   mesa_doce: { paletteId: "ord_papel", typeSet: "ordem" },
   mesa_moda: { paletteId: "ord_rubro", typeSet: "ordem" },
   mesa_pet: { paletteId: "ord_sol", typeSet: "ordem" },
+};
+
+/** Metáfora: cor de anúncio e letra condensada. */
+const METAFORA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "mtf_magenta", typeSet: "manchete" },
+  mesa_contabil: { paletteId: "mtf_turquesa", typeSet: "gancho" },
+  mesa_idiomas: { paletteId: "mtf_gema", typeSet: "recreio" },
+  mesa_estetica: { paletteId: "mtf_ardosia", typeSet: "tecla" },
+  mesa_psico: { paletteId: "mtf_roxo", typeSet: "recreio" },
+  mesa_nutri: { paletteId: "mtf_lima", typeSet: "gancho" },
+  mesa_arquitetura: { paletteId: "mtf_cobalto", typeSet: "tubo" },
+  mesa_direito: { paletteId: "mtf_ardosia", typeSet: "manchete" },
+  mesa_fitness: { paletteId: "mtf_laranja", typeSet: "obrao" },
+  mesa_doce: { paletteId: "mtf_laranja", typeSet: "recreio" },
+  mesa_moda: { paletteId: "mtf_roxo", typeSet: "manchete" },
+  mesa_pet: { paletteId: "mtf_gema", typeSet: "obrao" },
 };
 
 /** Interferência, para páginas soltas: os modelos prontos seguem a cor da própria história. */
@@ -419,6 +435,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
+  if (family === "metafora") return METAFORA_LOOK[kit.paletteId] ?? METAFORA_LOOK.mesa_creator!;
   if (family === "interf") return INTERF_LOOK[kit.paletteId] ?? INTERF_LOOK.mesa_creator!;
   if (family === "traco") return TRACO_LOOK[kit.paletteId] ?? TRACO_LOOK.mesa_creator!;
   if (family === "entre") return ENTRE_LOOK[kit.paletteId] ?? ENTRE_LOOK.mesa_creator!;

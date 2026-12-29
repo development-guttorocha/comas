@@ -2250,6 +2250,7 @@ function StudioInner({
                       { id: "highlight", label: "Destaque" },
                       { id: "bubble", label: "Balão de mensagem" },
                       { id: "words", label: "Palavras coladas" },
+                      { id: "tags", label: "Etiqueta por linha" },
                       { id: "tiles", label: "Letras recortadas" },
                       { id: "beads", label: "Miçangas" },
                       { id: "beads3d", label: "Miçangas 3D" },

@@ -23,6 +23,8 @@ export function ElementPresetThumb({ el, all, palette, slideBg }: { el: CanvasEl
       </span>
     );
   }
+  // Peça com texto por cima: a miniatura mostra o objeto.
+  if (el.type === "image" && el.src.startsWith("/studio-resources/metaforas/")) return <img src={el.src} alt="" width={46} height={46} loading="lazy" style={{ width: 46, height: 46, objectFit: "contain" }} />; // eslint-disable-line @next/next/no-img-element
   if (el.type === "shape") return <ShapeThumb el={el} palette={palette} slideBg={slideBg} size={48} />;
   if (el.type === "image" && readPhotoMask(el.mask)) {
     // Foto dentro de forma: a forma em gradiente, com a moldura do celular quando for o caso.
