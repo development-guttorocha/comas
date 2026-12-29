@@ -168,7 +168,7 @@ export default function ZernioScheduleDialog({
               <p style={{ margin: 0, fontSize: 14 }}>
                 {aspect === "story"
                   ? "Ainda não publicamos Stories direto daqui. Use Baixar e poste pelo aplicativo do Instagram."
-                  : `O Instagram só aceita ${ASPECT_DIMENSIONS[aspect].label} pelo aplicativo. Use Baixar e poste por lá, ou crie uma versão 4:5 em Opções do post, Criar em vários formatos.`}
+                  : `O Instagram só aceita ${ASPECT_DIMENSIONS[aspect].label} pelo aplicativo. Use Baixar e poste por lá, ou crie uma versão 4:5 no menu de formato, em Criar em vários formatos.`}
               </p>
               <button type="button" className={styles.button} style={{ justifySelf: "start" }} onClick={onClose}>Entendi</button>
             </div>

@@ -19,6 +19,7 @@ import {
   CANVAS_PALETTES,
   CANVAS_SIZE,
   applyLookToCanvas,
+  canvasUsesObjects,
   canvasFromCompiled,
   lookOf,
   cloneSlide,
@@ -51,6 +52,7 @@ import {
   type CanvasTextEl,
   type CanvasTexture,
   type StudioCanvas,
+  type SlideLook,
   type StyleFamily,
   type TextVariant,
 } from "@/lib/social/canvas";
@@ -102,7 +104,7 @@ import { canvasFontFor, nearestWeight, webFontWeights } from "@/lib/social/webFo
 import { SlicedHeadlineField } from "./SlicedHeadlineField";
 import { ColorField } from "./inspector/ColorField";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
-import { LookPanel } from "./LookPanel";
+import { PostFonts, PostObjects, typeSetLabel } from "./LookPanel";
 import { themeFonts } from "@/lib/social/brandLook";
 import { brandTypeSetId } from "@/lib/social/typeSets";
 import { EchoField } from "./inspector/EchoField";
@@ -116,12 +118,10 @@ import {
   ArrowIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  CheckIcon,
   CloseIcon,
   CopyIcon,
   DownIcon,
-  MessageIcon,
   MoreIcon,
   PlusIcon,
   RedoIcon,
@@ -156,14 +156,20 @@ const SocialDocEditor = dynamic(() => import("./SocialDocEditor"), {
 /** O que o desfazer guarda: a arte e o formato, porque trocar o formato remonta a arte. */
 type HistoryEntry = { canvas: StudioCanvas; aspect: StudioAspect };
 
-type DockTool = "adicionar" | "modelos" | "texto" | "camadas" | "cores" | "roteiro" | "ia";
+type DockTool = "adicionar" | "modelos" | "texto" | "fontes" | "cores" | "camadas" | "ia";
 type ExportFormat = "png" | "jpg" | "pdf";
-type StudioPanel = DockTool | "propriedades" | "mais";
-type RoteiroSubTab = "paginas" | "completo" | "legenda";
-type EditorMenu = "options" | "download" | "page";
+/** "post" é a folha do celular com páginas, roteiro e legenda; no computador isso mora no rodapé. */
+type StudioPanel = DockTool | "propriedades" | "mais" | "post";
+type PostTab = "paginas" | "roteiro" | "legenda";
+const POST_TABS: Array<{ id: PostTab; label: string }> = [
+  { id: "paginas", label: "Páginas" },
+  { id: "roteiro", label: "Roteiro" },
+  { id: "legenda", label: "Legenda" },
+];
+type EditorMenu = "file" | "format" | "download" | "page";
 const compactEditor = "(max-width: 700px), (max-width: 950px) and (max-height: 540px) and (pointer: coarse)";
 const inspectorRail = "(min-width: 1024px)";
-const extraMobileTools = new Set<DockTool>(["roteiro", "ia"]);
+const extraMobileTools = new Set<DockTool>(["fontes", "ia"]);
 
 const STICKER_EMOJIS = ["✍️", "💡", "📌", "🎯", "📚", "❤️", "⭐", "🤔"];
 
@@ -271,19 +277,21 @@ const DOCK_ITEMS: Array<{ id: DockTool; label: string; title: string; icon: Reac
     ),
   },
   {
-    id: "camadas",
-    label: "Camadas",
-    title: "Camadas e seleção múltipla",
+    id: "fontes",
+    label: "Fontes",
+    title: "Fontes do post",
     icon: (
       <DockIcon>
-        <path d="m12 2 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 17l9 5 9-5" />
+        <path d="M3 18 8 6l5 12M4.8 14h6.4" />
+        <circle cx="17.5" cy="15" r="3" />
+        <path d="M20.5 12v6" />
       </DockIcon>
     ),
   },
   {
     id: "cores",
     label: "Cores",
-    title: "Cores, fontes e objetos",
+    title: "Cores",
     icon: (
       <DockIcon>
         <circle cx="12" cy="12" r="8.5" />
@@ -294,13 +302,12 @@ const DOCK_ITEMS: Array<{ id: DockTool; label: string; title: string; icon: Reac
     ),
   },
   {
-    id: "roteiro",
-    label: "Roteiro",
-    title: "Roteiro e legenda",
+    id: "camadas",
+    label: "Camadas",
+    title: "Camadas e seleção múltipla",
     icon: (
       <DockIcon>
-        <rect x="4" y="4" width="16" height="16" rx="2.5" />
-        <path d="M8 9h8M8 13h8M8 17h5" />
+        <path d="m12 2 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 17l9 5 9-5" />
       </DockIcon>
     ),
   },
@@ -392,12 +399,11 @@ function StudioInner({
 
   const stageRef = useRef<HTMLDivElement>(null);
   const exportRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const postActionsRef = useRef<HTMLDivElement>(null);
-  const pageActionsRef = useRef<HTMLDivElement>(null);
-  const pageOptionsButtonRef = useRef<HTMLButtonElement>(null);
+    const pageOptionsButtonRef = useRef<HTMLButtonElement>(null);
   const layersButtonRef = useRef<HTMLButtonElement>(null);
   const moreToolsButtonRef = useRef<HTMLButtonElement>(null);
-  const optionsButtonRef = useRef<HTMLButtonElement>(null);
+  const fileButtonRef = useRef<HTMLButtonElement>(null);
+  const formatButtonRef = useRef<HTMLButtonElement>(null);
   const downloadButtonRef = useRef<HTMLButtonElement>(null);
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
   const panelOpenerRef = useRef<HTMLButtonElement | null>(null);
@@ -444,7 +450,11 @@ function StudioInner({
     return () => rail.removeEventListener("change", sync);
   }, []);
   const [sheetExpanded, setSheetExpanded] = useState(false);
-  const [roteiroTab, setRoteiroTab] = useState<RoteiroSubTab>("paginas");
+  const [postTab, setPostTab] = useState<PostTab>("paginas");
+  const [drawerTall, setDrawerTall] = useState(false);
+  const [compactView, setCompactView] = useState(() => typeof window !== "undefined" && window.matchMedia(compactEditor).matches);
+  const [colorScope, setColorScope] = useState<"post" | "page">("post");
+  const [modelTab, setModelTab] = useState<"modelos" | "objetos">("modelos");
   const [roteiroRevision, setRoteiroRevision] = useState(0);
   const [pendingBlocks, setPendingBlocks] = useState<StudioBlockJson[] | null>(null);
   const [openMenu, setOpenMenu] = useState<EditorMenu | null>(null);
@@ -513,10 +523,11 @@ function StudioInner({
   useEffect(() => {
     const compact = window.matchMedia(compactEditor);
     const onLayoutChange = () => {
+      setCompactView(compact.matches);
       if (compact.matches) return;
       setOpenMenu(menu => menu === "page" ? null : menu);
       setSheetExpanded(false);
-      if (activeTool === "mais" || activeTool === "propriedades") {
+      if (activeTool === "mais" || activeTool === "propriedades" || activeTool === "post") {
         setInspectorEditing(false);
         setPanelOpen(false);
       }
@@ -575,13 +586,13 @@ function StudioInner({
 
   useEffect(() => {
     if (!openMenu) return;
-    const actions = openMenu === "page" ? pageActionsRef : postActionsRef;
-    const opener = openMenu === "page" ? pageOptionsButtonRef : openMenu === "download" ? downloadButtonRef : optionsButtonRef;
+    const inside = (node: EventTarget | null) => node instanceof Element && Boolean(node.closest(`[data-menu="${openMenu}"]`));
+    const opener = { page: pageOptionsButtonRef, download: downloadButtonRef, format: formatButtonRef, file: fileButtonRef }[openMenu];
     const onPointer = (e: PointerEvent) => {
-      if (!actions.current?.contains(e.target as Node)) setOpenMenu(null);
+      if (!inside(e.target)) setOpenMenu(null);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || !actions.current?.contains(document.activeElement)) return;
+      if (event.key !== "Escape" || event.defaultPrevented || !inside(document.activeElement)) return;
       event.preventDefault();
       setOpenMenu(null);
       opener.current?.focus();
@@ -929,11 +940,13 @@ function StudioInner({
     restore: "offer",
     onRestore: restored => {
       setPost(restored);
+      setPendingBlocks(null);
       setRoteiroRevision(r => r + 1);
       markDirty();
     },
     onDiscard: () => {
       setPost(savedSnapshot);
+      setPendingBlocks(null);
       setRoteiroRevision(r => r + 1);
       setSaveError("");
       setDirty(false);
@@ -965,22 +978,39 @@ function StudioInner({
     }
     setSheetExpanded(false);
     focusPanelRef.current = true;
-    if (tool === "roteiro") {
-      setPost(prev =>
-        prev
-          ? {
-              ...prev,
-              studioDoc: {
-                ...(prev.studioDoc ?? STARTER_STUDIO_DOC),
-                canvas,
-                blocks: blocksFromCanvas(canvas),
-              },
-            }
-          : prev,
-      );
-      setRoteiroRevision(r => r + 1);
-    }
     setActiveTool(tool);
+    setPanelOpen(true);
+  }
+
+  /** Recarrega o roteiro a partir do que está nas páginas, deixando de lado o texto que não foi aplicado. */
+  function reloadScript() {
+    setPendingBlocks(null);
+    setPost(prev =>
+      prev
+        ? {
+            ...prev,
+            studioDoc: {
+              ...(prev.studioDoc ?? STARTER_STUDIO_DOC),
+              canvas,
+              blocks: blocksFromCanvas(canvas),
+            },
+          }
+        : prev,
+    );
+    setRoteiroRevision(r => r + 1);
+  }
+
+  /** Páginas, roteiro e legenda: no rodapé do computador, numa folha no celular. */
+  function openPost(tab: PostTab, opener?: HTMLButtonElement) {
+    // Texto escrito e ainda não aplicado continua lá quando se volta ao roteiro.
+    if (tab === "roteiro" && (postTab !== "roteiro" || (compactView && !panelOpen)) && !pendingBlocks) reloadScript();
+    setPostTab(tab);
+    if (!compactView) return;
+    if (opener) panelOpenerRef.current = opener;
+    if (activeTool === "post" && panelOpen) return;
+    setSheetExpanded(false);
+    focusPanelRef.current = true;
+    setActiveTool("post");
     setPanelOpen(true);
   }
 
@@ -1580,7 +1610,8 @@ function StudioInner({
       show("Escreva algum conteúdo antes de atualizar as páginas.");
       return;
     }
-    const rebuilt = canvasFromCompiled(compiled, aspect, canvas.paletteId, 0, "all", undefined, lookOf(canvas));
+    // O texto novo entra no mesmo estilo do post, sem misturar pacotes.
+    const rebuilt = canvasFromCompiled(compiled, aspect, canvas.paletteId, 0, layoutFamilyOf(activeSlide.layoutId) ?? "all", undefined, lookOf(canvas));
     commitCanvas(rebuilt, { syncBlocks: false });
     setPendingBlocks(null);
     show(`${rebuilt.slides.length} páginas atualizadas!`, "good");
@@ -1588,7 +1619,7 @@ function StudioInner({
 
   async function convertToReel() {
     setOpenMenu(null);
-    downloadButtonRef.current?.focus();
+    fileButtonRef.current?.focus();
     const compiled = compileDocToSlides(blocksFromCanvas(canvas));
     if (!compiled.length) return;
     setBusyLabel("Transformando seu post em vídeo (Reel)…");
@@ -1788,6 +1819,13 @@ function StudioInner({
     show(`Arte da página ${idx + 1} excluída. Você pode desfazer.`, "good");
   }
 
+  function duplicatePage(idx: number) {
+    commitCanvas({ ...canvas, slides: [...slides.slice(0, idx + 1), cloneSlide(slides[idx]!), ...slides.slice(idx + 1)] });
+    setSelectedSlideIdx(idx + 1);
+    setSelectedElementId(null);
+    setEditingElementId(null);
+  }
+
   function removeMobilePage() {
     if (!window.confirm(`Excluir a arte da página ${safeIdx + 1} deste post? Você pode desfazer esta ação.`)) return;
     removeSlide(safeIdx);
@@ -1818,6 +1856,8 @@ function StudioInner({
     () => layoutsFor(activeSlide.content.kind, modelFamily),
     [activeSlide.content.kind, modelFamily],
   );
+  // Só alguns modelos têm objetos do nicho; nos outros a troca não mudaria nada.
+  const usesObjects = useMemo(() => canvasUsesObjects(canvas, aspect), [canvas, aspect]);
   const reviewIssues = useMemo(
     () => reviewStudioCanvas(canvas, palette, aspect, post.caption || ""),
     [canvas, palette, aspect, post.caption],
@@ -1884,7 +1924,8 @@ function StudioInner({
   const stripThumbScale = stripThumbW / W;
 
   const selectionName = selectedElement?.type === "text" ? "Texto" : selectedElement?.type === "image" ? "Imagem" : selectedElement?.type === "path" ? "Desenho" : "Forma";
-  const toolTitle = activeTool === "propriedades" ? `Editar ${selectionName.toLocaleLowerCase("pt-BR")}`
+  const toolTitle = activeTool === "post" ? "Conteúdo do post"
+    : activeTool === "propriedades" ? `Editar ${selectionName.toLocaleLowerCase("pt-BR")}`
     : DOCK_ITEMS.find(d => d.id === activeTool)?.title ?? "Ferramentas";
   const selectableElements = activeSlide.elements.filter(multiSelectable);
   const activeSelectionIds = selectedElementIds.filter(id => selectableElements.some(el => el.id === id));
@@ -1892,7 +1933,7 @@ function StudioInner({
   const selectedEls = selectableElements.filter(el => activeSelectionIds.includes(el.id));
   const selectionIsOneGroup = selectedCount > 1 && Boolean(selectedEls[0]?.groupId)
     && selectedEls.every(el => el.groupId === selectedEls[0]!.groupId);
-  const moreToolsOpen = panelOpen && (activeTool === "mais" || (activeTool !== "propriedades" && extraMobileTools.has(activeTool)));
+  const moreToolsOpen = panelOpen && (activeTool === "mais" || (activeTool !== "propriedades" && activeTool !== "post" && extraMobileTools.has(activeTool)));
 
   const compositionBar = (
     <CompositionBar
@@ -1942,7 +1983,7 @@ function StudioInner({
   const selectionInspector = (
     <>
       {/* Seleção múltipla (ou grupo): composição — alinhar, distribuir, agrupar, travar */}
-      {selectedCount > 1 && (railInspector || (activeTool !== "adicionar" && activeTool !== "mais")) ? (
+      {selectedCount > 1 && (railInspector || (activeTool !== "adicionar" && activeTool !== "mais" && activeTool !== "post")) ? (
         <div className={`${st.inspectorBox}${activeTool === "propriedades" || activeTool === "camadas" ? "" : " " + st.desktopOnly}`}>
           <strong style={{ fontSize: 12.5 }}>
             {selectionIsOneGroup ? `Grupo com ${selectedCount} elementos` : `${selectedCount} elementos selecionados`}
@@ -1951,7 +1992,7 @@ function StudioInner({
         </div>
       ) : null}
       {/* Se houver elemento selecionado, mostra controles simples e diretos no topo */}
-      {selectedElement && (railInspector || (activeTool !== "adicionar" && activeTool !== "mais")) ? (
+      {selectedElement && (railInspector || (activeTool !== "adicionar" && activeTool !== "mais" && activeTool !== "post")) ? (
         <div className={`${st.inspectorBox}${activeTool === "texto" || activeTool === "propriedades" ? "" : " " + st.desktopOnly}`}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <strong style={{ fontSize: 12.5 }}>
@@ -2377,11 +2418,159 @@ function StudioInner({
     </>
   );
 
-  // Nos pacotes que usam objetos e mistura de fontes, esses controles vêm antes da lista longa de paletas.
   const lookFamily = layoutById(activeSlide.layoutId).family;
-  const lookFirst = ["traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
+  const look = lookOf(canvas);
+  const changeLook = (next: SlideLook) => commitCanvas(applyLookToCanvas(canvas, next, aspect), { syncBlocks: false });
   const brandFonts = themeFonts(theme);
-  const lookPanel = <LookPanel brandSet={brandFonts ? brandTypeSetId(brandFonts) : undefined} photo={["mural", "respiro", "cena", "revista", "ensaio", "tiragem"].includes(lookFamily)} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
+  const brandSet = brandFonts ? brandTypeSetId(brandFonts) : undefined;
+
+  /** Tudo sobre o tamanho do post: trocar o atual ou criar cópias em outros. */
+  const formatOptions = (
+    <>
+      <div className={st.menuGroup} role="group" aria-label="Formato do post">
+        <span className={st.menuLabel}>Formato do post</span>
+        {STUDIO_ASPECTS.map(a => (
+          <button key={a} type="button" className={st.downloadItem} data-check aria-pressed={aspect === a} onClick={() => {
+            handleAspectChange(a);
+            setOpenMenu(null);
+            (compactView ? fileButtonRef : formatButtonRef).current?.focus();
+          }}>
+            <strong>{ASPECT_DIMENSIONS[a].label}</strong>
+            {aspect === a ? <CheckIcon /> : null}
+          </button>
+        ))}
+      </div>
+      <div className={st.menuGroup}>
+        <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => {
+          setOpenMenu(null);
+          setFormatsOpen(true);
+        }}>
+          Criar em vários formatos
+        </button>
+      </div>
+    </>
+  );
+
+  /** "Trocar" da coluna direita: abre o painel certo, já na parte certa. */
+  const railSwap = (what: string, tool: DockTool, prepare?: () => void) => (
+    <button type="button" className={`${styles.button} ${styles.small}`} aria-label={`Trocar ${what}`} aria-controls="studio-tool-panel"
+      onClick={event => {
+        prepare?.();
+        selectTool(tool, event.currentTarget, false);
+      }}>Trocar</button>
+  );
+
+  const postTabs = (
+    <div className={st.segTabs} role="group" aria-label="Conteúdo do post">
+      {POST_TABS.map(tab => (
+        <button key={tab.id} type="button" aria-pressed={postTab === tab.id} onClick={() => openPost(tab.id)}>
+          {tab.label}{tab.id === "paginas" ? <small>{slides.length}</small> : null}
+        </button>
+      ))}
+    </div>
+  );
+
+  /** As páginas em lista, com o texto de cada uma. No celular a lista também duplica e cria páginas. */
+  const pageList = (withActions: boolean) => (
+    <div className={st.scriptList} role="group" aria-label="Páginas do post">
+      {slides.map((sl, idx) => {
+        const sum = slideSummary(sl);
+        const active = idx === safeIdx;
+        return (
+          <div key={sl.id} className={st.scriptBlock} data-active={active || undefined}>
+            <button type="button" className={st.scriptSelect} aria-current={active ? "step" : undefined} onClick={() => goToPage(idx)}>
+              <span className={st.scriptNum}>{String(idx + 1).padStart(2, "0")}</span>
+              <span className={st.scriptText}>
+                <strong>{sum.heading}</strong>
+                {sum.detail ? <span>{sum.detail}</span> : null}
+              </span>
+            </button>
+            {withActions ? (
+              <button type="button" className={st.pageAction} aria-label={`Duplicar página ${idx + 1}`} onClick={() => duplicatePage(idx)}>
+                <CopyIcon />
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
+      {withActions ? <button type="button" className={`${styles.button} ${st.wrapBtn}`} onClick={addPage}><PlusIcon />Nova página</button> : null}
+    </div>
+  );
+
+  const captionForm = (
+    <div className={st.captionForm}>
+      <div className={st.captionText}>
+        <div className={st.fieldHead}>
+          <label htmlFor="studio-caption">Legenda do Instagram</label>
+          <button
+            type="button"
+            className={`${styles.button} ${styles.small}`}
+            disabled={!post.caption}
+            onClick={() => {
+              void navigator.clipboard.writeText(post.caption);
+              show("Legenda copiada!", "good");
+            }}
+          >
+            <CopyIcon />Copiar
+          </button>
+        </div>
+        <textarea
+          id="studio-caption"
+          className={styles.textarea}
+          rows={compactView ? 12 : 6}
+          value={post.caption}
+          placeholder="Escreva a legenda que vai acompanhar o post…"
+          onChange={e => {
+            const val = e.target.value;
+            setPost(p => (p ? { ...p, caption: val } : p));
+            markDirty();
+          }}
+        />
+      </div>
+      <label>
+        <span className={st.sectionLabel}>Link do post publicado no Instagram (opcional)</span>
+        <input
+          className={styles.input}
+          type="url"
+          placeholder="https://www.instagram.com/p/..."
+          value={post.instagramPermalink ?? ""}
+          onChange={e => {
+            const instagramPermalink = e.target.value;
+            setPost(p => p ? { ...p, instagramPermalink } : p);
+            markDirty();
+          }}
+        />
+        <span className={styles.hint}>Use o link do post para abrir a publicação a partir de Links da Bio.</span>
+      </label>
+    </div>
+  );
+
+  const scriptEditor = (
+    <div className={st.scriptEditor}>
+      <div className={st.fieldHead}>
+        <span className={styles.hint} role="status">
+          {pendingBlocks ? "Este texto ainda não foi para as páginas." : "Escreva tudo seguido e leve para as páginas quando terminar."}
+        </span>
+        {pendingBlocks ? (
+          <button type="button" className={`${styles.button} ${styles.ghost} ${styles.small}`} onClick={reloadScript}>Voltar ao texto das páginas</button>
+        ) : null}
+        <button type="button" className={`${styles.button} ${styles.primary} ${styles.small}`} onClick={applyRoteiroToCanvas}>
+          Atualizar páginas
+        </button>
+      </div>
+      <SocialDocEditor
+        key={`${post.id}-${roteiroRevision}`}
+        slug={post.id}
+        brandColor={palette.accent}
+        initialBlocks={pendingBlocks ?? studioDoc.blocks}
+        onChange={blocks => {
+          setPendingBlocks(blocks);
+          markDirty();
+        }}
+      />
+    </div>
+  );
+
 
   return (
     <>
@@ -2391,12 +2580,85 @@ function StudioInner({
         closePanel();
       }}>
         {/* ==================== ZONA A: TOPO MINIMALISTA ==================== */}
+        {/* Esquerda: o arquivo. Direita: como ele sai (formato, baixar, publicar). O conteúdo do post fica no rodapé. */}
         <header className={st.veedTop}>
-          <div className={st.veedTopLeft}>
-            <Link href="/admin/estudio" className={st.backBtn} aria-label="Voltar para Meus posts">
-              <ArrowLeftIcon />
-              <span>Meus posts</span>
-            </Link>
+          <Link href="/admin/estudio" className={st.backBtn} aria-label="Voltar para Meus posts">
+            <ArrowLeftIcon />
+            <span>Meus posts</span>
+          </Link>
+          <div className={`${st.menuAnchor} ${st.fileMenu}`} data-menu="file">
+            <button
+              ref={fileButtonRef}
+              type="button"
+              className={st.barBtn}
+              title="Arquivo"
+              aria-label="Arquivo"
+              aria-controls="studio-file-menu"
+              aria-expanded={openMenu === "file"}
+              onClick={() => setOpenMenu(openMenu === "file" ? null : "file")}
+            >
+              {compactView ? <MoreIcon /> : <>Arquivo<DownIcon /></>}
+            </button>
+            <div id="studio-file-menu" className={st.postMenu} data-align="start" hidden={openMenu !== "file"}>
+              {compactView ? formatOptions : null}
+              <div className={st.menuGroup} role="group" aria-label="Este post">
+                <button type="button" className={st.downloadItem} disabled={saving || !dirty || postUnavailable || Boolean(busyLabel)} onClick={() => {
+                  setOpenMenu(null);
+                  fileButtonRef.current?.focus();
+                  void save();
+                }}>Salvar agora</button>
+                <button type="button" className={st.downloadItem} onClick={() => void openVersionHistory()}>
+                  Histórico de versões
+                </button>
+              </div>
+              <div className={st.menuGroup} role="group" aria-labelledby="studio-file-reuse">
+                <span id="studio-file-reuse" className={st.menuLabel}>Criar a partir deste post</span>
+                <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => void saveAsCustomTemplate()}>
+                  Salvar como Meu Modelo
+                </button>
+                <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => void convertToReel()}>
+                  Transformar em vídeo (Reel)
+                </button>
+              </div>
+              <div className={st.menuGroup} role="group" aria-label="Mais">
+                <button type="button" className={st.downloadItem} onClick={() => {
+                  setOpenMenu(null);
+                  fileButtonRef.current?.focus();
+                  setFeedbackOpen(true);
+                }}>Falar com o criador</button>
+                <button type="button" className={`${st.downloadItem} ${st.dangerItem}`} disabled={saving || postUnavailable || Boolean(busyLabel)} onClick={() => void removeDoc()}>
+                  Excluir post inteiro
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className={st.historyGroup} role="group" aria-label="Desfazer e refazer">
+            <button
+              type="button"
+              className={st.iconAction}
+              title="Desfazer (Ctrl/Cmd+Z)"
+              aria-label="Desfazer"
+              aria-keyshortcuts="Control+Z Meta+Z"
+              disabled={!past.length}
+              onClick={handleUndo}
+            >
+              <UndoIcon />
+            </button>
+            <button
+              type="button"
+              className={st.iconAction}
+              title="Refazer (Ctrl/Cmd+Shift+Z)"
+              aria-label="Refazer"
+              aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"
+              disabled={!future.length}
+              onClick={handleRedo}
+            >
+              <RedoIcon />
+            </button>
+          </div>
+
+          <div className={st.titleBlock}>
             <input
               className={st.projectTitle}
               value={post.title}
@@ -2425,80 +2687,26 @@ function StudioInner({
             )}
           </div>
 
-          <div ref={postActionsRef} className={st.veedTopRight}>
-            <select className={`${st.aspectSelect} ${st.desktopOnly}`} aria-label="Formato do post" value={aspect} onChange={e => handleAspectChange(e.target.value as StudioAspect)}>
-              {STUDIO_ASPECTS.map(a => <option key={a} value={a}>{ASPECT_DIMENSIONS[a].label}</option>)}
-            </select>
-
-            <button
-              type="button"
-              className={st.iconAction}
-              title="Desfazer (Ctrl/Cmd+Z)"
-              aria-label="Desfazer"
-              aria-keyshortcuts="Control+Z Meta+Z"
-              disabled={!past.length}
-              onClick={handleUndo}
-            >
-              <UndoIcon />
-            </button>
-            <button
-              type="button"
-              className={st.iconAction}
-              title="Refazer (Ctrl/Cmd+Shift+Z)"
-              aria-label="Refazer"
-              aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"
-              disabled={!future.length}
-              onClick={handleRedo}
-            >
-              <RedoIcon />
-            </button>
-            <button
-              ref={optionsButtonRef}
-              type="button"
-              className={st.iconAction}
-              title="Opções do post"
-              aria-label="Opções do post"
-              aria-controls="studio-post-options"
-              aria-expanded={openMenu === "options"}
-              onClick={() => setOpenMenu(openMenu === "options" ? null : "options")}
-            >
-              <MoreIcon />
-            </button>
-            <div id="studio-post-options" className={st.postMenu} hidden={openMenu !== "options"}>
-              <label className={`${st.mobileOnly} ${st.mobileFormat}`}>
-                Formato do post
-                <select className={st.aspectSelect} value={aspect} onChange={event => handleAspectChange(event.target.value as StudioAspect)}>
-                  {STUDIO_ASPECTS.map(a => <option key={a} value={a}>{ASPECT_DIMENSIONS[a].label}</option>)}
-                </select>
-              </label>
-              <button type="button" className={st.downloadItem} disabled={saving || !dirty || postUnavailable || Boolean(busyLabel)} onClick={() => {
-                setOpenMenu(null);
-                optionsButtonRef.current?.focus();
-                void save();
-              }}>Salvar agora</button>
-              <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => void saveAsCustomTemplate()}>
-                Salvar como Meu Modelo
+          <div className={st.veedTopRight}>
+            <div className={`${st.menuAnchor} ${st.desktopOnly}`} data-menu="format">
+              <button
+                ref={formatButtonRef}
+                type="button"
+                className={st.barBtn}
+                data-outline
+                title="Formato do post"
+                aria-label={`Formato do post: ${ASPECT_DIMENSIONS[aspect].label}`}
+                aria-controls="studio-format-menu"
+                aria-expanded={openMenu === "format"}
+                onClick={() => setOpenMenu(openMenu === "format" ? null : "format")}
+              >
+                <span>{ASPECT_DIMENSIONS[aspect].label}</span>
+                <DownIcon />
               </button>
-              <button type="button" className={st.downloadItem} disabled={saving || Boolean(busyLabel)} onClick={() => {
-                setOpenMenu(null);
-                setFormatsOpen(true);
-              }}>
-                Criar em vários formatos
-              </button>
-              <button type="button" className={st.downloadItem} onClick={() => void openVersionHistory()}>
-                Histórico de versões
-              </button>
-              <button type="button" className={st.downloadItem} onClick={() => {
-                setOpenMenu(null);
-                optionsButtonRef.current?.focus();
-                setFeedbackOpen(true);
-              }}>Falar com o criador</button>
-              <button type="button" className={`${st.downloadItem} ${st.dangerItem}`} disabled={saving || postUnavailable || Boolean(busyLabel)} onClick={() => void removeDoc()}>
-                Excluir post inteiro
-              </button>
+              <div id="studio-format-menu" className={st.postMenu} hidden={openMenu !== "format"}>{formatOptions}</div>
             </div>
 
-            <div>
+            <div className={st.menuAnchor} data-menu="download">
               <button
                 ref={downloadButtonRef}
                 type="button"
@@ -2513,7 +2721,6 @@ function StudioInner({
               >
                 Baixar
               </button>
-
                 <div id="studio-export-options" className={st.postMenu} hidden={openMenu !== "download"}>
                   <div className={st.exportFormats} role="group" aria-label="Formato do arquivo">
                     {EXPORT_FORMATS.map(item => (
@@ -2533,23 +2740,6 @@ function StudioInner({
                       <span>Um arquivo {exportFormat.toUpperCase()}</span>
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    className={st.downloadItem}
-                    onClick={() => {
-                      setOpenMenu(null);
-                      downloadButtonRef.current?.focus();
-                      void navigator.clipboard.writeText(post.caption || "");
-                      show("Legenda copiada!", "good");
-                    }}
-                  >
-                    <strong>Copiar legenda</strong>
-                    <span>Copia o texto do Instagram para colar</span>
-                  </button>
-                  <button type="button" className={st.downloadItem} onClick={convertToReel}>
-                    <strong>Transformar em vídeo (Reel)</strong>
-                    <span>Cria cenas animadas a partir deste post</span>
-                  </button>
                 </div>
             </div>
             <button
@@ -2570,7 +2760,7 @@ function StudioInner({
         <div className={st.editorNotice}>{leaveGuard.note}</div>
 
         {/* ==================== CORPO CENTRAL (DOCK + CARTÃO + PALCO) ==================== */}
-        <div className={st.veedBody} data-panel={panelOpen ? "open" : "closed"} data-rail={railInspector || undefined}>
+        <div className={st.veedBody} data-panel={panelOpen ? "open" : "closed"} data-rail={railInspector || undefined} data-drawer={postTab !== "paginas" || undefined}>
           {/* ZONA B: COLUNA DE FERRAMENTAS */}
           <nav className={st.toolDock} aria-label="Ferramentas de criação">
             {DOCK_ITEMS.map(item => (
@@ -2739,7 +2929,16 @@ function StudioInner({
                 ) : null}
 
                 {/* 1. ABA MODELOS */}
-                {activeTool === "modelos" ? (
+                {activeTool === "modelos" && usesObjects ? (
+                  <div className={st.segTabs} role="group" aria-label="O que trocar">
+                    <button type="button" aria-pressed={modelTab === "modelos"} onClick={() => setModelTab("modelos")}>Modelos</button>
+                    <button type="button" aria-pressed={modelTab === "objetos"} onClick={() => setModelTab("objetos")}>Objetos do modelo</button>
+                  </div>
+                ) : null}
+                {activeTool === "modelos" && usesObjects && modelTab === "objetos" ? (
+                  <PostObjects photo={["mural", "respiro", "cena", "revista", "ensaio", "tiragem"].includes(lookFamily)} look={look} palette={palette} onChange={changeLook} />
+                ) : null}
+                {activeTool === "modelos" && !(usesObjects && modelTab === "objetos") ? (
                   <>
                     <div>
                       <span className={st.sectionLabel}>Estilo visual</span>
@@ -3113,12 +3312,19 @@ function StudioInner({
                   </AddPanel>
                 ) : null}
 
+                {/* 4. ABA FONTES */}
+                {activeTool === "fontes" ? <PostFonts brandSet={brandSet} look={look} onChange={changeLook} /> : null}
+
                 {/* 5. ABA CORES */}
                 {activeTool === "cores" ? (
                   <>
-                    {lookFirst ? lookPanel : null}
+                    <div className={st.segTabs} role="group" aria-label="Onde mudar a cor">
+                      <button type="button" aria-pressed={colorScope === "post"} onClick={() => setColorScope("post")}>Post inteiro</button>
+                      <button type="button" aria-pressed={colorScope === "page"} onClick={() => setColorScope("page")}>Só a página {safeIdx + 1}</button>
+                    </div>
+                    {colorScope === "post" ? (
                     <div>
-                      <span className={st.sectionLabel}>Combinação de cores do post inteiro</span>
+                      <span className={st.sectionLabel}>Combinação de cores</span>
                       <div className={st.paletteList}>
                         <button
                           type="button"
@@ -3151,11 +3357,10 @@ function StudioInner({
                         ))}
                       </div>
                     </div>
-
-                    {lookFirst ? null : lookPanel}
-
+                    ) : (
+                    <>
                     <div>
-                      <span className={st.sectionLabel}>Fundo só desta página</span>
+                      <span className={st.sectionLabel}>Cor do fundo</span>
                       <div className={st.pillGrid}>
                         {BG_SWATCHES.map(bg => (
                           <button
@@ -3187,157 +3392,16 @@ function StudioInner({
                         ))}
                       </div>
                     </div>
+                    </>
+                    )}
                   </>
                 ) : null}
 
-                {/* 6. ABA ROTEIRO (estilo Subtitle Video da image.png + Legenda) */}
-                {activeTool === "roteiro" ? (
+                {/* 6. CONTEÚDO DO POST (só no celular; no computador fica no rodapé) */}
+                {activeTool === "post" ? (
                   <>
-                    <div className={styles.tabs} role="group" aria-label="Seções do roteiro">
-                      <button
-                        type="button"
-                        className={styles.tab}
-                        aria-pressed={roteiroTab === "paginas"}
-                        onClick={() => setRoteiroTab("paginas")}
-                      >
-                        Páginas
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.tab}
-                        aria-pressed={roteiroTab === "legenda"}
-                        onClick={() => setRoteiroTab("legenda")}
-                      >
-                        Legenda
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.tab}
-                        aria-pressed={roteiroTab === "completo"}
-                        onClick={() => setRoteiroTab("completo")}
-                      >
-                        Texto corrido
-                      </button>
-                    </div>
-
-                    {roteiroTab === "paginas" ? (
-                      <div className={st.scriptList}>
-                        {slides.map((sl, idx) => {
-                          const sum = slideSummary(sl);
-                          const active = idx === safeIdx;
-                          return (
-                            <div
-                              key={sl.id}
-                              className={st.scriptBlock}
-                              data-active={active || undefined}
-                            >
-                              <button type="button" className={st.scriptSelect} aria-current={active ? "step" : undefined} onClick={() => goToPage(idx)}>
-                                <span className={st.scriptNum}>{String(idx + 1).padStart(2, "0")}</span>
-                                <span className={st.scriptText}>
-                                  <strong>{sum.heading}</strong>
-                                  {sum.detail ? <span>{sum.detail}</span> : null}
-                                </span>
-                              </button>
-                              <div style={{ display: "grid", gap: 4 }}>
-                                <button
-                                  type="button"
-                                  className={`${st.slideMiniBtn} ${st.desktopOnly}`}
-                                  aria-label={`Excluir arte da página ${idx + 1}`}
-                                  title={`Excluir arte da página ${idx + 1}`}
-                                  disabled={saving || Boolean(busyLabel)}
-                                  onClick={e => {
-                                    e.stopPropagation();
-                                    removeSlide(idx);
-                                  }}
-                                >
-                                  ×
-                                </button>
-                                <button
-                                  type="button"
-                                  className={st.slideMiniBtn}
-                                  aria-label={`Duplicar página ${idx + 1}`}
-                                  onClick={e => {
-                                    e.stopPropagation();
-                                    const copy = cloneSlide(sl);
-                                    const next = [...slides.slice(0, idx + 1), copy, ...slides.slice(idx + 1)];
-                                    commitCanvas({ ...canvas, slides: next });
-                                    setSelectedSlideIdx(idx + 1);
-                                  }}
-                                >
-                                  +
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : roteiroTab === "legenda" ? (
-                      <div style={{ display: "grid", gap: 10 }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <span className={st.sectionLabel} style={{ margin: 0 }}>Legenda do Instagram</span>
-                          <button
-                            type="button"
-                            className={`${styles.button} ${styles.small}`}
-                            onClick={() => {
-                              void navigator.clipboard.writeText(post.caption);
-                              show("Legenda copiada!", "good");
-                            }}
-                          >
-                            <CopyIcon />Copiar
-                          </button>
-                        </div>
-                        <textarea
-                          className={styles.textarea}
-                          rows={12}
-                          aria-label="Legenda do Instagram"
-                          value={post.caption}
-                          placeholder="Escreva a legenda que vai acompanhar o post…"
-                          onChange={e => {
-                            const val = e.target.value;
-                            setPost(p => (p ? { ...p, caption: val } : p));
-                            markDirty();
-                          }}
-                        />
-                        <label>
-                          <span className={st.sectionLabel}>Link do post publicado no Instagram (opcional)</span>
-                          <input
-                            className={styles.input}
-                            type="url"
-                            placeholder="https://www.instagram.com/p/..."
-                            value={post.instagramPermalink ?? ""}
-                            onChange={e => {
-                              const instagramPermalink = e.target.value;
-                              setPost(p => p ? { ...p, instagramPermalink } : p);
-                              markDirty();
-                            }}
-                          />
-                          <span className={styles.hint}>Use o link do post para abrir a publicação a partir de Links da Bio.</span>
-                        </label>
-                      </div>
-                    ) : (
-                      <div style={{ display: "grid", gap: 10 }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                          <span className={styles.hint}>Escreva tudo seguido e clique em Atualizar</span>
-                          <button
-                            type="button"
-                            className={`${styles.button} ${styles.primary} ${styles.small}`}
-                            onClick={applyRoteiroToCanvas}
-                          >
-                            Atualizar páginas
-                          </button>
-                        </div>
-                        <SocialDocEditor
-                          key={`${post.id}-${roteiroRevision}`}
-                          slug={post.id}
-                          brandColor={palette.accent}
-                          initialBlocks={studioDoc.blocks}
-                          onChange={blocks => {
-                            setPendingBlocks(blocks);
-                            markDirty();
-                          }}
-                        />
-                      </div>
-                    )}
+                    {postTabs}
+                    {postTab === "paginas" ? pageList(true) : postTab === "legenda" ? captionForm : scriptEditor}
                   </>
                 ) : null}
 
@@ -3415,8 +3479,7 @@ function StudioInner({
                               if (typeof issue.slideIndex === "number") {
                                 goToPage(issue.slideIndex);
                               } else {
-                                setRoteiroTab("legenda");
-                                setActiveTool("roteiro");
+                                openPost("legenda");
                               }
                             }}
                           >
@@ -3491,11 +3554,17 @@ function StudioInner({
                 <PenToolbar pen={pen} palette={palette} onChange={setPen} onDone={finishDrawing} />
               ) : null}
               <div className={st.stageActions}>
-                <button type="button" className={styles.button}
-                  aria-pressed={multiSelectMode}
-                  onClick={() => setMultiSelectMode(on => !on)}>
-                  {multiSelectMode ? "Concluir seleção" : "Selecionar vários"}
-                </button>
+                {selectedCount > 0 || multiSelectMode ? (
+                  <button type="button" className={styles.button}
+                    aria-pressed={multiSelectMode}
+                    onClick={() => setMultiSelectMode(on => !on)}>
+                    {multiSelectMode ? "Concluir seleção" : "Selecionar vários"}
+                  </button>
+                ) : (
+                  <span className={styles.hint}>
+                    {activeSlide.elements.length ? "Clique num texto, numa foto ou numa forma da arte para editar" : "Página vazia: comece por Adicionar"}
+                  </span>
+                )}
                 {selectedCount > 0 ? (
                   <button type="button" className={styles.button}
                     onClick={event => selectTool("camadas", event.currentTarget, false)}>
@@ -3541,15 +3610,6 @@ function StudioInner({
                     <TrashIcon /> Excluir elemento
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  className={st.deleteAction}
-                  aria-label="Excluir esta página da publicação"
-                  disabled={saving || Boolean(busyLabel)}
-                  onClick={() => removeSlide(safeIdx)}
-                >
-                  <TrashIcon /> Excluir esta arte
-                </button>
               </div>
               <div
                 ref={artFrameRef}
@@ -3647,40 +3707,53 @@ function StudioInner({
             <aside className={st.inspectorRail} aria-label={selectedCount ? "Ajustes da seleção" : "Ajustes da página"}>
               {selectedCount ? selectionInspector : (
                 <div className={st.railPage}>
-                  <div className={st.railHead}>
-                    <span>Esta página</span>
-                    <strong>Página {safeIdx + 1} de {slides.length}</strong>
-                  </div>
-                  <section className={st.railSection} aria-label="Estilo da página">
-                    <span className={st.sectionLabel}>Estilo</span>
+                  <section className={st.railSection} aria-label={`Página ${safeIdx + 1}`}>
+                    <h2 className={st.railTitle}>Página {safeIdx + 1} de {slides.length}</h2>
                     <div className={st.railRow}>
                       <span className={st.railValue}>
+                        <small>Modelo</small>
                         <strong>{STYLE_FAMILIES.find(f => f.id === layoutFamilyOf(activeSlide.layoutId))?.shortLabel ?? "Livre"}</strong>
                         <small>{activeSlide.layoutId ? layoutById(activeSlide.layoutId)?.label ?? "" : ""}</small>
                       </span>
-                      <button type="button" className={`${styles.button} ${styles.small}`} aria-controls="studio-tool-panel" aria-expanded={panelOpen && activeTool === "modelos"}
-                        onClick={event => selectTool("modelos", event.currentTarget)}>Trocar</button>
+                      {railSwap("modelo", "modelos", () => setModelTab("modelos"))}
                     </div>
                   </section>
-                  <section className={st.railSection} aria-label="Cores do post">
-                    <span className={st.sectionLabel}>Cores do post</span>
+                  <section className={st.railSection} aria-label="Post inteiro">
+                    <h2 className={st.railTitle}>Post inteiro</h2>
                     <div className={st.railRow}>
-                      <span className={st.swatches} aria-hidden>
-                        {[palette.background, palette.primary, palette.accent, palette.surface].map((c, i) => <i key={i} className={st.swatchDot} style={{ background: c }} />)}
+                      <span className={st.railValue}>
+                        <small>Cores</small>
+                        <span className={st.swatches} aria-hidden>
+                          {[palette.background, palette.primary, palette.accent, palette.surface].map((c, i) => <i key={i} className={st.swatchDot} style={{ background: c }} />)}
+                        </span>
                       </span>
-                      <button type="button" className={`${styles.button} ${styles.small}`} aria-controls="studio-tool-panel" aria-expanded={panelOpen && activeTool === "cores"}
-                        onClick={event => selectTool("cores", event.currentTarget)}>Trocar</button>
+                      {railSwap("cores", "cores", () => setColorScope("post"))}
                     </div>
+                    <div className={st.railRow}>
+                      <span className={st.railValue}>
+                        <small>Fontes</small>
+                        <strong>{typeSetLabel(look.typeSet)}</strong>
+                      </span>
+                      {railSwap("fontes", "fontes")}
+                    </div>
+                    {usesObjects ? (
+                      <div className={st.railRow}>
+                        <span className={st.railValue}>
+                          <small>Objetos</small>
+                          <strong>{(look.art ?? "").split(",").filter(Boolean).length || "Do modelo"}</strong>
+                        </span>
+                        {railSwap("objetos", "modelos", () => setModelTab("objetos"))}
+                      </div>
+                    ) : null}
                   </section>
                   <section className={st.railSection} aria-label="Adicionar à página">
-                    <span className={st.sectionLabel}>Adicionar</span>
+                    <h2 className={st.railTitle}>Adicionar à página</h2>
                     <div className={st.railAdd}>
                       <button type="button" className={st.railAddBtn} onClick={() => addPresetElement("texto")}>Texto</button>
                       <button type="button" className={st.railAddBtn} onClick={event => openAdd("fotos", event.currentTarget)}>Foto</button>
                       <button type="button" className={st.railAddBtn} onClick={event => openAdd("elementos", event.currentTarget)}>Forma</button>
                     </div>
                   </section>
-                  <p className={st.railHint}>Clique num texto, numa foto ou numa forma da arte para ajustar aqui.</p>
                 </div>
               )}
             </aside>
@@ -3763,24 +3836,32 @@ function StudioInner({
         </div>
 
         {/* ==================== ZONA D2: FITA DE PÁGINAS NO RODAPÉ ==================== */}
-        <footer className={st.veedTimeline} aria-label="Páginas do post">
+        <footer className={st.veedTimeline} aria-label="Conteúdo do post">
           <div className={`${st.mobileOnly} ${st.mobilePageBar}`} role="group" aria-label="Navegação de páginas">
             <button type="button" className={st.iconAction} aria-label="Página anterior" disabled={safeIdx === 0} onClick={() => goToPage(safeIdx - 1)}>
               <ArrowIcon />
             </button>
             <button type="button" className={styles.button} aria-label={`Páginas, página ${safeIdx + 1} de ${slides.length}`}
-              aria-controls="studio-tool-panel" aria-expanded={panelOpen && activeTool === "roteiro" && roteiroTab === "paginas"}
+              aria-controls="studio-tool-panel" aria-expanded={panelOpen && activeTool === "post" && postTab === "paginas"}
               onClick={event => {
-                setRoteiroTab("paginas");
-                selectTool("roteiro", event.currentTarget, roteiroTab === "paginas");
+                if (panelOpen && activeTool === "post" && postTab === "paginas") closePanel();
+                else openPost("paginas", event.currentTarget);
               }}>
-              Página {safeIdx + 1}/{slides.length}
+              {safeIdx + 1}/{slides.length}
             </button>
             <button type="button" className={st.iconAction} aria-label="Próxima página" disabled={safeIdx === slides.length - 1} onClick={() => goToPage(safeIdx + 1)}>
               <ArrowIcon />
             </button>
             <button type="button" className={st.iconAction} aria-label="Adicionar nova página" onClick={addPage}><PlusIcon /></button>
-            <div ref={pageActionsRef} className={st.mobilePageActions}>
+            <button type="button" className={styles.button} aria-controls="studio-tool-panel"
+              aria-expanded={panelOpen && activeTool === "post" && postTab !== "paginas"}
+              onClick={event => {
+                if (panelOpen && activeTool === "post" && postTab !== "paginas") closePanel();
+                else openPost("roteiro", event.currentTarget);
+              }}>
+              Roteiro
+            </button>
+            <div className={st.mobilePageActions} data-menu="page">
               <button ref={pageOptionsButtonRef} type="button" className={st.iconAction} aria-label="Opções da página"
                 aria-controls="studio-page-options" aria-expanded={openMenu === "page"}
                 onClick={() => setOpenMenu(openMenu === "page" ? null : "page")}><MoreIcon /></button>
@@ -3796,6 +3877,11 @@ function StudioInner({
                 </label>
                 <button type="button" className={st.downloadItem} disabled={safeIdx === 0} onClick={() => movePage(-1)}>Mover página para trás</button>
                 <button type="button" className={st.downloadItem} disabled={safeIdx === slides.length - 1} onClick={() => movePage(1)}>Mover página para frente</button>
+                <button type="button" className={st.downloadItem} onClick={() => {
+                  duplicatePage(safeIdx);
+                  setOpenMenu(null);
+                  pageOptionsButtonRef.current?.focus();
+                }}>Duplicar página</button>
                 <button type="button" className={`${st.downloadItem} ${st.dangerItem}`} disabled={saving || Boolean(busyLabel)} onClick={removeMobilePage}>
                   Excluir arte da página {safeIdx + 1}
                 </button>
@@ -3803,16 +3889,23 @@ function StudioInner({
             </div>
           </div>
           <div className={`${st.timelineMeta} ${st.desktopOnly}`}>
-            <span aria-live="polite">
-              <strong>Página {safeIdx + 1}</strong> de {slides.length}
-              {activeSlide.elements.length > 0 ? " · Clique em qualquer texto na imagem para editar" : " · Adicione texto ou elementos para começar"}
-            </span>
-            {slides.length > 1 ? (
-              <div className={st.pageOrder} role="group" aria-label="Ordem da página">
-                <button type="button" className={st.slideMiniBtn} aria-label="Mover página para trás" disabled={safeIdx === 0} onClick={() => movePage(-1)}>←</button>
-                <button type="button" className={st.slideMiniBtn} aria-label="Mover página para frente" disabled={safeIdx >= slides.length - 1} onClick={() => movePage(1)}>→</button>
+            {postTabs}
+            {postTab === "paginas" ? (
+              <div className={st.pageActions} role="group" aria-label={`Ações da página ${safeIdx + 1}`}>
+                <span aria-live="polite">Página {safeIdx + 1} de {slides.length}</span>
+                <button type="button" className={st.pageAction} aria-label="Mover página para trás" title="Mover para trás" disabled={safeIdx === 0} onClick={() => movePage(-1)}><ArrowLeftIcon /></button>
+                <button type="button" className={st.pageAction} aria-label="Mover página para frente" title="Mover para frente" disabled={safeIdx >= slides.length - 1} onClick={() => movePage(1)}><ArrowRightIcon /></button>
+                <button type="button" className={st.pageAction} aria-label="Duplicar página" title="Duplicar página" onClick={() => duplicatePage(safeIdx)}><CopyIcon /></button>
+                <button type="button" className={st.pageAction} data-danger aria-label="Excluir página" title="Excluir página (dá para desfazer)" disabled={saving || Boolean(busyLabel)} onClick={() => removeSlide(safeIdx)}><TrashIcon /></button>
               </div>
-            ) : null}
+            ) : (
+              <div className={st.pageActions} role="group" aria-label="Tamanho desta área">
+                <button type="button" className={st.pageAction} aria-label={drawerTall ? "Reduzir área" : "Ampliar área"} title={drawerTall ? "Reduzir" : "Ampliar"} onClick={() => setDrawerTall(tall => !tall)}>
+                  {drawerTall ? <DownIcon /> : <UpIcon />}
+                </button>
+                <button type="button" className={st.pageAction} aria-label="Fechar e voltar para as páginas" title="Fechar" onClick={() => setPostTab("paginas")}><CloseIcon /></button>
+              </div>
+            )}
             <label className={st.zoomControl}>
               <span>Zoom</span>
               <input
@@ -3827,22 +3920,7 @@ function StudioInner({
             </label>
           </div>
 
-          <div className={`${st.timelineTrack} ${st.desktopOnly}`}>
-            <button
-              type="button"
-              className={st.navCircle}
-              title="Página anterior"
-              aria-label="Página anterior"
-              disabled={safeIdx === 0}
-              onClick={() => {
-                setSelectedSlideIdx(i => Math.max(0, i - 1));
-                setSelectedElementId(null);
-                setEditingElementId(null);
-              }}
-            >
-              <ChevronLeftIcon />
-            </button>
-
+          {compactView ? null : postTab === "paginas" ? (
             <div className={st.slidesStrip}>
               {slides.map((sl, idx) => {
                 const active = idx === safeIdx;
@@ -3877,33 +3955,22 @@ function StudioInner({
                   </div>
                 );
               })}
-
-            </div>
-            <button
+              <button
                 type="button"
-                className={st.addSlideFab}
+                className={st.addPageTile}
+                style={{ width: stripThumbW, height: Math.round(H * stripThumbScale) }}
                 title="Adicionar nova página"
                 aria-label="Adicionar nova página"
                 onClick={addPage}
               >
                 <PlusIcon />
-            </button>
-
-            <button
-              type="button"
-              className={st.navCircle}
-              title="Próxima página"
-              aria-label="Próxima página"
-              disabled={safeIdx >= slides.length - 1}
-              onClick={() => {
-                setSelectedSlideIdx(i => Math.min(slides.length - 1, i + 1));
-                setSelectedElementId(null);
-                setEditingElementId(null);
-              }}
-            >
-              <ChevronRightIcon />
-            </button>
-          </div>
+              </button>
+            </div>
+          ) : (
+            <section className={st.postDrawer} data-tall={drawerTall || undefined} aria-label={postTab === "roteiro" ? "Roteiro" : "Legenda"}>
+              {postTab === "roteiro" ? <>{pageList(false)}{scriptEditor}</> : captionForm}
+            </section>
+          )}
         </footer>
       </div>
 
@@ -3979,7 +4046,7 @@ function StudioInner({
       />
       {formatsOpen ? <FormatVersionsDialog current={aspect} onCreate={createVersion} onClose={() => {
         setFormatsOpen(false);
-        optionsButtonRef.current?.focus();
+        (compactView ? fileButtonRef : formatButtonRef).current?.focus();
       }} /> : null}
       {versionsOpen ? (
         <div

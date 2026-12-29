@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  canvasUsesObjects,
   applyFamilyToCanvas,
   applyLayout,
+  blankSlide,
   blocksFromCanvas,
   buildSlide,
   CANVAS_MARGIN,
@@ -444,4 +446,12 @@ test("painel de elementos expõe todas as formas, com grupos válidos", async ()
   assert.equal(shapeStrokeKind("rect"), "outline");
   assert.equal(shapeStrokeWidth({ shape: "arrow", w: 200, h: 80 }), 9);
   assert.equal(shapeStrokeWidth({ shape: "squiggle", w: 200, h: 80, borderWidth: 12 }), 12);
+});
+
+test("canvasUsesObjects só oferece a troca de objetos quando algum modelo do post os mostra", () => {
+  const canvasOf = (...ids: string[]) => ({ version: 1 as const, paletteId: "papel", slides: ids.map(id => blankSlide("carousel", id)) });
+  const [mesa, minimal] = ["mesa", "minimal"].map(family => LAYOUTS.filter(l => l.family === family).map(l => l.id));
+  assert.equal(canvasUsesObjects(canvasOf(...minimal!), "carousel"), false);
+  assert.equal(canvasUsesObjects(canvasOf(...mesa!), "carousel"), true);
+  assert.equal(canvasUsesObjects(canvasOf(...minimal!, ...mesa!), "square"), true);
 });
