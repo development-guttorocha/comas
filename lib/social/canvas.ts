@@ -14,6 +14,7 @@ import { entreLayouts } from "./entreLayouts";
 import { tracoLayouts } from "./tracoLayouts";
 import { interfLayouts } from "./interfLayouts";
 import { metaforaLayouts, propSet, type PropSet } from "./metaforaLayouts";
+import { figurinhaLayouts, stickerSet, type StickerSet } from "./figurinhaLayouts";
 import { doodle } from "./doodles";
 import { ILLO_IDS, illoElements, ILLOS, type IlloId } from "./illustrations";
 import { relinkTraces } from "./pathPoints";
@@ -46,7 +47,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -54,6 +55,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "figura",
+    label: "Figurinha",
+    shortLabel: "Figurinha",
+    description: "Post de criador: cor chapada, pessoa recortada com contorno de adesivo e a frase colada por cima em letra com contorno branco, com a última linha em etiqueta. O gesto da pessoa é a piada e o título responde a ele, em voz de conversa, com no máximo sete palavras. Ícones, estouros e objetos entram como figurinhas.",
+  },
   {
     id: "metafora",
     label: "Metáfora",
@@ -239,6 +246,8 @@ export const STYLE_FAMILIES: ReadonlyArray<{
 export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | "pop" | "paper" | `#${string}`;
 export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono" | "script";
 export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic" | "gingham" | "weave" | "scan" | "stripes" | "pixels";
+/** Espessura padrão do contorno de adesivo, em % do corpo da letra. */
+export const CONTOUR_THICK = 5.5;
 export type TextVariant = "plain" | "pill" | "tarja" | "note" | "card" | "marker" | "label" | "highlight" | "bubble" | "words" | "tags" | "tiles" | "beads" | "beads3d" | "contour";
 /** Tinta da letra: gasta, como carimbo velho, ou nítida de um lado e fora de foco do outro. */
 export type TextInk = "worn" | "blur" | "copy";
@@ -307,6 +316,9 @@ export type CanvasTextEl = ElBase & {
   fill?: CanvasColor;
   /** Etiqueta por linha (`variant: "tags"`): cor das linhas pares. Sem valor, repete `fill`. */
   fillAlt?: CanvasColor;
+  /** Contorno de adesivo (`variant: "contour"`): espessura em % do corpo e, se `rimFlat`, sem a sombra embaixo. */
+  rim?: number;
+  rimFlat?: boolean;
   variant: TextVariant;
   align: "left" | "center" | "right";
   hug?: boolean;
@@ -6077,6 +6089,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...figurinhaLayouts(),
   ...metaforaLayouts(),
   ...interfLayouts(),
   ...tracoLayouts(),
@@ -6113,7 +6126,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6244,7 +6257,7 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
 /* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
 
 /** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
-export const TEXT_STYLE_KEYS = ["font", "color", "fill", "fillAlt", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose", "sketch", "mix", "swash"] as const;
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "fillAlt", "rim", "rimFlat", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose", "sketch", "mix", "swash"] as const;
 /** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
 export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity", "cutline", "stampLevel", "echo"] as const;
 const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
@@ -6896,7 +6909,18 @@ const propPreset = (id: PropSet, label: string): ElementPreset => {
   return { id: `metafora-${id}`, label, make: a => all(a)[0]!, all };
 };
 
+/** Peças do Figurinha: desenho e texto num grupo, cada parte editável. */
+const stickerPreset = (id: StickerSet, label: string): ElementPreset => {
+  const all = (a: StudioAspect) => stickerSet(id, CANVAS_SIZE[a].width, CANVAS_SIZE[a].height);
+  return { id: `figurinha-${id}`, label, make: a => all(a)[0]!, all };
+};
+
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  { id: "letra-adesivo", label: "Letra de adesivo", make: a => ({ ...textEl("free", "cola aqui", centerBox(a, 820, 220), { variant: "contour", font: "display", fill: "surface", color: "primary", size: 150, weight: 400, align: "center", lineHeight: 1.2 }), webFont: "Chango", webFontStyles: "400", rim: 7.5, rimFlat: true }) },
+  stickerPreset("giro", "Carinha com texto girando"),
+  stickerPreset("icones", "Ícones do feed"),
+  stickerPreset("papel", "Recado em papel com carinha"),
+  stickerPreset("certo", "Selo de certo"),
   propPreset("outdoor", "Outdoor com frase"),
   propPreset("monitor", "Tela com busca"),
   propPreset("maquina", "Folha na máquina de escrever"),
@@ -7134,6 +7158,11 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; label: string; presets: st
     id: "dentro",
     label: "Fita, cascata e trama",
     presets: ["fita-palavras", "fita-frente", "fita-atras", "cascata", "veu-trama", "veu-varredura"],
+  },
+  {
+    id: "figurinha",
+    label: "Figurinhas",
+    presets: ["letra-adesivo", "figurinha-giro", "figurinha-icones", "figurinha-papel", "figurinha-certo"],
   },
   {
     id: "metafora",

@@ -16,7 +16,7 @@ import { parseStyles } from "./webFonts";
  * perto. Os cenários são renders neutros tingidos com a paleta ("Duas cores"), e tudo é peça solta.
  */
 
-const setOf = (c: SlideContent): TypeSet => {
+export const setOf = (c: SlideContent): TypeSet => {
   const own = typeSetById(c.typeSet || "entrelinha");
   return own?.fonts.serif ? own : typeSetById("entrelinha")!;
 };
@@ -219,7 +219,7 @@ export function read(c: SlideContent, role: CanvasTextEl["role"], value: string,
   return { ...el, size, h: high(size) };
 }
 /** Altura provável do texto, medida no peso normal (`read` mede no negrito, com folga). */
-function tight(c: SlideContent, el: CanvasTextEl): number {
+export function tight(c: SlideContent, el: CanvasTextEl): number {
   const sans = setOf(c).fonts.sans ?? typeSetById("entrelinha")!.fonts.sans!;
   const em = measuredWidth(sans.family, 400, false, el.text) ?? el.text.length * 0.5;
   const size = el.size * (sans.scale ?? 1);

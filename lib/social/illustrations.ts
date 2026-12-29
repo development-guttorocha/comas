@@ -193,6 +193,66 @@ const I = {
   no: { label: "Corda com nó", words: "no aperto problema resolver laco", tall: 0.62, parts: [tube([0, 330, 260, 350, 520, 470, 660, 330, 520, 150, 350, 250, 420, 480, 640, 470, 720, 300, 1000, 290], 74, "main", { dash: "ink" })] },
   aureola: { label: "Auréola a pincel", words: "santo anjo coroa cabeca", tall: 0.36, parts: [stroke([[700, 40, 440, 20, 140, 80, 30, 190, 190, 310, 540, 340, 860, 270, 970, 160, 800, 60, 520, 20, 300, 50]], "main", 38, { tip: "pincel" })] },
   tarja: { label: "Tarja a pincel", words: "olhos venda censura anonimo", tall: 0.24, parts: [stroke([[30, 70, 340, 56, 690, 40, 980, 26]], "main", 92, { tip: "pincel" }), stroke([[985, 88, 640, 108, 320, 122, 15, 142]], "main", 92, { tip: "pincel" }), stroke([[40, 204, 380, 186, 700, 168, 960, 150]], "main", 84, { tip: "pincel" })] },
+  estouro: { label: "Estouro", words: "explosao estrela destaque adesivo atras fundo raio", tall: 1, parts: [shape([ring(500, 500, i => (i % 2 ? 232 : [496, 372, 470, 340, 488, 392, 452, 350][(i / 2) % 8]!), 32)], "main", { sharp: true, line: undefined })] },
+  serrilha: { label: "Selo serrilhado", words: "adesivo carimbo contorno oferta novo", tall: 1, parts: [stroke([ring(500, 500, i => (i % 2 ? 424 : 488), 48)], "main", 15, { closed: true, sharp: true })] },
+  selo: { label: "Selo cheio", words: "adesivo preco oferta novo etiqueta redondo", tall: 1, parts: [shape([ring(500, 500, i => (i % 2 ? 440 : 488), 44)], "main", { line: undefined })] },
+  sorriso: {
+    label: "Sorriso", words: "smiley feliz carinha emoji adesivo", tall: 1, parts: [
+      shape([oval(500, 500, 480, 480, 10)], "main", { w: 22 }), shape([oval(362, 390, 40, 84, 8)], "ink", { line: undefined }), shape([oval(638, 390, 40, 84, 8)], "ink", { line: undefined }),
+      stroke([[196, 560, 270, 716, 400, 792, 500, 800, 600, 792, 730, 716, 804, 560]], "ink", 34), stroke([[160, 586, 232, 540], [840, 586, 768, 540]], "ink", 30),
+    ],
+  },
+  curtir: { label: "Curtir", words: "coracao instagram like amei rede social", tall: 0.9, parts: [shape([[500, 190, 420, 100, 290, 50, 140, 100, 56, 240, 80, 420, 200, 590, 350, 730, 500, 860, 650, 730, 800, 590, 920, 420, 944, 240, 860, 100, 710, 50, 580, 100]], "main", { w: 58 })] },
+  comentar: { label: "Comentar", words: "balao comentario instagram conversa rede social", tall: 1, parts: [shape([[500, 50, 810, 170, 950, 480, 868, 742, 940, 940, 730, 878, 500, 942, 190, 820, 50, 500, 190, 170]], "main", { w: 58 })] },
+  enviar: { label: "Enviar", words: "aviao papel instagram compartilhar mandar rede social", tall: 0.92, parts: [shape([[50, 60, 950, 60, 500, 860, 410, 400]], "main", { w: 58, sharp: true }), stroke([[410, 400, 930, 80]], "ink", 58)] },
+  salvar: { label: "Salvar", words: "marcador instagram guardar post rede social", tall: 1.2, parts: [shape([[120, 40, 880, 40, 880, 1150, 500, 800, 120, 1150]], "main", { w: 66, sharp: true })] },
+  copo: {
+    label: "Copo com canudo", words: "bebida gelada cafe cha matcha pausa", tall: 1.62, parts: [
+      tube([560, 560, 640, 120, 700, 60, 900, 40], 40, "soft", { edge: 11 }),
+      shape([[150, 440, 850, 440, 760, 1590, 240, 1590]], "light", { sharp: true }), shape([[172, 640, 828, 640, 756, 1560, 246, 1560]], "main", { sharp: true, line: undefined }),
+      shape([[290, 700, 440, 660, 486, 806, 336, 850]], "light", { sharp: true, w: 9 }), shape([[540, 740, 690, 770, 660, 916, 510, 886]], "light", { sharp: true, w: 9 }), shape([[330, 930, 470, 960, 440, 1096, 300, 1066]], "light", { sharp: true, w: 9 }),
+      stroke([[690, 1010, 662, 1420]], "light", 26), shape([[110, 372, 890, 372, 890, 462, 110, 462]], "soft", { sharp: true }), shape([[170, 372, 260, 250, 500, 206, 740, 250, 830, 372]], "light"),
+    ],
+  },
+  escuros: {
+    label: "Óculos escuros", words: "sol estilo deboche moda gatinho", tall: 0.42, parts: [
+      shape([[20, 40, 200, 70, 420, 90, 440, 220, 340, 372, 190, 390, 80, 290]], "main", { w: 16 }), shape([[980, 40, 800, 70, 580, 90, 560, 220, 660, 372, 810, 390, 920, 290]], "main", { w: 16 }),
+      shape([[100, 100, 380, 130, 386, 214, 310, 324, 200, 334, 128, 262]], "ink", { line: undefined }), shape([[900, 100, 620, 130, 614, 214, 690, 324, 800, 334, 872, 262]], "ink", { line: undefined }),
+      stroke([[430, 150, 500, 116, 570, 150]], "main", 34, { tube: { edge: 10 } }), stroke([[160, 160, 250, 290], [230, 150, 300, 250]], "light", 16), stroke([[690, 170, 780, 296], [762, 158, 830, 256]], "light", 16),
+    ],
+  },
+  celular: {
+    label: "Celular com curtida", words: "telefone smartphone rede social notificacao", tall: 1.72, parts: [
+      shape([[110, 80, 890, 80, 890, 1640, 110, 1640]], "ink", { sharp: true, w: 130 }), shape([[140, 110, 860, 110, 860, 1610, 140, 1610]], "light", { sharp: true, line: "light", w: 50 }),
+      stroke([[410, 124, 590, 124]], "ink", 50), shape([[500, 700, 440, 632, 350, 596, 240, 634, 180, 740, 200, 872, 290, 1000, 390, 1096, 500, 1190, 610, 1096, 710, 1000, 800, 872, 820, 740, 760, 634, 650, 596, 560, 632]], "main", { w: 22 }),
+      stroke([[230, 1340, 770, 1340], [230, 1440, 560, 1440]], "ink", 34), stroke([[230, 300, 520, 300]], "soft", 60),
+    ],
+  },
+  barras: {
+    label: "Código de barras", words: "produto preco etiqueta venda loja", tall: 0.62, parts: [
+      shape([[0, 0, 1000, 0, 1000, 620, 0, 620]], "light", { sharp: true, line: undefined }),
+      shape([[60, 26], [104, 12], [136, 40], [196, 14], [228, 22], [272, 52], [346, 12], [378, 30], [430, 14], [462, 44], [530, 20], [572, 12], [604, 50], [676, 14], [710, 28], [760, 40], [822, 12], [852, 24], [896, 44]].map(([x, w]) => [x!, 60, x! + w!, 60, x! + w!, 540, x!, 540]), "ink", { sharp: true, line: undefined }),
+    ],
+  },
+  cereja: {
+    label: "Cerejas", words: "fruta par doce adesivo", tall: 1.06, parts: [
+      stroke([[300, 660, 380, 360, 640, 60], [730, 620, 720, 320, 640, 60]], "ink", 22), shape([[640, 66, 760, 10, 940, 50, 990, 160, 850, 200, 720, 160]], "soft"),
+      shape([oval(280, 790, 234, 230, 10)], "main"), shape([oval(730, 780, 220, 226, 10)], "main"), stroke([[150, 770, 176, 690, 236, 646], [608, 760, 630, 690, 690, 646]], "light", 26),
+    ],
+  },
+  lacinho: {
+    label: "Laço de fita", words: "presente delicado moda festa", tall: 0.86, parts: [
+      shape([[470, 330, 330, 560, 180, 830, 290, 800, 350, 850, 440, 620, 520, 380]], "main"), shape([[530, 330, 670, 560, 820, 830, 710, 800, 650, 850, 560, 620, 480, 380]], "main"),
+      shape([[480, 250, 340, 70, 130, 30, 30, 160, 60, 350, 220, 430, 400, 370]], "main"), shape([[520, 250, 660, 70, 870, 30, 970, 160, 940, 350, 780, 430, 600, 370]], "main"),
+      stroke([[440, 270, 300, 220, 180, 230], [440, 310, 320, 320, 240, 360], [560, 270, 700, 220, 820, 230], [560, 310, 680, 320, 760, 360]], "ink", 11), shape([oval(500, 300, 74, 92, 8)], "soft"),
+    ],
+  },
+  megafone: {
+    label: "Megafone", words: "anuncio aviso grito divulgar extra", tall: 0.84, parts: [
+      shape([[230, 540, 300, 800, 420, 820, 440, 760, 380, 540]], "soft"), shape([[60, 300, 300, 270, 300, 560, 60, 530]], "soft"), shape([[290, 270, 760, 40, 760, 760, 290, 556]], "main", { sharp: true }),
+      shape([oval(766, 400, 92, 366, 12)], "light"), shape([oval(772, 400, 40, 150, 8)], "ink", { line: undefined }), stroke([[900, 250, 985, 190], [915, 400, 1000, 400], [900, 550, 985, 610]], "ink", 24),
+    ],
+  },
   garrancho: { label: "Garrancho", words: "rabisco raiva confusao risco", tall: 0.7, parts: [stroke([[20, 540, 170, 90, 200, 600, 360, 120, 380, 640, 530, 80, 560, 620, 720, 140, 730, 560, 900, 60, 880, 480, 985, 250]], "main", 13, { tip: "caneta" })] },
 } satisfies Record<string, Illo>;
 

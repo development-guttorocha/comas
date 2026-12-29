@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FONT_WEIGHTS, type CanvasShadow, type CanvasTextEl } from "@/lib/social/canvas";
+import { CONTOUR_THICK, FONT_WEIGHTS, type CanvasShadow, type CanvasTextEl } from "@/lib/social/canvas";
 import type { SocialPalette } from "@/lib/social/types";
 import { SWASH_FONTS, type TextMix } from "@/lib/social/textMix";
 import { parseStyles, webFontWeights } from "@/lib/social/webFonts";
@@ -295,8 +295,8 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
         <SliderField
           label="Curva"
           unit="°"
-          min={-90}
-          max={90}
+          min={-350}
+          max={350}
           step={1}
           value={el.arc ?? 0}
           format={v => v.toFixed(0)}
@@ -347,6 +347,24 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
           />
           {el.variant === "tags" ? (
             <ColorField label="Cor da linha de baixo" value={el.fillAlt ?? el.fill} palette={palette} onChange={fillAlt => patch({ fillAlt })} />
+          ) : null}
+
+          {el.variant === "contour" ? (
+            <>
+              <SliderField
+                label="Espessura do contorno"
+                unit="%"
+                min={2}
+                max={16}
+                step={0.5}
+                value={el.rim ?? CONTOUR_THICK}
+                onChange={(rim, history) => patch({ rim: Math.round(rim * 2) / 2 }, { history })}
+              />
+              <div className={st.pillGrid}>
+                <button type="button" className={st.softChip} aria-pressed={!el.rimFlat} onClick={() => patch({ rimFlat: undefined })}>Com sombra</button>
+                <button type="button" className={st.softChip} aria-pressed={Boolean(el.rimFlat)} onClick={() => patch({ rimFlat: true })}>Chapado</button>
+              </div>
+            </>
           ) : null}
 
           {hasBorder ? (
