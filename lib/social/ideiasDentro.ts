@@ -57,6 +57,7 @@ export const DENTRO_IDEAS: readonly Idea[] = [
 
 export const DENTRO_COVERS: Record<"boneca" | "trav" | "cabeca" | "porta", Record<string, Pair>> = {
   boneca: {
+    manifesto: ["Por trás do preço tem gente", "Abra mais uma camada"],
     geral: ["O que aparece é só a boneca de fora", "Abra mais uma"],
     creator: ["O post que travou esconde outro medo", "Abra uma camada antes de apagar"],
     contabilidade: ["Lucro bonito por fora. E por dentro?", "Abra o resultado camada por camada"],
@@ -77,6 +78,7 @@ export const DENTRO_COVERS: Record<"boneca" | "trav" | "cabeca" | "porta", Recor
     cursos: ["O aluno pede desconto. A dúvida é outra.", "Responda a de dentro"],
   },
   trav: {
+    manifesto: ["Quem carrega o país está cansado", "Divida esse peso"],
     geral: ["Você dormiu. A cabeça ficou de plantão.", "Tire o peso antes da luz"],
     creator: ["Você deitou com doze ideias em cima", "Anote uma e largue as outras"],
     contabilidade: ["Não é insônia. É o imposto de sexta.", "Dá para tirar esse peso da cama"],
@@ -97,6 +99,7 @@ export const DENTRO_COVERS: Record<"boneca" | "trav" | "cabeca" | "porta", Recor
     cursos: ["O lançamento está dormindo na sua cama", "Marque a hora de parar"],
   },
   cabeca: {
+    manifesto: ["Repetiram tanto que virou verdade", "Puxe o fio e confira a fonte"],
     geral: ["Você não pensa demais. Pensa tudo junto.", "Puxe uma ponta"],
     creator: ["Tem dez posts embolados aí dentro", "Tire um e comece por ele"],
     contabilidade: ["Seu financeiro mora na sua cabeça?", "É hora de ele sair daí"],
@@ -117,6 +120,7 @@ export const DENTRO_COVERS: Record<"boneca" | "trav" | "cabeca" | "porta", Recor
     cursos: ["Você sabe tanto que embola a aula", "Um assunto por vídeo"],
   },
   porta: {
+    manifesto: ["Direito trancado é privilégio", "A porta é de todo mundo"],
     geral: ["Limite não é muro. É porta.", "E a maçaneta fica do seu lado"],
     creator: ["Nem toda mensagem precisa de resposta agora", "Ponha uma porta na sua caixa de entrada"],
     contabilidade: ["Sua conta pessoal entra na empresa sem bater", "Ponha uma porta entre as duas"],

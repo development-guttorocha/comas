@@ -456,11 +456,58 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
     nicheById(niche)!,
   );
 
+/** Palavra de Ordem: cada modelo é o cartaz de uma causa; em outro nicho, a mesma composição recebe os textos dele. */
+type CauseSpec = [id: string, name: string, description: string, cause: string, category: TemplateCategory, palette: string, typeSet: string, pages: Array<[kind: Page, layout: string]>];
+const ORDEM: Record<TemplateFormatKind, CauseSpec[]> = {
+  carousel: [
+    ["ord-escala", "Vida além do trabalho", "Letra em bojo com arame na capa, os dois lados da página e a pauta numerada.", "trabalho", "manifesto", "ord_rubro", "ordem", [["cover", "ord-bojo"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-chamada"]]],
+    ["ord-casa", "Casa não é luxo", "Funil de letras em papel gasto com a casa em xilogravura.", "moradia", "manifesto", "ord_papel", "mutirao", [["cover", "ord-trem"], ["step", "ord-passo"], ["step", "ord-passo"], ["quote", "ord-gotica"], ["list", "ord-lista"], ["cta", "ord-capa"]]],
+    ["ord-floresta", "Floresta em pé", "Bandeira limão sobre foto em duas tintas.", "clima", "manifesto", "ord_mata", "lambe", [["cover", "ord-bandeira"], ["step", "ord-passo"], ["compare", "ord-versus"], ["quote", "ord-frase"], ["list", "ord-lista"], ["cta", "ord-arco"]]],
+    ["ord-terra", "Da terra para a mesa", "Frase em arco sobre o trigo, pauta e convite.", "comida", "manifesto", "ord_sol", "ordem", [["cover", "ord-arco"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-trem"]]],
+    ["ord-catraca", "Cidade sem catraca", "Letra que avança na capa, com o ônibus no pé.", "transporte", "manifesto", "ord_rubro", "passeata", [["cover", "ord-perspectiva"], ["step", "ord-passo"], ["step", "ord-passo"], ["list", "ord-ato"], ["quote", "ord-frase"], ["cta", "ord-bojo"]]],
+    ["ord-sus", "Saúde é de todos", "Letras rasgadas enchendo a capa e o coração na frente.", "saude", "manifesto", "ord_papel", "ordem", [["cover", "ord-capa"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-chamada"]]],
+    ["ord-escola", "Povo de pé", "Funil com o livro na frente e a página partida em dois.", "educacao", "manifesto", "ord_sol", "passeata", [["cover", "ord-trem"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["quote", "ord-gotica"], ["cta", "ord-arco"]]],
+    ["ord-marcha", "Vivas e livres", "Arco de letras sobre a rosa, em roxo e lilás.", "mulheres", "manifesto", "ord_lilas", "barricada", [["cover", "ord-arco"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-ato"], ["quote", "ord-frase"], ["cta", "ord-chamada"]]],
+    ["ord-cabeca", "De cabeça erguida", "Punho em xilogravura, letra larga e leitura direta.", "antirracismo", "manifesto", "ord_sol", "barricada", [["cover", "ord-capa"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-perspectiva"]]],
+    ["ord-roteiro", "Roteiro de organização", "Do convite ao ato, em três passos e uma lista para levar.", "organizar", "manifesto", "ord_rubro", "lambe", [["cover", "ord-chamada"], ["step", "ord-passo"], ["step", "ord-passo"], ["step", "ord-passo"], ["list", "ord-ato"], ["cta", "ord-bojo"]]],
+  ],
+  single: [
+    ["ord-espinho", "Letra de espinho", "Linhas góticas tortas presas com fita transparente.", "democracia", "manifesto", "ord_rubro", "cordel", [["quote", "ord-gotica"]]],
+    ["ord-onda", "Frase em onda", "Uma frase ondulando na página com fumaça de cor.", "organizar", "manifesto", "ord_rubro", "passeata", [["quote", "ord-frase"]]],
+    ["ord-pauta", "Pauta numerada", "Quatro pontos para salvar e cobrar.", "transporte", "manifesto", "ord_papel", "lambe", [["list", "ord-lista"]]],
+    ["ord-lados", "De que lado", "A mesma questão por dois lados, em duas cores.", "comida", "manifesto", "ord_mata", "ordem", [["compare", "ord-versus"]]],
+    ["ord-faixa", "Faixa na foto", "Frase em bandeira sobre foto em duas tintas.", "democracia", "manifesto", "ord_rubro", "lambe", [["cover", "ord-bandeira"]]],
+    ["ord-convoca", "Cartaz de encontro", "Chamada torta, moldura de arame e blocos de informação.", "organizar", "manifesto", "ord_lilas", "mutirao", [["list", "ord-ato"]]],
+  ],
+  story: [
+    ["story-ord-bojo", "Story bojo", "Frase inteira em bojo com arame por cima.", "saude", "manifesto", "ord_rubro", "ordem", [["quote", "ord-bojo"]]],
+    ["story-ord-avanca", "Story letra que avança", "Linhas que crescem até o objeto no pé.", "trabalho", "manifesto", "ord_sol", "passeata", [["quote", "ord-perspectiva"]]],
+    ["story-ord-faixa", "Story faixa na foto", "Foto em duas tintas e frase em bandeira.", "moradia", "manifesto", "ord_rubro", "lambe", [["quote", "ord-bandeira"]]],
+    ["story-ord-ato", "Story convocação", "Cartaz de encontro na tela inteira.", "organizar", "manifesto", "ord_rubro", "mutirao", [["list", "ord-ato"]]],
+    ["story-ord-arco", "Story arco", "Frase em arco sobre o objeto.", "mulheres", "manifesto", "ord_lilas", "barricada", [["quote", "ord-arco"]]],
+    ["story-ord-chamada", "Story chamada", "O objeto anuncia e o convite fecha.", "clima", "manifesto", "ord_mata", "ordem", [["cta", "ord-chamada"]]],
+  ],
+};
+const buildCause = (format: TemplateFormatKind) => ([id, name, description, cause, category, paletteId, typeSet, pages]: CauseSpec): StarterTemplate => {
+  let step = 0;
+  return templateForNiche(
+    {
+      id, name, description, format, category, family: "ordem", paletteId,
+      aspect: format === "story" ? "story" : "carousel",
+      layouts: pages.map(([, layout]) => layout),
+      blocks: pages.map(([kind]) => page(kind, kind === "step" ? ++step : 0)),
+      cause: { id: cause, paletteId, typeSet },
+    },
+    nicheById("manifesto")!,
+  );
+};
+
 /** Função porque `starterTemplates.ts` e este arquivo trocam tipos e a biblioteca é montada lá. */
 export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => ORDEM[format].map(buildCause(format))),
     ...(["carousel", "single", "story"] as const).flatMap(format => [...GENTE[format].map(buildIdea(format, "gente")), ...GENTE_FOTO[format].map(build(format, "gente"))]),
     ...(["carousel", "single", "story"] as const).flatMap(format => [...DENTRO[format].map(buildIdea(format, "dentro")), ...DENTRO_FOTO[format].map(build(format, "dentro"))]),
     ...(["carousel", "single", "story"] as const).flatMap(format => IDEIA[format].map(buildIdea(format))),

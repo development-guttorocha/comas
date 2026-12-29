@@ -12,7 +12,7 @@ import { ORIGINAL_NICHE, postCoverUrl, templateCoverUrl } from "@/lib/social/cov
 import type { PostSummary } from "@/lib/social/postSummary";
 import type { SocialTheme } from "@/lib/social/types";
 import CanvasSlideView from "@/components/social/CanvasSlideView";
-import { ensureWebFaces, webFacesSettled, type WebFontFace } from "@/components/social/webFontLoader";
+import { ensureWebFaces, facesOf, webFacesSettled } from "@/components/social/webFontLoader";
 import { takeTurn } from "./drawQueue";
 import st from "./slideThumb.module.css";
 
@@ -79,8 +79,7 @@ const FONT_WAIT = 1200;
 /** Uma página parada, em 1080 px. Espera as fontes que usa para ser montada uma vez só, e na sua vez. */
 export const SlideArt = memo(function SlideArt({ slide, total, aspect, paletteId, theme, index = 0 }: SlideArtProps) {
   const holder = useRef<HTMLDivElement>(null);
-  const faces = useMemo<WebFontFace[]>(() => slide.elements.flatMap(el =>
-    el.type === "text" && el.webFont ? [{ family: el.webFont, styles: el.webFontStyles, weight: el.weight, italic: el.italic }] : []), [slide]);
+  const faces = useMemo(() => facesOf(slide.elements), [slide]);
   const [drawn, setDrawn] = useState(() => webFacesSettled(faces));
   // Muda quando as fontes chegam depois da arte, para os títulos serem medidos de novo.
   const [, remeasure] = useState(0);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import {
   CANVAS_MARGIN,
   CANVAS_SIZE,
@@ -33,9 +33,11 @@ import { logoTone, signatureOf } from "@/lib/social/brandLook";
 import { InkPhoto } from "./InkShapes";
 import { MesaShapeArt, ObjectSticker } from "./MesaShapes";
 import { textureCss } from "@/lib/social/textureCss";
-import { wornMaskUrl } from "@/lib/social/grainPng";
+import { copyMaskUrl, wornMaskUrl } from "@/lib/social/grainPng";
 import { beadSrc } from "@/lib/social/letterBeads";
 import { nearestWeight, webFontStack, webFontWeights } from "@/lib/social/webFonts";
+import { warpText } from "@/lib/social/warp";
+import { useGlyphs } from "./glyphLoader";
 import { useWebFonts } from "./webFontLoader";
 import { DrawOverlay, PathArtwork, type PenMode } from "./FreehandLayer";
 import type { StudioAspect } from "@/lib/social/studioTypes";
@@ -330,11 +332,13 @@ function PieceText({ text, el, palette, parentBg, fontSize }: { text: string; el
 /** Tinta da letra. A máscara tem folga em volta para não cortar acento nem perna de letra. */
 function inked(el: CanvasTextEl, content: ReactNode): ReactNode {
   if (!el.ink || (el.variant !== "plain" && el.variant !== "contour")) return content;
-  const gap = Math.round(el.size * 0.5);
+  // A letra deformada mede a própria caixa: a folga em volta mudaria o desenho.
+  const gap = el.warp ? 0 : Math.round(el.size * 0.5);
   const layer = (mask: CSSProperties, extra?: CSSProperties, key?: string) => (
     <div key={key} aria-hidden={key === "b" || undefined} style={{ position: "absolute", inset: -gap, padding: gap, boxSizing: "border-box", ...mask, ...extra }}>{content}</div>
   );
   const masked = (image: string, size = "100% 100%"): CSSProperties => ({ maskImage: image, WebkitMaskImage: image, maskSize: size, WebkitMaskSize: size });
+  if (el.ink === "copy") return layer(masked(copyMaskUrl(), "480px 480px"));
   if (el.ink === "worn") return layer(masked(wornMaskUrl(), "340px 340px"));
   return [
     layer(masked("linear-gradient(98deg, #000 34%, transparent 62%)"), undefined, "a"),
@@ -353,6 +357,18 @@ function contourShadow(fontSize: number, color: string, outer = 0, outerColor = 
   // O contorno de fora vem depois na lista: as sombras do começo ficam por cima.
   const ring = [...lap(base, color, 20), ...(outer ? [...lap(base + outer / 2, outerColor, 24), ...lap(r, outerColor, 32)] : [])];
   return [...ring, `0 ${Math.round(r * 1.9)}px ${Math.round(r * 1.4)}px rgba(20,12,18,0.38)`].join(", ");
+}
+
+/** Texto deformado, desenhado pelos contornos da fonte: cada linha enche a largura e o bloco enche a caixa. */
+export function WarpText({ el, text, color, runColor }: { el: CanvasTextEl; text: string; color: string; runColor: (c: CanvasColor) => string }) {
+  const font = useGlyphs(el.webFont);
+  const { w, h, warp, warpAmount, warpEdge, warpLoose, upper, letterSpacing } = el;
+  const paths = useMemo(() => (font && warp ? warpText(text, font, w, h, { kind: warp, amount: warpAmount, edge: warpEdge, loose: warpLoose, upper, tracking: letterSpacing }) : []), [font, text, w, h, warp, warpAmount, warpEdge, warpLoose, upper, letterSpacing]);
+  return (
+    <svg role="img" aria-label={stripMarks(text)} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: "block", width: "100%", height: "100%", overflow: "visible" }}>
+      {paths.map((p, i) => <path key={i} d={p.d} fill={p.color ? runColor(p.color as CanvasColor) : color} />)}
+    </svg>
+  );
 }
 
 /** Linha em curva: cada letra gira em volta do centro do arco. A largura vem da medida da fonte, então o PNG sai igual. */
@@ -1702,6 +1718,10 @@ export default function CanvasSlideView({
           </span>
         </div>
       );
+    }
+
+    if (el.warp && el.variant === "plain") {
+      return <div style={{ position: "relative", width: "100%", height: "100%" }}><WarpText el={el} text={resolved} color={textHex} runColor={runColor} /></div>;
     }
 
     if (el.arc && el.variant === "plain" && !resolved.includes("\n")) {

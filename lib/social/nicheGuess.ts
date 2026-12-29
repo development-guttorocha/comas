@@ -14,6 +14,7 @@ const WORDS: Record<string, string[]> = {
   fitness: ["personal", "treino", "academia", "pilates", "fitness", "crossfit", "musculacao", "yoga"],
   confeitaria: ["confeit", "bolo", "doces", "brigadeiro", "padaria", "chocolate", "restaurante", "receita"],
   moda: ["moda", "roupa", "boutique", "brecho", "look", "vestido", "acessorio", "loja"],
+  manifesto: ["sindicat", "coletivo", "movimento social", "militan", "ativis", "feminis", "antirracis", "direitos humanos", "greve", "reforma agraria", "mandato"],
   pet: ["pet", "cachorro", "gato", "veterin", "caes", "adestra"],
 };
 const plain = (s: string) => ` ${s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;

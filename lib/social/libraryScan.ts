@@ -23,7 +23,7 @@ const FREE_GLYPH = new Set<string>([
   }),
 ]);
 /** Objetos de nicho: a biblioteca já lista um por um. */
-const OBJECT_SHAPES = new Set<string>(["sticker", "object-photo", "ink-object"]);
+const OBJECT_SHAPES = new Set<string>(["sticker", "object-photo", "ink-object", "cut-object"]);
 const OBJECT_IDS = new Set<string>([...NICHE_OBJECTS.map(o => o.id), ...OBJECT_PHOTOS]);
 const VECTOR_IDS = new Set([...ALL_VECTOR_ASSETS.map(a => a.id), ...NICHE_OBJECTS.map(o => `obj-${o.id}`)]);
 
@@ -38,6 +38,7 @@ export function pieceKeys(el: CanvasElement): string[] {
   if (el.type === "text") {
     return [
       ...(el.variant === "plain" ? [] : [`texto:${el.variant}`]),
+      ...(el.warp ? [`texto:warp-${el.warp}`] : []),
       ...(el.arc ? ["texto:arco"] : []),
       ...(el.spread ? ["texto:espalhado"] : []),
       ...(el.dropCap ? ["texto:capitular"] : []),

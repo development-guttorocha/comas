@@ -6,6 +6,7 @@ import { isSignedScene, scenesOf } from "./scenePhotos";
 import type { StarterTemplate } from "./starterTemplates";
 import type { StudioBlockJson } from "./studioTypes";
 import { TYPE_SETS } from "./typeSets";
+import { causeTexts, MANIFESTO_TEXTS, MANIFESTO_VOICE } from "./manifestos";
 
 /**
  * Nichos: tudo o que muda quando o mesmo modelo é refeito para outra profissão. Textos de exemplo,
@@ -214,6 +215,10 @@ export const NICHES: readonly NicheKit[] = [
     images: [["Dia de gravação", "Luz, roteiro e uma ideia por vez"], ["Bastidores da aula", "O que fica fora do vídeo"]],
     ctas: [["O que você ensinaria?", "Conte a sua ideia de aula nos comentários.", "Salve o roteiro"], ["Vagas para a próxima turma", "Me chame para saber as datas e como funciona.", "Quero participar"]],
   },
+  {
+    id: "manifesto", label: "Manifesto & causas", tag: "Junto a gente pode", paletteId: "mesa_moda", typeSet: "forte", photosFrom: "manifesto",
+    ...MANIFESTO_TEXTS,
+  },
 ];
 
 export const ALL_NICHES = [GENERAL_NICHE, ...NICHES];
@@ -337,6 +342,22 @@ const MURAL_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "mur_lima", typeSet: "legenda" },
 };
 
+/** Palavra de Ordem: cinco pares de cor e seis letras de cartaz. No nicho de manifesto cada modelo traz a cor da sua causa. */
+const ORDEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "ord_sol", typeSet: "passeata" },
+  mesa_contabil: { paletteId: "ord_papel", typeSet: "lambe" },
+  mesa_idiomas: { paletteId: "ord_lilas", typeSet: "passeata" },
+  mesa_estetica: { paletteId: "ord_lilas", typeSet: "ordem" },
+  mesa_psico: { paletteId: "ord_mata", typeSet: "ordem" },
+  mesa_nutri: { paletteId: "ord_mata", typeSet: "passeata" },
+  mesa_arquitetura: { paletteId: "ord_papel", typeSet: "mutirao" },
+  mesa_direito: { paletteId: "ord_rubro", typeSet: "lambe" },
+  mesa_fitness: { paletteId: "ord_sol", typeSet: "barricada" },
+  mesa_doce: { paletteId: "ord_papel", typeSet: "ordem" },
+  mesa_moda: { paletteId: "ord_rubro", typeSet: "ordem" },
+  mesa_pet: { paletteId: "ord_sol", typeSet: "ordem" },
+};
+
 /** Pacotes que mostram pessoa ou objeto recortado e cenas na mesma página. */
 const CUT_FAMILIES = ["letra", "rasgo", "mural"];
 
@@ -350,6 +371,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
+  if (family === "ordem") return ORDEM_LOOK[kit.paletteId] ?? ORDEM_LOOK.mesa_creator!;
   if (family === "gente") return { paletteId: "gen_vermelhao", typeSet: "larga" };
   if (family === "dentro") return { paletteId: "den_oliva", typeSet: "vigilia" };
   if (family === "tiragem") return TIRAGEM_LOOK[kit.paletteId] ?? TIRAGEM_LOOK.mesa_creator!;
@@ -359,7 +381,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
 /** Objetos, fontes e (no Respiro e na Cena) fotos do nicho para o canvas. As fontes só entram no pacote que foi desenhado para trocá-las. */
 export function nicheLook(kit: NicheKit | null | undefined, family: string): SlideLook {
   if (family === "ideia") return { ...(kit ? { art: kit.objects.join(",") } : {}), ...ideaLook(ideaById("escada")) };
-  const photos = CUT_FAMILIES.includes(family) ? cutsAndScenes(kit?.id, kit?.photosFrom).join(",") : family === "cena" || family === "respiro" || family === "dentro" || family === "gente" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
+  const photos = CUT_FAMILIES.includes(family) ? cutsAndScenes(kit?.id, kit?.photosFrom).join(",") : family === "cena" || family === "respiro" || family === "dentro" || family === "gente" || family === "ordem" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
   if (!kit) return photos ? { photos } : {};
   const style = nicheStyle(kit, family);
   return { art: kit.objects.join(","), ...(style ? { typeSet: style.typeSet } : {}), ...(photos ? { photos } : {}) };
@@ -399,9 +421,12 @@ function ideaForNiche(template: StarterTemplate, spec: NonNullable<StarterTempla
  * O mesmo modelo com os textos, os objetos e (no Respiro, na Cena, na Revista, na Tiragem, no Ensaio e na Mesa Criativa) a paleta e as fontes do nicho.
  * Número de páginas, composição e campos vazios de propósito ficam iguais. No Respiro e na Cena, cada modelo começa por uma foto diferente do nicho.
  */
-export function templateForNiche(template: StarterTemplate, kit: NicheKit | null | undefined): StarterTemplate {
-  if (!kit) return template;
-  if (template.idea) return ideaForNiche(template, template.idea, kit);
+export function templateForNiche(template: StarterTemplate, base: NicheKit | null | undefined): StarterTemplate {
+  if (!base) return template;
+  if (template.idea) return ideaForNiche(template, template.idea, base);
+  // No nicho de manifesto o modelo fala de uma causa só, com a cor e a letra dela.
+  const cause = base.id === "manifesto" && template.cause ? causeTexts(template.cause.id) : null;
+  const kit = cause ? { ...base, ...cause } : base;
   const start = hashOf(template.id);
   const used: Record<string, number> = {};
   const total = template.blocks.filter(b => b.type === "socialStep").length;
@@ -453,9 +478,12 @@ export function templateForNiche(template: StarterTemplate, kit: NicheKit | null
         return block;
     }
   });
-  const style = nicheStyle(kit, template.family);
-  const look = nicheLook(kit, template.family);
-  if (look.photos) {
+  const style = cause ? template.cause! : nicheStyle(kit, template.family);
+  const look = { ...nicheLook(kit, template.family), ...(cause ? { typeSet: template.cause!.typeSet } : {}) };
+  if (cause && look.photos) {
+    const ids = look.photos.split(","), own = ids.find(id => id.endsWith(`-${cause.scene}`));
+    look.photos = [...new Set([...(own ? [own] : []), ...ids])].join(",");
+  } else if (look.photos) {
     // Recortes, cenas autorais e cenas antigas giram cada um na sua lista, por modelo e por nicho: o pacote varia a capa e as autorais vêm antes.
     const turn = (ids: string[]) => { const k = ids.length ? (start + hashOf(kit.id)) % ids.length : 0; return [...ids.slice(k), ...ids.slice(0, k)]; };
     const ids = look.photos.split(",");
@@ -533,5 +561,5 @@ Responda só com um JSON neste formato:
   "ctas": [["pergunta ou convite de até 32 letras", "apoio de até 70 letras", "botão de até 20 letras"], 2 no total]
 }
 
-Regras: linguagem natural e específica do dia a dia do nicho. Sem números, pesquisas ou fatos inventados, sem promessa de resultado, sem frase atribuída a pessoas reais, sem emoji e sem hashtag. Em saúde, direito e finanças, só orientação geral.`;
+Regras: linguagem natural e específica do dia a dia do nicho. Sem números, pesquisas ou fatos inventados, sem promessa de resultado, sem frase atribuída a pessoas reais, sem emoji e sem hashtag. Em saúde, direito e finanças, só orientação geral. ${MANIFESTO_VOICE}`;
 }

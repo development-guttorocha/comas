@@ -95,6 +95,7 @@ import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
 import { TextStyleInspector } from "./inspector/TextStyleInspector";
 import { GoogleFontPicker } from "./inspector/GoogleFontPicker";
+import { ensureGlyphs } from "@/components/social/glyphLoader";
 import { ensureWebFont } from "@/components/social/webFontLoader";
 import { canvasFontFor, nearestWeight, webFontWeights } from "@/lib/social/webFonts";
 import { SlicedHeadlineField } from "./SlicedHeadlineField";
@@ -1616,6 +1617,7 @@ function StudioInner({
       }
     }
     await Promise.all([...webFonts].map(([fam, styles]) => ensureWebFont(fam, styles).catch(() => {})));
+    await Promise.all(slides.flatMap(slide => slide.elements.flatMap(el => (el.type === "text" && el.warp ? [ensureGlyphs(el.webFont)] : []))));
     await Promise.all([...combos].map(font => {
       try {
         return document.fonts.load(font).catch(() => []);
@@ -2316,7 +2318,7 @@ function StudioInner({
 
   // Nos pacotes que usam objetos e mistura de fontes, esses controles vêm antes da lista longa de paletas.
   const lookFamily = layoutById(activeSlide.layoutId).family;
-  const lookFirst = ["gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
+  const lookFirst = ["ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta"].includes(lookFamily);
   const brandFonts = themeFonts(theme);
   const lookPanel = <LookPanel brandSet={brandFonts ? brandTypeSetId(brandFonts) : undefined} photo={["mural", "respiro", "cena", "revista", "ensaio", "tiragem"].includes(lookFamily)} look={lookOf(canvas)} palette={palette} onChange={look => commitCanvas(applyLookToCanvas(canvas, look, aspect), { syncBlocks: false })} />;
 

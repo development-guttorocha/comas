@@ -146,6 +146,7 @@ export const ideaLook = (idea: Idea, scenes: readonly number[] = Array.from({ le
 
 export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
   escada: {
+    manifesto: ["A culpa não é sua. Tiraram o degrau.", "Oportunidade também se constrói"],
     geral: ["Você não é ruim nisso. Pularam um degrau.", "E dá para voltar nele"],
     creator: ["Seu perfil não travou. Faltou um degrau.", "A etapa entre postar e vender"],
     contabilidade: ["Vender mais não resolve um degrau que falta", "Confira o preço antes da meta"],
@@ -166,6 +167,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     cursos: ["Seu aluno não desistiu. Caiu na aula três.", "Procure o degrau que falta"],
   },
   marca: {
+    manifesto: ["Nem tudo é prioridade. Gente é.", "Marque o que importa primeiro"],
     geral: ["Se tudo é importante, nada é", "O destaque que não destaca"],
     creator: ["Você destacou tudo. Ninguém viu nada.", "Uma ideia por post"],
     contabilidade: ["Sua planilha tem dez cores e nenhuma resposta", "Marque só o que decide"],
@@ -186,6 +188,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     cursos: ["Sua aula tem cem destaques. O aluno guardou zero.", "Uma ideia por vídeo"],
   },
   torre: {
+    manifesto: ["Quem está embaixo segura a pilha", "E quase nunca aparece na foto"],
     geral: ["Você não consegue nem sentar para começar", "Porque a pilha está inteira"],
     creator: ["Um mês de conteúdo. Hoje. De uma vez.", "Não admira que você não comece"],
     contabilidade: ["Doze meses de nota numa gaveta só", "E o prazo é sexta"],
@@ -206,6 +209,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     cursos: ["Seu curso assusta antes da primeira aula", "Mostre só o módulo um"],
   },
   gaiola: {
+    manifesto: ["Calaram a pergunta, não o problema", "Abra a conversa"],
     geral: ["Você sabe o que dizer. Só não solta.", "A frase está pronta há dias"],
     creator: ["Seu melhor vídeo está preso no rascunho", "Desde março"],
     contabilidade: ["Você sabe que cobra pouco. Só não fala.", "O reajuste mora na garganta"],
@@ -226,6 +230,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     cursos: ["Você sabe ensinar. Só não aperta gravar.", "A primeira aula pode ser curta"],
   },
   novelo: {
+    manifesto: ["Parece complicado para você desistir", "Puxe um fio de cada vez"],
     geral: ["Não é complicado. Está embolado.", "Ache a ponta"],
     creator: ["Você fala de tudo. Ninguém sabe do quê.", "Escolha um fio para o perfil"],
     contabilidade: ["Conta da casa, conta da empresa, um nó só", "Comece separando uma"],
@@ -246,6 +251,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     cursos: ["Seu curso não precisa de cem aulas", "Precisa de uma linha"],
   },
   relogio: {
+    manifesto: ["Seu tempo virou lucro de quem?", "Descanso também é pauta"],
     geral: ["Você não está sem tempo. Está esperando sobrar.", "Corte uma fatia"],
     creator: ["Conteúdo não toma o dia. Toma uma fatia.", "Se ela tiver hora marcada"],
     contabilidade: ["Meia hora por semana evita o susto do mês", "A fatia do financeiro"],
@@ -266,6 +272,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     cursos: ["Seu aluno tem quinze minutos. Sua aula, duas horas.", "Corte em fatias"],
   },
   papel: {
+    manifesto: ["A lei foi amassada. A luta não.", "Dá para abrir de novo"],
     geral: ["O primeiro sai torto. É para sair.", "Ninguém acerta de primeira"],
     creator: ["Seu primeiro vídeo vai ser ruim. Poste.", "O décimo depende dele"],
     contabilidade: ["Seu primeiro orçamento vai errar. Faça.", "O segundo já erra menos"],
@@ -286,6 +293,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     cursos: ["Grave a aula ruim. Ela ensina a próxima.", "Todo curso bom teve a versão um"],
   },
   fosforo: {
+    manifesto: ["Cansaço de quem trabalha não é preguiça", "É falta de descanso"],
     geral: ["Você não está com preguiça. Está queimado.", "E passando fogo para amanhã"],
     creator: ["Postar todo dia até não sobrar nada", "Pausa também é calendário"],
     contabilidade: ["Quem faz tudo sozinho queima junto com o caixa", "Tire uma tarefa da fila"],
@@ -306,6 +314,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     cursos: ["Lançamento atrás de lançamento até apagar", "Deixe um mês de respiro"],
   },
   lupa: {
+    manifesto: ["Olhe de perto quem paga a conta", "O detalhe mora no fim da página"],
     geral: ["A resposta já estava na sua frente", "Faltou chegar perto"],
     creator: ["Seu próximo post está nos seus comentários", "Leia de novo, com calma"],
     contabilidade: ["O dinheiro some nas linhas pequenas", "Olhe as tarifas do extrato"],
@@ -326,6 +335,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     cursos: ["Seu aluno já disse o que quer aprender", "Está nas dúvidas repetidas"],
   },
   tijolos: {
+    manifesto: ["Direito nenhum caiu do céu", "Foi posto um por um"],
     geral: ["Hoje foi pouco. Mas foi.", "Parede se faz assim"],
     creator: ["Trinta posts depois, alguém reparou", "Os outros vinte e nove eram a parede"],
     contabilidade: ["Reserva não se junta. Se empilha.", "Um pouco por mês"],
@@ -346,6 +356,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
     cursos: ["Grave uma aula por semana", "Em três meses, um curso"],
   },
   chaves: {
+    manifesto: ["Tem casa sem gente e gente sem casa", "Moradia também é chave"],
     geral: ["Você não precisa de mais chaves", "Precisa entender a porta"],
     creator: ["Mais um aplicativo não vai abrir seu perfil", "Entenda quem está do outro lado"],
     contabilidade: ["Antes do empréstimo, ache a fechadura", "Por que o caixa fecha no vermelho?"],
@@ -368,6 +379,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
   ...DENTRO_COVERS,
   ...GENTE_COVERS,
   cadeiras: {
+    manifesto: ["Quem decide por você está sentado onde?", "Puxe uma cadeira"],
     geral: ["Todo mundo começa. Quem fica?", "O meio é que decide"],
     creator: ["Mil seguidores. Um ficou até o fim.", "Fale com esse"],
     contabilidade: ["Cliente novo entra. O antigo saiu quando?", "Conte as duas portas"],

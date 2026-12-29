@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const RESOURCES = path.join(ROOT, "public/studio-resources");
 const CONTENT = path.join(ROOT, "content/social");
 /** Têm aba própria (icons, photos, illustrations) ou são máscara e luz que só funcionam dentro de uma forma. */
-const SKIP = new Set(["icons", "photos", "illustrations", "reticula", "luz"]);
+const SKIP = new Set(["icons", "photos", "illustrations", "reticula", "xilogravura", "impressao", "luz"]);
 /** Recortes de fotos do Pexels e do Unsplash: a licença vale para a arte pronta, não para a foto oferecida solta. */
 const LICENSED = new Set((JSON.parse(readFileSync(path.join(CONTENT, "recortes.json"), "utf8")) as { id: string }[]).map(c => `recortes/${c.id}`));
 
