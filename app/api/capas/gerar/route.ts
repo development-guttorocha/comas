@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 /** Sobra tempo para as últimas páginas terminarem antes do limite da função e da execução seguinte. */
-const BUDGET = 225_000;
+const BUDGET = 210_000;
 
 /** O domínio público: o endereço que a tarefa agendada recebe é o da publicação, fechado para quem não tem acesso. */
 const siteOrigin = (request: NextRequest) =>
