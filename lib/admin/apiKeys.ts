@@ -1,4 +1,4 @@
-import { askText, modelForKey, type AiTextProvider } from "@/lib/ai/textModels";
+import { askText, type AiTextProvider } from "@/lib/ai/textModels";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -795,7 +795,7 @@ async function probeKey(test: AiProviderTest, key: string): Promise<{ ok: boolea
 const CONNECTABLE: Record<string, AiTextProvider> = { openai: "openai", antigravity: "gemini", anthropic: "anthropic", deepseek: "deepseek" };
 
 /**
- * Cadastro guiado: confere a chave antes de gravar, escolhe um modelo que ela alcança e faz uma pergunta curta,
+ * Cadastro guiado: confere a chave antes de gravar, deixa o modelo no automático (o melhor que ela alcança) e faz uma pergunta curta,
  * porque uma conta sem saldo lista os modelos normalmente e só falha na hora de escrever.
  */
 export async function connectAi(id: string, value: string, workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<{ saved: boolean; ok: boolean; message: string }> {
@@ -806,7 +806,7 @@ export async function connectAi(id: string, value: string, workspaceId: string =
   if (key.length < 16 || /\s/.test(key)) return { saved: false, ok: false, message: "Isso não parece uma chave completa. Copie de novo e cole aqui." };
   const probe = await probeKey(provider.test, key);
   if (!probe.ok) return { saved: false, ok: false, message: probe.refused ? "Esta chave foi recusada. Confira se você copiou ela inteira." : probe.message };
-  await saveKey({ id, value: key, model: modelForKey(ai, probe.models ?? []) }, workspaceId);
+  await saveKey({ id, value: key, model: "" }, workspaceId);
   try {
     await askText(await getRuntimeEnv(workspaceId, true), ai, { prompt: "Responda apenas: ok", timeoutMs: 25_000 });
     return { saved: true, ok: true, message: "IA conectada." };

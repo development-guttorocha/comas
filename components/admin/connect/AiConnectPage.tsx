@@ -25,7 +25,7 @@ export default function AiConnectPage({ owner }: { owner: boolean }) {
               </div>
             ) : (
               <>
-                <h1 className={c.title}>Conecte a IA que escreve os seus posts</h1>
+                <h1 className={c.title}>Conecte a IA que cria os seus posts</h1>
                 {owner ? <AiConnect onConnected={() => setDone(true)} /> : <p className={styles.subtitle}>Só quem é dono deste espaço pode conectar a IA. Peça para essa pessoa abrir esta página.</p>}
               </>
             )}

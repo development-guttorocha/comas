@@ -461,7 +461,6 @@ export default function AdminSocialMedia() {
       <MuapiGeneratorDialog
         open={muapiOpen}
         kindFilter="image"
-        inlineDataUrl
         onClose={() => setMuapiOpen(false)}
         onResult={() => {
           setMuapiOpen(false);

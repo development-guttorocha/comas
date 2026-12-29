@@ -15,11 +15,12 @@ import {
 import { requestWorkspaceId } from "@/lib/workspaces/request";
 import { readLook, STYLE_FAMILIES, type SlideContent, type SlideLook, type StyleFamily } from "@/lib/social/canvas";
 import { uploadSocialMedia } from "@/lib/social/media";
-import { saveSocialPost } from "@/lib/social/store";
+import { generateNewDesign } from "@/lib/social/newDesign";
+import { listSocialState, saveSocialPost } from "@/lib/social/store";
 import type { ArtDirection } from "@/lib/social/studioTypes";
 import { isValidTemplatePreset, type TemplatePreset } from "@/lib/social/types";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function POST(request: NextRequest) {
   const ws = await requestWorkspaceId(request);
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
 
   const contentType = request.headers.get("content-type") ?? "";
 
-  // Multipart: Voice capture (audio -> Whisper) OR Essay/page photo (image -> Vision seed + media library)
+  // Multipart: Voice capture (audio -> text) OR Essay/page photo (image -> Vision seed + media library)
   if (contentType.includes("multipart/form-data")) {
     try {
       const form = await readForm(request, { maxMb: 35 });
@@ -88,6 +89,8 @@ export async function POST(request: NextRequest) {
     save?: boolean;
     styleFamily?: StyleFamily;
     look?: SlideLook;
+    /** "new": a IA desenha as páginas do zero, sem usar os modelos. */
+    design?: "templates" | "new";
   } | null;
 
   try {
@@ -138,6 +141,11 @@ export async function POST(request: NextRequest) {
           { error: "Descreva a ideia com pelo menos 8 caracteres para gerar o documento." },
           { status: 400 },
         );
+      }
+      if (body.design === "new") {
+        const { post, notice } = await generateNewDesign(ws, { idea, output: body.output, brand: (await listSocialState(ws)).theme });
+        if (body.save) await saveSocialPost(ws, post);
+        return NextResponse.json({ post, notice, editUrl: `/admin/estudio/${encodeURIComponent(post.id)}` });
       }
       const preset: TemplatePreset = isValidTemplatePreset(body.preset) ? body.preset : "repertorio_banca";
       const post = await generateStudioDocument({

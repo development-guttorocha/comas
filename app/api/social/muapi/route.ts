@@ -11,7 +11,7 @@ import {
   submitMuapiJob,
 } from "@/lib/social/muapi";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const authorize = (request: NextRequest) => requestWorkspaceId(request);
 
@@ -25,7 +25,7 @@ async function persistAsset(ws: string, url: string, inlineDataUrl: boolean): Pr
       await registerGeneratedMedia(ws, url, "muapi-arte.webp", "ia-muapi").catch(() => {});
       return url;
     }
-    const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(50_000) });
     if (!res.ok) return url;
     const contentType = res.headers.get("content-type") || "image/png";
     const buf = Buffer.from(await res.arrayBuffer());
@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
     inline?: boolean;
   } | null;
 
-  const model = body?.model?.trim() || "z-image-turbo";
+  const model = body?.model?.trim() || MUAPI_PRESETS[0]!.slug;
   const prompt = body?.prompt?.trim() || "";
   if (prompt.length < 3) {
     return NextResponse.json({ error: "Descreva a imagem ou vídeo que deseja gerar." }, { status: 400 });

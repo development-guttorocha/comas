@@ -216,7 +216,6 @@ export function MediaProvider({
         <MuapiGeneratorDialog
           open={muapiOpen}
           kindFilter="image"
-          inlineDataUrl
           onClose={() => setMuapiOpen(false)}
           onResult={url => {
             setMuapiOpen(false);

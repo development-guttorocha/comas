@@ -405,12 +405,12 @@ export default function AdminKeys({
                             <span style={{ display: "flex", gap: 6 }}>
                               {models[k.id]?.length ? (
                                 <select className={`${styles.select} ${styles.mono}`} value={draft.model} onChange={e => setDraft({ ...draft, model: e.target.value })}>
-                                  <option value="">Nenhum</option>
+                                  <option value="">Automático (o melhor que a chave alcança)</option>
                                   {draft.model && !models[k.id]!.includes(draft.model) ? <option value={draft.model}>{draft.model}</option> : null}
                                   {models[k.id]!.map(m => <option key={m} value={m}>{m}</option>)}
                                 </select>
                               ) : (
-                                <input className={`${styles.input} ${styles.mono}`} value={draft.model} onChange={e => setDraft({ ...draft, model: e.target.value })} placeholder={testKind ? "Carregue a lista ou digite" : "Digite o nome do modelo"} />
+                                <input className={`${styles.input} ${styles.mono}`} value={draft.model} onChange={e => setDraft({ ...draft, model: e.target.value })} placeholder={testKind ? "Automático (o melhor que a chave alcança)" : "Digite o nome do modelo"} />
                               )}
                               {k.set && testKind ? <button type="button" className={`${styles.button} ${styles.small}`} style={{ height: "auto" }} onClick={() => loadModels(k.id)}>Carregar modelos</button> : null}
                             </span>
