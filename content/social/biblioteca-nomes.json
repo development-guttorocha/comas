@@ -1,6 +1,7 @@
 {
   "pastas": {
     "figurinhas": "Emojis 3D",
+    "cenarios/moldura-oval": ["Moldura dourada oval", "quadro ouro antiga retrato espelho barroca"],
     "naturezas": "Naturezas-mortas",
     "metaforas": "Metáforas visuais",
     "cenarios": "Cenários e molduras",
@@ -205,6 +206,7 @@
     "fabric:poa": ["Retalho de poá", "tecido pano bolinhas costura"],
     "foto:duo": ["Foto em duas cores", "duotone imagem tratamento"],
     "foto:head": ["Foto em perfil de cabeça", "mascara cabeca mente psicologia imagem"],
+    "foto:oval": ["Foto oval", "elipse mascara retrato moldura imagem"],
     "foto:stamp": ["Foto carimbo", "carimbo duas tintas impressao imagem"],
     "rip:direita": ["Borda rasgada à direita", "papel rasgo lateral"],
     "rip:esquerda": ["Borda rasgada à esquerda", "papel rasgo lateral"],

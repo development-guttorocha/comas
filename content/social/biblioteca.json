@@ -9,6 +9,7 @@
     {"folder":"cenarios","id":"livros-xicara","label":"Livros com xícara","keywords":"cafe leitura estudo pausa","width":1000,"height":524},
     {"folder":"cenarios","id":"moldura-madeira","label":"Moldura de madeira","keywords":"quadro parede foto","width":801,"height":1000},
     {"folder":"cenarios","id":"moldura-ouro","label":"Moldura dourada","keywords":"quadro museu antigo barroco","width":919,"height":1163},
+    {"folder":"cenarios","id":"moldura-oval","label":"Moldura oval","keywords":"moldura oval","width":1002,"height":1300},
     {"folder":"cenarios","id":"moldura-preta","label":"Moldura preta","keywords":"quadro parede galeria foto","width":806,"height":1000},
     {"folder":"cenarios","id":"moldura-selo","label":"Moldura de selo","keywords":"carta correio postal foto","width":815,"height":1000},
     {"folder":"cenarios","id":"placa","label":"Placa pendurada","keywords":"letreiro loja corrente aviso","width":842,"height":1000},
@@ -295,6 +296,7 @@
   ],
   "pieces": [
     {"id":"foto:duo","label":"Foto em duas cores","keywords":"duotone imagem tratamento","el":{"id":"foto:duo","type":"image","role":"free","src":"","x":0,"y":0,"w":691,"h":1161,"rotation":0,"tone":"duo","duoLight":"accentSoft","duoDark":"primary"}},
+    {"id":"foto:oval","label":"Foto oval","keywords":"elipse mascara retrato moldura imagem","el":{"id":"foto:oval","type":"image","role":"free","src":"","x":0,"y":0,"w":382,"h":501,"rotation":0,"mask":"oval"}},
     {"id":"texto:espalhado","label":"Palavras espalhadas","keywords":"texto linha ponta justificado","el":{"id":"texto:espalhado","type":"text","role":"free","text":"de ponta a ponta","x":0,"y":0,"w":968,"h":40,"rotation":0,"font":"sans","size":24,"weight":700,"color":"white","variant":"plain","align":"left","lineHeight":1.2,"upper":true,"letterSpacing":0.14,"spread":true,"webFont":"Host Grotesk","webFontStyles":"300,400,500,600,700"}},
     {"id":"foto:stamp","label":"Foto carimbo","keywords":"carimbo duas tintas impressao imagem","el":{"id":"foto:stamp","type":"image","role":"free","src":"","x":0,"y":0,"w":960,"h":601,"rotation":0,"fit":"contain","tone":"stamp","stampLevel":62,"duoLight":"surface","duoDark":"accentSoft"}},
     {"id":"foto:head","label":"Foto em perfil de cabeça","keywords":"mascara cabeca mente psicologia imagem","el":{"id":"foto:head","type":"image","role":"free","src":"","x":0,"y":0,"w":517,"h":601,"rotation":0,"mask":"head"}},

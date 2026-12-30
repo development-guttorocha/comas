@@ -3,9 +3,10 @@ import { STYLE_FAMILIES } from "./canvas";
 import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
 
 /** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
-export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["tecla", "natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
 
 export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  tecla: { name: "Mesma Tecla", blurb: "Tudo se repete para ser lembrado: palavra em três adesivos, moldura dourada, o mesmo bicho em grade e tarjas de borda tracejada sobre papel amassado. Tudo é peça solta." },
   natureza: { name: "Natureza-morta", blurb: "Um objeto em uma mesa de estúdio conta a história: vela, ratoeira, castelo de cartas, gelo. Título em massinha, folhas empilhadas e páginas de uma cor só. Tudo é peça solta." },
   prazer: { name: "Muito Prazer", blurb: "Para se apresentar: um personagem que você monta atravessa as páginas, com bichos, polaroide e letra grande. Pele, cabelo, óculos e roupa mudam em um toque." },
   preco: { name: "Preço Bom", blurb: "Promoção e varejo: manchete em fuga numa placa, etiqueta de preço, cupom, toldo e produto em 3D. Preço, prazo e desenho mudam em um toque." },

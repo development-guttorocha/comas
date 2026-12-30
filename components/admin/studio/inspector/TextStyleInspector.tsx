@@ -11,6 +11,7 @@ import { SketchInspector } from "./SketchInspector";
 import { SKETCH_DEFAULT } from "@/lib/social/sketch";
 import st from "../studioEditor.module.css";
 import { ColorField } from "./ColorField";
+import { DashChips } from "./DashChips";
 
 export type TextInspectorProps = {
   el: CanvasTextEl;
@@ -55,7 +56,9 @@ const SLAB_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "card",
 /** Estilos que desenham letra por letra: preço e risco não valem neles. */
 const PIECES = new Set<CanvasTextEl["variant"]>(["words", "tags", "tiles", "beads", "beads3d", "contour", "highlight"]);
 /** Variantes em que o contorno aparece. */
-const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label", "bubble", "contour"]);
+const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label", "bubble", "contour", "tags"]);
+/** Caixas cujo contorno pode ser tracejado. */
+const DASH_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label", "tags"]);
 const INKS: Array<{ id: CanvasTextEl["ink"]; label: string }> = [{ id: undefined, label: "Lisa" }, { id: "worn", label: "Gasta" }, { id: "blur", label: "Fora de foco" }, { id: "copy", label: "Fotocópia" }];
 
 const MIXES: Array<{ kind: TextMix["kind"] | undefined; label: string }> = [{ kind: undefined, label: "Uma só" }, { kind: "half", label: "Meia palavra" }, { kind: "words", label: "Palavra sim, palavra não" }];
@@ -239,10 +242,15 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
         <span className={st.sectionLabel}>Alinhamento</span>
         <div className={st.pillGrid}>
           {ALIGNS.map(a => (
-            <button key={a.id} type="button" className={st.softChip} aria-pressed={el.align === a.id} onClick={() => patch({ align: a.id })}>
+            <button key={a.id} type="button" className={st.softChip} aria-pressed={!el.justify && el.align === a.id} onClick={() => patch({ align: a.id, justify: undefined })}>
               {a.label}
             </button>
           ))}
+          {!el.measured && !el.warp && !el.sketch && !PIECES.has(el.variant) ? (
+            <button type="button" className={st.softChip} aria-pressed={Boolean(el.justify)} onClick={() => patch({ align: "left", justify: true })}>
+              Justificado
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -441,11 +449,17 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
               {el.borderWidth ? (
                 <ColorField label="Cor do contorno" value={el.borderColor ?? "black"} palette={palette} onChange={borderColor => patch({ borderColor })} />
               ) : null}
+              {el.borderWidth && DASH_VARIANTS.has(el.variant) ? <DashChips value={el.dash} onChange={dash => patch({ dash })} /> : null}
             </>
           ) : null}
 
           {el.variant === "card" ? (
             <>
+              <div className={st.pillGrid} role="group" aria-label="Forma da caixa">
+                <button type="button" className={st.softChip} aria-pressed={!el.oval} onClick={() => patch({ oval: undefined })}>Retângulo</button>
+                <button type="button" className={st.softChip} aria-pressed={Boolean(el.oval)} onClick={() => patch({ oval: true })}>Oval</button>
+              </div>
+              <SliderField label="Borda ondulada" unit="px" min={0} max={160} step={2} value={el.wave ?? 0} onChange={(v, history) => patch({ wave: Math.round(v) || undefined }, { history })} />
               <SliderField label="Cantos da caixa" unit="px" min={0} max={90} step={1} value={el.corner ?? 24} onChange={(v, history) => patch({ corner: Math.round(v) }, { history })} />
               <SliderField label="Folga da caixa" unit="px" min={0} max={140} step={2} value={el.boxPad ?? 28} auto={el.boxPad === undefined} onChange={(v, history) => patch({ boxPad: Math.round(v) }, { history })} onAuto={() => patch({ boxPad: undefined })} />
             </>

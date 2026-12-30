@@ -457,6 +457,36 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
     nicheById(niche)!,
   );
 
+/** Mesma Tecla: a palavra e o personagem se repetem para falar de repetição. */
+const TECLA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["tec-repete-serie", "Repete, repete, repete", "A mesma ideia dita até virar marca.", "creator", "repertorio", "repete", [["cover", "tec-moldura", 1], ["step", "tec-grade", 2], ["step", "tec-biscoito", 3], ["step", "tec-fila", 4], ["compare", "tec-dois", 1], ["cta", "tec-volta", 5]]],
+    ["tec-igual-serie", "Todo mundo igual", "Um diferente no meio da fila.", "contabilidade", "correcao", "igual", [["cover", "tec-fila", 1], ["step", "tec-biscoito", 2], ["step", "tec-grade", 3], ["compare", "tec-dois", 1], ["step", "tec-eco", 4], ["cta", "tec-volta", 5]]],
+    ["tec-maisuma-serie", "Mais uma vez", "Como o difícil vira costume.", "pet", "metodo", "maisuma", [["cover", "tec-moldura", 1], ["step", "tec-biscoito", 2], ["step", "tec-grade", 3], ["list", "tec-lista", 1], ["step", "tec-fila", 4], ["cta", "tec-volta", 5]]],
+    ["tec-amanha-serie", "Amanhã eu faço", "A desculpa que tem agenda própria.", "idiomas", "correcao", "amanha", [["cover", "tec-dupla", 1], ["step", "tec-grade", 2], ["step", "tec-biscoito", 3], ["step", "tec-eco", 4], ["compare", "tec-dois", 1], ["cta", "tec-volta", 5]]],
+    ["tec-porque-serie", "A pergunta de sempre", "Dúvida repetida vira conteúdo.", "psicologia", "engajamento", "porque", [["cover", "tec-dupla", 1], ["step", "tec-eco", 2], ["step", "tec-grade", 3], ["step", "tec-biscoito", 4], ["list", "tec-lista", 1], ["cta", "tec-volta", 5]]],
+    ["tec-tododia-serie", "Um pouco por dia", "Rotina pequena que aguenta quarta-feira.", "nutricao", "metodo", "tododia", [["cover", "tec-moldura", 1], ["step", "tec-grade", 2], ["step", "tec-fila", 3], ["list", "tec-lista", 1], ["step", "tec-biscoito", 4], ["cta", "tec-volta", 5]]],
+    ["tec-denovo-serie", "De novo, não", "O mesmo erro no mesmo lugar.", "concursos", "correcao", "denovo", [["cover", "tec-dupla", 1], ["step", "tec-fila", 2], ["step", "tec-grade", 3], ["compare", "tec-dois", 1], ["step", "tec-biscoito", 4], ["cta", "tec-volta", 5]]],
+    ["tec-voltei-serie", "Cliente que volta", "O motivo da segunda visita.", "confeitaria", "bastidores", "voltei", [["cover", "tec-moldura", 1], ["step", "tec-eco", 2], ["step", "tec-grade", 3], ["step", "tec-biscoito", 4], ["compare", "tec-dois", 1], ["cta", "tec-volta", 5]]],
+  ],
+  single: [
+    ["tec-quadro", "Quadro na parede", "Moldura dourada com a palavra em três adesivos.", "moda", "engajamento", "voltei", [["cover", "tec-moldura", 1]]],
+    ["tec-medo", "Sem medo de repetir", "Título em adesivo e personagem em par.", "geral", "engajamento", "repete", [["quote", "tec-dupla", 1]]],
+    ["tec-diferente", "O diferente da fila", "Uma fila igual e um fora do padrão.", "arquitetura", "correcao", "igual", [["quote", "tec-fila", 1]]],
+    ["tec-agenda", "Amanhã ou terça", "Duas agendas para a mesma tarefa.", "enem", "correcao", "amanha", [["compare", "tec-dois", 1]]],
+    ["tec-eco", "Palavra em eco", "A palavra enche a página atrás do bicho.", "fitness", "engajamento", "maisuma", [["quote", "tec-eco", 1]]],
+    ["tec-recado", "Recado no guardanapo", "Cartão ondulado com tarjas tracejadas.", "reforco", "repertorio", "tododia", [["step", "tec-biscoito", 3]]],
+  ],
+  story: [
+    ["story-tec-quadro", "Story quadro", "Moldura dourada e três adesivos.", "estetica", "engajamento", "tododia", [["cover", "tec-moldura", 1]]],
+    ["story-tec-par", "Story em par", "Título em adesivo e personagem em dobro.", "advocacia", "correcao", "denovo", [["quote", "tec-dupla", 1]]],
+    ["story-tec-fila", "Story fila", "Muitos iguais e um diferente.", "creator", "engajamento", "igual", [["quote", "tec-fila", 1]]],
+    ["story-tec-recado", "Story recado", "Cartão ondulado sobre papel amassado.", "exatas", "metodo", "porque", [["step", "tec-biscoito", 3]]],
+    ["story-tec-lista", "Story lista", "Itens numerados em selos ondulados.", "cursos", "metodo", "maisuma", [["list", "tec-lista", 1]]],
+    ["story-tec-volta", "Story volte sempre", "Personagem grande e um convite.", "confeitaria", "engajamento", "voltei", [["cta", "tec-volta", 5]]],
+  ],
+};
+
 /** Natureza-morta: um objeto numa mesa de estúdio conta a história e volta em cada página com outro tratamento. */
 const NATUREZA: Record<TemplateFormatKind, IdeaSpec[]> = {
   carousel: [
@@ -812,6 +842,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => TECLA[format].map(buildIdea(format, "tecla"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => NATUREZA[format].map(buildIdea(format, "natureza"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => PRAZER[format].map(buildIdea(format, "prazer"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => PRECO[format].map(buildIdea(format, "preco"))),

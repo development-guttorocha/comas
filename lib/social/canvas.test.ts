@@ -202,7 +202,7 @@ test("parseMarks and resolveColor handle highlights and all @textoemciclo palett
 });
 
 test("LAYOUTS covers all 33 graphic style families (dia, voz, figura, metafora, interf, traco, entre, ordem, gente, dentro, ideia, letra, rasgo, mural, respiro, cena, revista, tiragem, ensaio, mesa, costura, setenta, colagem, poster, zine, duo, numerada, rosa, datilo, editorial, minimal, pop, jornal) with at least 5 layouts each", () => {
-  const families: StyleFamily[] = ["natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo", "editorial", "minimal", "pop", "jornal"];
+  const families: StyleFamily[] = ["tecla", "natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo", "editorial", "minimal", "pop", "jornal"];
   assert.ok(LAYOUTS.length >= 24, `expected >= 24 layouts, got ${LAYOUTS.length}`);
   assert.deepEqual(
     STYLE_FAMILIES.map(f => f.id),
@@ -402,9 +402,10 @@ test("no layout overflows canvas bounds, card containers, or footer chrome even 
         assert.ok(el.x >= 0 && el.x + el.w <= W, `${layout.id} (${aspect}) ${el.role} overflows horizontally`);
         assert.ok(el.y >= 0 && el.y + el.h <= H, `${layout.id} (${aspect}) ${el.role} overflows vertically`);
         if (el.role !== "chrome") {
+          // A assinatura pode ficar no pé ou no alto da página; o texto fica acima ou abaixo dela.
           assert.ok(
-            el.y + el.h <= chromeTop - 8,
-            `${layout.id} (${aspect}) ${el.role} (bottom ${el.y + el.h}) overlaps chrome (top ${chromeTop})`,
+            chromeEls.every(c => el.y + el.h <= c.y - 8 || el.y >= c.y + c.h),
+            `${layout.id} (${aspect}) ${el.role} (${el.y} to ${el.y + el.h}) overlaps chrome (top ${chromeTop})`,
           );
         }
       }
