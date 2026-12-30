@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canvasFromCompiled, ELEMENT_PRESETS, TEXT_STYLE_KEYS } from "./canvas";
+import { canvasFromCompiled, ELEMENT_PRESETS, readLook, TEXT_STYLE_KEYS } from "./canvas";
 import { compileDocToSlides } from "./compileDoc";
-import { NO_PRICE } from "./ideiasPreco";
-import { GENERAL_NICHE, NICHES, templateForNiche } from "./niches";
+import { NO_PRICE, NO_PRICE_MARK } from "./ideiasPreco";
+import { GENERAL_NICHE, NICHES, nicheLook, templateForNiche } from "./niches";
+import { priced } from "./precoLayouts";
 import { splitPrice } from "./price";
 import { STARTER_TEMPLATES } from "./starterTemplates";
 import { warpPlate } from "./warp";
@@ -49,4 +50,17 @@ test("Preço Bom: a letra da placa cabe na página em todos os nichos", () => {
     const canvas = canvasOf(templateForNiche(t, kit));
     for (const s of canvas.slides) for (const el of s.elements) if (el.type === "text" && el.role !== "decor") assert.ok(el.x >= 0 && el.x + el.w <= 1082, `${kit.id} ${t.id}: ${el.text}`);
   }
+});
+
+test("Preço Bom: post criado do zero para nicho regulado também recebe os desenhos neutros", () => {
+  for (const kit of NICHES) {
+    const calm = NO_PRICE.has(kit.id) || kit.id === "manifesto";
+    assert.equal((readLook(nicheLook(kit, "preco")).photos ?? "").includes(NO_PRICE_MARK), calm, kit.id);
+  }
+});
+
+test("oferta com preço inteiro de um dígito continua virando etiqueta", () => {
+  assert.deepEqual(priced("Por R$ 9. Só hoje."), { old: undefined, now: "Por R$ 9", rest: "Só hoje." });
+  assert.deepEqual(priced("De R$ 19 por R$ 9. Só hoje."), { old: "De R$ 19", now: "por R$ 9", rest: "Só hoje." });
+  assert.deepEqual(priced("De R$ 1.299,90 por R$ 999,90. À vista."), { old: "De R$ 1.299,90", now: "por R$ 999,90", rest: "À vista." });
 });

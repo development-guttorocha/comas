@@ -24,7 +24,9 @@ export function continueOnNextPage(slides: CanvasSlide[], index: number, ids: re
   const left = Math.min(...chosen.map(el => el.x));
   const move = right > width + 8 ? 0 : Math.round(width - (left + right) / 2);
   const group = chosen.length > 1 ? newId("g") : undefined;
-  const crosses = (el: CanvasElement) => el.x + move + el.w > width;
+  // Personagem vai inteiro para as duas páginas: sem o rosto, a outra metade não acompanha a troca de traços.
+  const people = new Set(chosen.filter(el => el.type === "path" && el.person).map(el => el.groupId));
+  const crosses = (el: CanvasElement) => (people.has(el.groupId) && el.groupId ? true : el.x + move + el.w > width);
   // As duas metades ficam ligadas: o que mudar numa muda na outra.
   const runs = new Map(chosen.filter(crosses).map(el => [el.id, el.run ?? newId("r")]));
   const moved = page.elements.map(el => (chosen.includes(el) && (move || runs.has(el.id)) ? { ...el, x: el.x + move, ...(runs.has(el.id) ? { run: runs.get(el.id) } : {}) } : el));

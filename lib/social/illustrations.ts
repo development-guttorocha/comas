@@ -7,11 +7,12 @@ import { strokesD } from "./pathPoints";
  * editáveis, e as partes ficam num grupo. As cores são papéis (`main`, `soft`, `ink`, `light`), então a mesma
  * peça troca de cor com a paleta. Medidas em milésimos da largura, com `tall` = altura dividida pela largura.
  */
-export type Tint = "main" | "soft" | "ink" | "light";
-export type IlloColors = Record<Tint, CanvasColor>;
+/** Papel de cor da peça, ou uma cor fixa (pele e cabelo dos personagens). */
+export type Tint = "main" | "soft" | "ink" | "light" | `#${string}`;
+export type IlloColors = Record<"main" | "soft" | "ink" | "light", CanvasColor>;
 /** Pares x, y em sequência. */
-type Line = readonly number[];
-type Part = {
+export type Line = readonly number[];
+export type Part = {
   s: readonly Line[];
   /** Cor da linha e espessura em milésimos; sem `line`, só o preenchimento aparece. */
   line?: Tint; w?: number;
@@ -20,21 +21,21 @@ type Part = {
   tube?: { edge?: number; taper?: number; dash?: Tint; butt?: boolean };
   tip?: CanvasPathEl["tip"]; shade?: number; opacity?: number;
 };
-type Illo = { label: string; words: string; tall: number; parts: readonly Part[] };
+export type Illo = { label: string; words: string; tall: number; parts: readonly Part[] };
 
 const E = 13; // contorno padrão
 const TAU = Math.PI * 2;
 /** Volta em torno de um centro; `r` pode variar com o ângulo. */
-const ring = (cx: number, cy: number, r: number | ((i: number, a: number) => number), n: number, ky = 1, from = -Math.PI / 2): number[] =>
+export const ring = (cx: number, cy: number, r: number | ((i: number, a: number) => number), n: number, ky = 1, from = -Math.PI / 2): number[] =>
   Array.from({ length: n }, (_, i) => { const a = from + (i / n) * TAU, q = typeof r === "number" ? r : r(i, a); return [cx + Math.cos(a) * q, cy + Math.sin(a) * q * ky]; }).flat();
-const oval = (cx: number, cy: number, rx: number, ry: number, n = 8, turn = 0): number[] =>
+export const oval = (cx: number, cy: number, rx: number, ry: number, n = 8, turn = 0): number[] =>
   Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU, x = Math.cos(a) * rx, y = Math.sin(a) * ry, c = Math.cos(turn), s = Math.sin(turn); return [cx + x * c - y * s, cy + x * s + y * c]; }).flat();
 /** Pedaço de uma elipse inclinada. */
-const arc = (cx: number, cy: number, rx: number, ry: number, turn: number, from: number, to: number, n = 9): number[] =>
+export const arc = (cx: number, cy: number, rx: number, ry: number, turn: number, from: number, to: number, n = 9): number[] =>
   Array.from({ length: n }, (_, i) => { const a = from + ((to - from) * i) / (n - 1), x = Math.cos(a) * rx, y = Math.sin(a) * ry, c = Math.cos(turn), s = Math.sin(turn); return [cx + x * c - y * s, cy + x * s + y * c]; }).flat();
-const shape = (s: readonly Line[], fill: Tint, o: Partial<Part> = {}): Part => ({ s, fill, closed: true, line: "ink", w: E, ...o });
-const stroke = (s: readonly Line[], line: Tint, w: number, o: Partial<Part> = {}): Part => ({ s, line, w, ...o });
-const tube = (s: Line, w: number, line: Tint = "main", o: NonNullable<Part["tube"]> = {}): Part => ({ s: [s], line, w, tube: { edge: E, ...o } });
+export const shape = (s: readonly Line[], fill: Tint, o: Partial<Part> = {}): Part => ({ s, fill, closed: true, line: "ink", w: E, ...o });
+export const stroke = (s: readonly Line[], line: Tint, w: number, o: Partial<Part> = {}): Part => ({ s, line, w, ...o });
+export const tube = (s: Line, w: number, line: Tint = "main", o: NonNullable<Part["tube"]> = {}): Part => ({ s: [s], line, w, tube: { edge: E, ...o } });
 /** Raios finos em volta de um centro. */
 const beams = (n: number, inner: number, long: number, short: number, wide: number, cx = 500, cy = 500): Line[] =>
   Array.from({ length: n }, (_, i) => {
@@ -42,6 +43,29 @@ const beams = (n: number, inner: number, long: number, short: number, wide: numb
     const px = (q: number, off: number) => [cx + Math.cos(a) * q - Math.sin(a) * off, cy + Math.sin(a) * q + Math.cos(a) * off];
     return [...px(inner, -b), ...px(r, 0), ...px(inner, b)];
   });
+
+/** Mão fechada num lápis; a pele vem de fora para combinar com o personagem da página. */
+export const pencilHand = (skin: Tint = "#C98A62", shade: Tint = "#A96B46"): Part[] => [
+  shape([[372, 1500, 392, 1180, 352, 960, 662, 960, 660, 1180, 712, 1500]], skin),
+  shape([[300, 1300, 420, 1270, 560, 1264, 690, 1280, 760, 1300, 790, 1500, 270, 1500]], "main"),
+  shape([[330, 980, 296, 780, 330, 610, 470, 550, 620, 580, 704, 700, 706, 860, 670, 980]], skin),
+  shape([[1016, 252, 944, 188, 232, 976, 304, 1040]], "soft", { sharp: true }), stroke([[980, 220, 268, 1008]], "ink", 9),
+  shape([[232, 976, 304, 1040, 140, 1150]], "light", { sharp: true }), shape([[177, 1088, 209, 1116, 140, 1150]], "ink", { line: undefined, sharp: true }),
+  shape([[944, 188, 976, 140, 1034, 130, 1058, 190, 1016, 252]], "main"), stroke([[918, 218, 990, 282]], "ink", 9),
+  tube([600, 590, 480, 580, 376, 630], 96, skin), tube([640, 680, 500, 668, 356, 724], 100, skin), tube([654, 776, 510, 768, 360, 816], 98, skin), tube([640, 868, 520, 866, 396, 900], 88, skin),
+  tube([690, 930, 700, 800, 640, 700, 540, 690], 104, skin), stroke([[540, 672, 520, 690, 528, 716]], shade, 11),
+];
+/** Mão aberta acenando. */
+export const openHand = (skin: Tint = "#C98A62", shade: Tint = "#A96B46"): Part[] => [
+  tube([330, 640, 268, 440, 236, 250], 108, skin), tube([440, 600, 420, 360, 410, 130], 112, skin), tube([556, 600, 580, 360, 604, 140], 112, skin), tube([660, 660, 730, 480, 782, 300], 104, skin),
+  tube([330, 900, 190, 820, 90, 690], 112, skin),
+  shape([[372, 1500, 392, 1220, 330, 1040, 270, 880, 268, 640, 330, 560, 500, 530, 660, 560, 740, 680, 734, 880, 680, 1060, 640, 1220, 668, 1500]], skin, { line: undefined }),
+  stroke([[372, 1500, 392, 1220, 330, 1040, 286, 940], [668, 1500, 640, 1220, 680, 1060, 730, 900, 722, 720]], "ink", 13),
+  stroke([[370, 940, 470, 880, 560, 780], [400, 740, 520, 720, 640, 760]], shade, 12),
+  shape([[290, 1290, 420, 1262, 560, 1258, 680, 1270, 760, 1290, 790, 1500, 260, 1500]], "main"),
+];
+const mirror = (l: Line): number[] => l.map((v, i) => (i % 2 ? v : 1000 - v));
+const both = (l: Line, f: (l: Line) => Part): Part[] => [f(l), f(mirror(l))];
 
 const BOLT: Line = [560, 0, 130, 640, 420, 610, 250, 1180, 880, 440, 560, 480, 800, 20];
 const I = {
@@ -375,6 +399,67 @@ const I = {
       shape([[30, 30, 970, 30, 970, 190, 930, 205, 915, 260, 930, 315, 970, 330, 970, 490, 30, 490, 30, 330, 70, 315, 85, 260, 70, 205, 30, 190]], "main", { sharp: true, w: 22 }), stroke([[700, 70, 700, 110], [700, 150, 700, 190], [700, 230, 700, 270], [700, 310, 700, 350], [700, 390, 700, 430]], "ink", 14), stroke([[880, 170, 780, 350]], "ink", 28), stroke([oval(790, 190, 24, 24, 8), oval(872, 330, 24, 24, 8)], "ink", 20, { closed: true }),
     ],
   },
+  cao: {
+    label: "Cachorro sentado", words: "cao pet mascote bicho colega caramelo", tall: 1.5, parts: [
+      tube([690, 1330, 850, 1330, 950, 1220, 930, 1070], 62, "main", { taper: 40 }),
+      shape([[410, 560, 350, 760, 300, 980, 262, 1220, 262, 1440, 738, 1440, 738, 1220, 700, 980, 650, 760, 590, 560]], "main"),
+      ...both([230, 1440, 188, 1330, 214, 1190, 300, 1130, 372, 1200, 388, 1330, 372, 1440], l => shape([l], "main")),
+      shape([[430, 760, 500, 730, 570, 760, 590, 900, 560, 1020, 500, 1060, 440, 1020, 410, 900]], "light", { line: undefined }),
+      ...both([398, 930, 392, 1180, 388, 1440, 486, 1440, 490, 1180, 492, 1010], l => shape([l], "main")),
+      ...both(oval(428, 1446, 80, 40, 10), l => shape([l], "light")),
+      tube([382, 640, 440, 690, 500, 704, 560, 690, 618, 640], 62, "soft"), shape([oval(500, 760, 40, 44, 10)], "light"),
+      shape([[322, 220, 372, 120, 500, 84, 628, 120, 678, 220, 668, 360, 616, 480, 570, 576, 500, 604, 430, 576, 384, 480, 332, 360]], "main"),
+      shape([[500, 150, 536, 280, 590, 390, 600, 490, 560, 566, 500, 588, 440, 566, 400, 490, 410, 390, 464, 280]], "light", { line: undefined }),
+      ...both([372, 118, 250, 90, 160, 200, 132, 400, 176, 500, 250, 470, 316, 330, 340, 220], l => shape([l], "ink")),
+      ...both(oval(408, 300, 38, 40, 10), l => shape([l], "#FFFFFF", { w: 10 })), shape([oval(420, 304, 21, 25, 8), oval(604, 304, 21, 25, 8)], "ink", { line: undefined }),
+      shape([[436, 420, 500, 404, 564, 420, 548, 470, 500, 492, 452, 470]], "ink", { line: undefined }), stroke([[470, 426, 500, 420]], "light", 12),
+      stroke([[500, 490, 500, 524, 456, 544, 424, 520], [500, 524, 544, 544, 576, 520]], "ink", 12), shape([[474, 546, 500, 540, 528, 546, 530, 606, 500, 634, 472, 606]], "soft", { w: 10 }),
+      stroke([[366, 236, 404, 216, 446, 226], [634, 236, 596, 216, 554, 226]], "ink", 13),
+    ],
+  },
+  gato: {
+    label: "Gato sentado", words: "pet mascote bicho colega felino", tall: 1.4, parts: [
+      tube([700, 1290, 880, 1300, 950, 1160, 880, 1040, 920, 930], 70, "main", { taper: 30 }),
+      shape([[420, 560, 330, 740, 280, 960, 250, 1200, 262, 1350, 738, 1350, 750, 1200, 720, 960, 670, 740, 580, 560]], "main"),
+      ...both([402, 930, 398, 1140, 392, 1350, 488, 1350, 492, 1140, 492, 980], l => shape([l], "main")),
+      ...both(oval(434, 1352, 74, 36, 10), l => shape([l], "light")),
+      stroke([[270, 1060, 330, 1080], [262, 1140, 330, 1150], [730, 1060, 670, 1080], [738, 1140, 670, 1150]], "ink", 14),
+      shape([[250, 60, 330, 120, 440, 190, 280, 330, 232, 200], [750, 60, 670, 120, 560, 190, 720, 330, 768, 200]], "main"),
+      shape([[284, 130, 340, 176, 290, 250], [716, 130, 660, 176, 710, 250]], "soft", { line: undefined, sharp: true }),
+      shape([[250, 330, 300, 200, 500, 156, 700, 200, 750, 330, 736, 460, 650, 566, 500, 606, 350, 566, 264, 460]], "main"),
+      stroke([[440, 176, 450, 240], [500, 168, 500, 250], [560, 176, 550, 240]], "ink", 15),
+      shape([[500, 420, 580, 430, 620, 500, 570, 560, 500, 578, 430, 560, 380, 500, 420, 430]], "light", { line: undefined }),
+      ...both(oval(390, 366, 58, 50, 10), l => shape([l], "soft", { w: 10 })), shape([oval(400, 368, 16, 40, 8), oval(620, 368, 16, 40, 8)], "ink", { line: undefined }),
+      ...both([322, 356, 340, 306, 390, 296, 440, 312, 462, 354, 390, 340], l => shape([l], "main", { w: 10 })),
+      shape([[472, 440, 500, 434, 528, 440, 500, 470]], "ink", { line: undefined }), stroke([[500, 466, 500, 496, 466, 516, 436, 500], [500, 496, 534, 516, 564, 500]], "ink", 11),
+      stroke([[370, 470, 190, 440], [370, 500, 196, 520], [630, 470, 810, 440], [630, 500, 804, 520]], "ink", 8),
+      tube([392, 610, 450, 640, 500, 648, 550, 640, 608, 610], 50, "soft"), shape([oval(500, 694, 32, 34, 8)], "light"),
+    ],
+  },
+  passarinho: {
+    label: "Passarinho pousado", words: "ave pet mascote bicho colega calopsita", tall: 1.42, parts: [
+      shape([[600, 1000, 700, 1180, 790, 1390, 640, 1380, 530, 1180, 500, 1010]], "ink"),
+      stroke([[430, 1080, 420, 1200, 360, 1220], [420, 1200, 470, 1226], [540, 1080, 536, 1200, 480, 1226], [536, 1200, 590, 1220]], "soft", 24),
+      shape([[250, 330, 320, 180, 470, 130, 620, 200, 680, 360, 760, 620, 760, 880, 640, 1070, 460, 1110, 300, 1030, 210, 840, 220, 600]], "main"),
+      shape([[330, 640, 420, 560, 520, 640, 540, 840, 470, 1010, 370, 1000, 290, 860]], "light", { line: undefined }),
+      shape([[620, 560, 740, 680, 800, 900, 770, 1090, 660, 980, 570, 820, 560, 660]], "soft"), stroke([[640, 700, 700, 860, 740, 980]], "ink", 11),
+      shape([[420, 160, 380, 20, 470, 80, 500, 0, 560, 90, 640, 50, 600, 190, 510, 150]], "soft"),
+      shape([oval(400, 350, 74, 78, 10)], "#FFFFFF", { w: 10 }), shape([oval(384, 356, 36, 40, 8)], "ink", { line: undefined }), shape([oval(374, 342, 11, 11, 6)], "#FFFFFF", { line: undefined }),
+      shape([[264, 392, 180, 400, 120, 470, 190, 500, 280, 490, 316, 440]], "soft"), stroke([[150, 456, 230, 450, 300, 440]], "ink", 9),
+    ],
+  },
+  "mao-lapis": { label: "Mão com lápis", words: "escrever desenhar rascunho escrita criar", tall: 1.5, parts: pencilHand() },
+  aceno: { label: "Mão acenando", words: "oi tchau ola palma mao aberta", tall: 1.5, parts: openHand() },
+  clipe: { label: "Clipe de papel", words: "prender papel anexo escritorio", tall: 2.3, parts: [stroke([[300, 620, 300, 1750, 380, 1960, 560, 1960, 640, 1750, 640, 430, 540, 200, 330, 180, 190, 380, 190, 1840, 330, 2150, 620, 2160, 780, 1880, 780, 640]], "main", 84, { tube: { edge: 26 } })] },
+  caneca: {
+    label: "Caneca de café", words: "cafe cha xicara pausa manha", tall: 1.1, parts: [
+      stroke([[360, 40, 320, 130, 380, 210, 340, 290], [540, 20, 500, 120, 560, 200, 520, 290]], "soft", 30, { tube: { edge: 10 } }),
+      stroke([[720, 520, 900, 500, 940, 660, 860, 800, 700, 820]], "main", 74, { tube: { edge: 13 } }),
+      shape([[130, 400, 142, 620, 172, 840, 246, 1010, 360, 1070, 540, 1070, 654, 1010, 728, 840, 758, 620, 770, 400]], "main"),
+      shape([oval(450, 400, 320, 72, 14)], "ink"), stroke([[230, 560, 250, 760]], "light", 26),
+    ],
+  },
+  mancha: { label: "Mancha macia", words: "forma organica fundo bolha abstrato", tall: 0.94, parts: [shape([[60, 420, 150, 170, 390, 50, 640, 90, 860, 40, 975, 250, 910, 470, 960, 700, 780, 900, 520, 850, 290, 910, 110, 720]], "main", { line: undefined })] },
   garrancho: { label: "Garrancho", words: "rabisco raiva confusao risco", tall: 0.7, parts: [stroke([[20, 540, 170, 90, 200, 600, 360, 120, 380, 640, 530, 80, 560, 620, 720, 140, 730, 560, 900, 60, 880, 480, 985, 250]], "main", 13, { tip: "caneta" })] },
 } satisfies Record<string, Illo>;
 
@@ -395,7 +480,11 @@ export const ILLO_COLORS: IlloColors = { main: "accent", soft: "accentSoft", ink
 
 /** A ilustração na largura pedida, já em partes com a caixa certa e o mesmo grupo. O giro já vai nos pontos. */
 export function illo(id: IlloId, box: Omit<Frame, "h">, look: IlloLook = {}): CanvasPathEl[] {
-  const { tall, parts } = ILLOS[id];
+  return drawParts(ILLOS[id], box, look);
+}
+/** Desenha qualquer lista de partes na caixa, com o mesmo grupo. */
+export function drawParts({ tall, parts }: Pick<Illo, "tall" | "parts">, box: Omit<Frame, "h">, look: IlloLook = {}): CanvasPathEl[] {
+  const tint = (t: Tint): CanvasColor => (t.startsWith("#") ? (t as CanvasColor) : c[t as keyof IlloColors]);
   const c = { ...ILLO_COLORS, ...look.colors }, k = box.w / 1000, bold = look.bold ?? 1;
   const a = ((look.rotation ?? 0) * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a), mx = 500, my = (tall * 1000) / 2;
   const groupId = look.groupId ?? newId("g");
@@ -413,9 +502,9 @@ export function illo(id: IlloId, box: Omit<Frame, "h">, look: IlloLook = {}): Ca
     return [{
       id: newId("i"), type: "path", role: look.role ?? "decor", groupId, x, y, w, h, rotation: 0,
       d: strokesD(strokes.map(s => s.map(p => ({ x: ((p.x - x) / w) * 1000, y: ((p.y - y) / h) * 1000 }))), join), ...join,
-      color: c[part.line ?? "ink"], strokeWidth: Math.round(width * 10) / 10,
-      ...(part.fill ? { fill: c[part.fill] } : {}),
-      ...(part.tube ? { ...(edge ? { edge: { color: c.ink, width: Math.round(edge * 10) / 10 } } : {}), ...(part.tube.taper ? { taper: part.tube.taper } : {}), ...(part.tube.dash ? { dash: c[part.tube.dash] } : {}), ...(part.tube.butt ? { butt: true } : {}) } : {}),
+      color: tint(part.line ?? "ink"), strokeWidth: Math.round(width * 10) / 10,
+      ...(part.fill ? { fill: tint(part.fill) } : {}),
+      ...(part.tube ? { ...(edge ? { edge: { color: c.ink, width: Math.round(edge * 10) / 10 } } : {}), ...(part.tube.taper ? { taper: part.tube.taper } : {}), ...(part.tube.dash ? { dash: tint(part.tube.dash) } : {}), ...(part.tube.butt ? { butt: true } : {}) } : {}),
       ...(part.tip ? { tip: part.tip } : {}), ...(part.shade ? { shade: part.shade } : {}), ...(part.opacity ? { opacity: part.opacity } : {}),
     }];
   });

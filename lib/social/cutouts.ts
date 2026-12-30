@@ -2,6 +2,7 @@ import paintings from "@/content/social/pinturas.json";
 import people from "@/content/social/recortes.json";
 import type { SlideContent } from "./canvas";
 import { ideaUrls, isIdeaScene } from "./ideias";
+import { NO_PRICE_MARK } from "./ideiasPreco";
 import { sceneUrls, scenesOf } from "./scenePhotos";
 
 /**
@@ -66,8 +67,8 @@ export const cutsAndScenes = (nicheId: string | undefined, scenesFrom: string | 
 export const cutUrls = (ids: string | undefined | null): string[] =>
   (ids ?? "").split(",").map(id => id.trim()).filter(isCut).map(id => cutUrl(id.slice(PREFIX.length)));
 
-/** Id que a lista de exemplo aceita: foto do catálogo ou recorte. */
-export const isExampleId = (id: string): boolean => isCut(id) || ideaUrls(id).length > 0 || sceneUrls(id).length > 0;
+/** Id que a lista de exemplo aceita: foto do catálogo, recorte ou a marca de página sem preço. */
+export const isExampleId = (id: string): boolean => id === NO_PRICE_MARK || isCut(id) || ideaUrls(id).length > 0 || sceneUrls(id).length > 0;
 
 const isExampleScene = (src: string) => src.startsWith("/studio-resources/photos/cena-");
 export const isExampleCut = (src: string) => src.startsWith(DIR) || src.startsWith(PAINTING_DIR) || isIdeaScene(src);

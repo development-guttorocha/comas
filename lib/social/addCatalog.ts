@@ -130,7 +130,7 @@ export function addItems(): readonly AddItem[] {
     ...presets.map((p): AddItem => ({
       key: `p:${p.id}`, fav: `pre_${p.id}`, label: p.label, kind: "preset", presetId: p.id,
       ...(PRESET_PLACE.get(p.id) ?? placeByType(p.make("carousel"))),
-      words: `${p.label} ${p.id} ${PRESET_WORDS[p.id] ?? ""} ${p.id.startsWith("ilustra-") ? `ilustracao desenho editavel ${ILLOS[p.id.replace("ilustra-", "") as IlloId].words}` : ""}`,
+      words: `${p.label} ${p.id} ${p.id.startsWith("gente-") ? "personagem avatar rosto retrato desenho ilustracao boneco mulher homem " : ""}${PRESET_WORDS[p.id] ?? ""} ${p.id.startsWith("ilustra-") ? `ilustracao desenho editavel ${ILLOS[p.id.replace("ilustra-", "") as IlloId].words}` : ""}`,
     })),
     ...OBJECT_LIBRARY.map((object): AddItem => ({
       key: `o:${object.id}`, fav: `obj_${object.id}`, label: object.label, kind: "object", object,
