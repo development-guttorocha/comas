@@ -85,3 +85,25 @@ export const EyeIcon = () => <Icon><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 
 export const EyeOffIcon = () => <Icon><path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3 3.9M6.7 8.4A16.5 16.5 0 0 0 2.5 12s3.5 6 9.5 6a9.7 9.7 0 0 0 4.3-1" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></Icon>;
 export const GripIcon = () => <Icon><circle cx="9" cy="6" r="1" fill="currentColor" /><circle cx="15" cy="6" r="1" fill="currentColor" /><circle cx="9" cy="12" r="1" fill="currentColor" /><circle cx="15" cy="12" r="1" fill="currentColor" /><circle cx="9" cy="18" r="1" fill="currentColor" /><circle cx="15" cy="18" r="1" fill="currentColor" /></Icon>;
 export const PaletteIcon = () => <Icon><path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-.9 2-2 0-.6-.2-1.1-.6-1.5-.3-.4-.5-.9-.5-1.5 0-1.1.9-2 2-2h2.2a3.4 3.4 0 0 0 3.4-3.4C20.5 6.4 16.7 3.5 12 3.5Z" /><circle cx="7.5" cy="10.5" r="1" fill="currentColor" /><circle cx="10.5" cy="7.5" r="1" fill="currentColor" /><circle cx="14.5" cy="7.5" r="1" fill="currentColor" /></Icon>;
+
+/*
+ * Ícones do painel de texto do Estúdio. Desenhos do Lucide (lucide.dev, licença ISC),
+ * com o traço e o tamanho dos outros ícones do admin.
+ */
+export const AlignLeftIcon = () => <Icon><path d="M21 6H3M15 12H3M17 18H3" /></Icon>;
+export const AlignCenterIcon = () => <Icon><path d="M21 6H3M17 12H7M19 18H5" /></Icon>;
+export const AlignRightIcon = () => <Icon><path d="M21 6H3M21 12H9M21 18H7" /></Icon>;
+export const AlignJustifyIcon = () => <Icon><path d="M3 6h18M3 12h18M3 18h18" /></Icon>;
+export const SpaceBetweenIcon = () => <Icon><rect width="6" height="14" x="3" y="5" rx="2" /><rect width="6" height="10" x="15" y="7" rx="2" /><path d="M3 2v20M21 2v20" /></Icon>;
+export const BoldIcon = () => <Icon><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8" /></Icon>;
+export const ItalicIcon = () => <Icon><path d="M19 4h-9M14 20H5M15 4 9 20" /></Icon>;
+export const StrikethroughIcon = () => <Icon><path d="M16 4H9a3 3 0 0 0-2.83 4M14 12a4 4 0 0 1 0 8H6M4 12h16" /></Icon>;
+export const HighlighterIcon = () => <Icon><path d="m9 11-6 6v3h9l3-3" /><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" /></Icon>;
+export const BaselineIcon = () => <Icon><path d="M4 20h16M6 16l6-12 6 12M8 12h8" /></Icon>;
+export const CaseUpperIcon = () => <Icon><path d="m3 15 4-8 4 8M4 13h6M15 11h4.5a2 2 0 0 1 0 4H15V7h4a2 2 0 0 1 0 4" /></Icon>;
+export const PenLineIcon = () => <Icon><path d="M12 20h9" /><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z" /></Icon>;
+export const MinusIcon = () => <Icon><path d="M5 12h14" /></Icon>;
+export const InfoIcon = () => <Icon><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></Icon>;
+export const LineHeightIcon = () => <Icon><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16" /></Icon>;
+export const LetterSpacingIcon = () => <Icon><path d="m18 8 4 4-4 4M2 12h20M6 8l-4 4 4 4" /></Icon>;
+export const ChevronDownIcon = () => <Icon><path d="m6 9 6 6 6-6" /></Icon>;
