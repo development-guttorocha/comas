@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CALENDAR_FORMAT_LABELS, calendarMonth, calendarWeek, isCalendarDate, shiftCalendarDate, shiftCalendarMonth, type CalendarPost } from "@/lib/social/calendar";
+import { CALENDAR_FORMAT_LABELS, calendarMonth, calendarToday, calendarWeek, isCalendarDate, shiftCalendarDate, shiftCalendarMonth, type CalendarPost } from "@/lib/social/calendar";
 import { blankSlide, DEFAULT_PALETTE_ID } from "@/lib/social/canvas";
 import type { GoogleCalendarEvent } from "@/lib/social/googleCalendar/client";
 import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
@@ -256,6 +256,7 @@ export default function AdminEditorialCalendar() {
   const router = useRouter();
   const [data, setData] = useState<CalendarLoad>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [clientToday] = useState(() => calendarToday());
   const [anchor, setAnchor] = useState<string | null>(() => {
     const date = queryParam("data");
     return isCalendarDate(date) ? date : null;
@@ -293,6 +294,7 @@ export default function AdminEditorialCalendar() {
   }, [loadAttempt]);
 
   const selectedDate = anchor ?? (data && data !== "error" ? data.today : null);
+  const rangeDate = selectedDate ?? clientToday;
   useEffect(() => {
     if (!selectedDate) return;
     const url = new URL(window.location.href);
@@ -302,18 +304,20 @@ export default function AdminEditorialCalendar() {
   }, [selectedDate, view]);
 
   const days = useMemo(
-    () => (selectedDate ? (view === "month" ? calendarMonth(selectedDate) : calendarWeek(selectedDate)) : []),
-    [selectedDate, view],
+    () => (view === "month" ? calendarMonth(rangeDate) : calendarWeek(rangeDate)),
+    [rangeDate, view],
   );
   const rangeFrom = days[0] ?? "";
   const rangeUntil = days[days.length - 1] ?? "";
 
-  const loadExternalCalendars = useCallback(() => {
+  const loadExternalCalendars = useCallback((signal?: AbortSignal) => {
     if (!rangeFrom || !rangeUntil) return;
     // G03 Google Calendar external events + synced IDs
-    fetch(`/api/social/google/events?from=${encodeURIComponent(rangeFrom)}&until=${encodeURIComponent(rangeUntil)}`, { cache: "no-store" })
+    fetch(`/api/social/google/events?from=${encodeURIComponent(rangeFrom)}&until=${encodeURIComponent(rangeUntil)}`, { cache: "no-store", signal })
       .then(async r => {
+        if (signal?.aborted) return;
         const res = await r.json().catch(() => null);
+        if (signal?.aborted) return;
         if (!r.ok) {
           setGoogleConnected(false);
           setGoogleCalendarSelected(false);
@@ -331,16 +335,18 @@ export default function AdminEditorialCalendar() {
         setGoogleEvents(Array.isArray(res.events) ? (res.events as GoogleCalendarEvent[]) : []);
         setSyncedPostIds(new Set(Array.isArray(res.syncedPostIds) ? (res.syncedPostIds as string[]) : []));
       })
-      .catch(() => {
+      .catch(err => {
+        if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
         setGoogleError("Não foi possível consultar o Google Calendar.");
       });
 
     // Zernio Instagram schedules in visible period
     const fromIso = `${rangeFrom}T00:00:00Z`;
     const untilIso = `${rangeUntil}T23:59:59Z`;
-    fetch(`/api/social/zernio/schedules?from=${encodeURIComponent(fromIso)}&until=${encodeURIComponent(untilIso)}`, { cache: "no-store" })
+    fetch(`/api/social/zernio/schedules?from=${encodeURIComponent(fromIso)}&until=${encodeURIComponent(untilIso)}`, { cache: "no-store", signal })
       .then(r => (r.ok ? r.json() : null))
       .then(res => {
+        if (signal?.aborted) return;
         if (res && Array.isArray(res.schedules)) {
           setZernioSchedules(res.schedules as ZernioScheduleItem[]);
         }
@@ -349,7 +355,9 @@ export default function AdminEditorialCalendar() {
   }, [rangeFrom, rangeUntil]);
 
   useEffect(() => {
-    loadExternalCalendars();
+    const controller = new AbortController();
+    loadExternalCalendars(controller.signal);
+    return () => controller.abort();
   }, [loadExternalCalendars]);
 
   function applyGoogleSyncFeedback(

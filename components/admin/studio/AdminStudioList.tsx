@@ -38,7 +38,6 @@ import { api, Toast, useToast } from "../client";
 import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
 import { GOOGLE_CALENDAR_SETTINGS_HREF, googleSyncTrashWarning } from "./googleSyncFeedback";
 import { CloseIcon, CopyIcon, ImageIcon, LinkIcon, MicIcon, PlusIcon, SearchIcon, SparkIcon, TrashIcon } from "../icons";
-import Skeleton from "../Skeleton";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
 
@@ -738,7 +737,22 @@ export default function AdminStudioList() {
             </h2>
 
             {!docs ? (
-              <Skeleton kind="rows" count={3} label="Carregando seus posts" />
+              <div className={`${st.postsGrid} ${st.postsGridSkeleton}`} role="status" aria-label="Carregando seus posts">
+                {Array.from({ length: 8 }, (_, index) => (
+                  <div key={index} className={`${st.postCard} ${st.postCardSkeleton}`} aria-hidden="true">
+                    <div className={st.postCardPreview}>
+                      <span className={st.postCardSkeletonArt} />
+                    </div>
+                    <div className={st.postCardBody}>
+                      <span className={st.postCardSkeletonLine} style={{ width: "74%" }} />
+                      <span className={st.postCardSkeletonLine} style={{ width: "48%" }} />
+                      <div className={st.postCardActions}>
+                        <span className={st.postCardSkeletonBtn} />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : visible.length === 0 ? (
               <div className={styles.emptyBody}>
                 <p style={{ margin: 0 }}>Nenhum post encontrado.</p>

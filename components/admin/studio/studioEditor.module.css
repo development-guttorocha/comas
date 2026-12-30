@@ -1774,6 +1774,40 @@
   gap: 14px;
 }
 
+/* Reserva a altura da grade enquanto a lista carrega para evitar salto (CLS) da seção abaixo. */
+.postsGridSkeleton {
+  min-height: min(760px, 82dvh);
+  align-content: start;
+}
+
+.postCardSkeleton {
+  pointer-events: none;
+}
+
+.postCardSkeletonArt {
+  display: block;
+  width: 132px;
+  max-width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 9px;
+  background: #e8e3de;
+}
+
+.postCardSkeletonLine {
+  display: block;
+  height: 11px;
+  border-radius: 4px;
+  background: #e8e3de;
+}
+
+.postCardSkeletonBtn {
+  display: block;
+  width: 100%;
+  height: 30px;
+  border-radius: 8px;
+  background: #ede9e5;
+}
+
 .postCard {
   /* Cartão fora da tela não entra no cálculo da página; a altura guardada mantém a barra de rolagem estável. */
   content-visibility: auto;
