@@ -25,6 +25,7 @@ import {
 } from "./migrate";
 import {
   auditSitePublishReadiness,
+  buildSitePublishChecklist,
   isPorDentroPilotDocument,
   type SitePublishIssue,
 } from "./publishReadiness";
@@ -94,6 +95,8 @@ export type PublishSiteInput = {
   nextRevision?: string;
   brandName?: string | null;
   brandWhatsApp?: string | null;
+  /** Confirmação explícita de que o criador viu os textos de exemplo antes de publicar. */
+  confirmSamples?: boolean;
 };
 
 export type SiteRevisionMutationInput = {
@@ -907,21 +910,73 @@ export async function publishSitePage(ws: string, input: PublishSiteInput): Prom
     const candidateDraft = buildDraftDocFromInput(current, input, now);
     let cleaned: SiteDocumentV2;
 
+    // Checklist única (página clássica e piloto): título/slug/estrutura bloqueiam;
+    // WhatsApp só não bloqueia com e-mail válido ou opt-in explícito; exemplos exigem confirmação.
+    const checklist = buildSitePublishChecklist(candidateDraft, {
+      brandName: input.brandName,
+      brandWhatsApp: input.brandWhatsApp,
+    });
+    if (checklist.blocking.length > 0) {
+      const issues: SitePublishIssue[] = checklist.blocking.map(item => ({
+        blockId: item.blockId ?? null,
+        fieldPath: item.fieldPath ?? "title",
+        label: item.label,
+        reason: item.reason === "hidden_required" || item.reason === "invalid_contact" ? item.reason : "missing_required",
+        canUnhide: item.canUnhide,
+      }));
+      const summary = checklist.blocking
+        .slice(0, 3)
+        .map(item => item.label)
+        .join(" ");
+      throw new SitePageValidationError(
+        `Resolva as pendências antes de publicar: ${summary}`,
+        { code: "publish_blocked", issues },
+      );
+    }
+    if (checklist.needsContactChoice) {
+      throw new SitePageValidationError(
+        "Adicione um WhatsApp, um e-mail válido ou marque 'Publicar sem botões de contato'.",
+        {
+          code: "publish_blocked",
+          issues: [
+            {
+              blockId: null,
+              fieldPath: "contact.channel",
+              label: "Sem WhatsApp nem e-mail, sua página fica sem contato",
+              reason: "missing_contact",
+            },
+          ],
+        },
+      );
+    }
+    if (checklist.sampleCount > 0 && !input.confirmSamples) {
+      const detailedSampleIssues = isPorDentroPilotDocument(candidateDraft)
+        ? auditSitePublishReadiness(candidateDraft, {
+            brandName: input.brandName,
+            brandWhatsApp: input.brandWhatsApp,
+          }).issues.filter(issue => issue.reason === "sample")
+        : [];
+      throw new SitePageValidationError(
+        "Esta página ainda tem textos de exemplo do modelo. Revise ou confirme explicitamente para publicar mesmo assim.",
+        {
+          code: "publish_blocked",
+          issues: detailedSampleIssues.length > 0
+            ? detailedSampleIssues
+            : checklist.sampleBlockIds.map(blockId => ({
+                blockId,
+                fieldPath: "",
+                label: "Texto de exemplo do modelo",
+                reason: "sample" as const,
+              })),
+        },
+      );
+    }
+
     if (isPorDentroPilotDocument(candidateDraft)) {
       const readiness = auditSitePublishReadiness(candidateDraft, {
         brandName: input.brandName,
         brandWhatsApp: input.brandWhatsApp,
       });
-      if (!readiness.ready) {
-        const summary = readiness.issues
-          .slice(0, 3)
-          .map(issue => issue.label)
-          .join(" ");
-        throw new SitePageValidationError(
-          `Resolva as pendências do piloto antes de publicar: ${summary}`,
-          { code: "publish_blocked", issues: readiness.issues },
-        );
-      }
 
       const publishedPilot: SitePilotConfig = {
         flow: candidateDraft.pilot!.flow,
@@ -954,12 +1009,17 @@ export async function publishSitePage(ws: string, input: PublishSiteInput): Prom
       if (audit.invalidPageNumber) {
         throw new SitePageValidationError(audit.invalidPageNumber);
       }
-      if (audit.hasIssues) {
-        throw new SitePageValidationError(
-          "Configure um número de WhatsApp válido (em Contato ou em Identidade da Marca) ou ajuste os links de WhatsApp antes de publicar esta página.",
-        );
-      }
+      const withoutContactButtons = checklist.publishWithoutContact || !checklist.hasWhatsApp;
       cleaned = applyWhatsAppToDocument(candidateDraft, input.brandWhatsApp);
+      if (withoutContactButtons) {
+        cleaned = {
+          ...cleaned,
+          floatingWhatsApp: {
+            ...cleaned.floatingWhatsApp,
+            enabled: false,
+          },
+        };
+      }
     }
 
     const previousPublished = current.publishedDoc ?? current.previousPublishedDoc;

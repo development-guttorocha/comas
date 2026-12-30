@@ -22,6 +22,7 @@ import type {
 import { isSafeGoogleMapsUrl } from "@/lib/site/schema";
 import { contrastRatio, readableOn } from "@/lib/site/theme";
 import { isSampleEmailValue, validateSiteEmail } from "@/lib/site/publishReadiness";
+import { visibleSiteDescription } from "@/lib/site/previewCopy";
 import { buildOfferWhatsAppMessage, resolvePilotCtaLabel, resolveSiteCtaHref } from "@/lib/site/whatsapp";
 import { useScrollFrameTask, useSitePortfolio } from "./SitePortfolioRuntime";
 import { MarkedSiteText, externalLinkProps, instagramProfileUrl, mediaImgProps } from "./shared";
@@ -1017,7 +1018,7 @@ export function PortfolioServices({
                   </div>
                 ) : null}
                 <div className="grid gap-3">
-                  {item.description ? <p className="m-0">{item.description}</p> : null}
+                  {visibleSiteDescription(item.description) ? <p className="m-0">{visibleSiteDescription(item.description)}</p> : null}
                   {item.price ? <p className="m-0 text-[18px] font-bold">{item.price}</p> : null}
                   {item.tags?.length ? (
                     <div className="flex flex-wrap gap-2 text-[14px]">

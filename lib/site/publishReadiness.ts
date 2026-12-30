@@ -15,11 +15,17 @@ import type {
   SiteProofBlock,
 } from "./schema";
 import {
+  blocksWithSampleContent,
   POR_DENTRO_TEMPLATE,
   SITE_ARCHETYPE_TEMPLATES,
   SITE_TEMPLATES,
 } from "./templates";
-import { isWhatsAppUrl, validateWhatsAppNumber } from "./whatsapp";
+import {
+  auditSiteDocumentWhatsApp,
+  isWhatsAppUrl,
+  resolveEffectiveWhatsAppNumber,
+  validateWhatsAppNumber,
+} from "./whatsapp";
 
 export type SitePublishIssueReason =
   | "sample"
@@ -512,7 +518,7 @@ export function resolvePilotBrand(
 }
 
 export function resolvePilotContact(
-  doc: Pick<SiteDocumentV2, "contact" | "pilot">,
+  doc: Pick<SiteDocumentV2, "contact" | "pilot" | "publishWithoutContact">,
   brandWhatsApp?: string | null,
 ): ResolvedPilotContact {
   const rawPageWa = (doc.contact.whatsappNumber ?? "").trim();
@@ -539,6 +545,19 @@ export function resolvePilotContact(
   const brandWaDigits = brandCheck.valid ? brandCheck.digits : "";
 
   const preferred = doc.pilot?.contactChannel;
+
+  if (doc.publishWithoutContact || preferred === "none") {
+    return {
+      channel: "none",
+      source: "none",
+      effectiveWhatsApp: "",
+      validEmail,
+      href: null,
+      displayDestination: "Sem botões de contato",
+      invalidWhatsApp,
+      invalidEmail,
+    };
+  }
 
   if (preferred === "email") {
     if (validEmail && !invalidEmail) {
@@ -1161,7 +1180,13 @@ export function auditSitePublishReadiness(
       reason: "sample",
     });
   }
-  if (!contact.invalidWhatsApp && !contact.invalidEmail && contact.channel === "none") {
+  if (
+    !contact.invalidWhatsApp &&
+    !contact.invalidEmail &&
+    contact.channel === "none" &&
+    doc.publishWithoutContact !== true &&
+    doc.pilot?.contactChannel !== "none"
+  ) {
     issues.push({
       blockId: null,
       fieldPath: "contact.channel",
@@ -1412,5 +1437,330 @@ export function auditSitePublishReadiness(
     hiddenRequiredBlockIds,
     brand,
     contact,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Checklist única de publicação (fatia 1A — vale para página clássica e piloto) */
+/* ------------------------------------------------------------------ */
+
+export type SitePublishChecklistTarget =
+  | "field"
+  | "brand"
+  | "whatsapp"
+  | "email"
+  | "samples"
+  | "links"
+  | "alt";
+
+export type SitePublishChecklistItem = {
+  id: string;
+  label: string;
+  actionLabel?: string;
+  blockId?: string | null;
+  fieldPath?: string;
+  target?: SitePublishChecklistTarget;
+  canUnhide?: boolean;
+  reason?: SitePublishIssueReason | "contact_choice" | "alt";
+};
+
+export type SitePublishChecklist = {
+  /** true quando não há bloqueantes e a escolha de contato (se necessária) já foi feita. */
+  ready: boolean;
+  blocking: SitePublishChecklistItem[];
+  warnings: SitePublishChecklistItem[];
+  sampleBlockIds: string[];
+  sampleCount: number;
+  sampleExample: string;
+  hiddenContactButtonCount: number;
+  needsContactChoice: boolean;
+  publishWithoutContact: boolean;
+  validEmail: string;
+  hasWhatsApp: boolean;
+  brandNeedsReview: boolean;
+  emptyCtaCount: number;
+  missingAltCount: number;
+};
+
+type UnknownRecord = Record<string, unknown>;
+
+function walkMediaRefs(value: unknown, visit: (media: UnknownRecord) => void): void {
+  if (!value || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    for (const item of value) walkMediaRefs(item, visit);
+    return;
+  }
+  const obj = value as UnknownRecord;
+  if (typeof obj.url === "string" && ("alt" in obj || "decorative" in obj)) {
+    visit(obj);
+  }
+  for (const nested of Object.values(obj)) walkMediaRefs(nested, visit);
+}
+
+function countMissingImageAlt(doc: SiteDocumentV2): number {
+  let missing = 0;
+  const seen = new Set<object>();
+  const consider = (value: unknown) => {
+    walkMediaRefs(value, media => {
+      if (seen.has(media)) return;
+      seen.add(media);
+      const url = typeof media.url === "string" ? media.url.trim() : "";
+      if (!url) return;
+      if (media.decorative === true) return;
+      if (typeof media.alt === "string" && media.alt.trim()) return;
+      missing += 1;
+    });
+  };
+  for (const block of doc.blocks) {
+    if (block.hidden) continue;
+    consider(block.props);
+  }
+  if (doc.projects?.length) consider(doc.projects);
+  return missing;
+}
+
+function countEmptyCtas(doc: SiteDocumentV2): number {
+  let empty = 0;
+  const count = (cta?: { label?: string; href?: string; whatsappMessage?: string } | null) => {
+    if (!cta || !cta.label?.trim()) return;
+    if (cta.href?.trim()) return;
+    if (cta.whatsappMessage !== undefined) return;
+    empty += 1;
+  };
+  if (doc.header.ctaLabel?.trim() && !doc.header.ctaHref?.trim()) empty += 1;
+  for (const block of doc.blocks) {
+    if (block.hidden) continue;
+    if (block.type === "hero") {
+      count(block.props.primaryCta);
+      count(block.props.secondaryCta);
+    } else if (block.type === "content") {
+      count(block.props.cta);
+    } else if (block.type === "offers") {
+      for (const item of block.props.items) {
+        count({ label: item.ctaLabel, href: item.ctaHref, whatsappMessage: item.whatsappMessage });
+      }
+      count(block.props.footerCta);
+    } else if (block.type === "contact") {
+      count(block.props.cta);
+      count(block.props.secondaryCta);
+    }
+  }
+  return empty;
+}
+
+function extractSampleExample(doc: SiteDocumentV2, sampleBlockIds: string[]): string {
+  const sampleIds = new Set(sampleBlockIds);
+  const candidates: string[] = [];
+  for (const block of doc.blocks) {
+    if (!sampleIds.has(block.id)) continue;
+    const json = JSON.stringify(block.props);
+    const exampleMatch = json.match(/[^"{}]{0,28}\(exemplo\)[^"{}]{0,12}/i);
+    if (exampleMatch?.[0]) candidates.push(exampleMatch[0].replace(/\\"/g, "").trim());
+    const brandMatch = json.match(/\bSOLARA\b/i);
+    if (brandMatch?.[0]) candidates.push("SOLARA");
+  }
+  return candidates[0] ?? "SOLARA, ‘Sérum Luminoso (exemplo)’";
+}
+
+function collectClassicSampleBlockIds(doc: SiteDocumentV2): string[] {
+  const ids = new Set<string>();
+  const legacy = blocksWithSampleContent(doc);
+  for (const block of legacy) ids.add(block.id);
+  for (const block of doc.blocks) {
+    if (block.hidden || block.type === "studio_feed") continue;
+    const json = JSON.stringify(block.props);
+    if (/\(exemplo\)/i.test(json) || /\bsolara\b/i.test(json)) ids.add(block.id);
+  }
+  return [...ids];
+}
+
+export function buildSitePublishChecklist(
+  doc: SiteDocumentV2,
+  options: { brandName?: string | null; brandWhatsApp?: string | null } = {},
+): SitePublishChecklist {
+  const isPilot = isPorDentroPilotDocument(doc);
+  const audit = auditSitePublishReadiness(doc, options);
+  const blocking: SitePublishChecklistItem[] = [];
+  const warnings: SitePublishChecklistItem[] = [];
+  const publishWithoutContact = doc.publishWithoutContact === true || doc.pilot?.contactChannel === "none";
+  const hiddenContactButtonCount = auditSiteDocumentWhatsApp(doc, "").unconfiguredLocations.length;
+
+  const emailCheck = validateSiteEmail(doc.contact.email);
+  const validEmail = emailCheck.valid && !isSampleEmailValue(doc.contact.email) ? emailCheck.normalized : "";
+
+  let hasWhatsApp = false;
+  if (isPilot) {
+    hasWhatsApp = audit.contact.channel === "whatsapp";
+    for (const issue of audit.issues) {
+      if (issue.reason === "missing_required" || issue.reason === "hidden_required" || issue.reason === "invalid_contact") {
+        blocking.push({
+          id: `${issue.blockId ?? "global"}-${issue.fieldPath}-${issue.reason}`,
+          label: issue.label,
+          actionLabel: issue.blockId ? "Editar" : "Corrigir",
+          blockId: issue.blockId,
+          fieldPath: issue.fieldPath,
+          target: "field",
+          canUnhide: issue.canUnhide,
+          reason: issue.reason,
+        });
+      }
+    }
+  } else {
+    const visibleHero = doc.blocks.find(block => block.type === "hero" && !block.hidden);
+    const heroBlock = visibleHero ?? doc.blocks.find(block => block.type === "hero");
+    if (!visibleHero || !plainSiteText(visibleHero.type === "hero" ? visibleHero.props.title : "").trim()) {
+      blocking.push({
+        id: "title",
+        label: visibleHero ? "Preencha o título da capa." : "Falta o título da página.",
+        actionLabel: "Editar capa",
+        blockId: heroBlock?.id ?? null,
+        fieldPath: "title",
+        target: "field",
+        reason: "missing_required",
+      });
+    }
+    if (!doc.slug.trim()) {
+      blocking.push({
+        id: "slug",
+        label: "Endereço inválido.",
+        actionLabel: "Corrigir",
+        fieldPath: "slug",
+        target: "field",
+        reason: "missing_required",
+      });
+    }
+    const pageWa = (doc.contact.whatsappNumber ?? "").trim();
+    if (pageWa) {
+      const check = validateWhatsAppNumber(pageWa);
+      if (!check.valid) {
+        blocking.push({
+          id: "invalid-whatsapp",
+          label: check.error ?? "WhatsApp inválido.",
+          actionLabel: "Corrigir",
+          fieldPath: "contact.whatsappNumber",
+          target: "whatsapp",
+          reason: "invalid_contact",
+        });
+      }
+    }
+    if (!emailCheck.empty && !emailCheck.valid) {
+      blocking.push({
+        id: "invalid-email",
+        label: emailCheck.error ?? "Informe um e-mail válido.",
+        actionLabel: "Corrigir",
+        fieldPath: "contact.email",
+        target: "email",
+        reason: "invalid_contact",
+      });
+    }
+    hasWhatsApp = Boolean(resolveEffectiveWhatsAppNumber(doc, options.brandWhatsApp));
+  }
+
+  // Marca genérica / de demonstração
+  const brand = isPilot ? audit.brand : resolvePilotBrand(doc, options.brandName);
+  const brandNeedsReview = isPilot
+    ? Boolean(audit.issues.some(issue => issue.reason === "missing_identity" || (issue.reason === "sample" && issue.blockId === null && issue.fieldPath === "brandDisplayName")))
+    : !brand.value || brand.isSample || isPlaceholderBrandName(brand.value) || /^texto em ciclo$/i.test(brand.value.trim());
+  if (brandNeedsReview) {
+    warnings.push({
+      id: "brand",
+      label: brand.isSample || /^texto em ciclo$/i.test(brand.value.trim())
+        ? "Sua marca ainda está com nome genérico"
+        : "Configure o nome da sua marca",
+      actionLabel: "Configurar em Identidade",
+      target: "brand",
+      reason: "missing_identity",
+    });
+  }
+
+  // Conteúdo de exemplo (exige confirmação explícita, não bloqueia)
+  const sampleSet = new Set<string>();
+  if (isPilot) {
+    for (const issue of audit.issues) {
+      if (issue.reason === "sample" && issue.blockId) sampleSet.add(issue.blockId);
+    }
+  } else {
+    for (const id of collectClassicSampleBlockIds(doc)) sampleSet.add(id);
+  }
+  const sampleBlockIds = [...sampleSet];
+  const sampleCount = sampleBlockIds.length;
+  const sampleExample = sampleCount > 0 ? extractSampleExample(doc, sampleBlockIds) : "";
+  if (sampleCount > 0) {
+    warnings.push({
+      id: "samples",
+      label: `${sampleCount} ${sampleCount === 1 ? "bloco ainda tem textos de exemplo" : "blocos ainda têm textos de exemplo"} do modelo (ex.: ${sampleExample})`,
+      actionLabel: "Revisar bloco a bloco",
+      blockId: sampleBlockIds[0] ?? null,
+      target: "samples",
+      reason: "sample",
+    });
+  }
+
+  // Contato: WhatsApp nunca bloqueia sozinho; e-mail válido ou opt-in explícito resolvem.
+  let needsContactChoice = false;
+  if (!hasWhatsApp) {
+    if (publishWithoutContact) {
+      // Explicit opt-in: nothing to warn.
+    } else if (validEmail) {
+      warnings.push({
+        id: "contact",
+        label:
+          hiddenContactButtonCount > 0
+            ? `Sem WhatsApp, ${hiddenContactButtonCount} ${hiddenContactButtonCount === 1 ? "botão de contato fica oculto" : "botões de contato ficam ocultos"}`
+            : "Sem WhatsApp, os botões de contato ficam ocultos",
+        actionLabel: "Adicionar WhatsApp",
+        fieldPath: "contact.whatsappNumber",
+        target: "whatsapp",
+        reason: "missing_contact",
+      });
+    } else {
+      needsContactChoice = true;
+      warnings.push({
+        id: "contact",
+        label: "Sem WhatsApp nem e-mail, sua página fica sem contato",
+        actionLabel: "Adicionar WhatsApp",
+        fieldPath: "contact.whatsappNumber",
+        target: "whatsapp",
+        reason: "contact_choice",
+      });
+    }
+  }
+
+  const emptyCtaCount = countEmptyCtas(doc);
+  if (emptyCtaCount > 0) {
+    warnings.push({
+      id: "links",
+      label: `${emptyCtaCount} ${emptyCtaCount === 1 ? "botão sem link de destino fica oculto" : "botões sem link de destino ficam ocultos"}`,
+      actionLabel: "Revisar links",
+      target: "links",
+      reason: "missing_required",
+    });
+  }
+  const missingAltCount = countMissingImageAlt(doc);
+  if (missingAltCount > 0) {
+    warnings.push({
+      id: "alt",
+      label: `${missingAltCount} ${missingAltCount === 1 ? "imagem sem descrição" : "imagens sem descrição"}`,
+      actionLabel: "Adicionar descrição",
+      target: "alt",
+      reason: "alt",
+    });
+  }
+
+  return {
+    ready: blocking.length === 0 && !needsContactChoice,
+    blocking,
+    warnings,
+    sampleBlockIds,
+    sampleCount,
+    sampleExample,
+    hiddenContactButtonCount,
+    needsContactChoice,
+    publishWithoutContact,
+    validEmail,
+    hasWhatsApp,
+    brandNeedsReview,
+    emptyCtaCount,
+    missingAltCount,
   };
 }

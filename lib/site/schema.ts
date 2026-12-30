@@ -306,7 +306,7 @@ export type SiteBlockType = SiteBlock["type"];
 
 export type SitePilotFlowId = "por_dentro_v1";
 export type SitePilotStartMode = "blank" | "sample";
-export type SitePilotContactChannel = "whatsapp" | "email";
+export type SitePilotContactChannel = "whatsapp" | "email" | "none";
 export type SitePilotConfig = {
   flow: SitePilotFlowId;
   originTemplateId: string;
@@ -330,6 +330,8 @@ export type SiteDocumentV2 = {
   templateRevision?: 3;
   pilot?: SitePilotConfig;
   brandDisplayName?: string;
+  /** Opt-in explícito do criador: publicar a página sem botões de contato. */
+  publishWithoutContact?: boolean;
   legacyTemplate: SitePageTemplate;
   layoutMode: SiteLayoutMode;
   theme: SiteThemeConfig;
@@ -1406,7 +1408,9 @@ function normalizeSitePilotConfig(
       ? candidate.createdAt.trim().slice(0, 64)
       : undefined;
   const contactChannel: SitePilotContactChannel | undefined =
-    candidate.contactChannel === "whatsapp" || candidate.contactChannel === "email"
+    candidate.contactChannel === "whatsapp" ||
+    candidate.contactChannel === "email" ||
+    candidate.contactChannel === "none"
       ? candidate.contactChannel
       : undefined;
 
@@ -1471,6 +1475,7 @@ export function normalizeSiteDocumentV2(
     ...(raw?.templateRevision === 3 ? { templateRevision: 3 as const } : {}),
     ...(pilot ? { pilot } : {}),
     ...(brandDisplayName ? { brandDisplayName } : {}),
+    ...(raw?.publishWithoutContact === true ? { publishWithoutContact: true as const } : {}),
     legacyTemplate,
     layoutMode,
     theme: normalizeSiteThemeConfig(raw?.theme),

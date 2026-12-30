@@ -240,6 +240,7 @@ export async function POST(request: NextRequest) {
         nextRevision,
         brandName: theme?.brandName,
         brandWhatsApp,
+        confirmSamples: body.confirmSamples === true,
       });
       revalidatePublicSite(ws, record.slug);
       return NextResponse.json(
