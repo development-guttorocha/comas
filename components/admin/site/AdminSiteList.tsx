@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { clearSiteCreateDraft, readSiteCreateDraft, saveSiteCreateDraft, type SiteCreateDraft } from "@/lib/site/createDraft";
 import { migrateV1PageToV2 } from "@/lib/site/migrate";
 import { plainSiteText, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
 import { isPorDentroPilotDocument, resolvePilotContact, buildSitePublishChecklist } from "@/lib/site/publishReadiness";
@@ -23,42 +24,7 @@ import { Card } from "../ui/Card";
 import SiteTemplateGalleryModal, { type SiteTemplateGallerySwitchOptions } from "./SiteTemplateGalleryModal";
 import SiteTemplateThumb from "./SiteTemplateThumb";
 
-type SiteCreateDraft = { templateId: string; name: string; slug: string };
-
-const SITE_CREATE_DRAFT_KEY = "izibizi:site-create-draft";
 const SITE_RELOGIN_HREF = `/admin/login?next=${encodeURIComponent("/admin/site")}`;
-
-function readSiteCreateDraft(): SiteCreateDraft | null {
-  try {
-    const raw = window.sessionStorage.getItem(SITE_CREATE_DRAFT_KEY);
-    if (!raw) return null;
-    const value = JSON.parse(raw) as Partial<SiteCreateDraft>;
-    if (typeof value.templateId !== "string" || !findSiteTemplate(value.templateId)) return null;
-    return {
-      templateId: value.templateId,
-      name: typeof value.name === "string" ? value.name : "",
-      slug: typeof value.slug === "string" ? value.slug : "",
-    };
-  } catch {
-    return null;
-  }
-}
-
-function saveSiteCreateDraft(draft: SiteCreateDraft) {
-  try {
-    window.sessionStorage.setItem(SITE_CREATE_DRAFT_KEY, JSON.stringify(draft));
-  } catch {
-    // Sem sessionStorage (modo privado restrito): o modal aberto ainda guarda os valores.
-  }
-}
-
-function clearSiteCreateDraft() {
-  try {
-    window.sessionStorage.removeItem(SITE_CREATE_DRAFT_KEY);
-  } catch {
-    // ignore
-  }
-}
 
 const LEGACY_TEMPLATE_LABELS: Record<SitePageTemplate, string> = {
   landing: "Página institucional",
@@ -311,7 +277,7 @@ function SiteRow({
   );
 }
 
-export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
+export default function AdminSiteList({ publicBase, draftScope }: { publicBase?: string; draftScope: string | null }) {
   const router = useRouter();
   const [pages, setPages] = useState<SitePage[] | null>(null);
   const [recordsBySlug, setRecordsBySlug] = useState<Map<string, SiteRecordListItem>>(new Map());
@@ -372,11 +338,11 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
   // Voltou do login depois de a sessão expirar no meio da criação: reabre o
   // modal com o nome e o endereço que a pessoa já tinha digitado.
   useEffect(() => {
-    const draft = readSiteCreateDraft();
+    const draft = readSiteCreateDraft(draftScope);
     if (!draft) return;
     setCreateDraft(draft);
     setCreateInitialTemplateId(draft.templateId);
-  }, []);
+  }, [draftScope]);
 
   function closeCreateModal() {
     if (busyAction) return;
@@ -481,8 +447,12 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
       if ((err as { status?: unknown })?.status === 401) {
         // Mantém o modal aberto com o que foi digitado e guarda uma cópia para
         // reabrir depois do login. O aviso fica dentro do modal, acima do toast.
-        saveSiteCreateDraft({ templateId: input.template.id, name: input.name, slug: input.slug ?? "" });
-        setCreateNotice("Sua sessão expirou. O nome e o endereço ficaram guardados: entre de novo e continue daqui.");
+        const saved = saveSiteCreateDraft(draftScope, {
+          templateId: input.template.id, name: input.name, slug: input.slug ?? "",
+        });
+        setCreateNotice(saved
+          ? "Sua sessão expirou. Entre de novo na mesma conta e no mesmo espaço para continuar daqui."
+          : "Sua sessão expirou. Copie o nome e o endereço antes de entrar de novo.");
         return;
       }
       show(err);
