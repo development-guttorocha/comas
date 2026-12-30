@@ -227,15 +227,21 @@ test("a renamed offer no longer asks about the old one on WhatsApp", () => {
 });
 
 test("the prompt follows the niche, and the teacher's knowledge base stays on teaching pages", () => {
-  const legacy = { legacy: true, brandName: "Marca", handle: "@marca", persona: "" };
-  const prompt = (id: string, blockId?: string) => {
-    const { system, user } = buildSiteTextPrompt({ doc: pageFrom(id), brief: "Meu briefing", voice: legacy, blockId });
+  const neutral = { brandName: "Marca", handle: "@marca", persona: "" };
+  const renataVoice = {
+    brandName: "Texto em Ciclo",
+    handle: "@textoemciclo",
+    persona: "Você é a assistente editorial da professora Renata Romero.",
+  };
+  const prompt = (id: string, blockId?: string, voice = neutral) => {
+    const { system, user } = buildSiteTextPrompt({ doc: pageFrom(id), brief: "Meu briefing", voice, blockId });
     return { system, user, all: system + user };
   };
   assert.match(prompt("saude_terapia").user, /Não prometa cura/);
   assert.doesNotMatch(prompt("saude_terapia").all, /Renata|textoemciclo|redação/i);
   assert.doesNotMatch(prompt("estetica_portfolio").all, /Renata|textoemciclo|redação/i);
-  assert.match(prompt("educacao_mentorias").system, /Renata/);
+  assert.doesNotMatch(prompt("educacao_mentorias").all, /Renata|textoemciclo|redação/i);
+  assert.match(prompt("educacao_mentorias", undefined, renataVoice).system, /Renata/);
   assert.match(prompt("saude_terapia", "duvidas").user, /"id": "duvidas"/);
   assert.doesNotMatch(prompt("saude_terapia", "duvidas").user, /"id": "capa"|"seo"/);
   assert.doesNotMatch(prompt("educacao_mentorias").user, /"id": "depoimentos"/, "hidden blocks are not rewritten");

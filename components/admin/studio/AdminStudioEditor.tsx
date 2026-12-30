@@ -1616,6 +1616,21 @@ function StudioInner({
     setBusyLabel("Reescrevendo o texto desta página…");
     try {
       const synced = syncContent(activeSlide);
+      const summarizeNeighbor = (slide: typeof activeSlide | undefined, index: number) => {
+        if (!slide) return null;
+        const c = syncContent(slide).content;
+        return {
+          index,
+          kind: c.kind,
+          eyebrow: c.eyebrow,
+          title: c.title,
+          subtitle: c.subtitle,
+          body: c.body,
+          quote: c.quote,
+          items: c.items,
+          cta: c.cta,
+        };
+      };
       const res = await fetch("/api/social/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1623,6 +1638,14 @@ function StudioInner({
           kind: "slide_rewrite",
           content: synced.content,
           instruction,
+          context: {
+            postTitle: post.title,
+            caption: post.caption,
+            slideIndex: safeIdx + 1,
+            totalSlides: slides.length,
+            previousSlide: summarizeNeighbor(slides[safeIdx - 1], safeIdx),
+            nextSlide: summarizeNeighbor(slides[safeIdx + 1], safeIdx + 2),
+          },
         }),
       });
       const data = await res.json();

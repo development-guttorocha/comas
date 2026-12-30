@@ -2,7 +2,6 @@ import { getRuntimeEnv, type RuntimeEnv } from "@/lib/admin/apiKeys";
 import { askAnyAi, NO_AI } from "@/lib/ai/textModels";
 import { getConfiguredAiProvider } from "@/lib/social/ai";
 import { brandIntro, currentBrandVoice, type BrandVoice } from "@/lib/social/brandVoice";
-import { getSocialKnowledgeBase } from "@/lib/social/knowledgeBase";
 import { applyAiText, blockTextForAi } from "./aiText";
 import { normalizeSiteDocumentV2, type SiteDocumentV2, type SiteNiche } from "./schema";
 
@@ -50,13 +49,7 @@ export function buildSiteTextPrompt(input: {
 }): { system: string; user: string } {
   const { doc, voice, blockId } = input;
   const role = "a estrategista editorial e copywriter";
-  // The writing teacher's knowledge base only helps pages about teaching; elsewhere it would leak into the copy.
-  const system =
-    voice.legacy && doc.niche === "education"
-      ? `Você é a estrategista editorial e copywriter da professora Renata Romero (@textoemciclo).
-Escreva em português do Brasil claro, acolhedor, autoral e sem clichês de marketing agressivo.
-${getSocialKnowledgeBase().compact}`
-      : brandIntro(voice, role);
+  const system = brandIntro(voice, role);
 
   const blocks = doc.blocks.filter(block => (blockId ? block.id === blockId : !block.hidden)).map(blockTextForAi);
   const brief = input.brief.trim() || "Melhore a clareza dos textos atuais, sem acrescentar informação nova.";
@@ -90,12 +83,15 @@ ${JSON.stringify(reply, null, 2)}`;
 }
 
 /** Rewrites the copy of a page, or of one block, keeping links, pictures, prices and other facts as they are. */
-export async function writeSiteTextWithAi(input: {
-  doc: SiteDocumentV2;
-  brief: string;
-  blockId?: string;
-}): Promise<SiteDocumentV2> {
-  const [env, voice] = await Promise.all([getRuntimeEnv(), currentBrandVoice()]);
+export async function writeSiteTextWithAi(
+  ws: string,
+  input: {
+    doc: SiteDocumentV2;
+    brief: string;
+    blockId?: string;
+  },
+): Promise<SiteDocumentV2> {
+  const [env, voice] = await Promise.all([getRuntimeEnv(ws), currentBrandVoice(ws)]);
   const { system, user } = buildSiteTextPrompt({ ...input, voice });
   const reply = parseJsonObject(await runPrompt(env, system, user));
   return normalizeSiteDocumentV2(applyAiText(input.doc, reply, input.blockId), input.doc.slug);
