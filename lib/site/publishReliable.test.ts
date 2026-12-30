@@ -12,7 +12,8 @@ import { projectV2ToV1Page } from "./migrate";
 import { buildSitePublishChecklist } from "./publishReadiness";
 import type { SiteDocumentV2, SiteHeroBlock } from "./schema";
 import { createSitePageRecord, publishSitePage, SitePageValidationError } from "./store";
-import { buildSiteTemplateDocument, findSiteTemplate } from "./templates";
+import { applySiteTemplateToDocument } from "./switchTemplate";
+import { buildSiteTemplateDocument, findSiteTemplate, POR_DENTRO_TEMPLATE, SITE_TEMPLATES } from "./templates";
 
 const EMPTY_CONTACT_THEME: SocialTheme = {
   ...NEUTRAL_SOCIAL_THEME,
@@ -266,7 +267,9 @@ test("paridade de prévia: copy de ajuda não renderiza, cards sem destino somem
   const previewHtml = renderPage(doc, { previewBanner: true });
   assert.match(previewHtml, /Prévia fiel:/);
   assert.match(previewHtml, /botões de WhatsApp ocultos|botão de WhatsApp oculto/);
-  assert.match(previewHtml, /Adicionar WhatsApp/);
+  assert.match(previewHtml, /por sua escolha/);
+  assert.match(previewHtml, /Alterar escolha/);
+  assert.doesNotMatch(previewHtml, /Contato pendente/);
   assert.doesNotMatch(previewHtml, /Leva para a página principal\./);
   assert.doesNotMatch(previewHtml, /Tire dúvidas sobre este serviço ou curso\./);
   assert.doesNotMatch(previewHtml, /Serviço ou curso principal/);
@@ -274,4 +277,49 @@ test("paridade de prévia: copy de ajuda não renderiza, cards sem destino somem
   // No editor, o card pendente continua visível como chrome de edição.
   const editorHtml = renderPage(doc, { isEditorPreview: true });
   assert.match(editorHtml, /WhatsApp pendente/);
+});
+
+test("opt-in sem contato: página clássica não mostra e-mail, WhatsApp nem links de contato", () => {
+  for (const { id: templateId } of SITE_TEMPLATES) {
+    const base = classicDoc(templateId);
+    const doc: SiteDocumentV2 = {
+      ...base,
+      publishWithoutContact: true,
+      header: { ...base.header, ctaLabel: "Escreva", ctaHref: "mailto:oi@marealta.test" },
+      contact: {
+        ...base.contact,
+        email: "oi@marealta.test",
+        whatsappNumber: "11999998888",
+        whatsappUrl: "https://wa.me/5511999998888",
+      },
+    };
+    const html = renderPage(doc);
+    assert.doesNotMatch(html, /mailto:/, templateId);
+    assert.doesNotMatch(html, /wa\.me/, templateId);
+    assert.doesNotMatch(html, /oi@marealta\.test/, templateId);
+    // O rascunho preserva os dados: a escolha é reversível.
+    assert.equal(doc.contact.email, "oi@marealta.test");
+  }
+});
+
+test("opt-in sem contato sobrevive à troca de modelo", () => {
+  const doc: SiteDocumentV2 = { ...classicDoc("links_bio"), publishWithoutContact: true };
+  const target = findSiteTemplate("links_bio");
+  assert.ok(target);
+  const result = applySiteTemplateToDocument(doc, target, { preserveContent: true });
+  assert.equal(result.doc.publishWithoutContact, true);
+});
+
+test("opt-in no piloto não é pendência e o aviso de e-mail não fala em botões ocultos", () => {
+  const pilot = buildSiteTemplateDocument(POR_DENTRO_TEMPLATE, { slug: "piloto", name: "Piloto" });
+  const optedOut: SiteDocumentV2 = { ...pilot, publishWithoutContact: true };
+  assert.doesNotMatch(renderPage(optedOut, { previewBanner: true }), /Contato pendente/);
+
+  const withEmail: SiteDocumentV2 = {
+    ...pilot,
+    contact: { ...pilot.contact, whatsappNumber: "", whatsappUrl: "", email: "oi@marealta.test" },
+  };
+  const checklist = buildSitePublishChecklist(withEmail, { brandName: "Minha Marca" });
+  assert.equal(checklist.hiddenContactButtonCount, 0);
+  assert.match(checklist.warnings.find(item => item.id === "contact")?.label ?? "", /vão para o seu e-mail/);
 });

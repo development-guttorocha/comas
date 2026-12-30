@@ -14,6 +14,7 @@ import type {
   SitePilotFlowId,
   SiteProofBlock,
 } from "./schema";
+import { isContactOptedOut } from "./contactOptOut";
 import {
   blocksWithSampleContent,
   POR_DENTRO_TEMPLATE,
@@ -1582,8 +1583,12 @@ export function buildSitePublishChecklist(
   const audit = auditSitePublishReadiness(doc, options);
   const blocking: SitePublishChecklistItem[] = [];
   const warnings: SitePublishChecklistItem[] = [];
-  const publishWithoutContact = doc.publishWithoutContact === true || doc.pilot?.contactChannel === "none";
-  const hiddenContactButtonCount = auditSiteDocumentWhatsApp(doc, "").unconfiguredLocations.length;
+  const publishWithoutContact = isContactOptedOut(doc);
+  // No piloto com e-mail ativo os botões viram `mailto:`, então nenhum fica oculto.
+  const contactGoesToEmail = isPilot && audit.contact.channel === "email";
+  const hiddenContactButtonCount = contactGoesToEmail
+    ? 0
+    : auditSiteDocumentWhatsApp(doc, "").unconfiguredLocations.length;
 
   const emailCheck = validateSiteEmail(doc.contact.email);
   const validEmail = emailCheck.valid && !isSampleEmailValue(doc.contact.email) ? emailCheck.normalized : "";
@@ -1704,8 +1709,9 @@ export function buildSitePublishChecklist(
     } else if (validEmail) {
       warnings.push({
         id: "contact",
-        label:
-          hiddenContactButtonCount > 0
+        label: contactGoesToEmail
+          ? "Sem WhatsApp, os botões de contato vão para o seu e-mail"
+          : hiddenContactButtonCount > 0
             ? `Sem WhatsApp, ${hiddenContactButtonCount} ${hiddenContactButtonCount === 1 ? "botão de contato fica oculto" : "botões de contato ficam ocultos"}`
             : "Sem WhatsApp, os botões de contato ficam ocultos",
         actionLabel: "Adicionar WhatsApp",

@@ -428,6 +428,7 @@ export function applySiteTemplateToDocument(
       header: structuredClone(currentDoc.header),
       floatingWhatsApp: structuredClone(currentDoc.floatingWhatsApp),
       contact: structuredClone(currentDoc.contact),
+      ...(currentDoc.publishWithoutContact ? { publishWithoutContact: true as const } : {}),
       seo: structuredClone(currentDoc.seo),
       ...(nextProjects !== undefined ? { projects: nextProjects } : {}),
       blocks: finalBlocks,
