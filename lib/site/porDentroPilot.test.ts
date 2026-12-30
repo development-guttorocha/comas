@@ -697,6 +697,7 @@ test("PD-04: classic templateRevision 3 pages preserve byte-identical fingerprin
       baseRevision: created.draftRevision,
       brandName: HORIZONTE_THEME.brandName,
       brandWhatsApp: HORIZONTE_THEME.whatsappNumber,
+      confirmSamples: true,
     });
     assert.ok(firstPublish.publishedDoc);
 
@@ -714,6 +715,7 @@ test("PD-04: classic templateRevision 3 pages preserve byte-identical fingerprin
       baseRevision: firstPublish.draftRevision,
       brandName: HORIZONTE_THEME.brandName,
       brandWhatsApp: HORIZONTE_THEME.whatsappNumber,
+      confirmSamples: true,
     });
     assert.ok(secondPublish.publishedDoc);
     const html = renderPage(secondPublish.publishedDoc);

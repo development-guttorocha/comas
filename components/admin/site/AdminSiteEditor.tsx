@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- admin image thumbnails. */
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import SitePageView, { type SitePostPreview } from "@/components/site/SitePageView";
 import { publicPathForPage, type SitePage } from "@/lib/site/model";
@@ -10,9 +11,11 @@ import { reconcileServerMutationState, type SiteMutationAction } from "@/lib/sit
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, undoHistory } from "@/lib/site/history";
 import {
   auditSitePublishReadiness,
+  buildSitePublishChecklist,
   isPlaceholderBrandName,
   isPorDentroPilotDocument,
   validateSiteEmail,
+  type SitePublishChecklistItem,
   type SitePublishIssue,
 } from "@/lib/site/publishReadiness";
 import {
@@ -54,13 +57,14 @@ import {
   type SiteTrustBadge,
 } from "@/lib/site/schema";
 import { applySiteTemplateToDocument } from "@/lib/site/switchTemplate";
-import { blocksWithSampleContent, findSiteTemplate, type SiteTemplate } from "@/lib/site/templates";
+import { findSiteTemplate, type SiteTemplate } from "@/lib/site/templates";
 import { applyThemePresetToConfig, resolveSiteThemeTokens, SITE_SURFACE_OPTIONS } from "@/lib/site/theme";
 import { SITE_SWAP_UNDO_STORAGE_PREFIX } from "./AdminSiteList";
 import SiteBlocksPanel, { type LeftPanelTab } from "./SiteBlocksPanel";
 import SiteBlockCatalogModal from "./SiteBlockCatalogModal";
 import { SiteCanvasInsertTrigger, SiteCanvasQuickBar } from "./SiteCanvasQuickBar";
 import SiteTemplateGalleryModal, { type SiteTemplateGallerySwitchOptions } from "./SiteTemplateGalleryModal";
+import SitePublishSheet from "./SitePublishSheet";
 import { publicSiteUrl } from "@/lib/workspaces/sitePath";
 import {
   applyWhatsAppToDocument,
@@ -1280,8 +1284,7 @@ function SiteEditorInner({
   publicBase?: string;
   onReload: () => void;
 }) {
-  const [editVersion, setEditVersion] = useState(0);
-  const editVersionRef = useRef(0);
+  const [editVersion, setEditVersion] = useState(0);  const editVersionRef = useRef(0);
   useEffect(() => {
     editVersionRef.current = editVersion;
   }, [editVersion]);
@@ -1316,6 +1319,8 @@ function SiteEditorInner({
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [showAllVariants, setShowAllVariants] = useState(false);
   const [showAllIssues, setShowAllIssues] = useState(false);
+  const [publishSheetOpen, setPublishSheetOpen] = useState(false);
+  const [publishedSuccessUrl, setPublishedSuccessUrl] = useState<string | null>(null);
   const [pendingFocusField, setPendingFocusField] = useState<string | null>(null);
   const railBodyRef = useRef<HTMLDivElement>(null);
   // Which text the AI dialog rewrites: the whole page or one block.
@@ -1324,6 +1329,7 @@ function SiteEditorInner({
   const [aiBusy, setAiBusy] = useState(false);
   const pickMedia = useMediaPicker();
   const { toast, show, clear } = useToast();
+  const router = useRouter();
 
   const setEditorHistory = useCallback((next: typeof history) => {
     historyRef.current = next;
@@ -1385,7 +1391,7 @@ function SiteEditorInner({
   const runMutation = useCallback(
     (
       action: SiteMutationAction,
-      options?: { silent?: boolean; successMessage?: string },
+      options?: { silent?: boolean; successMessage?: string; extraBody?: Record<string, unknown> },
     ): Promise<boolean> => {
       const target = historyRef.current.present;
       const versionAtStart = editVersionRef.current;
@@ -1404,6 +1410,7 @@ function SiteEditorInner({
                   ...(action === "save_draft" || action === "publish" ? { doc: target } : {}),
                   baseRevision: draftRevisionRef.current,
                   nextRevision,
+                  ...(options?.extraBody ?? {}),
                 },
               });
             } catch (err) {
@@ -1645,45 +1652,46 @@ function SiteEditorInner({
     }
   }, [clear, editHistory, initialDoc.slug, setEditorHistory, show]);
 
-  async function publishNow() {
+  function openPublishSheet() {
     setMenuOpen(false);
-    if (isPilot) {
-      if (!publishReadiness.ready) {
-        const firstIssue = publishReadiness.issues[0];
-        if (firstIssue) focusPilotIssue(firstIssue);
-        show(
-          firstIssue
-            ? `Resolva antes de publicar: ${firstIssue.label}`
-            : "Resolva as pendências do piloto antes de publicar.",
-          "bad",
-        );
-        return;
-      }
-      await runMutation("publish", {
-        successMessage: `Página publicada em ${publicSiteUrl(publicPathForPage(doc.slug, publicBase))}.`,
-      });
+    setPublishedSuccessUrl(null);
+    setPublishSheetOpen(true);
+  }
+
+  async function confirmPublish({ confirmSamples }: { confirmSamples: boolean }) {
+    const ok = await runMutation("publish", {
+      successMessage: `Página publicada em ${publicSiteUrl(publicPathForPage(historyRef.current.present.slug, publicBase))}.`,
+      extraBody: { confirmSamples },
+    });
+    if (ok) {
+      const url = publicSiteUrl(publicPathForPage(historyRef.current.present.slug, publicBase));
+      setPublishedSuccessUrl(url);
+      setPublishSheetOpen(true);
+    }
+  }
+
+  function focusChecklistItem(item: SitePublishChecklistItem) {
+    setPublishSheetOpen(false);
+    if (item.target === "brand") {
+      router.push("/admin/marca");
       return;
     }
-    if (whatsappAudit.hasIssues) {
-      setSelectedId(null);
-      setMobileView("edit");
-      show(
-        whatsappAudit.invalidPageNumber ??
-          "Configure um número de WhatsApp válido (em Contato ou Identidade da Marca) antes de publicar esta página.",
-        "bad",
-      );
+    if (item.blockId) {
+      selectBlock(item.blockId);
+      if (item.fieldPath) setPendingFocusField(item.fieldPath);
       return;
     }
-    const samples = blocksWithSampleContent(doc);
-    if (samples.length > 0) {
-      const names = samples.map(block => `• ${BLOCK_REGISTRY[block.type].label}`).join("\n");
-      if (!window.confirm(`Estes blocos ainda têm texto ou imagem de exemplo do modelo:\n\n${names}\n\nPublicar mesmo assim?`)) {
-        selectBlock(samples[0]!.id);
-        return;
-      }
-    }
-    await runMutation("publish", {
-      successMessage: `Página publicada em ${publicSiteUrl(publicPathForPage(doc.slug, publicBase))}.`,
+    setSelectedId(null);
+    setMobileView("edit");
+    if (item.fieldPath) setPendingFocusField(item.fieldPath);
+  }
+
+  function togglePublishWithoutContact(next: boolean) {
+    updateDoc(prev => {
+      const copy = { ...prev };
+      if (next) copy.publishWithoutContact = true;
+      else delete copy.publishWithoutContact;
+      return copy;
     });
   }
 
@@ -1779,6 +1787,16 @@ function SiteEditorInner({
     brandName: theme.brandName,
     brandWhatsApp: theme.whatsappNumber,
   });
+  const publishChecklist = buildSitePublishChecklist(doc, {
+    brandName: theme.brandName,
+    brandWhatsApp: theme.whatsappNumber,
+  });
+  const blockingPilotIssues = publishReadiness.issues.filter(
+    issue =>
+      issue.reason === "missing_required" ||
+      issue.reason === "hidden_required" ||
+      issue.reason === "invalid_contact",
+  );
   const whatsappAudit = auditSiteDocumentWhatsApp(doc, theme.whatsappNumber);
   const effectiveWhatsApp = isPilot
     ? publishReadiness.contact.channel === "whatsapp"
@@ -2097,6 +2115,14 @@ function SiteEditorInner({
           <p className={se.fieldBad} role="alert">{emailCheck.error}</p>
         )
       ) : null}
+      <label className={se.check}>
+        <input
+          type="checkbox"
+          checked={doc.publishWithoutContact === true}
+          onChange={e => togglePublishWithoutContact(e.target.checked)}
+        />
+        Publicar sem botões de contato
+      </label>
       <Field label="Instagram">
         <Text value={doc.contact.instagramHandle} onChange={v => patch("contact", { instagramHandle: v }, "instagram")} placeholder="@seuperfil" />
       </Field>
@@ -2499,7 +2525,7 @@ function SiteEditorInner({
             type="button"
             className={hasPublished && !hasDraftDiff ? styles.button : `${styles.button} ${styles.primary}`}
             disabled={saving || Boolean(conflictError)}
-            onClick={() => void publishNow()}
+            onClick={openPublishSheet}
           >
             {publishLabel}
           </button>
@@ -2550,9 +2576,30 @@ function SiteEditorInner({
         conflictError ||
         (!isPilot && whatsappAudit.hasIssues) ||
         (isPilot && (pilotHiddenBlocks.length > 0 || publishReadiness.issues.length > 0)) ||
+        publishChecklist.blocking.length > 0 ||
+        publishChecklist.warnings.length > 0 ||
         multipleCovers) ? (
         <div className={se.notice}>
           {leaveGuard.note}
+          {publishChecklist.blocking.length > 0 || publishChecklist.warnings.length > 0 ? (
+            <div className={se.warnBanner} role="status" data-publish-checklist-banner="true">
+              <span>
+                <strong>{hasPublished ? "Revisão antes de publicar alterações" : "Pronto para publicar?"}</strong>{" "}
+                {publishChecklist.blocking.length > 0
+                  ? `${publishChecklist.blocking.length} ${publishChecklist.blocking.length === 1 ? "pendência impede" : "pendências impedem"} a publicação.`
+                  : `${publishChecklist.warnings.length} ${publishChecklist.warnings.length === 1 ? "aviso para revisar" : "avisos para revisar"}.`}
+              </span>
+              <span className={se.warnActions}>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.small} ${styles.primary}`}
+                  onClick={openPublishSheet}
+                >
+                  Revisar e publicar
+                </button>
+              </span>
+            </div>
+          ) : null}
           {conflictError ? (
             <div className={`${se.warnBanner} ${se.conflictBanner}`} role="alert">
               <span>{conflictError}</span>
@@ -2616,14 +2663,14 @@ function SiteEditorInner({
               </span>
             </div>
           ) : null}
-          {isPilot && publishReadiness.issues.length > 0 ? (
+          {isPilot && blockingPilotIssues.length > 0 ? (
             <div className={se.readinessCard} role="region" aria-label="Pendências para publicar" data-pilot-readiness="blocked">
               <div className={se.readinessHead}>
                 <span className={se.labelRow}>
                   <strong>
-                    {publishReadiness.issues.length === 1
+                    {blockingPilotIssues.length === 1
                       ? "1 pendência impede a publicação"
-                      : `${publishReadiness.issues.length} pendências impedem a publicação`}
+                      : `${blockingPilotIssues.length} pendências impedem a publicação`}
                   </strong>
                   {publishReadiness.hasSampleContent ? (
                     <span className={se.sampleBadge}>Exemplo fictício</span>
@@ -2633,7 +2680,7 @@ function SiteEditorInner({
                   <button
                     type="button"
                     className={`${styles.button} ${styles.small} ${styles.primary}`}
-                    onClick={() => focusPilotIssue(publishReadiness.issues[0]!)}
+                    onClick={() => focusPilotIssue(blockingPilotIssues[0]!)}
                   >
                     Resolver pendências
                   </button>
@@ -2642,13 +2689,13 @@ function SiteEditorInner({
                     className={`${styles.button} ${styles.small} ${styles.ghost}`}
                     onClick={() => setShowAllIssues(v => !v)}
                   >
-                    {showAllIssues ? "Ocultar lista" : `Ver lista (${publishReadiness.issues.length})`}
+                    {showAllIssues ? "Ocultar lista" : `Ver lista (${blockingPilotIssues.length})`}
                   </button>
                 </span>
               </div>
-              {showAllIssues || publishReadiness.issues.length <= 4 ? (
+              {showAllIssues || blockingPilotIssues.length <= 4 ? (
                 <ul className={se.readinessList}>
-                  {publishReadiness.issues.map((issue, idx) => (
+                  {blockingPilotIssues.map((issue, idx) => (
                     <li key={`${issue.blockId ?? "global"}-${issue.fieldPath}-${idx}`} className={se.readinessItem}>
                       <span>{issue.label}</span>
                       <span className={se.warnActions}>
@@ -2911,6 +2958,26 @@ function SiteEditorInner({
       ) : null}
 
       {leaveGuard.dialog}
+      <SitePublishSheet
+        open={publishSheetOpen}
+        checklist={publishChecklist}
+        hasPublished={hasPublished}
+        hasDraftDiff={hasDraftDiff}
+        saving={saving}
+        publishedUrl={publishedSuccessUrl}
+        onClose={() => setPublishSheetOpen(false)}
+        onConfirm={confirmPublish}
+        onEditItem={focusChecklistItem}
+        onTogglePublishWithoutContact={togglePublishWithoutContact}
+        onCopyLink={() => {
+          const url = publishedSuccessUrl;
+          if (!url) return;
+          navigator.clipboard?.writeText(url).then(
+            () => show(`Link copiado: ${url}`, "good"),
+            () => show(`Endereço: ${url}`),
+          );
+        }}
+      />
       <Toast toast={toast} onClose={clear} />
     </div>
   );

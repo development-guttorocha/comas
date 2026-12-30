@@ -18,6 +18,7 @@ import {
 } from "@/lib/site/schema";
 import { instagramPostUrl } from "@/lib/social/instagramPostUrl";
 import { resolveStudioFeedPosts, type SitePostPreview } from "@/lib/site/studioFeed";
+import { visibleSiteDescription } from "@/lib/site/previewCopy";
 import { contentBlockHasBody } from "@/lib/site/visibility";
 import { buildOfferWhatsAppMessage, isWhatsAppUrl, resolvePilotCtaLabel, resolveSiteCtaHref } from "@/lib/site/whatsapp";
 import { MarkedSiteText, displayFont, externalLinkProps, instagramProfileUrl, mediaImgProps, monoFont } from "./shared";
@@ -428,10 +429,8 @@ function OffersBlockView({
   revisedBio,
   number,
   brand,
-  email,
   layoutMode,
   effectiveWhatsApp,
-  isPilot = false,
   pilotFallbackEmail,
   pilotContactChannel,
   isEditorPreview,
@@ -463,7 +462,6 @@ function OffersBlockView({
       pilotContactChannel,
     });
     if (resolved) return resolved;
-    if (!isPilot && email?.trim()) return `mailto:${email.trim()}`;
     return null;
   };
 
@@ -471,6 +469,7 @@ function OffersBlockView({
     const items = block.props.items
       .map(item => ({ item, href: resolveItemHref(item.title, item.ctaHref, item.whatsappMessage) }))
       .filter(({ href }) => Boolean(href) || isEditorPreview);
+    if (items.length === 0 && !isEditorPreview) return null;
     return (
       <section className={`mx-auto grid max-w-[520px] gap-3 px-5 ${pad}`}>
         {items.map(({ item, href }) => {
@@ -482,7 +481,7 @@ function OffersBlockView({
               >
                 <span className="grid gap-1 text-left">
                   <strong className="text-[15px] font-semibold">{plainSiteText(item.title)}</strong>
-                  {item.description ? <span className="text-[13px] leading-snug opacity-75">{item.description}</span> : null}
+                  {visibleSiteDescription(item.description) ? <span className="text-[13px] leading-snug opacity-75">{visibleSiteDescription(item.description)}</span> : null}
                 </span>
                 <span className={`${monoFont} rounded-[var(--sp-radius-chip)] bg-(--sp-soft) px-2 py-1 text-[10px] tracking-[0.06em] uppercase text-(--sp-muted)`}>
                   WhatsApp pendente
@@ -511,7 +510,7 @@ function OffersBlockView({
                     </span>
                   ) : null}
                 </span>
-                {item.description ? <span className="text-[13px] leading-snug opacity-75">{item.description}</span> : null}
+                {visibleSiteDescription(item.description) ? <span className="text-[13px] leading-snug opacity-75">{visibleSiteDescription(item.description)}</span> : null}
                 {destination ? <span className="text-[13px] font-semibold">{destination}</span> : null}
               </span>
               <span aria-hidden className="text-lg transition-transform group-hover:translate-x-0.5">→</span>
@@ -523,6 +522,10 @@ function OffersBlockView({
   }
 
   const isList = block.variant === "list";
+  const visibleItems = block.props.items
+    .map(item => ({ item, href: resolveItemHref(item.title, item.ctaHref, item.whatsappMessage) }))
+    .filter(({ href }) => isEditorPreview || Boolean(href));
+  if (visibleItems.length === 0 && !isEditorPreview && block.props.items.length > 0) return null;
 
   return (
     <section className={`mx-auto grid max-w-[1180px] gap-10 px-5 @3xl:px-10 ${pad}`}>
@@ -533,8 +536,7 @@ function OffersBlockView({
         </p>
       ) : isList ? (
         <div className="grid gap-3">
-          {block.props.items.map((item, i) => {
-            const href = resolveItemHref(item.title, item.ctaHref, item.whatsappMessage);
+          {visibleItems.map(({ item, href }, i) => {
             return (
               <article
                 key={item.id}
@@ -559,7 +561,7 @@ function OffersBlockView({
                     ) : null}
                     {item.price ? <span className="text-[15px] font-semibold opacity-85">· {item.price}</span> : null}
                   </div>
-                  {item.description ? <p className="m-0 text-[14.5px] leading-relaxed opacity-75">{item.description}</p> : null}
+                  {visibleSiteDescription(item.description) ? <p className="m-0 text-[14.5px] leading-relaxed opacity-75">{visibleSiteDescription(item.description)}</p> : null}
                 </div>
                 {href ? (
                   <a
@@ -584,8 +586,7 @@ function OffersBlockView({
         </div>
       ) : (
         <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3">
-          {block.props.items.map((item, i) => {
-            const href = resolveItemHref(item.title, item.ctaHref, item.whatsappMessage);
+          {visibleItems.map(({ item, href }, i) => {
             return (
               <article
                 key={item.id}
@@ -616,7 +617,7 @@ function OffersBlockView({
                   <h3 className={`${displayFont} m-0 text-[26px] leading-[1.1] font-normal tracking-[-0.015em]`}>
                     <MarkedSiteText text={item.title} />
                   </h3>
-                  {item.description ? <p className="m-0 text-[15px] leading-relaxed opacity-75">{item.description}</p> : null}
+                  {visibleSiteDescription(item.description) ? <p className="m-0 text-[15px] leading-relaxed opacity-75">{visibleSiteDescription(item.description)}</p> : null}
                 </div>
                 {item.price ? <p className={`${displayFont} m-0 text-[22px] leading-none`}>{item.price}</p> : null}
                 {href ? (

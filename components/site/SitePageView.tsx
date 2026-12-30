@@ -13,6 +13,7 @@ import type { SiteBlock, SiteBlockType, SiteDocumentV2 } from "@/lib/site/schema
 import type { SitePostPreview } from "@/lib/site/studioFeed";
 import { resolveSiteThemeTokens } from "@/lib/site/theme";
 import {
+  auditSiteDocumentWhatsApp,
   buildWhatsAppUrl,
   resolveEffectiveWhatsAppNumber,
   resolvePilotCtaLabel,
@@ -188,7 +189,9 @@ export default function SitePageView({
     ? pilotContact.channel === "whatsapp"
       ? pilotContact.effectiveWhatsApp
       : ""
-    : resolveEffectiveWhatsAppNumber(activeDoc, activeTheme.whatsappNumber);
+    : activeDoc.publishWithoutContact
+      ? ""
+      : resolveEffectiveWhatsAppNumber(activeDoc, activeTheme.whatsappNumber);
   const pilotFallbackEmail =
     pilotContact && pilotContact.channel === "email" ? pilotContact.validEmail : undefined;
   const footerEmail = isPilot
@@ -221,6 +224,7 @@ export default function SitePageView({
 
   const floatingWhatsAppHref =
     (!isPilot || pilotContact?.channel === "whatsapp") &&
+    !activeDoc.publishWithoutContact &&
     activeDoc.floatingWhatsApp.enabled &&
     effectiveWhatsApp
       ? buildWhatsAppUrl(
@@ -228,6 +232,14 @@ export default function SitePageView({
           activeDoc.floatingWhatsApp.message?.trim() || "Olá! Vim pelo site e gostaria de falar no WhatsApp.",
         )
       : null;
+
+  const previewHiddenWhatsAppCount =
+    previewBanner &&
+    !thumbnail &&
+    (!effectiveWhatsApp || activeDoc.publishWithoutContact) &&
+    !pilotFallbackEmail
+      ? auditSiteDocumentWhatsApp(activeDoc, "").unconfiguredLocations.length
+      : 0;
 
   const banner = previewBanner && !thumbnail ? (
     <div className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 bg-[#190701] px-4 py-2 text-xs text-[#f7f5f3]">
@@ -502,6 +514,24 @@ export default function SitePageView({
   const rootInner = (
     <>
       {banner}
+
+      {previewHiddenWhatsAppCount > 0 ? (
+        <div
+          data-preview-whatsapp-strip="true"
+          className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-[11px] text-amber-950"
+        >
+          <span>
+            Prévia fiel: {previewHiddenWhatsAppCount}{" "}
+            {previewHiddenWhatsAppCount === 1 ? "botão de WhatsApp oculto" : "botões de WhatsApp ocultos"}
+          </span>
+          <Link
+            href={`/admin/site/${encodeURIComponent(activeDoc.slug)}`}
+            className="font-semibold underline underline-offset-2"
+          >
+            Adicionar WhatsApp
+          </Link>
+        </div>
+      ) : null}
 
       {!isLinks && !hasFullBleedHero ? (
         // Na prévia, quem fica preso no topo é o aviso; o cabeçalho rola para não ficar escondido atrás dele.

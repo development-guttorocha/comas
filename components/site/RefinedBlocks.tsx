@@ -21,6 +21,7 @@ import {
   type SiteTrustBadge,
 } from "@/lib/site/schema";
 import { resolveStudioFeedPosts, type SitePostPreview } from "@/lib/site/studioFeed";
+import { visibleSiteDescription } from "@/lib/site/previewCopy";
 import { buildOfferWhatsAppMessage, resolvePilotCtaLabel, resolveSiteCtaHref } from "@/lib/site/whatsapp";
 import {
   PortfolioContactPoster,
@@ -865,23 +866,27 @@ function OfferFacts({ item }: { item: SiteOfferBlockItem }) {
   );
 }
 
-function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shared; email?: string }) {
+function Offers({ block, shared }: { block: SiteOffersBlock; shared: Shared; email?: string }) {
   const { eyebrow, title, subtitle, frameless, footerCta, items } = block.props;
   if (items.length === 0) {
     return <EmptyBlock pad={shared.pad} title={title}>Adicione ofertas ou serviços no painel ao lado. Sem itens, este bloco não aparece no site.</EmptyBlock>;
   }
 
+  const resolveHref = (item: SiteOfferBlockItem) =>
+    resolveSiteCtaHref({
+      href: item.ctaHref,
+      whatsappMessage: item.whatsappMessage,
+      defaultMessage: buildOfferWhatsAppMessage(item.title, shared.brand),
+      effectiveWhatsApp: shared.effectiveWhatsApp,
+      fallbackEmail: shared.pilotFallbackEmail,
+      pilotContactChannel: shared.pilotContactChannel,
+    });
+  const actionableItems = shared.isEditorPreview
+    ? items
+    : items.filter(item => Boolean(resolveHref(item)));
+
   const action = (item: SiteOfferBlockItem, className: string) => {
-    const fallbackMail = shared.isPilot ? "" : email?.trim() ? `mailto:${email.trim()}` : "";
-    const href =
-      resolveSiteCtaHref({
-        href: item.ctaHref,
-        whatsappMessage: item.whatsappMessage,
-        defaultMessage: buildOfferWhatsAppMessage(item.title, shared.brand),
-        effectiveWhatsApp: shared.effectiveWhatsApp,
-        fallbackEmail: shared.pilotFallbackEmail,
-        pilotContactChannel: shared.pilotContactChannel,
-      }) || fallbackMail;
+    const href = resolveHref(item);
     const rawLabel = item.ctaLabel || "Saber mais";
     const label = shared.isPilot
       ? resolvePilotCtaLabel(rawLabel, href || null, shared.pilotContactChannel)
@@ -945,7 +950,7 @@ function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shar
                 <h3 className={`${displayFont} m-0 text-[21px] leading-[1.2] font-normal`}>
                   <MarkedSiteText text={item.title} dualVoice />
                 </h3>
-                {item.description ? <p className="m-0 text-[14.5px] leading-[1.5] text-(--sp-muted)">{item.description}</p> : null}
+                {visibleSiteDescription(item.description) ? <p className="m-0 text-[14.5px] leading-[1.5] text-(--sp-muted)">{visibleSiteDescription(item.description)}</p> : null}
               </div>
             </li>
           ))}
@@ -960,11 +965,12 @@ function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shar
   }
 
   if (block.variant === "list") {
+    if (actionableItems.length === 0 && !shared.isEditorPreview) return null;
     return (
       <section className={`${refinedContainer} grid gap-7 @4xl:gap-10 ${shared.pad}`}>
         <Heading title={title} eyebrow={eyebrow} />
         <ul className="m-0 grid list-none border-b border-(--sp-line) p-0">
-          {items.map(item => (
+          {actionableItems.map(item => (
             <li
               key={item.id}
               className="grid gap-4 border-t border-(--sp-line) py-6 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center @3xl:gap-10"
@@ -974,7 +980,7 @@ function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shar
                   <MarkedSiteText text={item.title} />
                 </h3>
                 {item.badge ? <p className="m-0 text-[16px] font-semibold">{item.badge}</p> : null}
-                {item.description ? <p className={`${bodyText} max-w-[60ch]`}>{item.description}</p> : null}
+                {visibleSiteDescription(item.description) ? <p className={`${bodyText} max-w-[60ch]`}>{visibleSiteDescription(item.description)}</p> : null}
                 <OfferFacts item={item} />
               </div>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3 @3xl:justify-end">
@@ -988,14 +994,15 @@ function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shar
     );
   }
 
+  if (actionableItems.length === 0 && !shared.isEditorPreview) return null;
   const columns =
-    items.length === 1 ? "max-w-[34rem]" : items.length % 3 === 0 ? "@2xl:grid-cols-2 @4xl:grid-cols-3" : "@2xl:grid-cols-2";
+    actionableItems.length === 1 ? "max-w-[34rem]" : actionableItems.length % 3 === 0 ? "@2xl:grid-cols-2 @4xl:grid-cols-3" : "@2xl:grid-cols-2";
   const cardsFrameless = frameless === true;
   return (
     <section className={`${refinedContainer} grid gap-7 @4xl:gap-10 ${shared.pad}`}>
       <Heading title={title} eyebrow={eyebrow} />
       <ul className={`m-0 grid list-none gap-4 p-0 @4xl:gap-5 ${columns}`}>
-        {items.map(item => (
+        {actionableItems.map(item => (
           <li
             key={item.id}
             className={`flex flex-col gap-5 overflow-hidden ${
@@ -1013,7 +1020,7 @@ function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shar
                 <MarkedSiteText text={item.title} />
               </h3>
               <OfferFacts item={item} />
-              {item.description ? <p className={bodyText}>{item.description}</p> : null}
+              {visibleSiteDescription(item.description) ? <p className={bodyText}>{visibleSiteDescription(item.description)}</p> : null}
               {item.price ? <p className="m-0 text-[18px] font-semibold">{item.price}</p> : null}
             </div>
             {action(item, item.featured ? primaryButton : secondaryButton)}
