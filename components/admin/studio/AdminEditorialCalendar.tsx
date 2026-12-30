@@ -325,6 +325,11 @@ export default function AdminEditorialCalendar() {
       } else {
         setGoogleError(googleSync.message);
       }
+      setSyncedPostIds(prev => {
+        const next = new Set(prev);
+        next.delete(post.id);
+        return next;
+      });
       if (context === "create") {
         show(`Post criado e salvo na data no izibizi, mas não espelhou no Google Calendar: ${googleSync.message}`, "bad");
       } else if (!post.plannedDate) {

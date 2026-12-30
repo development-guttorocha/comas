@@ -8,6 +8,8 @@ import type { ReelTrack } from "@/lib/reel/tracks";
 import type { ReelDoc } from "@/lib/reel/types";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
+import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
+import { googleSyncTrashWarning } from "./studio/googleSyncFeedback";
 import AdminShell from "./AdminShell";
 import { Toast, useToast } from "./client";
 import { CropProvider } from "./CropDialog";
@@ -320,8 +322,10 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
     if (!current || !confirm(`Mover o vídeo "${current.title}" para a lixeira? Ele pode ser restaurado por 30 dias.`)) return;
     try {
       const res = await fetch(`/api/social/posts?id=${encodeURIComponent(current.id)}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Erro ao excluir vídeo");
-      router.push("/admin/reels");
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data as { error?: string } | null)?.error || "Erro ao excluir vídeo");
+      const warning = googleSyncTrashWarning((data as { googleSync?: GoogleCalendarSyncResult } | null)?.googleSync, "trash");
+      router.push(warning ? "/admin/reels?googleSync=error" : "/admin/reels");
     } catch (err) {
       show(err);
     }

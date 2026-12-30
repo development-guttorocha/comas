@@ -5,7 +5,7 @@ import { isCalendarDate } from "@/lib/social/calendar";
 import { listCalendarEvents } from "@/lib/social/googleCalendar/client";
 import { GoogleTokenError } from "@/lib/social/googleCalendar/oauth";
 import { GoogleStorageMissingError, listGoogleEventLinks } from "@/lib/social/googleCalendar/store";
-import { resolveGoogleCalendarAccess, syncPostToGoogleCalendar } from "@/lib/social/googleCalendar/sync";
+import { resolveGoogleCalendarAccess, studioPostUrl, syncPostToGoogleCalendar } from "@/lib/social/googleCalendar/sync";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -119,6 +119,7 @@ export async function POST(request: NextRequest) {
     title: typeof body?.title === "string" ? body.title.trim() : "Post editorial",
     plannedDate,
     formatLabel: typeof body?.formatLabel === "string" ? body.formatLabel : undefined,
+    studioUrl: studioPostUrl(postId, new URL(request.url).origin),
   });
 
   if (result.status === "skipped") {

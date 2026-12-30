@@ -95,6 +95,8 @@ import CanvasSlideView, { type TextSelectionRange } from "@/components/social/Ca
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
+import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
+import { googleSyncTrashWarning } from "./googleSyncFeedback";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
 import { TextStyleInspector } from "./inspector/TextStyleInspector";
@@ -1916,8 +1918,9 @@ function StudioInner({
       if (dirty && !(await save(undefined, true))) {
         throw new Error("Não foi possível salvar suas alterações antes de mover o post para a lixeira.");
       }
-      await api(`/api/social/posts?id=${encodeURIComponent(post.id)}`, { method: "DELETE" });
-      router.replace("/admin/estudio/lixeira");
+      const data = await api<{ googleSync?: GoogleCalendarSyncResult }>(`/api/social/posts?id=${encodeURIComponent(post.id)}`, { method: "DELETE" });
+      const warning = googleSyncTrashWarning(data.googleSync, "trash");
+      router.replace(warning ? "/admin/estudio/lixeira?googleSync=error" : "/admin/estudio/lixeira");
     } catch (err) {
       show(err);
       setBusyLabel("");

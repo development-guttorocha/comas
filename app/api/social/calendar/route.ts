@@ -3,7 +3,7 @@ import { sameOrigin } from "@/lib/translations/auth";
 import { getSocialSession } from "@/lib/social/auth";
 import { sessionWorkspaceId } from "@/lib/workspaces/request";
 import { CALENDAR_FORMAT_LABELS, calendarToday, isCalendarDate } from "@/lib/social/calendar";
-import { syncPostToGoogleCalendar, type GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
+import { studioPostUrl, syncPostToGoogleCalendar, type GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
 import { listCalendarPosts, setSocialPostPlannedDate } from "@/lib/social/store";
 
 const headers = { "Cache-Control": "no-store" };
@@ -49,6 +49,7 @@ export async function PATCH(request: NextRequest) {
         title: post.title,
         plannedDate: post.plannedDate,
         formatLabel: CALENDAR_FORMAT_LABELS[post.format],
+        studioUrl: studioPostUrl(post.id, new URL(request.url).origin),
       });
     }
 

@@ -43,7 +43,14 @@ export type GoogleCalendarSyncInput = {
   title?: string;
   plannedDate: string | null;
   formatLabel?: string;
+  studioUrl?: string;
 };
+
+/** Absolute Studio edit URL for a post, used as the edit/preview link in the mirrored Google event. */
+export function studioPostUrl(postId: string, origin?: string | null): string {
+  const base = (origin?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://izibizi.app").replace(/\/+$/, "");
+  return `${base}/admin/estudio/${encodeURIComponent(postId)}`;
+}
 
 export type GoogleCalendarSyncDeps = {
   loadGoogleConfig: typeof loadGoogleConfig;
@@ -194,6 +201,7 @@ export async function syncPostToGoogleCalendar(
       title: input.title?.trim() || "Post editorial",
       date: input.plannedDate,
       formatLabel: input.formatLabel,
+      ...(input.studioUrl ? { editUrl: input.studioUrl } : {}),
     });
 
     if (upserted.scopeMissing) {

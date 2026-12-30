@@ -362,6 +362,36 @@ test("upsertCalendarEvent recreates on 410 Gone and detects missing calendar on 
   }
 });
 
+test("upsertCalendarEvent inclui link de edição/prévia e não expõe o ID interno", async () => {
+  const original = globalThis.fetch;
+  const bodies: Record<string, unknown>[] = [];
+  try {
+    globalThis.fetch = async (_input, init) => {
+      bodies.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+      return Response.json({ id: "ev-1" });
+    };
+    await upsertCalendarEvent("tok", "cal-1", {
+      eventId: null,
+      postId: "post-abc",
+      title: "Pauta",
+      date: "2026-12-31",
+      formatLabel: "Estúdio",
+      editUrl: "https://izibizi.app/admin/estudio/post-abc",
+    });
+    const description = String(bodies[0]?.description ?? "");
+    assert.match(description, /https:\/\/izibizi\.app\/admin\/estudio\/post-abc/);
+    assert.ok(!description.includes("ID: "), "descrição não deve expor o ID interno (já vai em extendedProperties)");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("studioPostUrl monta URL absoluta do Estúdio com origem ou fallback", async () => {
+  const { studioPostUrl } = await import("./sync");
+  assert.equal(studioPostUrl("post-1", "http://localhost:3000/"), "http://localhost:3000/admin/estudio/post-1");
+  assert.equal(studioPostUrl("post-1", ""), "https://izibizi.app/admin/estudio/post-1");
+});
+
 function makeFakeSyncEnv(initialCalendarId: string | null = "cal-a") {
   const links: Record<string, { postId: string; eventId: string; calendarId: string; date: string; syncedAt: string }> = {};
   const remoteEvents = new Map<string, { id: string; calendarId: string; postId: string; title: string; date: string }>();

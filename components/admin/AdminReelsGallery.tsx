@@ -12,6 +12,8 @@ import type { SocialPost, SocialTheme } from "@/lib/social/types";
 import AdminShell from "./AdminShell";
 import BusyOverlay from "./BusyOverlay";
 import { Toast, useToast } from "./client";
+import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
+import { GOOGLE_CALENDAR_SETTINGS_HREF, googleSyncTrashWarning } from "./studio/googleSyncFeedback";
 import { CloseIcon, CopyIcon, PlusIcon, SearchIcon, SparkIcon, TrashIcon } from "./icons";
 import Skeleton from "./Skeleton";
 import styles from "./admin.module.css";
@@ -96,6 +98,9 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
   const [query, setQuery] = useState("");
   const [idea, setIdea] = useState("");
   const [busyLabel, setBusyLabel] = useState("");
+  const [syncErrorBanner, setSyncErrorBanner] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("googleSync") === "error",
+  );
   const { toast, show, clear } = useToast();
 
   const selectedTrack = useMemo(
@@ -258,9 +263,21 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
     if (!confirm(`Mover o vídeo "${item.title}" para a lixeira? Ele pode ser restaurado por 30 dias.`)) return;
     try {
       const res = await fetch(`/api/social/posts?id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Erro ao excluir vídeo");
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data as { error?: string } | null)?.error || "Erro ao excluir vídeo");
       setReels(list => (list ?? []).filter(r => r.id !== item.id));
-      show("Vídeo movido para a lixeira.");
+      const warning = googleSyncTrashWarning((data as { googleSync?: GoogleCalendarSyncResult } | null)?.googleSync, "trash");
+      if (warning) {
+        show(
+          warning.text,
+          "bad",
+          warning.needsReconnect
+            ? { action: { label: "Reconectar Google", onClick: () => router.push(GOOGLE_CALENDAR_SETTINGS_HREF) } }
+            : undefined,
+        );
+      } else {
+        show("Vídeo movido para a lixeira.");
+      }
     } catch (err) {
       show(err);
     }
@@ -291,6 +308,21 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
             </div>
           </header>
 
+          {syncErrorBanner ? (
+            <div className={styles.panel} role="alert" style={{ padding: "10px 14px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, background: "#fdf6ea", borderColor: "#f0d7ad", marginBottom: 12 }}>
+              <span style={{ fontSize: 13 }}>
+                Vídeo movido para a lixeira no izibizi, mas pode não ter atualizado o Google Calendar. Confira sua agenda ou reconecte.
+              </span>
+              <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setSyncErrorBanner(false)}>
+                  Dispensar
+                </button>
+                <Link href={GOOGLE_CALENDAR_SETTINGS_HREF} className={`${styles.button} ${styles.small} ${styles.primary}`}>
+                  Reconectar Google →
+                </Link>
+              </span>
+            </div>
+          ) : null}
           {/* GALERIA DE VÍDEOS SALVOS — LOGO NO TOPO */}
           <section className={g.gallerySection} aria-labelledby="recent-reels-title">
             <div className={styles.toolbar}>

@@ -148,12 +148,15 @@ export async function findCalendarEventByPostId(
 export async function upsertCalendarEvent(
   accessToken: string,
   calendarId: string,
-  input: { eventId?: string | null; postId: string; title: string; date: string; formatLabel?: string },
+  input: { eventId?: string | null; postId: string; title: string; date: string; formatLabel?: string; editUrl?: string },
 ): Promise<{ eventId: string; scopeMissing?: boolean; calendarMissing?: boolean }> {
+  const description = input.editUrl
+    ? `Planejado no Estúdio izibizi (${input.formatLabel || "Post"}). Abrir/editar: ${input.editUrl}`
+    : `Planejado no Estúdio izibizi (${input.formatLabel || "Post"}).`;
   const payload = {
     status: "confirmed",
     summary: `[izibizi] ${input.title || "Post editorial"}`,
-    description: `Planejado no Estúdio izibizi (${input.formatLabel || "Post"}). ID: ${input.postId}`,
+    description,
     start: { date: input.date },
     end: { date: nextCalendarDay(input.date) },
     extendedProperties: {

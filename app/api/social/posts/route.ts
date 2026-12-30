@@ -14,7 +14,7 @@ import {
 import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { requestWorkspaceId } from "@/lib/workspaces/request";
 import { CALENDAR_FORMAT_LABELS } from "@/lib/social/calendar";
-import { syncPostToGoogleCalendar } from "@/lib/social/googleCalendar/sync";
+import { studioPostUrl, syncPostToGoogleCalendar } from "@/lib/social/googleCalendar/sync";
 import {
   getSocialPostById,
   getSocialTheme,
@@ -228,6 +228,7 @@ export async function POST(request: NextRequest) {
             title: restored.title,
             plannedDate: restored.plannedDate,
             formatLabel: CALENDAR_FORMAT_LABELS[restored.format],
+            studioUrl: studioPostUrl(restored.id, new URL(request.url).origin),
           });
         }
       }
@@ -288,6 +289,7 @@ export async function DELETE(request: NextRequest) {
           ownerEmail: session.email,
           postId: id,
           plannedDate: null,
+          studioUrl: studioPostUrl(id, new URL(request.url).origin),
         })
       : undefined;
     return NextResponse.json({ ok: true, ...(googleSync ? { googleSync } : {}) }, { headers: NO_STORE });
