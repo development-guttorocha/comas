@@ -37,6 +37,7 @@ export function ColorField({ label, value, palette, onChange, extra = [], allowN
         {allowNone ? (
           <button
             type="button"
+            data-swatch=""
             title="Nenhuma"
             aria-label="Nenhuma"
             aria-pressed={value === undefined || value === "transparent"}
@@ -48,6 +49,7 @@ export function ColorField({ label, value, palette, onChange, extra = [], allowN
           <button
             key={t.id}
             type="button"
+            data-swatch=""
             title={t.label}
             aria-label={t.label}
             aria-pressed={value === t.id}
@@ -58,6 +60,7 @@ export function ColorField({ label, value, palette, onChange, extra = [], allowN
         <label title="Cor livre" style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11 }}>
           <input
             type="color"
+            data-swatch=""
             aria-label={`${label}: cor livre`}
             value={/^#[0-9a-f]{6}$/i.test(hex) ? hex : "#000000"}
             onChange={e => onChange(e.currentTarget.value as CanvasColor)}

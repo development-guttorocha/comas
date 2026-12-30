@@ -167,7 +167,7 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter, secti
               </select>
             </div>
             {singleWeight ? (
-              <span id={`peso-unico-${el.id}`} className={st.weightNote}>Peso único: destaque com negrito ou grifo.</span>
+              <span id={`peso-unico-${el.id}`} className={st.weightNote}>Peso único: destaque com grifo ou cor.</span>
             ) : null}
           </div>
         )}

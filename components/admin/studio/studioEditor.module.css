@@ -2057,7 +2057,8 @@
 }
 .iconBtn:hover { background: #ebe6de; }
 .iconBtn[aria-pressed="true"], .iconBtn[aria-expanded="true"] { background: #1c1917; color: #ffffff; }
-.iconBtn:disabled { opacity: 0.35; cursor: not-allowed; }
+.iconBtn:disabled, .iconBtn[aria-disabled="true"] { opacity: 0.35; cursor: not-allowed; }
+.iconBtn[aria-disabled="true"]:hover { background: #f5f2ec; }
 .iconBtn:focus-visible { outline: 2px solid #1c1917; outline-offset: 2px; }
 .iconBtn[data-tone="danger"] { color: #a2262e; }
 .iconBtn[data-tone="danger"]:hover { background: #fce9ea; }
@@ -2099,4 +2100,13 @@
 .fxBody { display: grid; gap: 14px; padding: 2px 0 14px; }
 @media (prefers-reduced-motion: reduce) {
   .textTabs button, .iconBtn, .iconBtn::after, .fxGroup > summary svg { transition: none; }
+}
+
+/* Toque (IZI-21, CA5): no celular e no tablet, todo controle do painel de texto tem 44 px. */
+@media (pointer: coarse), (max-width: 860px) {
+  .iconBtn, .textPanel .iconBtn { width: 44px; height: 44px; }
+  .textTabs button, .lineToggle, .fxGroup > summary { min-height: 44px; }
+  .stepper input, .compactSelect { height: 44px; }
+  .textRow.nowrap { flex-wrap: wrap; }
+  .veedShell [data-swatch] { width: 44px !important; height: 44px !important; }
 }

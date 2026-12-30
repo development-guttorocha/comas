@@ -30,7 +30,9 @@ import {
   imageEl,
   layoutById,
   layoutFamilyOf,
+  FONT_WEIGHTS,
   isSlicedHeadline,
+  renderFont,
   layoutsFor,
   markEditedElements,
   paletteById,
@@ -2091,6 +2093,14 @@ function StudioInner({
   const lineEditOpen = Boolean(selectedElement && lineEditFor === selectedElement.id);
   const emphasisOnTitle = sliced && (emphasisOn === "title" || !lineEditOpen);
   const emphasisText = selectedElement?.type !== "text" ? "" : emphasisOnTitle && slicedRole ? activeSlide.content[slicedRole] ?? "" : selectedElement.text;
+  // Negrito na palavra não aparece em fonte de um peso só nem nas pesadas (Archivo Black, Anton): o botão avisa.
+  const boldNote = (() => {
+    if (selectedElement?.type !== "text") return null;
+    const weights = selectedElement.webFont ? webFontWeights(selectedElement.webFontStyles) : FONT_WEIGHTS[selectedElement.font] ?? [400];
+    const font = renderFont(selectedElement, activeSlide.layoutId, theme.displayFont);
+    if (!selectedElement.webFont && (font === "display" || font === "condensed")) return "Esta fonte já é pesada: use grifo ou cor.";
+    return weights.length === 1 ? "Esta fonte tem um peso só: use grifo ou cor." : null;
+  })();
   const emphasisRange = emphasisOnTitle
     ? titleRange
     : selectionRange && selectedElement && selectionRange.elementId === selectedElement.id ? selectionRange : null;
@@ -2241,17 +2251,27 @@ function StudioInner({
                   <div className={st.textGroup}>
                     <span className={st.sectionLabel} style={{ marginBottom: 0 }}>Na palavra selecionada</span>
                     <div className={st.iconGroup} role="group" aria-label="Ênfase na palavra selecionada" style={{ justifySelf: "start" }}>
-                      {WORD_MARKS.map(m => (
-                        <IconButton
-                          key={m.marker}
-                          label={m.label}
-                          pressed={hasEmphasis(emphasisText, emphasisRange, m.marker)}
-                          keepFocus
-                          onClick={() => emphasize((text, range) => toggleEmphasis(text, range, m.marker))}
-                        >
-                          {m.icon}
-                        </IconButton>
-                      ))}
+                      {WORD_MARKS.map(m => {
+                        const pressed = hasEmphasis(emphasisText, emphasisRange, m.marker);
+                        // Sem efeito visível, o negrito fica travado; se já estiver marcado, ainda dá para tirar.
+                        const blocked = m.marker === "*" && boldNote !== null && !pressed;
+                        return (
+                          <IconButton
+                            key={m.marker}
+                            label={m.label}
+                            tip={blocked ? boldNote : undefined}
+                            pressed={pressed}
+                            aria-disabled={blocked || undefined}
+                            aria-describedby={blocked ? "negrito-aviso" : undefined}
+                            keepFocus
+                            onClick={() => {
+                              if (!blocked) emphasize((text, range) => toggleEmphasis(text, range, m.marker));
+                            }}
+                          >
+                            {m.icon}
+                          </IconButton>
+                        );
+                      })}
                       <IconButton label="Letra cursiva na palavra" keepFocus onClick={() => emphasize((text, range) => applyStyleMark(text, range, "script", "font"))}>
                         <PenLineIcon />
                       </IconButton>
@@ -2265,6 +2285,7 @@ function StudioInner({
                         <BaselineIcon />
                       </IconButton>
                     </div>
+                    {boldNote ? <span id="negrito-aviso" className={st.weightNote}>{boldNote}</span> : null}
                     {wordColorOpen ? (
                       <div id="word-color" style={{ display: "grid", gap: 6, padding: 10, border: "1px solid #e8e4dd", borderRadius: 12, background: "#ffffff" }}>
                         <ColorField
