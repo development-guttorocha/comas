@@ -27,10 +27,11 @@ export function readAspect(raw: unknown): StudioAspect {
 }
 
 /**
- * A API de publicação do Instagram aceita no feed só de 4:5 a 1.91:1. O 3:4 funciona no
- * aplicativo, e o Stories pede outro tipo de publicação, que ainda não enviamos.
+ * A API de publicação do Instagram aceita no feed de 4:5 a 1.91:1 e Stories em 9:16
+ * (`contentType: "story"`). O formato 3:4 ainda não é enviado pela API.
  */
 export function canScheduleAspect(aspect: StudioAspect): boolean {
+  if (aspect === "story") return true;
   const { width, height } = ASPECT_DIMENSIONS[aspect];
   return width / height >= 4 / 5;
 }

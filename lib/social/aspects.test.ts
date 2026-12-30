@@ -63,5 +63,5 @@ test("formato desconhecido vira 4:5 e o agendamento segue os limites da API do I
   assert.equal(readAspect("square"), "square");
   assert.equal(readAspect("toString"), "carousel");
   assert.equal(readAspect(undefined), "carousel");
-  assert.deepEqual(STUDIO_ASPECTS.filter(canScheduleAspect), ["carousel", "square"]);
+  assert.deepEqual(STUDIO_ASPECTS.filter(canScheduleAspect), ["carousel", "square", "story"]);
 });

@@ -1,6 +1,6 @@
 import { supabaseHeaders, type SupabaseConfig } from "@/lib/supabase";
 import { assertWorkspaceId, DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
-import { IntegrationError, type PostStatus, type ProviderPost, type ScheduleInput } from "./contracts";
+import { IntegrationError, type ContentType, type PostStatus, type ProviderPost, type ScheduleInput } from "./contracts";
 
 export type Intent = {
   id: string;
@@ -10,9 +10,10 @@ export type Intent = {
   payload_hash: string;
   created_at: string;
   remote_id: string | null;
+  content_type?: ContentType;
 };
 
-type CalendarRow = Pick<Intent, "id" | "studio_post_id" | "account_id" | "scheduled_for"> & {
+type CalendarRow = Pick<Intent, "id" | "studio_post_id" | "account_id" | "scheduled_for" | "content_type"> & {
   status: PostStatus | "pending_confirmation";
   status_updated_at: string | null;
 };
@@ -36,12 +37,17 @@ export interface ScheduleStore {
   status(id: string): Promise<ScheduleStatus>;
 }
 
-const CALENDAR_FIELDS = "id,studio_post_id,account_id,scheduled_for,status,status_updated_at";
+const CALENDAR_FIELDS = "id,studio_post_id,account_id,scheduled_for,content_type,status,status_updated_at";
 
 function calendarStatus(row: CalendarRow) {
   return {
-    id: row.id, studioPostId: row.studio_post_id, accountId: row.account_id,
-    scheduledFor: row.scheduled_for, status: row.status, statusUpdatedAt: row.status_updated_at,
+    id: row.id,
+    studioPostId: row.studio_post_id,
+    accountId: row.account_id,
+    scheduledFor: row.scheduled_for,
+    contentType: (row.content_type === "story" ? "story" : "feed") as ContentType,
+    status: row.status,
+    statusUpdatedAt: row.status_updated_at,
   };
 }
 
@@ -99,6 +105,7 @@ export class SupabaseScheduleStore implements ScheduleStore {
         account_id: input.accountId,
         scheduled_for: input.scheduledFor,
         payload_hash: hash,
+        content_type: input.contentType === "story" ? "story" : "feed",
       },
     });
     const intent = await this.find(input.id);

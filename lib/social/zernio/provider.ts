@@ -195,14 +195,18 @@ export class ZernioRestProvider implements PublishingProvider {
 
   async schedule(input: Omit<ScheduleInput, "images" | "studioPostId">, media: string[]): Promise<ProviderPost> {
     const immediate = input.publishNow === true;
+    const isStory = input.contentType === "story";
     if (!immediate) assertLeadTime(input.scheduledFor);
+    const platformTarget = isStory
+      ? { platform: "instagram", accountId: input.accountId, platformSpecificData: { contentType: "story" } }
+      : { platform: "instagram", accountId: input.accountId };
     const result = await this.request("/posts", {
       id: input.id,
       ...(immediate ? { timeoutMs: PUBLISH_NOW_TIMEOUT_MS } : {}),
       body: {
         externalId: input.id,
-        content: input.caption,
-        platforms: [{ platform: "instagram", accountId: input.accountId }],
+        content: isStory ? "" : input.caption,
+        platforms: [platformTarget],
         mediaItems: media.map(url => ({ type: "image", url })),
         ...(immediate ? { publishNow: true } : { scheduledFor: input.scheduledFor, timezone: "UTC" }),
       },

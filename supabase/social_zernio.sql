@@ -12,8 +12,11 @@ create table if not exists public.social_zernio_schedules (
   remote_id text unique,
   remote_status text,
   remote_updated_at timestamptz,
-  unique (profile_id, studio_post_id, account_id, scheduled_for)
+  content_type text not null default 'feed' check (content_type in ('feed', 'story'))
 );
+
+create unique index if not exists social_zernio_schedule_slot
+  on public.social_zernio_schedules (profile_id, studio_post_id, account_id, scheduled_for, content_type);
 
 create index if not exists social_zernio_schedule_range
   on public.social_zernio_schedules (profile_id, scheduled_for, id);
@@ -34,7 +37,8 @@ create or replace view public.social_zernio_calendar
 with (security_invoker = true) as
 select s.id, s.profile_id, s.studio_post_id, s.account_id, s.scheduled_for, s.remote_id,
   coalesce(event.status, s.remote_status, 'pending_confirmation') as status,
-  coalesce(event.occurred_at, s.remote_updated_at) as status_updated_at
+  coalesce(event.occurred_at, s.remote_updated_at) as status_updated_at,
+  s.content_type
 from public.social_zernio_schedules s
 left join lateral (
   select e.status, e.occurred_at

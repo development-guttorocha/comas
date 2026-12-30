@@ -325,6 +325,7 @@ test("publishNow sends immediate REST payload, sanitizes platformPostUrl, reconc
       accountId,
       studioPostId: "studio_post",
       scheduledFor: intent!.scheduled_for,
+      contentType: "feed" as const,
       statusUpdatedAt: "2026-12-29T20:00:10.000Z",
     }),
   };
@@ -424,7 +425,7 @@ test("timeout after provider create is reconciled before any new upload or publi
     save: async (_id, post) => { intent.remote_id = post.id; },
     status: async () => ({
       status: intent.remote_id ? "scheduled" : "pending_confirmation", id: input.id, accountId,
-      studioPostId: input.studioPostId, scheduledFor: input.scheduledFor, statusUpdatedAt: null,
+      studioPostId: input.studioPostId, scheduledFor: input.scheduledFor, contentType: "feed" as const, statusUpdatedAt: null,
     }),
   };
   const client: PublishingProvider = {
@@ -668,11 +669,11 @@ test("reschedule, cancel and failure errorMessage work end-to-end across REST pr
     markCancelled: async () => { currentStatus = "cancelled"; },
     listActiveForPost: async () => (currentStatus === "scheduled" ? [{
       id: operationId, studioPostId: "studio_post", accountId,
-      scheduledFor: currentScheduledFor, status: currentStatus, statusUpdatedAt: null,
+      scheduledFor: currentScheduledFor, contentType: "feed" as const, status: currentStatus, statusUpdatedAt: null,
     }] : []),
     status: async () => ({
       id: operationId, studioPostId: "studio_post", accountId,
-      scheduledFor: currentScheduledFor, status: currentStatus, statusUpdatedAt: "2026-12-30T16:05:00.000Z",
+      scheduledFor: currentScheduledFor, contentType: "feed" as const, status: currentStatus, statusUpdatedAt: "2026-12-30T16:05:00.000Z",
     }),
   };
   const provider: PublishingProvider = {
@@ -713,4 +714,121 @@ test("reschedule, cancel and failure errorMessage work end-to-end across REST pr
   const refreshed = await refreshPost(operationId, provider, store);
   assert.equal(refreshed.status, "failed");
   assert.equal((refreshed as { errorMessage?: string }).errorMessage, "Media aspect rejected");
+});
+
+test("Stories 9:16: parseSchedule, prepareImage, provider payload, store contentType, reschedule and cancel", async () => {
+  const futureIso = new Date(Date.now() + 60 * 60_000).toISOString();
+
+  // parseSchedule accepts story with 1 image, strips caption (even > 2200), rejects >1 image and unknown contentType.
+  const storyForm = new FormData();
+  storyForm.set("id", operationId);
+  storyForm.set("studioPostId", "story_post");
+  storyForm.set("accountId", accountId);
+  storyForm.set("scheduledFor", futureIso);
+  storyForm.set("contentType", "story");
+  storyForm.set("caption", "x".repeat(MAX_CAPTION_LENGTH + 50));
+  storyForm.set("confirm", "schedule");
+  storyForm.append("images", new Blob(["story-img"], { type: "image/jpeg" }), "pagina-01.jpg");
+  const parsedStory = parseSchedule(storyForm);
+  assert.equal(parsedStory.contentType, "story");
+  assert.equal(parsedStory.caption, "");
+  assert.equal(parsedStory.images.length, 1);
+
+  storyForm.append("images", new Blob(["story-img-2"], { type: "image/jpeg" }), "pagina-02.jpg");
+  assert.throws(() => parseSchedule(storyForm), { code: "invalid_images" });
+
+  const badType = new FormData();
+  badType.set("id", operationId);
+  badType.set("studioPostId", "story_post");
+  badType.set("accountId", accountId);
+  badType.set("scheduledFor", futureIso);
+  badType.set("contentType", "reel");
+  badType.set("caption", "");
+  badType.set("confirm", "schedule");
+  badType.append("images", new Blob(["img"], { type: "image/jpeg" }), "pagina-01.jpg");
+  assert.throws(() => parseSchedule(badType), { code: "invalid_schedule" });
+
+  // prepareImage accepts 9:16 (108x192) for story and rejects 9:16 for feed; rejects 4:5 for story.
+  const story9x16Bytes = await sharp({
+    create: { width: 108, height: 192, channels: 3, background: { r: 20, g: 30, b: 40 } },
+  }).jpeg({ quality: 88 }).toBuffer();
+  const storyFile = new File([new Uint8Array(story9x16Bytes)], "story.jpg", { type: "image/jpeg" });
+  const preparedStory = await prepareImage(storyFile, "story");
+  assert.equal(preparedStory.contentType, "image/jpeg");
+  await assert.rejects(prepareImage(storyFile, "feed"), { code: "invalid_images" });
+
+  const feed4x5Bytes = await sharp({
+    create: { width: 108, height: 135, channels: 3, background: { r: 20, g: 30, b: 40 } },
+  }).jpeg({ quality: 88 }).toBuffer();
+  const feedFile = new File([new Uint8Array(feed4x5Bytes)], "feed.jpg", { type: "image/jpeg" });
+  await assert.rejects(prepareImage(feedFile, "story"), { code: "invalid_images" });
+
+  // Provider sends platformSpecificData: { contentType: "story" } and empty content.
+  const seenBodies: Record<string, unknown>[] = [];
+  const rest = new ZernioRestProvider("test-key", profileId, async (_input, init) => {
+    seenBodies.push(JSON.parse(String(init?.body)));
+    return Response.json({ post: providerPost });
+  });
+  const scheduled = await rest.schedule(
+    { id: operationId, accountId, contentType: "story", caption: "ignored", scheduledFor: futureIso },
+    ["https://media.zernio.com/story-01.jpg"],
+  );
+  assert.deepEqual(scheduled, expected);
+  assert.deepEqual(seenBodies[0], {
+    externalId: operationId,
+    content: "",
+    platforms: [{ platform: "instagram", accountId, platformSpecificData: { contentType: "story" } }],
+    mediaItems: [{ type: "image", url: "https://media.zernio.com/story-01.jpg" }],
+    scheduledFor: futureIso,
+    timezone: "UTC",
+  });
+
+  // SupabaseScheduleStore persists content_type = "story" and exposes contentType on status/list.
+  const insertedBodies: Array<Record<string, unknown>> = [];
+  const store = new SupabaseScheduleStore({ key: "mock-key", url: "https://db.example" }, profileId, async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/social_posts")) {
+      return Response.json([{ id: "story_post", format: "studio_doc" }]);
+    }
+    if (url.pathname.endsWith("/social_zernio_schedules") && init?.method === "POST") {
+      insertedBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return new Response(null, { status: 201 });
+    }
+    if (url.pathname.endsWith("/social_zernio_schedules")) {
+      return Response.json([{
+        id: operationId,
+        studio_post_id: "story_post",
+        account_id: accountId,
+        scheduled_for: futureIso,
+        payload_hash: "story-hash",
+        created_at: new Date().toISOString(),
+        remote_id: null,
+        content_type: "story",
+      }]);
+    }
+    if (url.pathname.endsWith("/social_zernio_calendar")) {
+      return Response.json([{
+        id: operationId,
+        studio_post_id: "story_post",
+        account_id: accountId,
+        scheduled_for: futureIso,
+        content_type: "story",
+        status: "scheduled",
+        status_updated_at: "2026-12-30T18:00:00.000Z",
+      }]);
+    }
+    return assert.fail(`unexpected URL ${url}`);
+  });
+  await store.reserve({
+    id: operationId,
+    studioPostId: "story_post",
+    accountId,
+    scheduledFor: futureIso,
+    contentType: "story",
+    caption: "",
+    images: [storyFile],
+  }, "story-hash");
+  assert.equal(insertedBodies[0]?.content_type, "story");
+  const status = await store.status(operationId);
+  assert.equal(status.contentType, "story");
 });

@@ -45,6 +45,7 @@ type ZernioScheduleItem = {
   id: string;
   studioPostId?: string;
   scheduledFor: string;
+  contentType?: "feed" | "story";
   status: string;
   errorMessage?: string;
 };
@@ -157,7 +158,10 @@ function CalendarChip({
   const title = post.title || "Post sem título";
   const format = postFormats[post.format];
   const detailsRef = useRef<HTMLDetailsElement>(null);
-  const igLabel = zernioSchedule ? (ZERNIO_STATUS_LABELS[zernioSchedule.status] ?? zernioSchedule.status) : null;
+  const igBaseLabel = zernioSchedule ? (ZERNIO_STATUS_LABELS[zernioSchedule.status] ?? zernioSchedule.status) : null;
+  const igLabel = igBaseLabel && zernioSchedule?.contentType === "story"
+    ? igBaseLabel.replace(/^IG\b/, "IG Story")
+    : igBaseLabel;
   const igTime = zernioSchedule ? formatZernioTime(zernioSchedule.scheduledFor) : "";
   const canCancelIg = isActiveZernioSchedule(zernioSchedule);
 
@@ -179,7 +183,7 @@ function CalendarChip({
           }}
           title={`${igLabel}${igTime ? ` · ${igTime}` : ""}${zernioError ? ` — ${zernioError}` : ""}`}
         >
-          IG
+          {zernioSchedule?.contentType === "story" ? "Story" : "IG"}
         </span>
       ) : null}
       <details ref={detailsRef} className={calendar.chipMenu}>

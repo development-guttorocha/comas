@@ -3,7 +3,8 @@ create role anon;
 create role authenticated;
 create role service_role bypassrls;
 \ir ../social_zernio.sql
-\ir ../social_zernio.sql
+\ir ../social_zernio_content_type.sql
+\ir ../social_zernio_content_type.sql
 
 do $$
 begin
@@ -46,5 +47,25 @@ do $$
 begin
   if (select status_updated_at from public.social_zernio_calendar) is distinct from '2027-01-01 12:25:00Z'::timestamptz then
     raise exception 'A reconciliação posterior deveria prevalecer sobre eventos anteriores';
+  end if;
+  if (select content_type from public.social_zernio_calendar) is distinct from 'feed' then
+    raise exception 'Agendamentos existentes devem receber content_type = feed por padrão';
+  end if;
+end $$;
+
+-- Deve permitir agendar Story no mesmo horário de um Feed do mesmo post.
+insert into public.social_zernio_schedules
+  (id, profile_id, studio_post_id, account_id, scheduled_for, payload_hash, content_type, remote_id, remote_status, remote_updated_at)
+values
+  ('8b7b7735-3a49-48ab-9697-4a553a18a34c', 'profile-1', 'studio-1', 'account-1', '2027-01-01 12:00:00Z',
+   'fingerprint-story', 'story', 'remote-story-1', 'scheduled', '2027-01-01 11:05:00Z');
+
+do $$
+begin
+  if (select count(*) from public.social_zernio_calendar where studio_post_id = 'studio-1') <> 2 then
+    raise exception 'Feed e Story do mesmo post no mesmo horário deveriam coexistir';
+  end if;
+  if (select content_type from public.social_zernio_calendar where id = '8b7b7735-3a49-48ab-9697-4a553a18a34c') is distinct from 'story' then
+    raise exception 'A view deve expor content_type = story';
   end if;
 end $$;
