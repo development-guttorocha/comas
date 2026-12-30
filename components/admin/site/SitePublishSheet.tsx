@@ -18,6 +18,7 @@ type Props = {
   onClose: () => void;
   onConfirm: (options: { confirmSamples: boolean }) => Promise<void> | void;
   onEditItem: (item: SitePublishChecklistItem) => void;
+  onSwapBrand: () => void;
   onTogglePublishWithoutContact: (next: boolean) => void;
   onCopyLink: () => void;
 };
@@ -30,7 +31,7 @@ function SheetItem({
   onEditItem: (item: SitePublishChecklistItem) => void;
 }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-comas-border bg-comas-surface px-3 py-2.5 text-sm text-comas-ink">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-comas-border bg-comas-surface px-3 py-2.5 text-sm text-comas-ink">
       <span className="min-w-0 flex-1">{item.label}</span>
       {item.actionLabel ? (
         <button
@@ -41,7 +42,7 @@ function SheetItem({
           {item.actionLabel}
         </button>
       ) : null}
-    </li>
+    </div>
   );
 }
 
@@ -56,6 +57,7 @@ export default function SitePublishSheet({
   onClose,
   onConfirm,
   onEditItem,
+  onSwapBrand,
   onTogglePublishWithoutContact,
   onCopyLink,
 }: Props) {
@@ -155,7 +157,9 @@ export default function SitePublishSheet({
                 </h3>
                 <ul className="m-0 grid list-none gap-2 p-0">
                   {checklist.blocking.map(item => (
-                    <SheetItem key={item.id} item={item} onEditItem={onEditItem} />
+                    <li key={item.id}>
+                      <SheetItem item={item} onEditItem={onEditItem} />
+                    </li>
                   ))}
                 </ul>
               </section>
@@ -170,6 +174,15 @@ export default function SitePublishSheet({
                   {checklist.warnings.map(item => (
                     <li key={item.id} className="grid gap-2">
                       <SheetItem item={item} onEditItem={onEditItem} />
+                      {item.id === "samples" ? (
+                        <button
+                          type="button"
+                          onClick={onSwapBrand}
+                          className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-comas-border px-3 text-xs font-semibold text-comas-ink hover:bg-comas-surface-hover"
+                        >
+                          Trocar pela minha marca
+                        </button>
+                      ) : null}
                       {item.id === "samples" ? (
                         <label className="flex min-h-11 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950">
                           <input

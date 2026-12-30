@@ -259,12 +259,26 @@ test("paridade de prévia: copy de ajuda não renderiza, cards sem destino somem
     brandDisplayName: "Minha Marca",
     publishWithoutContact: true,
     contact: { ...links.contact, whatsappNumber: "", whatsappUrl: "", email: "" },
+    blocks: links.blocks.map(block =>
+      block.type === "offers"
+        ? {
+            ...block,
+            props: {
+              ...block.props,
+              items: block.props.items.map(item =>
+                item.id === "link-instagram" ? { ...item, ctaHref: "https://instagram.com/minhamarca" } : item,
+              ),
+            },
+          }
+        : block,
+    ),
   };
 
   const publicHtml = renderPage(doc);
   assert.doesNotMatch(publicHtml, /Leva para a página principal\./);
   assert.doesNotMatch(publicHtml, /Tire dúvidas sobre este serviço ou curso\./);
-  assert.match(publicHtml, /Conheça o meu trabalho/);
+  assert.match(publicHtml, /href="https:\/\/instagram\.com\/minhamarca"/);
+  assert.doesNotMatch(publicHtml, /Falar no WhatsApp/);
   assert.doesNotMatch(publicHtml, /Serviço ou curso principal/);
   assert.doesNotMatch(publicHtml, /Prévia fiel/);
 

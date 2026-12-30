@@ -108,6 +108,11 @@ const SAMPLE_EMAIL_PATTERN =
 
 const PLACEHOLDER_BRAND_NAMES = new Set(["sua marca", "nome da marca"]);
 
+/** Marcador inequívoco de conteúdo do modelo: "(exemplo)", marcas e nomes de demonstração. */
+export function hasExplicitSampleMarker(raw: string): boolean {
+  return SAMPLE_EXPLICIT_PATTERNS.some(pattern => pattern.test(raw));
+}
+
 function normalizeTextForMatch(raw: string | undefined | null): string {
   return (raw ?? "")
     .replace(/_([^_]+)_/g, "$1")

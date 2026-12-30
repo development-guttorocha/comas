@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { migrateV1PageToV2 } from "@/lib/site/migrate";
 import { plainSiteText, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
-import { isPorDentroPilotDocument, resolvePilotContact } from "@/lib/site/publishReadiness";
+import { isPorDentroPilotDocument, resolvePilotContact, buildSitePublishChecklist } from "@/lib/site/publishReadiness";
 import { isContactOptedOut } from "@/lib/site/contactOptOut";
 import type { SiteDocumentV2, SitePageRecord, SitePilotStartMode } from "@/lib/site/schema";
 import { applySiteTemplateToDocument, groupSitePagesByTemplate } from "@/lib/site/switchTemplate";
@@ -92,6 +92,9 @@ function SiteRow({
   const template = findSiteTemplate(item.templateId);
   const templateLabel = template?.label ?? LEGACY_TEMPLATE_LABELS[page.template];
   const heroTitle = plainSiteText(page.hero.title);
+  const hasSampleContent =
+    buildSitePublishChecklist(draftDoc, { brandName: theme?.brandName, brandWhatsApp: theme?.whatsappNumber })
+      .sampleCount > 0;
 
   const statusBadge = hasPendingChanges ? (
     <Badge tone="warn">Alterações pendentes</Badge>
@@ -142,6 +145,15 @@ function SiteRow({
             <Badge tone="warn">{isPilot ? "Contato pendente" : "WhatsApp pendente"}</Badge>
           ) : null}
         </div>
+
+        {hasSampleContent ? (
+          <Link
+            href={`/admin/site/${encodeURIComponent(page.slug)}?revisar=exemplos`}
+            className="inline-flex min-h-11 w-fit items-center text-xs font-semibold text-comas-ink underline underline-offset-4"
+          >
+            Revisar exemplos
+          </Link>
+        ) : null}
       </div>
 
       <div className="hidden items-center justify-end gap-1.5 md:flex">

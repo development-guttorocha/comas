@@ -832,6 +832,7 @@ export async function createSitePageRecord(
       slug,
       name,
       updatedAt: now,
+      brand: theme,
       ...(template.pilotFlow ? { startMode: input.startMode ?? "blank" } : {}),
     });
   } else {
@@ -1088,6 +1089,7 @@ export async function unpublishSitePage(ws: string, input: SiteRevisionMutationI
 }
 
 export async function discardSitePageDraft(ws: string, input: SiteRevisionMutationInput): Promise<SitePageRecord> {
+  const brand = await getSocialTheme(ws).catch(() => null);
   return mutateSiteRecord(ws, input.slug, input.baseRevision, input.nextRevision, (current, nextRevision, now) => {
     const persistedPilot = persistedPilotForRecord(current);
     const template = findSiteTemplate(
@@ -1100,6 +1102,7 @@ export async function discardSitePageDraft(ws: string, input: SiteRevisionMutati
             slug: current.slug,
             name: current.draftDoc.name,
             updatedAt: now,
+            brand,
             ...(template.pilotFlow && persistedPilot
               ? { startMode: persistedPilot.startMode }
               : {}),
