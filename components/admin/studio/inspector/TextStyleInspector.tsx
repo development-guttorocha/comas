@@ -247,8 +247,13 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
             </button>
           ))}
           {!el.measured && !el.warp && !el.sketch && !PIECES.has(el.variant) ? (
-            <button type="button" className={st.softChip} aria-pressed={Boolean(el.justify)} onClick={() => patch({ align: "left", justify: true })}>
+            <button type="button" className={st.softChip} aria-pressed={el.justify === true} onClick={() => patch({ align: "left", justify: true })}>
               Justificado
+            </button>
+          ) : null}
+          {!el.warp && !el.sketch && !PIECES.has(el.variant) ? (
+            <button type="button" className={st.softChip} aria-pressed={el.justify === "spread"} title="As palavras de cada linha vão de uma ponta à outra da caixa" onClick={() => patch({ align: "left", justify: "spread" })}>
+              Ponta a ponta
             </button>
           ) : null}
         </div>

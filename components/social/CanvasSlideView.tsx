@@ -1731,6 +1731,7 @@ export default function CanvasSlideView({
       WebkitTextFillColor: lineOnly ? "transparent" : undefined,
       WebkitTextStroke: lineOnly ? `${FRONT_LINE}px ${textHex}` : undefined,
       textAlign: el.justify ? "justify" : el.align,
+      textAlignLast: el.justify === "spread" ? "justify" : undefined,
       wordBreak: "break-word",
       whiteSpace: "pre-wrap",
       textWrap: el.measured && !isEditing ? "nowrap" : fontSize >= 48 && !el.justify && !el.list ? "balance" : undefined,

@@ -76,6 +76,7 @@ const PRESET_WORDS: Record<string, string> = {
   balao: "fala quadrinho conversa",
   "foto-circulo": "imagem redonda avatar perfil",
   "foto-arco": "imagem janela",
+  "janela-navegador": "imagem site print captura tela computador endereco mockup",
   "celular-foto": "imagem telefone tela mockup",
   celular: "telefone tela mockup",
   imagem: "foto figura",

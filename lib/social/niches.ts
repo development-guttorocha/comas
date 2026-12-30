@@ -359,6 +359,21 @@ const ORDEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "ord_sol", typeSet: "ordem" },
 };
 
+/** Achados: o risco vivo e o céu que combinam com o nicho. */
+const ACHADO_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "ach_limao", typeSet: "ach_sites" },
+  mesa_contabil: { paletteId: "ach_verde", typeSet: "ach_salvos" },
+  mesa_idiomas: { paletteId: "ach_laranja", typeSet: "ach_indico" },
+  mesa_estetica: { paletteId: "ach_rosa", typeSet: "ach_menos" },
+  mesa_psico: { paletteId: "ach_lilas", typeSet: "ach_menos" },
+  mesa_nutri: { paletteId: "ach_verde", typeSet: "ach_costume" },
+  mesa_arquitetura: { paletteId: "ach_coral", typeSet: "ach_antes" },
+  mesa_direito: { paletteId: "ach_amarelo", typeSet: "ach_salvos" },
+  mesa_fitness: { paletteId: "ach_limao", typeSet: "ach_ferramenta" },
+  mesa_doce: { paletteId: "ach_rosa", typeSet: "ach_costume" },
+  mesa_moda: { paletteId: "ach_coral", typeSet: "ach_sites" },
+  mesa_pet: { paletteId: "ach_amarelo", typeSet: "ach_indico" },
+};
 /** Mesma Tecla: papel branco e a cor viva do nicho. */
 const TECLA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_creator: { paletteId: "tec_limao", typeSet: "tec_repete" },
@@ -546,6 +561,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
+  if (family === "achado") return ACHADO_LOOK[kit.paletteId] ?? ACHADO_LOOK.mesa_creator!;
   if (family === "tecla") return TECLA_LOOK[kit.paletteId] ?? TECLA_LOOK.mesa_creator!;
   if (family === "natureza") return NATUREZA_LOOK[kit.paletteId] ?? NATUREZA_LOOK.mesa_creator!;
   if (family === "prazer") return PRAZER_LOOK[kit.paletteId] ?? PRAZER_LOOK.mesa_creator!;

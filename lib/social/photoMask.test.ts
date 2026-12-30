@@ -67,12 +67,12 @@ test("readPhotoMask ignores unknown values", () => {
 
 test("photo presets live in the Fotos dock group and start empty with their shape", () => {
   const fotos = ELEMENT_DOCK_GROUPS.find(g => g.id === "fotos");
-  assert.deepEqual(fotos?.presets, ["foto-circulo", "foto-arco", "celular-foto"]);
+  assert.deepEqual(fotos?.presets, ["foto-circulo", "foto-arco", "celular-foto", "janela-navegador"]);
   const masks = fotos!.presets.map(id => {
     const el = ELEMENT_PRESETS.find(p => p.id === id)!.make("carousel");
     assert.equal(el.type, "image");
     assert.equal(el.type === "image" && el.src, "");
     return el.type === "image" ? el.mask : undefined;
   });
-  assert.deepEqual(masks, ["circle", "arch", "phone"]);
+  assert.deepEqual(masks, ["circle", "arch", "phone", "browser"]);
 });

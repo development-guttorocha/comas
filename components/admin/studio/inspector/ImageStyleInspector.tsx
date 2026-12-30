@@ -37,6 +37,14 @@ const TEXTURES: Array<{ id: CanvasImageEl["texture"]; label: string }> = [
   { id: "scan", label: "Varredura" },
 ];
 
+const FADES: Array<{ id: CanvasImageEl["textureFade"]; label: string }> = [
+  { id: undefined, label: "Na foto toda" },
+  { id: "top", label: "Some para baixo" },
+  { id: "bottom", label: "Some para cima" },
+  { id: "left", label: "Some para a direita" },
+  { id: "right", label: "Some para a esquerda" },
+];
+
 const SHAPES: Array<{ id: PhotoMask | undefined; label: string }> = [{ id: undefined, label: "Retângulo" }, ...PHOTO_MASKS];
 
 /** Miniatura do formato: a forma chapada numa caixinha. */
@@ -48,12 +56,13 @@ function ShapeIcon({ mask }: { mask: PhotoMask | undefined }) {
     <svg viewBox="0 0 32 32" width={26} height={26} aria-hidden style={{ width: 26, height: 26 }}>
       <g transform={`translate(${x} 0)`}>
         {!mask ? <rect width={w} height={h} rx={3} fill="currentColor" /> : null}
+        {mask === "browser" ? <path d="M3 4h26a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM2.500 11v13.500h27V11z" fill="currentColor" fillRule="evenodd" /> : null}
         {mask === "phone" ? (
           <>
             <rect width={w} height={h} rx={phoneGeometry(w, h, 2).radius} fill="currentColor" />
             <path d={photoMaskPath("phone", w, h, 2)} fill="#fff" opacity={0.55} />
           </>
-        ) : mask ? (
+        ) : mask && mask !== "browser" ? (
           <path d={photoMaskPath(mask, w, h)} fill="currentColor" />
         ) : null}
       </g>
@@ -98,7 +107,7 @@ export function ImageStyleInspector({ el, palette, patch }: ImageInspectorProps)
   const shadow: CanvasShadow = el.shadow === "hard" ? "hard" : el.shadow && el.shadow !== "none" ? "soft" : "none";
   const border = el.borderWidth ?? 0;
   const mask = readPhotoMask(el.mask);
-  const phone = mask === "phone";
+  const phone = mask === "phone", browser = mask === "browser";
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
@@ -120,6 +129,12 @@ export function ImageStyleInspector({ el, palette, patch }: ImageInspectorProps)
           ))}
         </div>
       </Section>
+
+      {browser ? (
+        <Section title="Barra de endereço">
+          <input className={st.inspectorInput} type="text" value={el.address ?? ""} maxLength={80} placeholder="seusite.com.br" aria-label="Texto da barra de endereço" onChange={e => patch({ address: e.currentTarget.value || undefined })} />
+        </Section>
+      ) : null}
 
       <Section title="Enquadrar na moldura">
         <Slider label="Zoom" value={focus.zoom} min={ZOOM_MIN} max={ZOOM_MAX} step={0.05} suffix="×" onChange={v => patch({ zoom: v <= 1 ? undefined : v })} />
@@ -168,9 +183,18 @@ export function ImageStyleInspector({ el, palette, patch }: ImageInspectorProps)
             </button>
           ))}
         </div>
+        {el.texture ? (
+          <div className={st.pillGrid} role="group" aria-label="Onde a textura aparece">
+            {FADES.map(f => (
+              <button key={f.label} type="button" className={st.softChip} aria-pressed={el.textureFade === f.id} onClick={() => patch({ textureFade: f.id })}>
+                {f.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </Section>
 
-      <Section title={phone ? "Aparelho" : "Contorno"}>
+      <Section title={phone ? "Aparelho" : browser ? "Janela" : "Contorno"}>
         <Slider
           label={phone ? "Borda do aparelho" : "Espessura"}
           value={phone ? Math.round(phoneGeometry(el.w, el.h, el.borderWidth).bezel) : border}
@@ -179,8 +203,8 @@ export function ImageStyleInspector({ el, palette, patch }: ImageInspectorProps)
           suffix=" px"
           onChange={v => patch({ borderWidth: v > 0 ? v : undefined })}
         />
-        {border > 0 || phone ? (
-          <ColorField label={phone ? "Cor do aparelho" : "Cor do contorno"} value={el.borderColor ?? (phone ? "black" : "white")} palette={palette} onChange={v => patch({ borderColor: v })} />
+        {border > 0 || phone || browser ? (
+          <ColorField label={phone ? "Cor do aparelho" : browser ? "Cor da janela" : "Cor do contorno"} value={el.borderColor ?? (phone ? "black" : "white")} palette={palette} onChange={v => patch({ borderColor: v })} />
         ) : null}
         {!mask && imageMayBeTransparent(el) ? (
           <>

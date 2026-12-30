@@ -1,11 +1,11 @@
 /* eslint-disable @next/next/no-img-element -- rendered directly into PNG via modern-screenshot; next/image breaks DOM capture. */
 import type { CSSProperties, ReactNode } from "react";
 import { cropFromText } from "@/lib/mediaCrop";
-import { resolveColor, type CanvasImageEl, type CanvasShadow, type PhotoShade } from "@/lib/social/canvas";
+import { contrastRatio, resolveColor, type CanvasImageEl, type CanvasShadow, type PhotoShade } from "@/lib/social/canvas";
 import { isExampleCut } from "@/lib/social/cutouts";
 import { cropLayout, readFocus } from "@/lib/social/imageFrame";
-import { phoneGeometry, photoArea, photoMaskPath, photoMaskUrl, readPhotoMask, type PhotoMask } from "@/lib/social/photoMask";
-import { photoTextureCss } from "@/lib/social/textureCss";
+import { browserGeometry, phoneGeometry, photoArea, photoMaskPath, photoMaskUrl, readPhotoMask, type PhotoMask } from "@/lib/social/photoMask";
+import { photoTextureCss, textureFadeCss } from "@/lib/social/textureCss";
 import type { SocialPalette } from "@/lib/social/types";
 
 /**
@@ -80,6 +80,7 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
   const masked = transparent && (duo || overlay > 0 || Boolean(texture));
   const isRemote = /^https?:\/\//i.test(el.src);
   const borderColor = resolveColor(el.borderColor ?? (mask === "phone" ? "black" : "white"), palette);
+  const textureStyle = texture ? { ...abs, ...photoTextureCss(texture), ...textureFadeCss(el.textureFade), pointerEvents: "none" as const } : undefined;
 
   const imgStyle: CSSProperties = { display: "block", maxWidth: "none", width: "100%", height: "100%" };
   if (el.tone === "bw") imgStyle.filter = "grayscale(1) contrast(1.35) brightness(1.04)";
@@ -108,7 +109,7 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
       {duo ? <div style={{ ...abs, background: resolveColor(el.duoLight ?? "accent", palette) }} /> : null}
       <img src={el.src} alt="" draggable={false} crossOrigin={isRemote ? "anonymous" : undefined} style={imgStyle} />
       {duo ? <div style={{ ...abs, background: resolveColor(el.duoDark ?? "primary", palette), mixBlendMode: "lighten", pointerEvents: "none" }} /> : null}
-      {masked && texture ? <div style={{ ...abs, ...photoTextureCss(texture), pointerEvents: "none" }} /> : null}
+      {masked && texture ? <div style={textureStyle} /> : null}
       {masked && overlay > 0 ? <div style={{ ...abs, background: overlayCss(overlay), pointerEvents: "none" }} /> : null}
     </>
   );
@@ -140,7 +141,7 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
   // Textura e escurecimento por cima da foto inteira (quando a foto não tem transparência).
   const above = (
     <>
-      {texture && !masked ? <div style={{ ...abs, ...photoTextureCss(texture), pointerEvents: "none" }} /> : null}
+      {texture && !masked ? <div style={textureStyle} /> : null}
       {shade ? <div style={{ ...abs, background: shade, pointerEvents: "none" }} /> : null}
       {overlay > 0 && !masked ? <div style={{ ...abs, background: overlayCss(overlay), pointerEvents: "none" }} /> : null}
     </>
@@ -173,6 +174,32 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
           {above}
         </div>
         <div style={{ position: "absolute", left: g.notch.left, top: g.notch.top, width: g.notch.width, height: g.notch.height, borderRadius: 999, background: "#08060E" }} />
+      </div>
+    );
+  }
+
+  if (mask === "browser") {
+    const g = browserGeometry(el.w, el.h, el.borderWidth), dark = contrastRatio(borderColor, "#FFFFFF") > contrastRatio(borderColor, "#1A161F");
+    const soft = dark ? "rgba(255,255,255,0.16)" : "rgba(18,14,26,0.1)";
+    return (
+      <div style={{ ...outerStyle, filter: dropShadowCss(el.shadow) }}>
+        <div style={{ ...abs, borderRadius: g.radius, background: borderColor, overflow: "hidden" }}>
+          {[0, 1, 2].map(i => (
+            <div key={i} style={{ position: "absolute", left: g.left + i * (g.dot + g.gap), top: g.edge + (g.bar - g.dot) / 2, width: g.dot, height: g.dot, borderRadius: 999, background: dark ? "rgba(255,255,255,0.42)" : "rgba(18,14,26,0.3)" }} />
+          ))}
+          <div
+            style={{
+              position: "absolute", left: g.address.left, top: g.address.top, width: g.address.width, height: g.address.height, borderRadius: 999, background: soft, boxSizing: "border-box",
+              padding: `0 ${g.address.size}px`, fontFamily: "var(--font-dm-sans), 'DM Sans', system-ui, sans-serif", fontSize: g.address.size, lineHeight: `${g.address.height}px`, fontWeight: 500, color: dark ? "#FFFFFF" : "#1A161F", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+            }}
+          >
+            {el.address}
+          </div>
+          <div style={{ position: "absolute", left: g.screen.left, top: g.screen.top, width: g.screen.width, height: g.screen.height, borderRadius: g.screenRadius, overflow: "hidden", background: "#FFFFFF" }}>
+            {media}
+            {above}
+          </div>
+        </div>
       </div>
     );
   }
@@ -233,7 +260,7 @@ function MaskOutline({ mask, w, h, width, color }: { mask: PhotoMask; w: number;
 /** Lugar de foto vazio numa forma: a própria forma tracejada (editor) ou chapada em gradiente (exportação). */
 export function MaskedPhotoPlaceholder({ el, palette, interactive, ink }: { el: CanvasImageEl; palette: SocialPalette; interactive: boolean; ink: string }) {
   const mask = readPhotoMask(el.mask) ?? "oval";
-  const phone = mask === "phone" ? phoneGeometry(el.w, el.h, el.borderWidth) : null;
+  const phone = mask === "phone" ? phoneGeometry(el.w, el.h, el.borderWidth) : mask === "browser" ? browserGeometry(el.w, el.h, el.borderWidth) : null;
   const gradId = `ph-${el.id}`;
   return (
     <div style={{ width: "100%", height: "100%", position: "relative" }}>
@@ -245,18 +272,18 @@ export function MaskedPhotoPlaceholder({ el, palette, interactive, ink }: { el: 
           </linearGradient>
         </defs>
         {phone ? (
-          <rect width={el.w} height={el.h} rx={phone.radius} fill={resolveColor(el.borderColor ?? "black", palette)} />
+          <rect width={el.w} height={el.h} rx={phone.radius} fill={resolveColor(el.borderColor ?? (mask === "phone" ? "black" : "white"), palette)} />
         ) : null}
         <path
           d={photoMaskPath(mask, el.w, el.h, el.borderWidth)}
           fill={interactive ? `${ink}12` : `url(#${gradId})`}
-          stroke={interactive ? (phone ? "#FFFFFF88" : `${ink}88`) : "none"}
+          stroke={interactive ? (mask === "phone" ? "#FFFFFF88" : `${ink}88`) : "none"}
           strokeWidth={4}
           strokeDasharray={interactive ? "14 10" : undefined}
         />
       </svg>
       {interactive ? (
-        <div style={{ ...abs, display: "grid", placeItems: "center", textAlign: "center", padding: "18%", color: phone ? "#FFFFFF" : ink, fontSize: 26, fontWeight: 700, lineHeight: 1.2 }}>
+        <div style={{ ...abs, display: "grid", placeItems: "center", textAlign: "center", padding: "18%", color: mask === "phone" ? "#FFFFFF" : ink, fontSize: 26, fontWeight: 700, lineHeight: 1.2 }}>
           Clique para escolher uma foto
         </div>
       ) : null}

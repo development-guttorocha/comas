@@ -450,12 +450,42 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
       aspect: format === "story" ? "story" : "carousel",
       paletteId: "",
       layouts: pages.map(([, layout]) => layout),
-      // Dia Bom numera os passos: a palavra do fundo começa no 1 e termina no 2.
-      blocks: pages.map(([kind], i) => page(kind, family === "dia" && kind === "step" ? pages.slice(0, i + 1).filter(p => p[0] === "step").length : 0)),
+      // Dia Bom e Achados numeram os passos a partir do 1.
+      blocks: pages.map(([kind], i) => page(kind, (family === "dia" || family === "achado") && kind === "step" ? pages.slice(0, i + 1).filter(p => p[0] === "step").length : 0)),
       idea: { id: idea, scenes: pages.map(([, , scene]) => scene), ...(["ide-virada", "dnt-metade", "mao-antes"].includes(pages[0]![1]) ? { turn: ["escada", "boneca", "vitrine"].includes(idea) ? 5 : 4 } : {}), ...(phrase ? { phrase } : {}) },
     },
     nicheById(niche)!,
   );
+
+/** Achados: posts de indicação, com objeto no campo por fora e janelas abraçadas por dentro. */
+const ACHADO: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["ach-sites-serie", "Três sites", "Indicações de verdade para cada nicho.", "creator", "repertorio", "sites", [["cover", "ach-campo", 1], ["step", "ach-janela", 2], ["step", "ach-janela", 3], ["step", "ach-janela", 4], ["cta", "ach-salve", 5]]],
+    ["ach-salvos-serie", "Você salvou e nunca abriu", "Uma faxina na pasta de salvos.", "geral", "metodo", "salvos", [["cover", "ach-campo", 1], ["step", "ach-vitrine", 2], ["step", "ach-janela", 3], ["step", "ach-janela", 4], ["compare", "ach-duas", 1], ["cta", "ach-salve", 5]]],
+    ["ach-indico-serie", "Eu indico", "Como indicar alguém do jeito certo.", "pet", "engajamento", "indico", [["cover", "ach-campo", 1], ["step", "ach-janela", 2], ["step", "ach-vitrine", 3], ["compare", "ach-duas", 1], ["step", "ach-janela", 4], ["cta", "ach-salve", 5]]],
+    ["ach-menos-serie", "Faça menos", "Um sofá no campo e três coisas para cortar.", "psicologia", "repertorio", "menos", [["cover", "ach-campo", 1], ["step", "ach-janela", 2], ["step", "ach-janela", 3], ["quote", "ach-foto", 1], ["step", "ach-vitrine", 4], ["cta", "ach-salve", 5]]],
+    ["ach-ferramenta-serie", "A ferramenta que se usa", "Escolher pouco e usar bem.", "exatas", "metodo", "ferramenta", [["cover", "ach-campo", 1], ["step", "ach-vitrine", 2], ["step", "ach-janela", 3], ["list", "ach-lista", 1], ["step", "ach-janela", 4], ["cta", "ach-salve", 5]]],
+    ["ach-antes-serie", "Antes de dizer sim", "Três perguntas na porta de entrada.", "advocacia", "correcao", "antes", [["cover", "ach-campo", 1], ["step", "ach-janela", 2], ["step", "ach-vitrine", 3], ["step", "ach-janela", 4], ["compare", "ach-duas", 1], ["cta", "ach-salve", 5]]],
+    ["ach-degraca-serie", "Não custa nada", "O que muda a semana sem gastar.", "enem", "metodo", "degraca", [["cover", "ach-campo", 1], ["step", "ach-janela", 2], ["step", "ach-vitrine", 3], ["step", "ach-janela", 4], ["list", "ach-lista", 1], ["cta", "ach-salve", 5]]],
+    ["ach-costume-serie", "Vira costume", "Regar todo dia, um pouco.", "nutricao", "metodo", "costume", [["cover", "ach-campo", 1], ["step", "ach-vitrine", 2], ["step", "ach-janela", 3], ["step", "ach-janela", 4], ["compare", "ach-duas", 1], ["cta", "ach-salve", 5]]],
+  ],
+  single: [
+    ["ach-achado", "Achado da semana", "Uma indicação em uma janela.", "arquitetura", "repertorio", "sites", [["step", "ach-janela", 2]]],
+    ["ach-porta", "Porta no campo", "Título aberto e uma porta no meio do nada.", "contabilidade", "correcao", "antes", [["cover", "ach-campo", 1]]],
+    ["ach-orelhao", "Orelhão no campo", "Uma indicação que chama atenção.", "confeitaria", "engajamento", "indico", [["cover", "ach-campo", 1]]],
+    ["ach-pausa", "Hoje é sofá", "Uma frase de descanso com o sofá na relva.", "estetica", "engajamento", "menos", [["quote", "ach-campo", 1]]],
+    ["ach-pontos", "Foto em pontos", "A foto do nicho se desfaz em retícula.", "moda", "engajamento", "costume", [["quote", "ach-foto", 1]]],
+    ["ach-troca", "Duas janelas", "O que cansa e o que resolve.", "cursos", "correcao", "ferramenta", [["compare", "ach-duas", 1]]],
+  ],
+  story: [
+    ["story-ach-sites", "Story três sites", "Capa de indicação com o computador no campo.", "concursos", "repertorio", "sites", [["cover", "ach-campo", 1]]],
+    ["story-ach-janela", "Story achado", "Uma indicação em uma janela.", "idiomas", "repertorio", "sites", [["step", "ach-janela", 2]]],
+    ["story-ach-foto", "Story foto em pontos", "Foto inteira e frase larga.", "fitness", "engajamento", "costume", [["quote", "ach-foto", 2]]],
+    ["story-ach-lista", "Story lista riscada", "Números com volta de pincel.", "reforco", "metodo", "degraca", [["list", "ach-lista", 1]]],
+    ["story-ach-objeto", "Story objeto no céu", "O objeto da história em um cartão.", "manifesto", "metodo", "ferramenta", [["step", "ach-vitrine", 3]]],
+    ["story-ach-salve", "Story salve este", "Marcador de página e convite.", "creator", "engajamento", "salvos", [["cta", "ach-salve", 5]]],
+  ],
+};
 
 /** Mesma Tecla: a palavra e o personagem se repetem para falar de repetição. */
 const TECLA: Record<TemplateFormatKind, IdeaSpec[]> = {
@@ -842,6 +872,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => ACHADO[format].map(buildIdea(format, "achado"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => TECLA[format].map(buildIdea(format, "tecla"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => NATUREZA[format].map(buildIdea(format, "natureza"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => PRAZER[format].map(buildIdea(format, "prazer"))),
