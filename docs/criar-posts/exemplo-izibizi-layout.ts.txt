@@ -1,0 +1,42 @@
+import { imageEl, textEl, type CanvasElement, type LayoutCtx, type LayoutDef, type SlideContent } from "./canvas";
+import { cutSrc } from "./cutouts";
+import { under } from "./ensaioLayouts";
+import { breakLines, closing, giantOf, line, page, read, setOf } from "./entreLayouts";
+import { headOf, headRole } from "./mesaLayouts";
+import { isCta, isStory } from "./recorte";
+import { typeSetById } from "./typeSets";
+
+const M = 112;
+
+/** Capa: começo da frase pequeno, uma palavra enorme e a pessoa cobrindo só o pé dela. */
+function capa(c: SlideContent, ctx: LayoutCtx) {
+  const story = isStory(ctx), top = story ? 290 : 130, low = ctx.H - (story ? 330 : 120), role = headRole(c);
+  const serif = setOf(c).fonts.serif ?? typeSetById("entrelinha")!.fonts.serif!;
+  const voice = { family: serif.family, styles: serif.styles, weight: Number.parseInt(serif.styles, 10) || 400 };
+  const { lead, giant, tail } = giantOf(headOf(c)), els: CanvasElement[] = [];
+  let y = top, part = 0;
+  // Cada linha é uma peça, com o papel do título e a sua parte.
+  const put = (text: string, max: number, color: "contrast" | "pop") => {
+    const l = line(text, { x: M, w: ctx.W - 2 * M, top: y }, { voice, max, color, role, part: part++ });
+    els.push(l.el); y = l.base + l.drop + 34; return l;
+  };
+  if (lead) for (const row of breakLines(lead, 2)) put(row, 92, "contrast");
+  const big = put(giant, 330, "pop");
+  if (tail) for (const row of breakLines(tail, 2)) put(row, 92, "contrast");
+  // Texto e botão primeiro: a foto fica com o espaço que sobrar.
+  const s = under(c), text = s ? read(c, s.role, s.text, { x: M, y: 0, w: 360, h: 330 }, { size: 40, color: "contrast" }) : null;
+  const end = closing({ ...c, subtitle: "", body: "" }, { x: M, y: low - 92, w: 520, h: 92 }), floor = isCta(c) ? low - 130 : low - 60;
+  // A largura da pessoa nunca passa do que o texto de apoio deixou livre.
+  const from = tail ? y : big.base - (big.base - big.top) * 0.12, w = Math.min((ctx.H - from) * 0.72, ctx.W - (M + 390)), h = w / 0.72;
+  return page("background", [
+    ...els,
+    imageEl("image", cutSrc(c), { x: Math.round(ctx.W - w), y: Math.round(ctx.H - h), w: Math.round(w), h: Math.round(h) }, { fit: "contain", focusY: 100 }),
+    ...(text ? [{ ...text, y: Math.round(floor - text.h) }] : []), ...(isCta(c) ? end.els : []),
+    textEl("chrome", "{{handle}}", { x: M, y: low - (isCta(c) ? -20 : 34), w: 420, h: 38 }, { size: 28, weight: 500, lineHeight: 1.3, color: "contrast" }),
+  ]);
+}
+
+/** Função, e não constante: `canvas.ts` e este arquivo se importam. */
+export function exemploLayouts(): LayoutDef[] {
+  return [{ id: "exe-capa", family: "entre", label: "Pessoa na palavra", hint: "Uma palavra enorme e a pessoa cobrindo o pé dela", kinds: ["cover", "quote"], build: capa }];
+}

@@ -46,6 +46,11 @@ These defaults are optimized for AI coding agents (and humans) working on apps t
 - A tela Modelos, o Início e Meus posts mostram primeiro o que serve ao nicho escolhido. A ordem é curadoria, em `lib/social/nicheRanking.ts` (`BEST_PACKS`). Pacote novo: olhe as capas em cada nicho e ponha o pacote nos nichos em que ele fica entre os melhores; fora da lista ele só aparece em "Outros estilos".
 - O nicho informado na spec de um modelo (`mesaTemplates.ts`) vira `madeFor`: nesse nicho, ele abre o pacote.
 
+## Criar posts e pacotes
+
+- Para criar, refazer ou criticar posts, modelos e pacotes, use o agente `criador-de-posts` (`.claude/agents/criador-de-posts.md`). Ele segue `docs/criar-posts/manual-completo-de-posts.md`: história antes de layout, cena que prova a frase, páginas ocupadas e tudo editável.
+- Ao aprender uma regra nova com um pacote, some-a ao manual.
+
 ## Landing pages
 
 - Para criar ou refazer uma landing, use o agente `landing` (`.claude/agents/landing.md`). Ele segue a skill `.claude/skills/landing-page-design` (instalada com `npx skills add elayadesign/ai-design-skills@landing-page-design`), com a tipografia e as cores da Colagem Editorial vencendo as regras visuais da skill.
