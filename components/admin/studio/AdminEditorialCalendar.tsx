@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { calendarMonth, calendarWeek, isCalendarDate, shiftCalendarDate, shiftCalendarMonth, type CalendarPost } from "@/lib/social/calendar";
+import { CALENDAR_FORMAT_LABELS, calendarMonth, calendarWeek, isCalendarDate, shiftCalendarDate, shiftCalendarMonth, type CalendarPost } from "@/lib/social/calendar";
 import { blankSlide, DEFAULT_PALETTE_ID } from "@/lib/social/canvas";
 import type { GoogleCalendarEvent } from "@/lib/social/googleCalendar/client";
+import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
 import type { SocialPost } from "@/lib/social/types";
 import AdminShell from "../AdminShell";
 import { api, Toast, useToast } from "../client";
@@ -23,10 +24,10 @@ const weekdayLabel = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday
 const capitalizeFirst = (text: string) => text.charAt(0).toLocaleUpperCase("pt-BR") + text.slice(1);
 
 const postFormats = {
-  studio_doc: { label: "Estúdio", path: "/admin/estudio" },
-  reel: { label: "Vídeo", path: "/admin/reels" },
-  carousel: { label: "Carrossel", path: "/admin/estudio" },
-  single_card: { label: "Imagem", path: "/admin/estudio" },
+  studio_doc: { label: CALENDAR_FORMAT_LABELS.studio_doc, path: "/admin/estudio" },
+  reel: { label: CALENDAR_FORMAT_LABELS.reel, path: "/admin/reels" },
+  carousel: { label: CALENDAR_FORMAT_LABELS.carousel, path: "/admin/estudio" },
+  single_card: { label: CALENDAR_FORMAT_LABELS.single_card, path: "/admin/estudio" },
 } satisfies Record<CalendarPost["format"], { label: string; path: string }>;
 
 const ZERNIO_STATUS_LABELS: Record<string, string> = {
@@ -287,53 +288,73 @@ export default function AdminEditorialCalendar() {
     loadExternalCalendars();
   }, [loadExternalCalendars]);
 
-  async function syncPostToGoogle(
+  function applyGoogleSyncFeedback(
     post: CalendarPost,
-  ): Promise<{ ok: boolean; synced: boolean; needsReconnect?: boolean; error?: string }> {
-    if (!googleConnected || !googleCalendarSelected || googleNeedsReconnect) {
-      return { ok: true, synced: false };
-    }
-    try {
-      const res = await fetch("/api/social/google/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          postId: post.id,
-          title: post.title || "Post editorial",
-          plannedDate: post.plannedDate,
-          formatLabel: postFormats[post.format]?.label,
-        }),
-      });
-      const result = (await res.json().catch(() => null)) as {
-        synced?: boolean;
-        needsReconnect?: boolean;
-        error?: string;
-      } | null;
-      if (result?.needsReconnect) {
-        setGoogleNeedsReconnect(true);
-        return { ok: false, synced: false, needsReconnect: true, error: result.error };
-      }
-      if (!res.ok || !result?.synced) {
-        const msg = typeof result?.error === "string" ? result.error : "Falha ao sincronizar com o Google Calendar.";
-        return { ok: false, synced: false, error: msg };
-      }
+    googleSync: GoogleCalendarSyncResult | undefined,
+    context: "save" | "create",
+  ) {
+    if (googleSync?.status === "synced") {
+      setGoogleConnected(true);
+      setGoogleCalendarSelected(true);
+      setGoogleNeedsReconnect(false);
+      setGoogleError("");
+      if (googleSync.calendarName) setGoogleCalendarName(googleSync.calendarName);
       setSyncedPostIds(prev => {
         const next = new Set(prev);
         if (post.plannedDate) next.add(post.id);
         else next.delete(post.id);
         return next;
       });
-      return { ok: true, synced: true };
-    } catch {
-      return { ok: false, synced: false, error: "Erro de rede ao sincronizar com o Google Calendar." };
+      if (!post.plannedDate) {
+        show(
+          googleSync.action === "removed"
+            ? "Data removida e evento apagado do Google Calendar."
+            : "Post movido para Sem data.",
+          "good",
+        );
+      } else {
+        show("Data salva e sincronizada com Google Calendar!", "good");
+      }
+      return;
     }
+
+    if (googleSync?.status === "error") {
+      if (googleSync.needsReconnect) {
+        setGoogleNeedsReconnect(true);
+        setGoogleError("");
+      } else {
+        setGoogleError(googleSync.message);
+      }
+      if (context === "create") {
+        show(`Post criado e salvo na data no izibizi, mas não espelhou no Google Calendar: ${googleSync.message}`, "bad");
+      } else if (!post.plannedDate) {
+        show(`Post movido para Sem data no izibizi, mas não atualizou o Google Calendar: ${googleSync.message}`, "bad");
+      } else {
+        show(`Data salva no izibizi, mas falhou no Google Calendar: ${googleSync.message}`, "bad");
+      }
+      return;
+    }
+
+    if (googleSync?.status === "skipped" && googleSync.reason === "needs_calendar") {
+      setGoogleConnected(true);
+      setGoogleCalendarSelected(false);
+      show(
+        post.plannedDate
+          ? "Data salva no izibizi. Escolha um calendário em Google Calendar para espelhar automaticamente."
+          : "Post movido para Sem data.",
+        "good",
+      );
+      return;
+    }
+
+    show(post.plannedDate ? "Data salva no calendário." : "Post movido para Sem data.", "good");
   }
 
   async function saveDate(id: string, plannedDate: string | null) {
     setPending(true);
     clear();
     try {
-      const { post } = await api<{ post: CalendarPost }>(endpoint, {
+      const { post, googleSync } = await api<{ post: CalendarPost; googleSync?: GoogleCalendarSyncResult }>(endpoint, {
         method: "PATCH",
         body: { id, plannedDate },
       });
@@ -346,22 +367,7 @@ export default function AdminEditorialCalendar() {
       } else {
         unscheduledHeading.current?.focus();
       }
-      const syncResult = await syncPostToGoogle(post);
-      if (!post.plannedDate) {
-        if (syncResult.needsReconnect || syncResult.error) {
-          show(`Post movido para Sem data no izibizi, mas não atualizou o Google Calendar: ${syncResult.error || "reconecte sua conta"}.`, "bad");
-        } else {
-          show("Post movido para Sem data.", "good");
-        }
-      } else if (syncResult.synced) {
-        show("Data salva e sincronizada com Google Calendar!", "good");
-      } else if (syncResult.needsReconnect) {
-        show("Data salva no izibizi, mas a conexão Google expirou. Reconecte em Google Calendar.", "bad");
-      } else if (syncResult.error) {
-        show(`Data salva no izibizi, mas falhou no Google Calendar: ${syncResult.error}`, "bad");
-      } else {
-        show("Data salva no calendário.", "good");
-      }
+      applyGoogleSyncFeedback(post, googleSync, "save");
     } catch (error) {
       show(error);
     } finally {
@@ -405,12 +411,22 @@ export default function AdminEditorialCalendar() {
       });
       if (!createRes.ok) throw new Error("Não foi possível criar o post.");
 
-      const { post: planned } = await api<{ post: CalendarPost }>(endpoint, {
+      const { post: planned, googleSync } = await api<{ post: CalendarPost; googleSync?: GoogleCalendarSyncResult }>(endpoint, {
         method: "PATCH",
         body: { id: newPost.id, plannedDate: selectedDay },
       });
-      await syncPostToGoogle(planned);
+      setData(current => current && current !== "error"
+        ? { ...current, posts: [planned, ...current.posts.filter(item => item.id !== planned.id)] }
+        : current);
       setNewPostTitle("");
+      if (googleSync?.status === "error") {
+        applyGoogleSyncFeedback(planned, googleSync, "create");
+        setPending(false);
+        return;
+      }
+      if (googleSync?.status === "synced") {
+        setSyncedPostIds(prev => new Set(prev).add(planned.id));
+      }
       router.push(`/admin/estudio/${encodeURIComponent(newPost.id)}`);
     } catch (error) {
       show(error);
@@ -491,9 +507,9 @@ export default function AdminEditorialCalendar() {
           <h1 className={styles.title}>Calendário editorial</h1>
 
           {googleNeedsReconnect ? (
-            <div className={styles.panel} style={{ padding: "10px 14px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, background: "#fdf6ea", borderColor: "#f0d7ad" }}>
+            <div className={styles.panel} role="alert" style={{ padding: "10px 14px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, background: "#fdf6ea", borderColor: "#f0d7ad" }}>
               <span style={{ fontSize: 13 }}>
-                Reconecte o Google Calendar para ativar a leitura de compromissos externos e a sincronização automática dos posts.
+                Conexão com o Google Calendar expirada, revogada ou sem permissão de escrita. Seus agendamentos no izibizi continuam salvos — reconecte para espelhar eventos na sua agenda.
               </span>
               <Link href="/admin/integracoes/google" className={`${styles.button} ${styles.small} ${styles.primary}`}>
                 Reconectar Google →

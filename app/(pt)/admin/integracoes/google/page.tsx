@@ -17,7 +17,9 @@ export default async function GoogleCalendarPage({ searchParams }: { searchParam
     <div className={admin.sheet}>
       <div className={admin.page}>
         <h1 className={admin.title}>Google Calendar</h1>
-        <p className={admin.hint}>Escolha onde suas pautas poderão aparecer quando a sincronização for ativada.</p>
+        <p className={admin.hint}>
+          Conecte sua agenda para espelhar automaticamente os posts agendados no Calendário editorial e no Estúdio. Ao remarcar, o evento é atualizado; ao remover a data ou enviar o post para a lixeira, o evento espelhado é removido.
+        </p>
         <GoogleCalendarConnection oauth={typeof oauth === "string" ? oauth : undefined} />
         <Link href="/admin/calendario" className={admin.button}>Voltar ao calendário</Link>
       </div>

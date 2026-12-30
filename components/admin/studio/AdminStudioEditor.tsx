@@ -3990,15 +3990,18 @@ function StudioInner({
         aspect={aspect}
         onExportBlobs={exportSlideBlobs}
         onScheduled={(plannedDate, result) => {
-          if (result?.mode === "now") {
-            show(
-              result.status === "published"
+          const baseMessage = result?.mode === "now"
+            ? (result.status === "published"
                 ? "Post publicado no Instagram!"
-                : "Publicação enviada! O Instagram está concluindo o post em instantes.",
-              "good",
-            );
+                : "Publicação enviada! O Instagram está concluindo o post em instantes.")
+            : `Post agendado no Instagram para ${plannedDate}!`;
+
+          if (result?.googleSync?.status === "error") {
+            show(`${baseMessage} Porém, não sincronizou no Google Calendar: ${result.googleSync.message}`, "bad");
+          } else if (result?.googleSync?.status === "synced") {
+            show(`${baseMessage.replace(/!$/, "")} e espelhado no Google Calendar!`, "good");
           } else {
-            show(`Post agendado no Instagram para ${plannedDate}!`, "good");
+            show(baseMessage, "good");
           }
         }}
         onClose={() => setZernioOpen(false)}

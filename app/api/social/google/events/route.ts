@@ -2,35 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { sameOrigin } from "@/lib/translations/auth";
 import { getSocialSession, workspaceIdOf } from "@/lib/social/auth";
 import { isCalendarDate } from "@/lib/social/calendar";
-import { deleteCalendarEvent, listCalendarEvents, upsertCalendarEvent } from "@/lib/social/googleCalendar/client";
-import { decryptRefreshToken, loadGoogleConfig, GoogleTokenError, refreshAccessToken } from "@/lib/social/googleCalendar/oauth";
-import {
-  deleteGoogleEventLink,
-  getGoogleConnection,
-  googleOwnerKey,
-  GoogleStorageMissingError,
-  listGoogleEventLinks,
-  setGoogleEventLink,
-} from "@/lib/social/googleCalendar/store";
-import { getSupabaseConfig } from "@/lib/supabase";
+import { listCalendarEvents } from "@/lib/social/googleCalendar/client";
+import { GoogleTokenError } from "@/lib/social/googleCalendar/oauth";
+import { GoogleStorageMissingError, listGoogleEventLinks } from "@/lib/social/googleCalendar/store";
+import { resolveGoogleCalendarAccess, syncPostToGoogleCalendar } from "@/lib/social/googleCalendar/sync";
 
 const headers = { "Cache-Control": "no-store" };
-
-async function resolveGoogleAccess(ws: string, email: string) {
-  const config = await loadGoogleConfig();
-  if (!config || !getSupabaseConfig()) return { state: "unconfigured" as const };
-  const conn = await getGoogleConnection(googleOwnerKey(ws, email));
-  if (!conn) return { state: "disconnected" as const };
-  if (!conn.calendar_id) return { state: "needs_calendar" as const };
-  const refresh = decryptRefreshToken(conn.encrypted_refresh_token, email, config.tokenKey);
-  const accessToken = await refreshAccessToken(config, refresh);
-  return {
-    state: "ready" as const,
-    accessToken,
-    calendarId: conn.calendar_id,
-    calendarName: conn.calendar_name ?? conn.calendar_id,
-  };
-}
 
 /** G03: List external events from the user's selected Google Calendar + izibizi sync links. */
 export async function GET(request: NextRequest) {
@@ -47,7 +24,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const links = await listGoogleEventLinks(workspaceIdOf(session)).catch(() => ({}));
-    const access = await resolveGoogleAccess(workspaceIdOf(session), session.email);
+    const access = await resolveGoogleCalendarAccess(workspaceIdOf(session), session.email);
     if (access.state === "unconfigured" || access.state === "disconnected") {
       return NextResponse.json({
         connected: false,
@@ -135,12 +112,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Informe postId e data válida." }, { status: 400, headers });
   }
 
-  try {
-    const access = await resolveGoogleAccess(workspaceIdOf(session), session.email);
-    if (access.state === "unconfigured" || access.state === "disconnected") {
-      return NextResponse.json({ synced: false, connected: false, calendarSelected: false }, { headers });
-    }
-    if (access.state === "needs_calendar") {
+  const result = await syncPostToGoogleCalendar({
+    workspaceId: workspaceIdOf(session),
+    ownerEmail: session.email,
+    postId,
+    title: typeof body?.title === "string" ? body.title.trim() : "Post editorial",
+    plannedDate,
+    formatLabel: typeof body?.formatLabel === "string" ? body.formatLabel : undefined,
+  });
+
+  if (result.status === "skipped") {
+    if (result.reason === "needs_calendar") {
       return NextResponse.json({
         synced: false,
         connected: true,
@@ -148,55 +130,23 @@ export async function POST(request: NextRequest) {
         error: "Escolha um calendário em Google Calendar para ativar a sincronização.",
       }, { headers });
     }
-
-    const links = await listGoogleEventLinks(workspaceIdOf(session), { strict: true });
-    const existing = links[postId];
-
-    if (plannedDate === null) {
-      if (existing) {
-        const removed = await deleteCalendarEvent(access.accessToken, existing.calendarId || access.calendarId, existing.eventId);
-        if (removed.scopeMissing) {
-          return NextResponse.json({ synced: false, needsReconnect: true }, { headers });
-        }
-        await deleteGoogleEventLink(workspaceIdOf(session), postId);
-      }
-      return NextResponse.json({ synced: true, removed: true }, { headers });
-    }
-
-    const upserted = await upsertCalendarEvent(access.accessToken, access.calendarId, {
-      eventId: existing?.calendarId === access.calendarId ? existing.eventId : null,
-      postId,
-      title: typeof body?.title === "string" ? body.title.trim() : "Post editorial",
-      date: plannedDate,
-      formatLabel: typeof body?.formatLabel === "string" ? body.formatLabel : undefined,
-    });
-
-    if (upserted.scopeMissing) {
-      return NextResponse.json({ synced: false, needsReconnect: true }, { headers });
-    }
-
-    await setGoogleEventLink(workspaceIdOf(session), {
-      postId,
-      eventId: upserted.eventId,
-      calendarId: access.calendarId,
-      date: plannedDate,
-      syncedAt: new Date().toISOString(),
-    });
-
-    return NextResponse.json({ synced: true, eventId: upserted.eventId }, { headers });
-  } catch (err) {
-    if (err instanceof GoogleStorageMissingError) {
-      return NextResponse.json({ synced: false, error: err.message }, { status: 503, headers });
-    }
-    if (err instanceof GoogleTokenError) {
-      return NextResponse.json({
-        synced: false,
-        needsReconnect: err.kind === "invalid",
-        unavailable: err.kind === "unavailable",
-        error: err.message,
-      }, { status: err.kind === "invalid" ? 409 : 503, headers });
-    }
-    const msg = err instanceof Error ? err.message : "Erro ao sincronizar com o Google Calendar.";
-    return NextResponse.json({ synced: false, error: msg }, { status: 502, headers });
+    return NextResponse.json({ synced: false, connected: false, calendarSelected: false }, { headers });
   }
+
+  if (result.status === "synced") {
+    return NextResponse.json({
+      synced: true,
+      action: result.action,
+      ...(result.action === "removed" || result.action === "unchanged" ? { removed: true } : { eventId: result.eventId }),
+    }, { headers });
+  }
+
+  const status = result.needsReconnect ? 409 : result.unavailable ? 503 : 502;
+  return NextResponse.json({
+    synced: false,
+    needsReconnect: result.needsReconnect,
+    calendarMissing: result.calendarMissing ?? false,
+    unavailable: result.unavailable ?? false,
+    error: result.message,
+  }, { status, headers });
 }

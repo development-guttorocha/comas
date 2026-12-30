@@ -13,9 +13,12 @@ import {
 } from "@/lib/social/auth";
 import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
 import { requestWorkspaceId } from "@/lib/workspaces/request";
+import { CALENDAR_FORMAT_LABELS } from "@/lib/social/calendar";
+import { syncPostToGoogleCalendar } from "@/lib/social/googleCalendar/sync";
 import {
   getSocialPostById,
   getSocialTheme,
+  listCalendarPosts,
   listSocialState, listSocialTrash, saveSocialPost, saveSocialTheme, setSocialPostTrashed, SocialPostUnavailableError,
 } from "@/lib/social/store";
 import { studioViewOfLegacyPost } from "@/lib/social/legacyToStudio";
@@ -204,7 +207,8 @@ export async function POST(request: NextRequest) {
 
   try {
     if (body.action === "restore_post") {
-      if (!(await getSocialSession()).authenticated) {
+      const session = await getSocialSession();
+      if (!session.authenticated) {
         return NextResponse.json({ error: "Não autorizado." }, { status: 401, headers: NO_STORE });
       }
       const id = typeof body.id === "string" ? body.id.trim() : "";
@@ -212,7 +216,22 @@ export async function POST(request: NextRequest) {
       if (!(await setSocialPostTrashed(ws, id, false))) {
         return NextResponse.json({ error: "Este post já saiu da lixeira." }, { status: 404, headers: NO_STORE });
       }
-      return NextResponse.json({ ok: true }, { headers: NO_STORE });
+      let googleSync = undefined;
+      if (session.email) {
+        const calendarPosts = await listCalendarPosts(ws).catch(() => []);
+        const restored = calendarPosts.find(item => item.id === id);
+        if (restored?.plannedDate) {
+          googleSync = await syncPostToGoogleCalendar({
+            workspaceId: ws,
+            ownerEmail: session.email,
+            postId: restored.id,
+            title: restored.title,
+            plannedDate: restored.plannedDate,
+            formatLabel: CALENDAR_FORMAT_LABELS[restored.format],
+          });
+        }
+      }
+      return NextResponse.json({ ok: true, ...(googleSync ? { googleSync } : {}) }, { headers: NO_STORE });
     }
 
     if (body.action === "save_theme" && body.theme) {
@@ -262,7 +281,16 @@ export async function DELETE(request: NextRequest) {
 
   try {
     await setSocialPostTrashed(ws, id, true);
-    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+    const session = await getSocialSession();
+    const googleSync = session.authenticated && session.email
+      ? await syncPostToGoogleCalendar({
+          workspaceId: ws,
+          ownerEmail: session.email,
+          postId: id,
+          plannedDate: null,
+        })
+      : undefined;
+    return NextResponse.json({ ok: true, ...(googleSync ? { googleSync } : {}) }, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro ao excluir.";
     return NextResponse.json({ error: message }, { status: 500, headers: NO_STORE });
