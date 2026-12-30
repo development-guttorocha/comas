@@ -1,6 +1,7 @@
 import sizes from "@/content/social/cenas-3d.json";
 import type { SlideLook } from "./canvas";
 import { DENTRO_COVERS, DENTRO_IDEAS } from "./ideiasDentro";
+import { NATUREZA_COVERS, NATUREZA_IDEAS } from "./ideiasNatureza";
 import { PRAZER_COVERS, PRAZER_IDEAS } from "./ideiasPrazer";
 import { NO_PRICE, NO_PRICE_MARK, PRECO_COVERS, PRECO_IDEAS } from "./ideiasPreco";
 import { DIA_COVERS, DIA_IDEAS, DIA_NICHE } from "./ideiasDia";
@@ -15,7 +16,7 @@ import { RETRATO_COVERS, RETRATO_IDEAS } from "./ideiasRetrato";
  * objeto muda de estado de página em página. Cena, cor e fonte são da história e não mudam com o nicho;
  * o que muda é a frase da capa, a lista e o convite.
  */
-export type IdeaId = "oi" | "equipe" | "rotina" | "comeco" | "achismo" | "jogo" | "combinado" | "motivo" | "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta" | "micanga" | "cromo" | "abas" | "vitrine" | "cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo" | "outdoor" | "cartola" | "maquina" | "monitor" | "balde" | "latas" | "anzol" | "pedra" | "esconde" | "deboche" | "pedaco" | "segredo" | "susto" | "extra" | "trono" | "festa" | "fala" | "aceso" | "colo" | "tamanho" | "eco" | "agora" | "ginga" | "salto" | "cafezinho" | "rua" | "folego" | "ceu" | "domingo" | "juntas" | "offline" | "espelho" | "liquida" | "chegada" | "combo" | "entrega" | "ultimas" | "cupom" | "valor" | "volte";
+export type IdeaId = "pavio" | "ratoeira" | "castelo" | "gelo" | "pirulito" | "toco" | "ovo" | "telefone" | "oi" | "equipe" | "rotina" | "comeco" | "achismo" | "jogo" | "combinado" | "motivo" | "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta" | "micanga" | "cromo" | "abas" | "vitrine" | "cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo" | "outdoor" | "cartola" | "maquina" | "monitor" | "balde" | "latas" | "anzol" | "pedra" | "esconde" | "deboche" | "pedaco" | "segredo" | "susto" | "extra" | "trono" | "festa" | "fala" | "aceso" | "colo" | "tamanho" | "eco" | "agora" | "ginga" | "salto" | "cafezinho" | "rua" | "folego" | "ceu" | "domingo" | "juntas" | "offline" | "espelho" | "liquida" | "chegada" | "combo" | "entrega" | "ultimas" | "cupom" | "valor" | "volte";
 export type Pair = readonly [title: string, body: string];
 
 export type Idea = {
@@ -144,6 +145,7 @@ export const IDEAS: readonly Idea[] = [
   ...RETRATO_IDEAS,
   ...METAFORA_IDEAS,
   ...FIGURINHA_IDEAS,
+  ...NATUREZA_IDEAS,
   ...PRAZER_IDEAS,
   ...PRECO_IDEAS,
   ...DIA_IDEAS,
@@ -414,6 +416,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
   ...GENTE_COVERS,
   ...(RETRATO_COVERS as Record<"cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo", Record<string, Pair>>),
   ...(FIGURINHA_COVERS as Record<"esconde" | "deboche" | "pedaco" | "segredo" | "susto" | "extra" | "trono" | "festa", Record<string, Pair>>),
+  ...NATUREZA_COVERS,
   ...(PRAZER_COVERS as Record<"oi" | "equipe" | "rotina" | "comeco" | "achismo" | "jogo" | "combinado" | "motivo", Record<string, Pair>>),
   ...(PRECO_COVERS as Record<"liquida" | "chegada" | "combo" | "entrega" | "ultimas" | "cupom" | "valor" | "volte", Record<string, Pair>>),
   ...(DIA_COVERS as Record<"cafezinho" | "rua" | "folego" | "ceu" | "domingo" | "juntas" | "offline" | "espelho", Record<string, Pair>>),

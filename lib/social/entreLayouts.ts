@@ -42,7 +42,7 @@ const hole = (id: Prop, x: number, y: number, w: number): Frame => {
 };
 /** Cor cheia escondida atrás de uma peça clara: o contraste do texto é calculado sobre ela. */
 export const sheet = (box: Frame, fill: CanvasColor) => rect({ x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.w), h: Math.round(box.h) }, fill, { radius: 0 });
-type Backdrop = "edredom" | "seda" | "xadrez" | "parede" | "porta" | "mesa";
+type Backdrop = "parede-estudio" | "edredom" | "seda" | "xadrez" | "parede" | "porta" | "mesa";
 /** Cenário na página inteira. Sem cores, fica como foi fotografado. */
 export const backdrop = (id: Backdrop, ctx: LayoutCtx, tint?: [light: CanvasColor, dark: CanvasColor], o: Partial<CanvasImageEl> = {}, box: Frame = { x: 0, y: 0, w: ctx.W, h: ctx.H }): CanvasImageEl =>
   imageEl("decor", `/studio-resources/photos/cenario-${id}.webp`, box, { ...(tint ? { tone: "duo" as const, duoLight: tint[0], duoDark: tint[1] } : {}), ...o });

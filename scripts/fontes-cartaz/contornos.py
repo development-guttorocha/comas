@@ -1,17 +1,19 @@
 """Contornos das fontes de cartaz, para a letra deformada do editor (`lib/social/warp.ts`).
 
 As fontes são do Google Fonts, com licença OFL. Precisa de `pip install fonttools`.
-Rodar na raiz do repositório: python3 scripts/fontes-cartaz/contornos.py
+Rodar na raiz do repositório: python3 scripts/fontes-cartaz/contornos.py [nomes de fonte]
 """
 import io
 import json
 import re
+import sys
 import urllib.request
 
 from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
 
-FONTS = ["Londrina Solid:wght@900", "Protest Strike", "Protest Guerrilla", "Anton", "Dela Gothic One", "Pirata One", "New Rocker", "Modak", "Chango", "Bagel Fat One"]
+FONTS = ["Londrina Solid:wght@900", "Protest Strike", "Protest Guerrilla", "Anton", "Dela Gothic One", "Pirata One", "New Rocker", "Modak", "Chango", "Bagel Fat One", "Caprasimo", "Ranchers", "Rammetto One"]
+ONLY = sys.argv[1:]  # nomes de fonte para gerar só elas
 CHARS = (
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
     "ÁÀÂÃÄÇÉÈÊËÍÎÏÓÒÔÕÖÚÛÜÑáàâãäçéèêëíîïóòôõöúûüñ"
@@ -42,6 +44,8 @@ def get(url):
 
 for spec in FONTS:
     name = spec.split(":")[0]
+    if ONLY and name not in ONLY:
+        continue
     css = get("https://fonts.googleapis.com/css2?family=" + spec.replace(" ", "+")).decode()
     font = TTFont(io.BytesIO(get(re.search(r"url\((https[^)]+)\)", css)[1])))
     cmap, glyphs, k = font.getBestCmap(), font.getGlyphSet(), 1000 / font["head"].unitsPerEm

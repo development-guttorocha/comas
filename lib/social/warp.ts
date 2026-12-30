@@ -25,6 +25,9 @@ export const POSTER_FONTS: ReadonlyArray<{ family: string; styles: string; label
   { family: "Modak", styles: "400", label: "Gorda" },
   { family: "Chango", styles: "400", label: "Desenho animado" },
   { family: "Bagel Fat One", styles: "400", label: "Fofa" },
+  { family: "Caprasimo", styles: "400", label: "Serifa macia" },
+  { family: "Ranchers", styles: "400", label: "Rancho" },
+  { family: "Rammetto One", styles: "400", label: "Massinha" },
 ];
 export const hasOutline = (family: string): boolean => POSTER_FONTS.some(f => f.family === family);
 export const posterFont = (family: string | undefined): string => (POSTER_FONTS.some(f => f.family === family) ? family! : POSTER_FONTS[0]!.family);

@@ -494,6 +494,46 @@ export const TYPE_SETS: readonly TypeSet[] = [
     fonts: { sans: HOST, display: { family: "Pirata One", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
   {
+    id: "nat_pavio", label: "Pavio", hint: "Serifa macia em massinha com bilhete",
+    fonts: { sans: FIGT, display: { family: "Caprasimo", styles: "400", scale: 1 }, condensed: { family: "Bowlby One", styles: "400", scale: 1 }, script: { family: "Gochi Hand", styles: "400", scale: 1 }, hand: { family: "Gochi Hand", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "nat_ratoeira", label: "Armadilha", hint: "Letra de rancho com estêncil",
+    fonts: { sans: INTER, display: { family: "Ranchers", styles: "400", scale: 1 }, condensed: { family: "Big Shoulders Stencil", styles: "800", scale: 1 }, script: { family: "Covered By Your Grace", styles: "400", scale: 1 }, hand: { family: "Covered By Your Grace", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "nat_castelo", label: "Baralho", hint: "Recortada e pesada com laje",
+    fonts: { sans: HOST, display: { family: "Londrina Solid", styles: "900", scale: 1 }, condensed: { family: "Alfa Slab One", styles: "400", scale: 1 }, script: { family: "Just Me Again Down Here", styles: "400", scale: 1 }, hand: { family: "Just Me Again Down Here", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "display", weight: 900 }, accent: { font: "display", weight: 900 } },
+  },
+  {
+    id: "nat_gelo", label: "Cubo de gelo", hint: "Gorda e lisa com bloco largo",
+    fonts: { sans: FIGT, display: { family: "Modak", styles: "400", scale: 1 }, condensed: { family: "Dela Gothic One", styles: "400", scale: 1 }, script: { family: "Mansalva", styles: "400", scale: 1 }, hand: { family: "Mansalva", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "nat_pirulito", label: "Doce", hint: "Massinha redonda com bloco",
+    fonts: { sans: INTER, display: { family: "Rammetto One", styles: "400", scale: 1 }, condensed: { family: "Passion One", styles: "700", scale: 1 }, script: { family: "Gochi Hand", styles: "400", scale: 1 }, hand: { family: "Gochi Hand", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "nat_toco", label: "Toco de lápis", hint: "Bloco largo com sans curva",
+    fonts: { sans: HOST, display: { family: "Dela Gothic One", styles: "400", scale: 1 }, condensed: { family: "Gabarito", styles: "800", scale: 1 }, script: { family: "Caveat Brush", styles: "400", scale: 1 }, hand: { family: "Caveat Brush", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "nat_ovo", label: "Casca", hint: "Desenho animado com sans curva",
+    fonts: { sans: FIGT, display: { family: "Chango", styles: "400", scale: 1 }, condensed: { family: "Bricolage Grotesque", styles: "800", scale: 1 }, script: { family: "Covered By Your Grace", styles: "400", scale: 1 }, hand: { family: "Covered By Your Grace", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "nat_telefone", label: "Fora do gancho", hint: "Faixa firme com condensada",
+    fonts: { sans: INTER, display: { family: "Protest Strike", styles: "400", scale: 1 }, condensed: { family: "Special Gothic Condensed One", styles: "400", scale: 1 }, script: { family: "Permanent Marker", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
     id: "prz_oi", label: "Muito prazer", hint: "Letra larga e recado à mão",
     fonts: { sans: INTER, display: { family: "Special Gothic Expanded One", styles: "400", scale: 1 }, script: { family: "Covered By Your Grace", styles: "400", scale: 1 }, hand: { family: "Covered By Your Grace", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
     voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
@@ -566,7 +606,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { prazer: "prz_oi", preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { natureza: "nat_pavio", prazer: "prz_oi", preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 

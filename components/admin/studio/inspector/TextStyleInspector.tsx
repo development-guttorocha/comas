@@ -185,6 +185,7 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
           ) : null}
           <SliderField label="Borda rasgada" unit="%" min={0} max={100} step={1} value={el.warpEdge ?? 0} format={v => v.toFixed(0)} onChange={(v, history) => patch({ warpEdge: Math.round(v) }, { history })} />
           <SliderField label="Letras soltas" unit="%" min={0} max={100} step={1} value={el.warpLoose ?? 0} format={v => v.toFixed(0)} onChange={(v, history) => patch({ warpLoose: Math.round(v) || undefined }, { history })} />
+          <SliderField label="Relevo de massinha" unit="%" min={0} max={100} step={1} value={el.clay ?? 0} format={v => v.toFixed(0)} onChange={(v, history) => patch({ clay: Math.round(v) || undefined }, { history })} />
           <ColorField label="Placa atrás da letra" value={el.plate} palette={palette} allowNone onChange={plate => patch({ plate: plate === "transparent" ? undefined : plate })} />
           {el.plate ? <SliderField label="Folga da placa" unit="px" min={0} max={90} step={1} value={el.platePad ?? 34} onChange={(v, history) => patch({ platePad: Math.round(v) }, { history })} /> : null}
           <div>
@@ -382,6 +383,14 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
         </div>
       ) : null}
 
+      {el.variant === "plain" && !el.list && !el.follow && !el.arc && !el.sketch && !el.spread && !el.warp ? (
+        <>
+          <SliderField label="Linhas desalinhadas" unit="%" min={0} max={100} step={1} value={el.stagger ?? 0} format={v => v.toFixed(0)} onChange={(v, history) => patch({ stagger: Math.round(v) || undefined }, { history })} />
+          <SliderField label="Fio embaixo da linha" unit="%" min={0} max={16} step={1} value={el.lineRule ?? 0} format={v => v.toFixed(0)} onChange={(v, history) => patch({ lineRule: Math.round(v) || undefined }, { history })} />
+          {el.stagger || el.lineRule ? <Hint>Quebre a linha no texto para escolher onde cada uma termina.</Hint> : null}
+        </>
+      ) : null}
+
       <SliderField label="Brilho neon" unit="%" min={0} max={100} step={1} value={el.glow ?? 0} onChange={(v, history) => patch({ glow: Math.round(v) || undefined }, { history })} />
       {el.glow ? <ColorField label="Cor do brilho" value={el.glowColor ?? el.color} palette={palette} onChange={glowColor => patch({ glowColor })} /> : null}
 
@@ -432,6 +441,13 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
               {el.borderWidth ? (
                 <ColorField label="Cor do contorno" value={el.borderColor ?? "black"} palette={palette} onChange={borderColor => patch({ borderColor })} />
               ) : null}
+            </>
+          ) : null}
+
+          {el.variant === "card" ? (
+            <>
+              <SliderField label="Cantos da caixa" unit="px" min={0} max={90} step={1} value={el.corner ?? 24} onChange={(v, history) => patch({ corner: Math.round(v) }, { history })} />
+              <SliderField label="Folga da caixa" unit="px" min={0} max={140} step={2} value={el.boxPad ?? 28} auto={el.boxPad === undefined} onChange={(v, history) => patch({ boxPad: Math.round(v) }, { history })} onAuto={() => patch({ boxPad: undefined })} />
             </>
           ) : null}
 
