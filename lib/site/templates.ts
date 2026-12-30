@@ -37,6 +37,9 @@ export type SiteTemplate = {
 
 const SAMPLE_IMAGES = "/site-modelos/";
 
+/** Marcas fictícias que os modelos usam no lugar da marca do criador. */
+export const DEMO_BRAND_PATTERN = /\bsolara\b|\bcasa ip[eê](?![a-z])|\boficina trama\b|\best[uú]dio forma\b/;
+
 function themeFrom(presetId: string, overrides: Partial<SiteThemeConfig> = {}): SiteThemeConfig {
   const preset = SITE_THEME_PRESETS.find(item => item.id === presetId)!;
   return {
@@ -390,7 +393,8 @@ const BIO_LINKS: ReadonlyArray<SiteBlock> = [
       eyebrow: "",
       title: "Conte em uma frase o que você faz",
       subtitle: "Escolha abaixo por onde começar.",
-      primaryCta: { label: "Falar no WhatsApp", href: "", whatsappMessage: "Olá! Vim pelo link da bio e gostaria de mais informações." },
+      // O WhatsApp já está em "Links principais"; a capa não repete o botão.
+      primaryCta: { label: "", href: "" },
     },
   },
   {
@@ -400,23 +404,17 @@ const BIO_LINKS: ReadonlyArray<SiteBlock> = [
     surface: "default",
     props: {
       eyebrow: "",
-      title: "Links",
+      title: "Links principais",
       items: [
+        { id: "link-instagram", title: "Instagram", description: "", ctaLabel: "Abrir o perfil", ctaHref: "" },
         {
-          id: "link-1",
-          title: "Serviço ou curso principal",
-          description: "Tire dúvidas sobre este serviço ou curso.",
-          ctaLabel: "Saber mais",
+          id: "link-whatsapp",
+          title: "WhatsApp",
+          description: "",
+          ctaLabel: "Conversar",
           ctaHref: "",
-          whatsappMessage: "Olá! Vim pelo link da bio e gostaria de saber mais.",
+          whatsappMessage: "Olá! Vim pelo link da bio e gostaria de mais informações.",
           featured: true,
-        },
-        {
-          id: "link-2",
-          title: "Conheça o meu trabalho",
-          description: "Leva para a página principal.",
-          ctaLabel: "Abrir o site",
-          ctaHref: "/",
         },
       ],
     },
@@ -665,10 +663,64 @@ export function findSiteTemplate(id: string | null | undefined): SiteTemplate | 
   );
 }
 
+export type SiteTemplateBrand = {
+  brandName?: string | null;
+  handle?: string | null;
+  tagline?: string | null;
+  whatsappNumber?: string | null;
+};
+
+/** "Links da bio" nasce com o que a marca já tem; o que não existe não aparece. */
+function personalizeBioBlocks(
+  blocks: ReadonlyArray<SiteBlock>,
+  brand: SiteTemplateBrand,
+  pageName: string,
+): SiteBlock[] {
+  const rawName = (brand.brandName ?? "").trim();
+  const brandName = /^(sua marca|nome da marca)$/i.test(rawName) ? "" : rawName;
+  const handle = (brand.handle ?? "").trim().replace(/^@/, "");
+  const instagram = /^[A-Za-z0-9._]{1,30}$/.test(handle) ? `https://instagram.com/${handle}` : "";
+  const hasWhatsApp = (brand.whatsappNumber ?? "").replace(/\D/g, "").length >= 10;
+  return blocks.map(block => {
+    if (block.type === "hero") {
+      const tagline = (brand.tagline ?? "").trim();
+      return {
+        ...block,
+        props: {
+          ...block.props,
+          title: brandName || pageName,
+          subtitle: tagline || block.props.subtitle,
+        },
+      };
+    }
+    if (block.type !== "offers") return block;
+    return {
+      ...block,
+      props: {
+        ...block.props,
+        items: block.props.items.flatMap(item => {
+          if (item.id === "link-instagram") {
+            return instagram ? [{ ...item, description: `@${handle}`, ctaHref: instagram }] : [];
+          }
+          if (item.id === "link-whatsapp") return hasWhatsApp ? [item] : [];
+          return [item];
+        }),
+      },
+    };
+  });
+}
+
 /** A new page from a template, with nothing shared with the catalogue. */
 export function buildSiteTemplateDocument(
   template: SiteTemplate,
-  page: { slug: string; name: string; updatedAt?: string; startMode?: SitePilotStartMode },
+  page: {
+    slug: string;
+    name: string;
+    updatedAt?: string;
+    startMode?: SitePilotStartMode;
+    /** Só "Links da bio" usa: preenche a página com a marca do espaço. */
+    brand?: SiteTemplateBrand | null;
+  },
 ): SiteDocumentV2 {
   const effectiveStartMode: SitePilotStartMode | undefined = template.pilotFlow
     ? page.startMode === "blank"
@@ -700,7 +752,10 @@ export function buildSiteTemplateDocument(
       theme: template.theme,
       ...(template.projects ? { projects: [...template.projects] } : {}),
       seo: { title: page.name, description: "" },
-      blocks: [...sourceBlocks],
+      blocks:
+        template.id === "links_bio" && page.brand
+          ? personalizeBioBlocks(sourceBlocks, page.brand, page.name)
+          : [...sourceBlocks],
       updatedAt: docUpdatedAt,
     }),
     page.slug,
@@ -712,10 +767,18 @@ export function blocksWithSampleContent(doc: SiteDocumentV2): SiteBlock[] {
   const template = findSiteTemplate(doc.templateId);
   if (!template) return [];
   const sampleDoc = buildSiteTemplateDocument(template, { slug: doc.slug, name: doc.name });
-  const fingerprint = (block: SiteBlock) =>
-    block.type === "gallery" && block.variant === "showcase_rail"
-      ? JSON.stringify({ ...block.props, items: [], syncedProjectsCount: undefined })
-      : JSON.stringify(block.props);
+  const sampleById = new Map(sampleDoc.blocks.map(block => [block.id, block]));
+  const brandSlot = new RegExp(`^(?:${DEMO_BRAND_PATTERN.source})$`, "i");
+  const fingerprint = (block: SiteBlock) => {
+    const sampleProps = (sampleById.get(block.id)?.props ?? {}) as Record<string, unknown>;
+    const props: Record<string, unknown> = { ...block.props };
+    for (const [key, value] of Object.entries(sampleProps)) {
+      if (typeof value === "string" && brandSlot.test(value)) delete props[key];
+    }
+    return block.type === "gallery" && block.variant === "showcase_rail"
+      ? JSON.stringify({ ...props, items: [], syncedProjectsCount: undefined })
+      : JSON.stringify(props);
+  };
   const samples = new Map(sampleDoc.blocks.map(block => [block.id, fingerprint(block)]));
   const flagged = doc.blocks.filter(block => {
     if (block.hidden || block.type === "studio_feed") return false;

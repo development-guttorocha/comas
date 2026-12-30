@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import SitePageView, { type SitePostPreview } from "@/components/site/SitePageView";
 import { publicPathForPage, type SitePage } from "@/lib/site/model";
 import { projectV2ToV1Page } from "@/lib/site/migrate";
@@ -65,6 +65,8 @@ import SiteBlockCatalogModal from "./SiteBlockCatalogModal";
 import { SiteCanvasInsertTrigger, SiteCanvasQuickBar } from "./SiteCanvasQuickBar";
 import SiteTemplateGalleryModal, { type SiteTemplateGallerySwitchOptions } from "./SiteTemplateGalleryModal";
 import { isContactOptedOut } from "@/lib/site/contactOptOut";
+import { planBrandSwap, removeSampleBlocks, type BrandSwapExample } from "@/lib/site/brandSwap";
+import SiteBrandSwapSheet from "./SiteBrandSwapSheet";
 import SitePublishSheet from "./SitePublishSheet";
 import { publicSiteUrl } from "@/lib/workspaces/sitePath";
 import {
@@ -541,7 +543,7 @@ function BlockTogglesField({
             </label>
             {floatEnabled && floatingCard ? (
               <div className={se.pair}>
-                <Field label="Selo do cartão">
+                <Field label="Selo do cartão" fieldPath="floatingCard.eyebrow">
                   <Text
                     value={floatingCard.eyebrow}
                     onChange={eyebrow =>
@@ -549,7 +551,7 @@ function BlockTogglesField({
                     }
                   />
                 </Field>
-                <Field label="Título do cartão">
+                <Field label="Título do cartão" fieldPath="floatingCard.title">
                   <Text
                     value={floatingCard.title}
                     onChange={title =>
@@ -583,7 +585,7 @@ function BlockTogglesField({
               Barra de passos na base
             </label>
             {stepsEnabled ? (
-              <Field label="Passos (um por linha)">
+              <Field label="Passos (um por linha)" fieldPath="steps">
                 <Area
                   value={Array.isArray(values.steps) ? values.steps.join("\n") : ""}
                   onChange={next =>
@@ -620,7 +622,7 @@ function BlockTogglesField({
         </label>
         {trustEnabled && trustBadge ? (
           <div className={se.pair}>
-            <Field label="Destaque numérico">
+            <Field label="Destaque numérico" fieldPath="trustBadge.metric">
               <Text
                 value={trustBadge.metric}
                 onChange={metric =>
@@ -628,7 +630,7 @@ function BlockTogglesField({
                 }
               />
             </Field>
-            <Field label="Texto de apoio">
+            <Field label="Texto de apoio" fieldPath="trustBadge.label">
               <Text
                 value={trustBadge.label}
                 onChange={lbl =>
@@ -695,7 +697,7 @@ function BlockTogglesField({
         </label>
         {trustEnabled && trustBadge ? (
           <div className={se.pair}>
-            <Field label="Destaque numérico">
+            <Field label="Destaque numérico" fieldPath="trustBadge.metric">
               <Text
                 value={trustBadge.metric}
                 onChange={metric =>
@@ -703,7 +705,7 @@ function BlockTogglesField({
                 }
               />
             </Field>
-            <Field label="Texto de apoio">
+            <Field label="Texto de apoio" fieldPath="trustBadge.label">
               <Text
                 value={trustBadge.label}
                 onChange={lbl =>
@@ -1332,6 +1334,20 @@ function SiteEditorInner({
   const pickMedia = useMediaPicker();
   const { toast, show, clear } = useToast();
   const router = useRouter();
+  const [brandSwapOpen, setBrandSwapOpen] = useState(false);
+  const [useBrandColors, setUseBrandColors] = useState(true);
+  const [removedNotice, setRemovedNotice] = useState("");
+  const brandSwapPlan = useMemo(() => planBrandSwap(doc, theme, { useBrandColors }), [doc, theme, useBrandColors]);
+  const closeBrandSwap = useCallback(() => setBrandSwapOpen(false), []);
+
+  // "Revisar exemplos" na lista de páginas chega aqui já pedindo a folha.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("revisar") !== "exemplos") return;
+    setBrandSwapOpen(true);
+    url.searchParams.delete("revisar");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
 
   const setEditorHistory = useCallback((next: typeof history) => {
     historyRef.current = next;
@@ -1697,6 +1713,53 @@ function SiteEditorInner({
     if (item.fieldPath) setPendingFocusField(item.fieldPath);
   }
 
+  function openBrandSwap() {
+    setMenuOpen(false);
+    setPublishSheetOpen(false);
+    setRemovedNotice("");
+    setUseBrandColors(true);
+    setBrandSwapOpen(true);
+  }
+
+  function applyBrandSwap() {
+    const plan = planBrandSwap(historyRef.current.present, theme, { useBrandColors });
+    updateDoc(() => plan.nextDoc);
+    setBrandSwapOpen(false);
+    const count = plan.changedBlockCount;
+    const applied = count > 0 ? `Marca aplicada em ${count} ${count === 1 ? "bloco" : "blocos"}` : "Marca aplicada";
+    const pending = plan.examples.length;
+    const review = pending > 0 ? ` · ${pending} ${pending === 1 ? "exemplo" : "exemplos"} para revisar` : "";
+    show(`${applied}${review}`, "good", {
+      action: {
+        label: "Desfazer",
+        onClick: () => {
+          editHistory(undoHistory(historyRef.current));
+          clear();
+        },
+      },
+    });
+  }
+
+  function editExample(example: BrandSwapExample) {
+    setBrandSwapOpen(false);
+    selectBlock(example.blockId);
+    if (example.fieldPath) setPendingFocusField(example.fieldPath);
+  }
+
+  function removeExamples(blockIds: string[]) {
+    const next = removeSampleBlocks(historyRef.current.present, blockIds);
+    const removed = historyRef.current.present.blocks.length - next.blocks.length;
+    if (removed === 0) return;
+    updateDoc(() => next);
+    if (blockIds.includes(selectedId ?? "")) setSelectedId(next.blocks[0]?.id ?? null);
+    setRemovedNotice(removed === 1 ? "1 bloco removido." : `${removed} blocos removidos.`);
+  }
+
+  function undoRemoveExamples() {
+    editHistory(undoHistory(historyRef.current));
+    setRemovedNotice("");
+  }
+
   function togglePublishWithoutContact(next: boolean) {
     updateDoc(prev => {
       const copy = { ...prev };
@@ -1809,6 +1872,12 @@ function SiteEditorInner({
     brandName: theme.brandName,
     brandWhatsApp: theme.whatsappNumber,
   });
+  const exampleBlockCount = brandSwapPlan.examples.length;
+  const canSwapBrand = exampleBlockCount > 0 || brandSwapPlan.changes.some(change => change.key !== "theme");
+  const exampleSummary =
+    exampleBlockCount > 0
+      ? `${exampleBlockCount} ${exampleBlockCount === 1 ? "bloco ainda tem" : "blocos ainda têm"} textos de exemplo.`
+      : "";
   const blockingPilotIssues = publishReadiness.issues.filter(
     issue =>
       issue.reason === "missing_required" ||
@@ -2600,18 +2669,27 @@ function SiteEditorInner({
         (isPilot && (pilotHiddenBlocks.length > 0 || publishReadiness.issues.length > 0)) ||
         publishChecklist.blocking.length > 0 ||
         publishChecklist.warnings.length > 0 ||
+        canSwapBrand ||
         multipleCovers) ? (
         <div className={se.notice}>
           {leaveGuard.note}
-          {publishChecklist.blocking.length > 0 || publishChecklist.warnings.length > 0 ? (
+          {publishChecklist.blocking.length > 0 || publishChecklist.warnings.length > 0 || canSwapBrand ? (
             <div className={se.warnBanner} role="status" data-publish-checklist-banner="true">
               <span>
                 <strong>{hasPublished ? "Revisão antes de publicar alterações" : "Pronto para publicar?"}</strong>{" "}
+                {exampleSummary}{" "}
                 {publishChecklist.blocking.length > 0
                   ? `${publishChecklist.blocking.length} ${publishChecklist.blocking.length === 1 ? "pendência impede" : "pendências impedem"} a publicação.`
-                  : `${publishChecklist.warnings.length} ${publishChecklist.warnings.length === 1 ? "aviso para revisar" : "avisos para revisar"}.`}
+                  : publishChecklist.warnings.length > 0
+                    ? `${publishChecklist.warnings.length} ${publishChecklist.warnings.length === 1 ? "aviso para revisar" : "avisos para revisar"}.`
+                    : null}
               </span>
               <span className={se.warnActions}>
+                {canSwapBrand ? (
+                  <button type="button" className={`${styles.button} ${styles.small}`} onClick={openBrandSwap}>
+                    Trocar pela minha marca
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className={`${styles.button} ${styles.small} ${styles.primary}`}
@@ -2980,6 +3058,18 @@ function SiteEditorInner({
       ) : null}
 
       {leaveGuard.dialog}
+      <SiteBrandSwapSheet
+        open={brandSwapOpen}
+        plan={brandSwapPlan}
+        useBrandColors={useBrandColors}
+        removedNotice={removedNotice}
+        onToggleBrandColors={setUseBrandColors}
+        onClose={closeBrandSwap}
+        onApply={applyBrandSwap}
+        onEditExample={editExample}
+        onRemoveExamples={removeExamples}
+        onUndoRemove={undoRemoveExamples}
+      />
       <SitePublishSheet
         open={publishSheetOpen}
         checklist={publishChecklist}
@@ -2991,6 +3081,7 @@ function SiteEditorInner({
         onClose={() => setPublishSheetOpen(false)}
         onConfirm={confirmPublish}
         onEditItem={focusChecklistItem}
+        onSwapBrand={openBrandSwap}
         onTogglePublishWithoutContact={togglePublishWithoutContact}
         onCopyLink={() => {
           const url = publishedSuccessUrl;

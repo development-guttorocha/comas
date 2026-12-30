@@ -249,7 +249,8 @@ test("revised Bio announces WhatsApp and links only posts with individual Instag
     { id: "two", title: "Bastidores do trabalho", caption: "Resumo", instagramPermalink: "https://instagram.com/creadora/" },
   ];
   const html = render(doc, undefined, posts);
-  assert.match(html, /href="https:\/\/wa\.me\/[^"]+"[^>]*>[\s\S]*?Serviço ou curso principal[\s\S]*?Falar no WhatsApp<\/span>/);
+  assert.match(html, /href="https:\/\/wa\.me\/[^"]+"[^>]*>[\s\S]*?WhatsApp<\/strong>[\s\S]*?Falar no WhatsApp<\/span>/);
+  assert.doesNotMatch(html, /Serviço ou curso principal/);
   assert.match(html, /href="https:\/\/www\.instagram\.com\/p\/Codigo\/"[^>]*aria-label="Publicação individual no Instagram"/);
   assert.match(html, /href="https:\/\/instagram\.com\/creadora\/?"[^>]*>Ver perfil no Instagram/);
   assert.doesNotMatch(html, /Bastidores d<\/span>|aria-label="Bastidores/);
