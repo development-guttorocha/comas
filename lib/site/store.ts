@@ -329,6 +329,15 @@ async function readSettingsRecords(sb: SupabaseConfig, ws: string): Promise<Site
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
+    if (
+      res.status === 404 ||
+      text.includes("PGRST205") ||
+      text.includes("42P01") ||
+      /could not find the table|does not exist/i.test(text)
+    ) {
+      // The legacy settings table is absent in this deployment: no legacy pages.
+      return defaultRecords();
+    }
     throw new Error(`Erro ao carregar páginas do Supabase (${res.status}): ${text.slice(0, 160)}`);
   }
   const rows = (await res.json()) as Array<{ theme?: unknown }>;
@@ -386,7 +395,9 @@ async function bootstrapDedicatedTable(
   sb: SupabaseConfig,
   ws: string,
 ): Promise<{ available: boolean; records: SitePageRecord[] }> {
-  const seedRecords = await readSettingsRecords(sb, ws).catch(() => defaultRecords());
+  // Do not swallow transient read failures (5xx/timeout): they must surface as an
+  // error instead of silently turning an existing space into an empty list.
+  const seedRecords = await readSettingsRecords(sb, ws);
   if (!seedRecords.length) {
     // IZI-18: new space with no legacy settings rows — stay empty, write nothing.
     return { available: true, records: [] };
@@ -593,11 +604,9 @@ async function listRecordsStrict(ws: string): Promise<SitePageRecord[]> {
 
 export async function listSitePageRecords(ws: string): Promise<SitePageRecord[]> {
   const cleanWs = assertWorkspaceId(ws);
-  try {
-    return await listRecordsStrict(cleanWs);
-  } catch {
-    return defaultRecords();
-  }
+  // Errors must propagate so callers (e.g. GET /api/social/site) can show an
+  // error state instead of confusing a failed read with an empty list.
+  return listRecordsStrict(cleanWs);
 }
 
 export async function listPublishedSitePageRecords(ws: string): Promise<SitePageRecord[]> {
