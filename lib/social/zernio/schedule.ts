@@ -167,6 +167,15 @@ export async function cancelPost(id: string, provider: PublishingProvider, store
   return store.status(id);
 }
 
+export class PartialCancelError extends Error {
+  constructor(
+    public readonly failed: Array<{ id: string; contentType: ContentType; scheduledFor: string }>,
+    public readonly cancelledIds: string[],
+  ) {
+    super("instagram_cancel_failed");
+  }
+}
+
 export async function cancelActiveSchedulesForPost(
   studioPostId: string,
   provider: PublishingProvider,
@@ -175,8 +184,20 @@ export async function cancelActiveSchedulesForPost(
   if (!store.listActiveForPost) return [];
   const active = await store.listActiveForPost(studioPostId);
   const cancelled = [];
+  const failed: Array<{ id: string; contentType: ContentType; scheduledFor: string }> = [];
   for (const item of active) {
-    cancelled.push(await cancelPost(item.id, provider, store));
+    try {
+      cancelled.push(await cancelPost(item.id, provider, store));
+    } catch {
+      failed.push({
+        id: item.id,
+        contentType: item.contentType === "story" ? "story" : "feed",
+        scheduledFor: item.scheduledFor,
+      });
+    }
+  }
+  if (failed.length > 0) {
+    throw new PartialCancelError(failed, cancelled.map(item => item.id));
   }
   return cancelled;
 }
