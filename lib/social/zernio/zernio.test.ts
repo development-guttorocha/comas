@@ -5,7 +5,8 @@ import sharp from "sharp";
 import { assertLeadTime, IntegrationError, parseSchedule, type ProviderPost, type PublishingProvider, type ScheduleInput } from "./contracts";
 import { makeConnectState, validConnectState } from "./oauth";
 import { ZernioRestProvider } from "./provider";
-import { refreshPost, schedulePost } from "./schedule";
+import { fitBlobsToBudget, formatPayloadMb, formatPayloadTooLargeError, ZERNIO_JPEG_QUALITY } from "./payload";
+import { prepareImage, refreshPost, schedulePost } from "./schedule";
 import { boundedBody, effectiveAccountId, readZernioEnv, requireSameOrigin, type ZernioConfig } from "./server";
 import { SupabaseScheduleStore, type Intent, type ScheduleStore } from "./store";
 import { readPublicationEvent } from "./webhook";
@@ -485,4 +486,73 @@ test("the API key alone finds the default profile and the only connected account
   assert.equal(effectiveAccountId(config, [{ id: accountId }]), accountId);
   assert.equal(effectiveAccountId(config, [{ id: accountId }, { id: providerId }]), null);
   assert.equal(effectiveAccountId({ ...config, accountId }, [{ id: providerId }]), null);
+});
+
+test("prepareImage converts opaque PNGs (RGB and opaque RGBA) to JPEG, preserves transparent PNGs and keeps JPEGs", async () => {
+  const rgbPng = await sharp({ create: { width: 108, height: 135, channels: 3, background: { r: 240, g: 120, b: 60 } } })
+    .png()
+    .toBuffer();
+  const convertedRgb = await prepareImage(new File([new Uint8Array(rgbPng)], "opaque-rgb.png", { type: "image/png" }));
+  assert.equal(convertedRgb.contentType, "image/jpeg");
+  assert.equal((await sharp(convertedRgb.bytes).metadata()).format, "jpeg");
+
+  const opaqueRgbaPng = await sharp({
+    create: { width: 108, height: 135, channels: 4, background: { r: 30, g: 80, b: 140, alpha: 1 } },
+  }).png().toBuffer();
+  const convertedRgba = await prepareImage(new File([new Uint8Array(opaqueRgbaPng)], "opaque-rgba.png", { type: "image/png" }));
+  assert.equal(convertedRgba.contentType, "image/jpeg");
+  assert.equal((await sharp(convertedRgba.bytes).metadata()).format, "jpeg");
+
+  const transparentPng = await sharp({
+    create: { width: 108, height: 135, channels: 4, background: { r: 30, g: 80, b: 140, alpha: 0.5 } },
+  }).png().toBuffer();
+  const preserved = await prepareImage(new File([new Uint8Array(transparentPng)], "alpha.png", { type: "image/png" }));
+  assert.equal(preserved.contentType, "image/png");
+  assert.equal((await sharp(preserved.bytes).metadata()).format, "png");
+
+  const jpeg = await sharp({ create: { width: 108, height: 135, channels: 3, background: { r: 20, g: 20, b: 20 } } })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+  const keptJpeg = await prepareImage(new File([new Uint8Array(jpeg)], "slide.jpg", { type: "image/jpeg" }));
+  assert.equal(keptJpeg.contentType, "image/jpeg");
+  const jpegMeta = await sharp(keptJpeg.bytes).metadata();
+  assert.equal(jpegMeta.width, 108);
+  assert.equal(jpegMeta.height, 135);
+});
+
+test("fitBlobsToBudget keeps initial quality when within budget, steps down when oversized and formats 413 with real size", async () => {
+  let reencodes = 0;
+  const small = [{ id: 1, size: 400_000 }, { id: 2, size: 450_000 }];
+  const within = await fitBlobsToBudget(small, async (item, q) => {
+    reencodes++;
+    return { ...item, size: Math.round(item.size * q) };
+  }, { budgetBytes: 4 * 1024 * 1024 });
+  assert.equal(reencodes, 0);
+  assert.equal(within.fits, true);
+  assert.equal(within.quality, ZERNIO_JPEG_QUALITY);
+  assert.equal(within.totalBytes, 850_000);
+
+  const heavy = Array.from({ length: 10 }, (_, idx) => ({ id: idx + 1, size: 600_000 }));
+  const tried: number[] = [];
+  const squeezed = await fitBlobsToBudget(heavy, async (item, q) => {
+    if (item.id === 1) tried.push(q);
+    return { ...item, size: Math.round(item.size * q) };
+  }, { budgetBytes: 4 * 1024 * 1024 });
+  assert.equal(squeezed.fits, true);
+  assert.deepEqual(tried, [0.76, 0.68]);
+  assert.equal(squeezed.quality, 0.68);
+  assert.ok(squeezed.totalBytes <= 4 * 1024 * 1024);
+
+  const impossible = Array.from({ length: 10 }, (_, idx) => ({ id: idx + 1, size: 900_000 }));
+  const stillOver = await fitBlobsToBudget(impossible, async (item, q) => ({
+    ...item,
+    size: Math.round(item.size * q),
+  }), { budgetBytes: 4 * 1024 * 1024 });
+  assert.equal(stillOver.fits, false);
+  assert.equal(stillOver.quality, 0.6);
+  assert.equal(formatPayloadMb(5_400_000), "5,1 MB");
+  const msg = formatPayloadTooLargeError(10, 5_400_000);
+  assert.match(msg, /10 imagens/);
+  assert.match(msg, /5,1 MB/);
+  assert.match(msg, /413/);
 });
