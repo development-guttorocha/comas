@@ -824,7 +824,7 @@ function WavyBack({ el, fill, border, oval }: { el: Pick<CanvasShapeEl, "w" | "h
   const line = { fill: "none", stroke: border, strokeWidth: bw, strokeLinejoin: "round" as const, strokeDasharray: el.dash ? `${bw * 3} ${bw * 2.2}` : undefined };
   return (
     <svg aria-hidden viewBox={`0 0 ${el.w} ${el.h}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, overflow: "visible", filter: shapeDropShadow(el.shadow) }}>
-      <path d={draw(el.w, el.h, wave)} fill={fill} {...(bw && !inside ? { ...line, fill } : {})} />
+      <path d={draw(el.w, el.h, wave)} {...(bw && !inside ? line : {})} fill={fill} />
       {inside ? <path transform={`translate(${gap} ${gap})`} d={draw(el.w - 2 * gap, el.h - 2 * gap, (wave * (el.w - 2 * gap)) / el.w)} {...line} /> : null}
     </svg>
   );
