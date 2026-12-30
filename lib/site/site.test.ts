@@ -1130,6 +1130,48 @@ test("Supabase multi-tenant queries, missing-column fallback, published list wit
     const lastPost = postCalls[postCalls.length - 1];
     assert.ok(lastPost?.url.includes("on_conflict=workspace_id,slug"));
     assert.equal((lastPost?.body as Array<{ workspace_id: string }>)[0]?.workspace_id, "cliente-c");
+
+    // 4c. HTTP 500 on comas_site_pages must surface as an error, never as an empty list.
+    globalThis.fetch = (async input => {
+      const url = requestUrl(input);
+      if (url.includes("/rest/v1/comas_site_pages")) {
+        return new Response("{\"message\":\"internal error\"}", { status: 500 });
+      }
+      return new Response("[]", { status: 200 });
+    }) as typeof fetch;
+    await assert.rejects(
+      () => listSitePageRecords("cliente-d"),
+      /Erro ao carregar páginas do Supabase \(500\)/,
+    );
+
+    // 4d. Empty dedicated table + failing legacy settings read must error, not bootstrap to empty.
+    globalThis.fetch = (async input => {
+      const url = requestUrl(input);
+      if (url.includes("/rest/v1/comas_site_pages")) {
+        return new Response("[]", { status: 200 });
+      }
+      if (url.includes("/rest/v1/social_settings")) {
+        return new Response("{\"message\":\"boom\"}", { status: 503 });
+      }
+      return new Response("[]", { status: 200 });
+    }) as typeof fetch;
+    await assert.rejects(
+      () => listSitePageRecords("cliente-e"),
+      /Erro ao carregar páginas do Supabase \(503\)/,
+    );
+
+    // 4e. Legacy settings table absent (404) means no legacy pages — a real empty space.
+    globalThis.fetch = (async input => {
+      const url = requestUrl(input);
+      if (url.includes("/rest/v1/comas_site_pages")) {
+        return new Response("[]", { status: 200 });
+      }
+      if (url.includes("/rest/v1/social_settings")) {
+        return new Response("{\"code\":\"PGRST205\",\"message\":\"table not found\"}", { status: 404 });
+      }
+      return new Response("[]", { status: 200 });
+    }) as typeof fetch;
+    assert.deepEqual(await listSitePageRecords("cliente-f"), []);
   } finally {
     globalThis.fetch = prevFetch;
     if (prevSbUrl === undefined) delete process.env.SUPABASE_URL;

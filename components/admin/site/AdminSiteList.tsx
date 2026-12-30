@@ -266,6 +266,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
   const [recordsBySlug, setRecordsBySlug] = useState<Map<string, SiteRecordListItem>>(new Map());
   const [theme, setTheme] = useState<SocialTheme | null>(null);
   const [error, setError] = useState("");
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
   const [grouping, setGrouping] = useState<GroupingMode>("grouped");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -281,6 +282,8 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
 
   async function load() {
     setError("");
+    setErrorStatus(null);
+    setPages(null);
     try {
       const data = await api<{
         pages: SitePage[];
@@ -295,8 +298,17 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
       setRecordsBySlug(map);
       setTheme(data.theme ?? null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível carregar as páginas.");
-      setPages([]);
+      const status = typeof (err as { status?: unknown })?.status === "number"
+        ? (err as { status: number }).status
+        : null;
+      setErrorStatus(status);
+      setError(
+        status === 401
+          ? "Sua sessão expirou. Entre novamente para ver suas páginas."
+          : "Não conseguimos carregar suas páginas agora.",
+      );
+      // Keep pages null: a failed read must never render the empty state.
+      setPages(null);
     }
   }
 
@@ -503,11 +515,30 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
         </div>
 
         {error ? (
-          <Card className="flex flex-wrap items-center justify-between gap-3 border-comas-danger/30 bg-comas-danger-soft p-4">
-            <span className="text-sm font-medium text-comas-danger">{error}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              Tentar novamente
-            </Button>
+          <Card
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 border-comas-danger/30 bg-comas-danger-soft p-6"
+          >
+            <div className="grid gap-1">
+              <strong className="text-sm font-medium text-comas-danger">{error}</strong>
+              {errorStatus !== 401 ? (
+                <span className="text-xs text-comas-danger/80">
+                  Verifique sua conexão e tente novamente.
+                </span>
+              ) : null}
+            </div>
+            {errorStatus === 401 ? (
+              <Link
+                href={`/admin/login?next=${encodeURIComponent("/admin/site")}`}
+                className="inline-flex h-9 items-center rounded-[10px] border border-comas-border bg-comas-surface px-3.5 text-xs font-semibold text-comas-ink hover:bg-comas-surface-hover"
+              >
+                Entrar novamente
+              </Link>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={() => void load()}>
+                Tentar novamente
+              </Button>
+            )}
           </Card>
         ) : null}
 
@@ -618,7 +649,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
           </div>
         ) : null}
 
-        {pages === null ? (
+        {error ? null : pages === null ? (
           <Skeleton kind="text" label="Carregando páginas do site" />
         ) : flatItems.length === 0 ? (
           <Card className="grid justify-items-start gap-3 p-6">
