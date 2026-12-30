@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { CloseIcon, SparkIcon } from "../icons";
 import { ASPECT_DIMENSIONS, canScheduleAspect, type StudioAspect } from "@/lib/social/studioTypes";
 import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
-import { MAX_FORM_BYTES } from "@/lib/social/zernio/contracts";
+import { captionLength, MAX_CAPTION_LENGTH, MAX_FORM_BYTES, truncateCaption } from "@/lib/social/zernio/contracts";
 import { formatPayloadTooLargeError, totalBlobBytes } from "@/lib/social/zernio/payload";
 import styles from "../admin.module.css";
 
@@ -41,6 +41,7 @@ const TERMINAL_ATTEMPT_ERRORS = new Set([
   "schedule_payload_changed",
   "schedule_conflict",
   "invalid_schedule",
+  "caption_too_long",
   "insufficient_schedule_lead",
   "invalid_images",
   "images_too_large",
@@ -60,6 +61,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   account_not_connected: "A conta do Instagram precisa ser conectada ou reautorizada em Conexões.",
   account_not_enabled: "Esta conta do Instagram não está habilitada para publicação neste espaço.",
   scheduling_disabled: "A publicação direta está desligada neste ambiente (ZERNIO_SCHEDULING_ENABLED).",
+  caption_too_long: "A legenda ultrapassou o limite de 2.200 caracteres do Instagram. Reduza o texto e tente novamente.",
+  invalid_schedule: "Não foi possível validar os dados do agendamento. Confira conta, horário e legenda e tente novamente.",
   insufficient_schedule_lead: "Escolha um horário com pelo menos 10 minutos de antecedência.",
   invalid_images: "As imagens exportadas não atenderam ao formato ou proporção aceitos pelo Instagram.",
   images_too_large: "As imagens exportadas ultrapassaram o limite de tamanho do envio.",
@@ -149,6 +152,9 @@ export default function ZernioScheduleDialog({
   const canSchedule = status?.state === "connected" && status?.canSchedule !== false && accounts.length > 0;
   const chosenAccount = accounts.find(acc => acc.id === accountId) ?? accounts[0];
   const chosenLabel = chosenAccount?.username ? `@${chosenAccount.username}` : "sua conta conectada";
+  const captionChars = captionLength(caption);
+  const captionExcess = Math.max(0, captionChars - MAX_CAPTION_LENGTH);
+  const captionTooLong = captionExcess > 0;
 
   function requestClose() {
     if (!submitting) onClose();
@@ -157,6 +163,10 @@ export default function ZernioScheduleDialog({
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!canSchedule || submitting) return;
+    if (captionTooLong) {
+      setError(`A legenda tem ${captionChars.toLocaleString("pt-BR")} caracteres (máximo do Instagram: ${MAX_CAPTION_LENGTH.toLocaleString("pt-BR")}). Remova ${captionExcess.toLocaleString("pt-BR")} ${captionExcess === 1 ? "caractere" : "caracteres"} para publicar.`);
+      return;
+    }
     const immediate = mode === "now";
     const targetMs = immediate ? Date.now() : Date.parse(scheduledLocal);
     if (!immediate && (!Number.isFinite(targetMs) || targetMs < Date.now() + 10 * 60_000)) {
@@ -184,6 +194,10 @@ export default function ZernioScheduleDialog({
       if (totalBytes > MAX_FORM_BYTES) {
         attemptRef.current = null;
         throw new Error(formatPayloadTooLargeError(blobs.length, totalBytes));
+      }
+      if (!immediate && targetMs < Date.now() + 10 * 60_000) {
+        attemptRef.current = null;
+        throw new Error("A exportação das imagens levou alguns segundos e o horário ficou a menos de 10 minutos de agora. Escolha um horário um pouco mais à frente.");
       }
       const isoUtc = immediate ? attempt.startedAt : new Date(targetMs).toISOString();
       const form = new FormData();
@@ -408,16 +422,43 @@ export default function ZernioScheduleDialog({
               ) : null}
 
               <label className={styles.field}>
-                <span className={styles.label}>Legenda ({caption.length}/2200)</span>
+                <span className={styles.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <span>Legenda</span>
+                  <span style={{ fontWeight: captionTooLong ? 700 : 500, color: captionTooLong ? "var(--bad)" : "var(--muted)" }}>
+                    {captionChars.toLocaleString("pt-BR")}/{MAX_CAPTION_LENGTH.toLocaleString("pt-BR")}
+                  </span>
+                </span>
                 <textarea
                   className={styles.textarea}
                   rows={5}
-                  maxLength={2200}
                   value={caption}
                   disabled={submitting}
-                  onChange={e => setCaption(e.target.value)}
+                  aria-invalid={captionTooLong || undefined}
+                  onChange={e => {
+                    setCaption(e.target.value);
+                    if (error) setError("");
+                  }}
                   placeholder="Escreva a legenda do post…"
                 />
+                {captionTooLong ? (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
+                    <span className={styles.error} style={{ margin: 0, fontSize: 12.5 }}>
+                      Passou {captionExcess.toLocaleString("pt-BR")} {captionExcess === 1 ? "caractere" : "caracteres"} do limite do Instagram.
+                    </span>
+                    <button
+                      type="button"
+                      className={`${styles.button} ${styles.small}`}
+                      style={{ minHeight: 36 }}
+                      disabled={submitting}
+                      onClick={() => {
+                        setCaption(prev => truncateCaption(prev));
+                        setError("");
+                      }}
+                    >
+                      Cortar para 2.200
+                    </button>
+                  </div>
+                ) : null}
               </label>
 
               {error ? <p className={styles.error} role="alert" style={{ margin: 0 }}>{error}</p> : null}

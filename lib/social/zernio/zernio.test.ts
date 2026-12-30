@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import sharp from "sharp";
-import { assertLeadTime, IntegrationError, parseSchedule, type ProviderPost, type PublishingProvider, type ScheduleInput } from "./contracts";
+import { assertLeadTime, captionLength, IntegrationError, MAX_CAPTION_LENGTH, parseSchedule, truncateCaption, type ProviderPost, type PublishingProvider, type ScheduleInput } from "./contracts";
 import { makeConnectState, validConnectState } from "./oauth";
 import { ZernioRestProvider } from "./provider";
 import { fitBlobsToBudget, formatPayloadMb, formatPayloadTooLargeError, ZERNIO_JPEG_QUALITY } from "./payload";
@@ -161,6 +161,38 @@ test("schedule input requires explicit confirmation and an absolute time, or pub
   data.set("scheduledFor", "2027-01-25T12:00:00Z");
   data.delete("confirm");
   assert.throws(() => parseSchedule(data), { code: "invalid_schedule" });
+});
+
+test("parseSchedule rejects captions over 2200 code points with caption_too_long and truncateCaption preserves emoji boundaries", () => {
+  const makeForm = (caption: string) => {
+    const data = new FormData();
+    data.set("id", operationId);
+    data.set("studioPostId", "studio_post");
+    data.set("accountId", accountId);
+    data.set("caption", caption);
+    data.set("confirm", "publish_now");
+    data.append("images", new Blob(["photo"], { type: "image/jpeg" }), "slide-01.jpg");
+    return data;
+  };
+
+  // 2200 code points including surrogate-pair emojis must pass (even though .length > 2200)
+  const exactWithEmoji = "a".repeat(MAX_CAPTION_LENGTH - 2) + "✨🚀";
+  assert.equal(captionLength(exactWithEmoji), MAX_CAPTION_LENGTH);
+  assert.ok(exactWithEmoji.length > MAX_CAPTION_LENGTH);
+  assert.equal(parseSchedule(makeForm(exactWithEmoji)).caption, exactWithEmoji);
+
+  // 2201 code points must return specific caption_too_long (400), not generic invalid_schedule
+  const tooLong = exactWithEmoji + "!";
+  assert.equal(captionLength(tooLong), MAX_CAPTION_LENGTH + 1);
+  assert.throws(
+    () => parseSchedule(makeForm(tooLong)),
+    (err: unknown) => err instanceof IntegrationError && err.code === "caption_too_long" && err.status === 400,
+  );
+
+  const trimmed = truncateCaption(tooLong);
+  assert.equal(captionLength(trimmed), MAX_CAPTION_LENGTH);
+  assert.equal(trimmed, exactWithEmoji);
+  assert.equal(truncateCaption(exactWithEmoji), exactWithEmoji);
 });
 
 test("publishNow sends immediate REST payload, sanitizes platformPostUrl, reconciles retries and handles 207 outcomes", async () => {

@@ -3,6 +3,17 @@ export const OPERATION_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export const MIN_LEAD_MS = 10 * 60_000;
 export const RETRY_WINDOW_MS = 23 * 60 * 60_000;
 export const MAX_FORM_BYTES = 25 * 1024 * 1024;
+export const MAX_CAPTION_LENGTH = 2200;
+
+export function captionLength(caption: string): number {
+  return Array.from(caption).length;
+}
+
+export function truncateCaption(caption: string, max = MAX_CAPTION_LENGTH): string {
+  const chars = Array.from(caption);
+  if (chars.length <= max) return caption;
+  return chars.slice(0, max).join("").trimEnd();
+}
 export const POST_STATUSES = [
   "draft", "pending_approval", "scheduled", "publishing", "published", "partial", "failed", "cancelled",
 ] as const;
@@ -80,10 +91,13 @@ export function parseSchedule(form: FormData, now = Date.now()): ScheduleInput {
     typeof id !== "string" || !OPERATION_ID.test(id) ||
     typeof studioPostId !== "string" || !/^[\w-]{1,128}$/.test(studioPostId) ||
     typeof accountId !== "string" || !OBJECT_ID.test(accountId) ||
-    typeof caption !== "string" || Array.from(caption).length > 2200 ||
+    typeof caption !== "string" ||
     (confirmation !== "schedule" && !publishNow)
   ) {
     throw new IntegrationError("invalid_schedule");
+  }
+  if (captionLength(caption) > MAX_CAPTION_LENGTH) {
+    throw new IntegrationError("caption_too_long");
   }
   const scheduledFor = publishNow && (date === null || date === "")
     ? new Date(now).toISOString()
