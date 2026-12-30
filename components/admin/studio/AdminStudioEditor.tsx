@@ -30,7 +30,6 @@ import {
   imageEl,
   layoutById,
   layoutFamilyOf,
-  FONT_WEIGHTS,
   isSlicedHeadline,
   renderFont,
   layoutsFor,
@@ -99,9 +98,9 @@ import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync"
 import { googleSyncTrashWarning } from "./googleSyncFeedback";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
-import { activeEffectGroups, TextStyleInspector } from "./inspector/TextStyleInspector";
+import { activeEffectGroups, textFontWeights, TextStyleInspector } from "./inspector/TextStyleInspector";
 import { IconButton } from "./inspector/IconButton";
-import { hasEmphasis, toggleEmphasis, type EmphasisMarker, type TextRange } from "@/lib/social/textEmphasis";
+import { hasEmphasis, removeBoldEmphasis, toggleEmphasis, type EmphasisMarker, type TextRange } from "@/lib/social/textEmphasis";
 import { GoogleFontPicker } from "./inspector/GoogleFontPicker";
 import { ensureGlyphs } from "@/components/social/glyphLoader";
 import { ensureWebFont } from "@/components/social/webFontLoader";
@@ -530,8 +529,7 @@ function StudioInner({
   const [textTabFor, setTextTabFor] = useState<{ id: string; tab: TextTab } | null>(null);
   /** Manchete dividida: elemento cuja edição de linha isolada está aberta. */
   const [lineEditFor, setLineEditFor] = useState<string | null>(null);
-  /** Seleção no campo do título inteiro (manchete dividida). */
-  const [titleRange, setTitleRange] = useState<TextRange | null>(null);
+  const [titleDraft, setTitleDraft] = useState<{ key: string; text: string; range: TextRange | null } | null>(null);
   /** Campo onde a ênfase na palavra age: o título inteiro ou a linha. */
   const [emphasisOn, setEmphasisOn] = useState<"title" | "line">("title");
   const slicedFieldRef = useRef<SlicedHeadlineHandle>(null);
@@ -2092,17 +2090,23 @@ function StudioInner({
   const sliced = slicedRole !== null;
   const lineEditOpen = Boolean(selectedElement && lineEditFor === selectedElement.id);
   const emphasisOnTitle = sliced && (emphasisOn === "title" || !lineEditOpen);
-  const emphasisText = selectedElement?.type !== "text" ? "" : emphasisOnTitle && slicedRole ? activeSlide.content[slicedRole] ?? "" : selectedElement.text;
+  const slicedFieldKey = `${activeSlide.id}_${slicedRole}`;
+  const syncTitleDraft = useCallback((text: string, range: TextRange | null) => {
+    setTitleDraft({ key: slicedFieldKey, text, range });
+  }, [slicedFieldKey]);
+  const currentTitleDraft = titleDraft?.key === slicedFieldKey ? titleDraft : null;
+  const emphasisText = emphasisOnTitle && slicedRole
+    ? currentTitleDraft?.text ?? activeSlide.content[slicedRole] ?? ""
+    : selectedElement?.type === "text" ? selectedElement.text : "";
   // Negrito na palavra não aparece em fonte de um peso só nem nas pesadas (Archivo Black, Anton): o botão avisa.
   const boldNote = (() => {
     if (selectedElement?.type !== "text") return null;
-    const weights = selectedElement.webFont ? webFontWeights(selectedElement.webFontStyles) : FONT_WEIGHTS[selectedElement.font] ?? [400];
     const font = renderFont(selectedElement, activeSlide.layoutId, theme.displayFont);
     if (!selectedElement.webFont && (font === "display" || font === "condensed")) return "Esta fonte já é pesada: use grifo ou cor.";
-    return weights.length === 1 ? "Esta fonte tem um peso só: use grifo ou cor." : null;
+    return textFontWeights(selectedElement).length === 1 ? "Esta fonte tem um peso só: use grifo ou cor." : null;
   })();
   const emphasisRange = emphasisOnTitle
-    ? titleRange
+    ? currentTitleDraft?.range ?? null
     : selectionRange && selectedElement && selectionRange.elementId === selectedElement.id ? selectionRange : null;
 
   // O inspetor da seleção: à direita da arte em telas largas, dentro do painel de ferramentas no resto.
@@ -2189,11 +2193,11 @@ function StudioInner({
                 <>
                   {sliced ? (
                     <SlicedHeadlineField
-                      key={`${activeSlide.id}_${selectedElement.role}`}
+                      key={slicedFieldKey}
                       handle={slicedFieldRef}
                       text={slicedRole ? activeSlide.content[slicedRole] ?? "" : ""}
                       onFocus={() => setEmphasisOn("title")}
-                      onSelectRange={setTitleRange}
+                      onDraftSelection={syncTitleDraft}
                       onCommit={text => {
                         const role = selectedElement.role;
                         if (!isSlicedHeadline(activeSlide, role)) return;
@@ -2252,9 +2256,11 @@ function StudioInner({
                     <span className={st.sectionLabel} style={{ marginBottom: 0 }}>Na palavra selecionada</span>
                     <div className={st.iconGroup} role="group" aria-label="Ênfase na palavra selecionada" style={{ justifySelf: "start" }}>
                       {WORD_MARKS.map(m => {
-                        const pressed = hasEmphasis(emphasisText, emphasisRange, m.marker);
-                        // Sem efeito visível, o negrito fica travado; se já estiver marcado, ainda dá para tirar.
-                        const blocked = m.marker === "*" && boldNote !== null && !pressed;
+                        const removalOnly = m.marker === "*" && boldNote !== null;
+                        const pressed = removalOnly
+                          ? removeBoldEmphasis(emphasisText, emphasisRange) !== emphasisText
+                          : hasEmphasis(emphasisText, emphasisRange, m.marker);
+                        const blocked = removalOnly && !pressed;
                         return (
                           <IconButton
                             key={m.marker}
@@ -2262,10 +2268,10 @@ function StudioInner({
                             tip={blocked ? boldNote : undefined}
                             pressed={pressed}
                             aria-disabled={blocked || undefined}
-                            aria-describedby={blocked ? "negrito-aviso" : undefined}
+                            aria-describedby={removalOnly ? "negrito-aviso" : undefined}
                             keepFocus
                             onClick={() => {
-                              if (!blocked) emphasize((text, range) => toggleEmphasis(text, range, m.marker));
+                              if (!blocked) emphasize(removalOnly ? removeBoldEmphasis : (text, range) => toggleEmphasis(text, range, m.marker));
                             }}
                           >
                             {m.icon}
@@ -2312,6 +2318,7 @@ function StudioInner({
                     section="texto"
                     el={selectedElement}
                     palette={palette}
+                    weightDescriptionId={boldNote ? "negrito-aviso" : undefined}
                     patch={(changes, opts) => patchSelectedElement(selectedElement.id, changes, opts?.history ?? true)}
                   />
 

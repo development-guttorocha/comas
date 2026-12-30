@@ -119,13 +119,18 @@ export function activeEffectGroups(el: CanvasTextEl): Set<EffectGroup> {
   return on;
 }
 
+export function textFontWeights(el: Pick<CanvasTextEl, "font" | "webFont" | "webFontStyles">): number[] {
+  return el.webFont ? webFontWeights(el.webFontStyles) : FONT_WEIGHTS[el.font] ?? [400];
+}
+
 /** Controles de estilo do texto selecionado, por aba do painel (Texto, Caixa, Efeitos). */
-export function TextStyleInspector({ el, palette, patch, letter, onLetter, section, echo }: TextInspectorProps & {
+export function TextStyleInspector({ el, palette, patch, letter, onLetter, section, echo, weightDescriptionId }: TextInspectorProps & {
   section: TextSection;
   /** Campo de eco (repetições do texto), mostrado em Efeitos. */
   echo?: React.ReactNode;
+  weightDescriptionId?: string;
 }) {
-  const weights = el.webFont ? webFontWeights(el.webFontStyles) : FONT_WEIGHTS[el.font] ?? [400];
+  const weights = textFontWeights(el);
   const singleWeight = weights.length === 1;
   const hasBox = BOX_VARIANTS.has(el.variant);
   const hasBorder = BORDER_VARIANTS.has(el.variant);
@@ -157,7 +162,7 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter, secti
                 aria-label="Peso da letra"
                 value={singleWeight ? weights[0] : nearestWeight(weights, el.weight || 400)}
                 disabled={singleWeight}
-                aria-describedby={singleWeight ? `peso-unico-${el.id}` : undefined}
+                aria-describedby={singleWeight ? weightDescriptionId : undefined}
                 onChange={e => patch({ weight: Number(e.currentTarget.value) })}
               >
                 {WEIGHTS.filter(w => weights.includes(w.id)).map(w => (
@@ -166,9 +171,6 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter, secti
                 {weights.filter(w => !WEIGHTS.some(x => x.id === w)).map(w => <option key={w} value={w}>{w}</option>)}
               </select>
             </div>
-            {singleWeight ? (
-              <span id={`peso-unico-${el.id}`} className={st.weightNote}>Peso único: destaque com grifo ou cor.</span>
-            ) : null}
           </div>
         )}
 
@@ -623,7 +625,7 @@ export function SliderField({ label, unit, min, max, step, value, auto, format, 
         </span>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
           {onAuto ? (
-            <button type="button" className={st.softChip} aria-pressed={Boolean(auto)} onClick={onAuto} style={{ minHeight: 26, padding: "2px 8px" }}>
+            <button type="button" className={`${st.softChip} ${st.autoSpaceChip}`} aria-pressed={Boolean(auto)} onClick={onAuto}>
               Automático
             </button>
           ) : null}

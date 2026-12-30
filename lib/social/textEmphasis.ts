@@ -3,6 +3,8 @@
  * (`*negrito*`, `_itálico_`, `==grifo==`) no trecho selecionado, ou na última palavra quando nada
  * está selecionado. Só mexe na string; quem desenha continua sendo `parseMarks`.
  */
+import { stripMarks } from "./canvas";
+
 export type EmphasisMarker = "*" | "_" | "==";
 
 export type TextRange = { start: number; end: number };
@@ -47,6 +49,16 @@ export function toggleEmphasis(text: string, range: TextRange | null | undefined
   }
   if (fresh(ANY[marker]).test(text)) return text.replace(fresh(ANY[marker]), "$1");
   return text.replace(/(\S+?)([.!?…:,;)]*)(\s*)$/, `${marker}$1${marker}$2$3`);
+}
+
+/** Retira pares de negrito que cruzam a seleção, ou todos quando não há seleção. */
+export function removeBoldEmphasis(text: string, range: TextRange | null | undefined): string {
+  const sel = validRange(text, range);
+  const next = text.replace(fresh(ANY["*"]), (match, inner: string, start: number) => (
+    !sel || (sel.start < start + match.length && sel.end > start) ? inner : match
+  ));
+  // Asteriscos literais dentro de outras marcas devem continuar visíveis.
+  return next !== text && stripMarks(next) === stripMarks(text) ? next : text;
 }
 
 /** A seleção já está com a marca? Sem seleção, diz se o texto tem alguma marca desse tipo. */

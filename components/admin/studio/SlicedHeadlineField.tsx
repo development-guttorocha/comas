@@ -10,6 +10,12 @@ export type SlicedHeadlineHandle = {
   apply: (edit: (text: string, range: TextRange | null) => string) => void;
 };
 
+function selectedRange(field: HTMLTextAreaElement | null): TextRange | null {
+  return field && field.selectionEnd > field.selectionStart
+    ? { start: field.selectionStart, end: field.selectionEnd }
+    : null;
+}
+
 /**
  * Campo único do texto para manchetes divididas em várias caixas (uma por linha): edita o título
  * inteiro e, ao sair do campo, a arte refaz as linhas.
@@ -18,14 +24,14 @@ export function SlicedHeadlineField({
   text,
   onCommit,
   onFocus,
-  onSelectRange,
+  onDraftSelection,
   handle,
 }: {
   text: string;
   onCommit: (text: string) => void;
   onFocus?: () => void;
-  /** Seleção atual do campo (para o estado dos botões de ênfase). */
-  onSelectRange?: (range: TextRange | null) => void;
+  /** Texto e seleção atuais do campo, antes mesmo de aplicar a edição à arte. */
+  onDraftSelection: (text: string, range: TextRange | null) => void;
   handle?: Ref<SlicedHeadlineHandle>;
 }) {
   const [draft, setDraft] = useState(text);
@@ -36,6 +42,10 @@ export function SlicedHeadlineField({
     if (!focused) setDraft(text);
   }, [text, focused]);
 
+  useEffect(() => {
+    onDraftSelection(draft, selectedRange(fieldRef.current));
+  }, [draft, onDraftSelection]);
+
   const commitText = (value: string) => {
     const next = value.replace(/\s+/g, " ").trim();
     if (next && next !== text) onCommit(next);
@@ -44,11 +54,10 @@ export function SlicedHeadlineField({
   useImperativeHandle(handle, () => ({
     apply: edit => {
       const field = fieldRef.current;
-      const range = field && field.selectionEnd > field.selectionStart ? { start: field.selectionStart, end: field.selectionEnd } : null;
-      const next = edit(draft, range);
-      if (next === draft) return;
+      const current = field?.value ?? draft;
+      const next = edit(current, selectedRange(field));
+      if (next === current) return;
       setDraft(next);
-      onSelectRange?.(null);
       commitText(next);
     },
   }));
@@ -67,10 +76,7 @@ export function SlicedHeadlineField({
           onFocus?.();
         }}
         onChange={e => setDraft(e.currentTarget.value)}
-        onSelect={e => {
-          const f = e.currentTarget;
-          onSelectRange?.(f.selectionEnd > f.selectionStart ? { start: f.selectionStart, end: f.selectionEnd } : null);
-        }}
+        onSelect={e => onDraftSelection(e.currentTarget.value, selectedRange(e.currentTarget))}
         onBlur={() => {
           setFocused(false);
           commitText(draft);

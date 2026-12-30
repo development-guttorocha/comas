@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseMarks } from "./canvas";
-import { hasEmphasis, toggleEmphasis } from "./textEmphasis";
+import { hasEmphasis, removeBoldEmphasis, toggleEmphasis } from "./textEmphasis";
 
 test("negrito na seleção vira *marca* que o motor lê como negrito", () => {
   const text = "Uma frase já tira seu post do branco.";
@@ -34,4 +34,27 @@ test("hasEmphasis diz se a seleção está dentro da marca", () => {
   assert.equal(hasEmphasis(text, { start: inner, end: inner + 3 }, "=="), true);
   assert.equal(hasEmphasis(text, { start: 0, end: 4 }, "=="), false);
   assert.equal(hasEmphasis(text, null, "*"), false);
+});
+
+test("em fonte restrita, selecionar parte da expressão retira o par existente inteiro", () => {
+  const text = "*meu post* e *seu*";
+  assert.equal(removeBoldEmphasis(text, { start: 1, end: 4 }), "meu post e *seu*");
+  assert.equal(removeBoldEmphasis(text, { start: 5, end: 9 }), "meu post e *seu*");
+  assert.equal(removeBoldEmphasis(text, { start: 0, end: 10 }), "meu post e *seu*");
+});
+
+test("remover vários negritos mantém palavras sem marca e outras ênfases", () => {
+  const text = "*meu* e *seu* com _itálico_";
+  for (const range of [null, { start: 0, end: 13 }]) {
+    const next = removeBoldEmphasis(text, range);
+    assert.equal(next, "meu e seu com _itálico_");
+    assert.ok(parseMarks(next).every(run => !run.bold));
+  }
+  assert.equal(removeBoldEmphasis(text, { start: 6, end: 7 }), text);
+});
+
+test("uma edição recente sem negrito não recebe marcas nem perde asteriscos literais", () => {
+  assert.equal(removeBoldEmphasis("Na loja hoje", { start: 3, end: 7 }), "Na loja hoje");
+  const literal = "==no *meu* post==";
+  assert.equal(removeBoldEmphasis(literal, null), literal);
 });
