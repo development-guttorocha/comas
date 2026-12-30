@@ -1767,6 +1767,10 @@
   gap: 12px;
 }
 
+.postsToolbar {
+  min-height: 36px;
+}
+
 /* Grade visual de posts salvos */
 .postsGrid {
   display: grid;
@@ -1774,9 +1778,8 @@
   gap: 14px;
 }
 
-/* Reserva a altura da grade enquanto a lista carrega para evitar salto (CLS) da seção abaixo. */
+/* Grade estática durante a carga; seções abaixo só montam com a lista pronta para zerar o CLS em 0, 2 ou 60+ posts. */
 .postsGridSkeleton {
-  min-height: min(760px, 82dvh);
   align-content: start;
 }
 
@@ -1809,9 +1812,6 @@
 }
 
 .postCard {
-  /* Cartão fora da tela não entra no cálculo da página; a altura guardada mantém a barra de rolagem estável. */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 290px;
   display: flex;
   flex-direction: column;
   border-radius: 16px;
@@ -1821,6 +1821,12 @@
   text-decoration: none;
   color: inherit;
   transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 160ms ease, border-color 160ms ease;
+}
+
+/* Cartões fora da dobra inicial mantêm economia de layout; os 10 primeiros medem a altura real já no 1º quadro (sem micro-salto). */
+.postCard:nth-child(n + 11) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 304px;
 }
 
 .postCard:hover {

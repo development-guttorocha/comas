@@ -141,6 +141,7 @@ export default function AdminStudioList() {
 
   const [docs, setDocs] = useState<PostSummary[] | null>(null);
   const [customTemplates, setCustomTemplates] = useState<CustomStudioTemplate[]>([]);
+  const [templatesReady, setTemplatesReady] = useState(false);
   const [postAspectFilter, setPostAspectFilter] = useState<"all" | StudioAspect>("all");
   const [theme, setTheme] = useState<SocialTheme>(DEFAULT_SOCIAL_THEME);
   const niche = useNiche(theme.handle, theme.niche);
@@ -184,24 +185,32 @@ export default function AdminStudioList() {
   }, [searchParams, router]);
 
   useEffect(() => {
+    let alive = true;
     api<{ posts: PostSummary[]; theme: SocialTheme; aiProvider: string | null }>("/api/social/posts?view=list")
       .then(data => {
+        if (!alive) return;
         setDocs(data.posts);
         setTheme(data.theme);
         setAiProvider(data.aiProvider);
       })
       .catch(err => {
+        if (!alive) return;
         show(err);
         setDocs([]);
       });
     fetch("/api/social/templates", { cache: "no-store" })
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
+        if (!alive) return;
         if (data && Array.isArray(data.templates)) {
           setCustomTemplates(data.templates as CustomStudioTemplate[]);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setTemplatesReady(true);
+      });
+    return () => { alive = false; };
   }, [show]);
 
   useEffect(() => {
@@ -221,6 +230,7 @@ export default function AdminStudioList() {
     });
   }, [docs, query, postAspectFilter]);
   const growing = useGrowingList(visible.length);
+  const showSecondarySections = docs !== null && templatesReady;
 
 
   function toggleOutput(kind: StudioOutputKind) {
@@ -702,7 +712,11 @@ export default function AdminStudioList() {
 
           {/* GALERIA VISUAL DE POSTS SALVOS — SEMPRE ACIMA DA DOBRA */}
           <section className={st.postsSection} aria-labelledby="recent-posts-title">
-            <div className={styles.toolbar}>
+            <h2 id="recent-posts-title" className={styles.visuallyHidden ?? undefined} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0,0,0,0)" }}>
+              Posts salvos
+            </h2>
+
+            <div className={`${styles.toolbar} ${st.postsToolbar}`}>
               <div className={st.chipScroller} role="group" aria-label="Filtrar posts por formato">
                 {([
                   ["all", "Todos"],
@@ -732,12 +746,8 @@ export default function AdminStudioList() {
               ) : null}
             </div>
 
-            <h2 id="recent-posts-title" className={styles.visuallyHidden ?? undefined} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0,0,0,0)" }}>
-              Posts salvos
-            </h2>
-
             {!docs ? (
-              <div className={`${st.postsGrid} ${st.postsGridSkeleton}`} role="status" aria-label="Carregando seus posts">
+              <div key="posts-loading" className={`${st.postsGrid} ${st.postsGridSkeleton}`} role="status" aria-label="Carregando seus posts">
                 {Array.from({ length: 8 }, (_, index) => (
                   <div key={index} className={`${st.postCard} ${st.postCardSkeleton}`} aria-hidden="true">
                     <div className={st.postCardPreview}>
@@ -754,7 +764,7 @@ export default function AdminStudioList() {
                 ))}
               </div>
             ) : visible.length === 0 ? (
-              <div className={styles.emptyBody}>
+              <div key="posts-empty" className={styles.emptyBody}>
                 <p style={{ margin: 0 }}>Nenhum post encontrado.</p>
                 <button type="button" className={`${styles.button} ${styles.primary}`} onClick={openAiModal}>
                   <SparkIcon />Criar com IA
@@ -764,17 +774,17 @@ export default function AdminStudioList() {
                 </button>
               </div>
             ) : (
-              <div className={st.postsGrid}>
+              <div key="posts-grid" className={st.postsGrid}>
                 {visible.slice(0, growing.count).map(doc => (
                   <PostCard key={doc.id} doc={doc} theme={theme} onDuplicate={duplicateStable} onDelete={deleteStable} />
                 ))}
               </div>
             )}
-            <div ref={growing.ref} aria-hidden />
+            {docs && visible.length > growing.count ? <div ref={growing.ref} aria-hidden /> : null}
           </section>
 
           {/* MEUS MODELOS SALVOS */}
-          {customTemplates.length > 0 ? (
+          {showSecondarySections && customTemplates.length > 0 ? (
             <section className={st.templatesSection} aria-labelledby="custom-templates-title">
               <div className={st.sectionHeadRow}>
                 <div>
@@ -834,27 +844,29 @@ export default function AdminStudioList() {
           ) : null}
 
           {/* MODELOS: um atalho por estilo; a escolha completa fica em /admin/modelos */}
-          <section className={st.templatesSection} aria-labelledby="starter-templates-title">
-            <div className={st.sectionHeadRow}>
-              <div>
-                <h2 id="starter-templates-title">Comece por um estilo</h2>
-                <p>{STARTER_TEMPLATES.length} modelos em {PACK_FAMILIES.length} pacotes, para carrossel, post único e story.</p>
+          {showSecondarySections ? (
+            <section className={st.templatesSection} aria-labelledby="starter-templates-title">
+              <div className={st.sectionHeadRow}>
+                <div>
+                  <h2 id="starter-templates-title">Comece por um estilo</h2>
+                  <p>{STARTER_TEMPLATES.length} modelos em {PACK_FAMILIES.length} pacotes, para carrossel, post único e story.</p>
+                </div>
               </div>
-            </div>
-            <ul className={st.packStrip}>
-              {families.map(family => {
-                const template = familyTemplates(family, "carousel")[0];
-                return template ? (
-                  <li key={family}>
-                    <Link href={`/admin/modelos#pacote-${family}`} className={st.packStripItem}>
-                      <TemplateThumb template={template} theme={theme} niche={niche.kit} wait={!docs} />
-                      <span>{packName(family)}</span>
-                    </Link>
-                  </li>
-                ) : null;
-              })}
-            </ul>
-          </section>
+              <ul className={st.packStrip}>
+                {families.map(family => {
+                  const template = familyTemplates(family, "carousel")[0];
+                  return template ? (
+                    <li key={family}>
+                      <Link href={`/admin/modelos#pacote-${family}`} className={st.packStripItem}>
+                        <TemplateThumb template={template} theme={theme} niche={niche.kit} />
+                        <span>{packName(family)}</span>
+                      </Link>
+                    </li>
+                  ) : null;
+                })}
+              </ul>
+            </section>
+          ) : null}
         </div>
       </div>
 
