@@ -494,6 +494,86 @@ export const TYPE_SETS: readonly TypeSet[] = [
     fonts: { sans: HOST, display: { family: "Pirata One", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
   {
+    id: "mei_sussurro", label: "Sussurro", hint: "Serifa condensada fina e geométrica redonda",
+    fonts: { sans: FIGT, display: { family: "Poppins", styles: "700", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.12 }, script: { family: "Instrument Serif", styles: "400,400i", scale: 1.12 }, hand: { family: "Caveat", styles: "600", scale: 1.1 }, condensed: { family: "Oswald", styles: "500", scale: 1 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "display", weight: 700 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
+    id: "mei_folga", label: "Folga", hint: "Serifa macia e reta limpa",
+    fonts: { sans: FIGT, display: { family: "Figtree", styles: "800", scale: 1 }, serif: { family: "Fraunces", styles: "300,300i", scale: 0.92 }, script: { family: "Fraunces", styles: "300,300i", scale: 0.92 }, hand: { family: "Caveat", styles: "600", scale: 1.1 }, condensed: { family: "Oswald", styles: "500", scale: 1 } },
+    voices: { main: { font: "serif", weight: 300 }, alt: { font: "display", weight: 800 }, accent: { font: "serif", weight: 300 } },
+  },
+  {
+    id: "mei_basta", label: "O bastante", hint: "Alto contraste clássico e reta larga",
+    fonts: { sans: FIGT, display: { family: "Outfit", styles: "700", scale: 1 }, serif: { family: "Playfair Display", styles: "400,400i", scale: 0.92 }, script: { family: "Playfair Display", styles: "400,400i", scale: 0.92 }, hand: { family: "Caveat", styles: "600", scale: 1.1 }, condensed: { family: "Oswald", styles: "500", scale: 1 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "display", weight: 700 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
+    id: "mei_angulo", label: "Outro ângulo", hint: "Serifa estreita de livro e reta firme",
+    fonts: { sans: FIGT, display: { family: "Plus Jakarta Sans", styles: "800", scale: 1 }, serif: { family: "Libre Caslon Condensed", styles: "400,400i", scale: 1.08 }, script: { family: "Libre Caslon Condensed", styles: "400,400i", scale: 1.08 }, hand: { family: "Caveat", styles: "600", scale: 1.1 }, condensed: { family: "Oswald", styles: "500", scale: 1 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "display", weight: 800 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
+    id: "mei_alicerce", label: "Alicerce", hint: "Serifa delicada e reta de placa",
+    fonts: { sans: FIGT, display: { family: "Urbanist", styles: "800", scale: 1 }, serif: { family: "Cormorant Garamond", styles: "500,500i", scale: 1.12 }, script: { family: "Cormorant Garamond", styles: "500,500i", scale: 1.12 }, hand: { family: "Caveat", styles: "600", scale: 1.1 }, condensed: { family: "Oswald", styles: "500", scale: 1 } },
+    voices: { main: { font: "serif", weight: 500 }, alt: { font: "display", weight: 800 }, accent: { font: "serif", weight: 500 } },
+  },
+  {
+    id: "mei_umso", label: "Um só", hint: "Fio e curva de moda, com reta moderna",
+    fonts: { sans: FIGT, display: { family: "Red Hat Display", styles: "800", scale: 1 }, serif: { family: "Bodoni Moda", styles: "400,400i", scale: 0.94 }, script: { family: "Bodoni Moda", styles: "400,400i", scale: 0.94 }, hand: { family: "Caveat", styles: "600", scale: 1.1 }, condensed: { family: "Oswald", styles: "500", scale: 1 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "display", weight: 800 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
+    id: "mei_demora", label: "Demora", hint: "Serifa de imprensa antiga e reta bem redonda",
+    fonts: { sans: FIGT, display: { family: "Nunito", styles: "900", scale: 1 }, serif: { family: "Ibarra Real Nova", styles: "500,500i", scale: 1.04 }, script: { family: "Ibarra Real Nova", styles: "500,500i", scale: 1.04 }, hand: { family: "Caveat", styles: "600", scale: 1.1 }, condensed: { family: "Oswald", styles: "500", scale: 1 } },
+    voices: { main: { font: "serif", weight: 500 }, alt: { font: "display", weight: 900 }, accent: { font: "serif", weight: 500 } },
+  },
+  {
+    id: "mei_limpo", label: "Limpo", hint: "Serifa de jornal fina e reta compacta",
+    fonts: { sans: FIGT, display: { family: "Gabarito", styles: "800", scale: 1 }, serif: { family: "Newsreader", styles: "300,300i", scale: 1 }, script: { family: "Newsreader", styles: "300,300i", scale: 1 }, hand: { family: "Caveat", styles: "600", scale: 1.1 }, condensed: { family: "Oswald", styles: "500", scale: 1 } },
+    voices: { main: { font: "serif", weight: 300 }, alt: { font: "display", weight: 800 }, accent: { font: "serif", weight: 300 } },
+  },
+  {
+    id: "mus_acervo", label: "Sala principal", hint: "Reta e pesada, com cursiva de assinatura",
+    fonts: { sans: FIGT, display: { family: "Archivo Black", styles: "400", scale: 1 }, condensed: { family: "League Gothic", styles: "400", scale: 1 }, script: { family: "Mr Dafoe", styles: "400", scale: 1 }, hand: { family: "Mr Dafoe", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "condensed", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_redoma", label: "Vitrine", hint: "Alto contraste de moda, com cursiva fina",
+    fonts: { sans: FIGT, display: { family: "Bodoni Moda", styles: "800", scale: 1 }, condensed: { family: "Oswald", styles: "500", scale: 1 }, script: { family: "Herr Von Muellerhoff", styles: "400", scale: 1.35 }, hand: { family: "Herr Von Muellerhoff", styles: "400", scale: 1.35 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "condensed", weight: 500 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_emenda", label: "Restauro", hint: "Serifa cheia, com cursiva de pena",
+    fonts: { sans: FIGT, display: { family: "Rozha One", styles: "400", scale: 1 }, condensed: { family: "League Gothic", styles: "400", scale: 1 }, script: { family: "Mrs Sheppards", styles: "400", scale: 1.05 }, hand: { family: "Mrs Sheppards", styles: "400", scale: 1.05 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "condensed", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_vago", label: "Sala vazia", hint: "Estreita e alta de cartaz",
+    fonts: { sans: FIGT, display: { family: "Big Shoulders Display", styles: "900", scale: 1 }, condensed: { family: "Oswald", styles: "500", scale: 1 }, script: { family: "Yellowtail", styles: "400", scale: 1 }, hand: { family: "Yellowtail", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "condensed", weight: 500 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_visita", label: "Audioguia", hint: "Compacta e simpática",
+    fonts: { sans: FIGT, display: { family: "Darker Grotesque", styles: "900", scale: 1 }, condensed: { family: "Oswald", styles: "500", scale: 1 }, script: { family: "Meow Script", styles: "400", scale: 1.1 }, hand: { family: "Meow Script", styles: "400", scale: 1.1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "condensed", weight: 500 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_rascunho", label: "Estudo", hint: "Egípcia de cartaz antigo, com letra à mão",
+    fonts: { sans: FIGT, display: { family: "Ultra", styles: "400", scale: 1 }, condensed: { family: "League Gothic", styles: "400", scale: 1 }, script: { family: "Nothing You Could Do", styles: "400", scale: 0.9 }, hand: { family: "Nothing You Could Do", styles: "400", scale: 0.9 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "condensed", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_detalhe", label: "Miniatura", hint: "Serifa elegante, com cursiva solta",
+    fonts: { sans: FIGT, display: { family: "Playfair Display", styles: "900", scale: 1 }, condensed: { family: "League Gothic", styles: "400", scale: 1 }, script: { family: "Licorice", styles: "400", scale: 1.25 }, hand: { family: "Licorice", styles: "400", scale: 1.25 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "condensed", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_calma", label: "Banco da sala", hint: "Serifa quieta, com cursiva redonda",
+    fonts: { sans: FIGT, display: { family: "Gloock", styles: "400", scale: 1 }, condensed: { family: "Oswald", styles: "500", scale: 1 }, script: { family: "Sacramento", styles: "400", scale: 1.2 }, hand: { family: "Sacramento", styles: "400", scale: 1.2 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "condensed", weight: 500 }, accent: { font: "script", weight: 400 } },
+  },
+  {
     id: "ach_sites", label: "Navegador", hint: "Larga e esperta, com texto limpo",
     fonts: { sans: FIGT, display: { family: "Syne", styles: "800", scale: 1 }, condensed: { family: "Syne", styles: "800", scale: 1 }, script: { family: "Permanent Marker", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
     voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
@@ -686,7 +766,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { achado: "ach_sites", tecla: "tec_repete", natureza: "nat_pavio", prazer: "prz_oi", preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { meia: "mei_sussurro", museu: "mus_acervo", achado: "ach_sites", tecla: "tec_repete", natureza: "nat_pavio", prazer: "prz_oi", preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 

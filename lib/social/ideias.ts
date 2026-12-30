@@ -1,6 +1,8 @@
 import sizes from "@/content/social/cenas-3d.json";
 import type { SlideLook } from "./canvas";
 import { DENTRO_COVERS, DENTRO_IDEAS } from "./ideiasDentro";
+import { MEIA_COVERS, MEIA_IDEAS } from "./ideiasMeia";
+import { MUSEU_COVERS, MUSEU_IDEAS } from "./ideiasMuseu";
 import { ACHADO_COVERS, ACHADO_IDEAS } from "./ideiasAchado";
 import { TECLA_COVERS, TECLA_IDEAS } from "./ideiasTecla";
 import { NATUREZA_COVERS, NATUREZA_IDEAS } from "./ideiasNatureza";
@@ -19,7 +21,7 @@ import { RETRATO_COVERS, RETRATO_IDEAS } from "./ideiasRetrato";
  * objeto muda de estado de página em página. Cena, cor e fonte são da história e não mudam com o nicho;
  * o que muda é a frase da capa, a lista e o convite.
  */
-export type IdeaId = "sites" | "salvos" | "indico" | "menos" | "ferramenta" | "antes" | "degraca" | "costume" | "repete" | "igual" | "maisuma" | "amanha" | "porque" | "tododia" | "denovo" | "voltei" | "pavio" | "ratoeira" | "castelo" | "gelo" | "pirulito" | "toco" | "ovo" | "telefone" | "oi" | "equipe" | "rotina" | "comeco" | "achismo" | "jogo" | "combinado" | "motivo" | "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta" | "micanga" | "cromo" | "abas" | "vitrine" | "cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo" | "outdoor" | "cartola" | "maquina" | "monitor" | "balde" | "latas" | "anzol" | "pedra" | "esconde" | "deboche" | "pedaco" | "segredo" | "susto" | "extra" | "trono" | "festa" | "fala" | "aceso" | "colo" | "tamanho" | "eco" | "agora" | "ginga" | "salto" | "cafezinho" | "rua" | "folego" | "ceu" | "domingo" | "juntas" | "offline" | "espelho" | "liquida" | "chegada" | "combo" | "entrega" | "ultimas" | "cupom" | "valor" | "volte";
+export type IdeaId = "sussurro" | "folga" | "basta" | "angulo" | "alicerce" | "umso" | "demora" | "limpo" | "acervo" | "redoma" | "emenda" | "vago" | "visita" | "rascunho" | "detalhe" | "calma" | "sites" | "salvos" | "indico" | "menos" | "ferramenta" | "antes" | "degraca" | "costume" | "repete" | "igual" | "maisuma" | "amanha" | "porque" | "tododia" | "denovo" | "voltei" | "pavio" | "ratoeira" | "castelo" | "gelo" | "pirulito" | "toco" | "ovo" | "telefone" | "oi" | "equipe" | "rotina" | "comeco" | "achismo" | "jogo" | "combinado" | "motivo" | "escada" | "marca" | "torre" | "gaiola" | "novelo" | "relogio" | "papel" | "fosforo" | "lupa" | "tijolos" | "chaves" | "cadeiras" | "boneca" | "trav" | "cabeca" | "porta" | "micanga" | "cromo" | "abas" | "vitrine" | "cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo" | "outdoor" | "cartola" | "maquina" | "monitor" | "balde" | "latas" | "anzol" | "pedra" | "esconde" | "deboche" | "pedaco" | "segredo" | "susto" | "extra" | "trono" | "festa" | "fala" | "aceso" | "colo" | "tamanho" | "eco" | "agora" | "ginga" | "salto" | "cafezinho" | "rua" | "folego" | "ceu" | "domingo" | "juntas" | "offline" | "espelho" | "liquida" | "chegada" | "combo" | "entrega" | "ultimas" | "cupom" | "valor" | "volte";
 export type Pair = readonly [title: string, body: string];
 
 export type Idea = {
@@ -46,6 +48,8 @@ export type Idea = {
   nichePhotos?: Record<string, { shots: readonly string[]; cuts: readonly string[] }>;
   /** As fotos da história são as do nicho, todas, para páginas com mais de uma. */
   nicheScenes?: true;
+  /** Com `nicheScenes`: a pessoa recortada de cada nicho, que entra depois das fotos. */
+  nicheCuts?: Record<string, string>;
   /** Passos próprios de cada nicho, quando a história indica coisas de verdade. */
   byNiche?: Record<string, readonly Pair[]>;
   /** Textos dos nichos que não anunciam preço nem desconto (`NO_PRICE`). */
@@ -152,7 +156,7 @@ export const IDEAS: readonly Idea[] = [
   ...RETRATO_IDEAS,
   ...METAFORA_IDEAS,
   ...FIGURINHA_IDEAS,
-  ...ACHADO_IDEAS, ...TECLA_IDEAS,
+  ...MEIA_IDEAS, ...MUSEU_IDEAS, ...ACHADO_IDEAS, ...TECLA_IDEAS,
   ...NATUREZA_IDEAS,
   ...PRAZER_IDEAS,
   ...PRECO_IDEAS,
@@ -182,7 +186,7 @@ export const ideaUrls = (ids: string | undefined | null): string[] =>
 export const ideaLook = (idea: Idea, scenes: readonly number[] = Array.from({ length: idea.scenes }, (_, i) => i + 1), niche?: { id: string; seed: number }): SlideLook => {
   if (idea.nicheScenes) {
     const all = scenesOf(niche?.id), at = (niche?.seed ?? 0) % all.length;
-    return { typeSet: idea.typeSet, photos: [...all.slice(at), ...all.slice(0, at)].slice(0, 8).join(",") };
+    return { typeSet: idea.typeSet, photos: [...[...all.slice(at), ...all.slice(0, at)].slice(0, 8), ...(idea.nicheCuts ? [`corte-${idea.nicheCuts[niche?.id ?? "geral"] ?? idea.nicheCuts.geral}`] : [])].join(",") };
   }
   // Nas histórias com foto inteira, o nicho que tem foto própria usa a dele.
   const own = (idea.shots || idea.own) && niche ? (idea.nichePhotos ?? DIA_NICHE)[niche.id] : undefined, turn = (list: readonly string[]) => [list[(niche?.seed ?? 0) % list.length]!];
@@ -428,7 +432,7 @@ export const IDEA_COVERS: Record<IdeaId, Record<string, Pair>> = {
   ...GENTE_COVERS,
   ...(RETRATO_COVERS as Record<"cobra" | "zap" | "derrete" | "riso" | "brilha" | "fumaca" | "recado" | "santo", Record<string, Pair>>),
   ...(FIGURINHA_COVERS as Record<"esconde" | "deboche" | "pedaco" | "segredo" | "susto" | "extra" | "trono" | "festa", Record<string, Pair>>),
-  ...ACHADO_COVERS, ...TECLA_COVERS,
+  ...MEIA_COVERS, ...MUSEU_COVERS, ...ACHADO_COVERS, ...TECLA_COVERS,
   ...NATUREZA_COVERS,
   ...(PRAZER_COVERS as Record<"oi" | "equipe" | "rotina" | "comeco" | "achismo" | "jogo" | "combinado" | "motivo", Record<string, Pair>>),
   ...(PRECO_COVERS as Record<"liquida" | "chegada" | "combo" | "entrega" | "ultimas" | "cupom" | "valor" | "volte", Record<string, Pair>>),

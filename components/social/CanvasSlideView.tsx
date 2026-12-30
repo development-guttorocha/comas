@@ -48,6 +48,7 @@ import { useWebFonts } from "./webFontLoader";
 import { DrawOverlay, PathArtwork, type PenMode } from "./FreehandLayer";
 import type { StudioAspect } from "@/lib/social/studioTypes";
 import { isFrontCutout } from "@/lib/social/photoTrace";
+import { horizonOf, walk } from "@/lib/social/perspective";
 import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
 import { SNAP_SCREEN_PX, snapGuides, snapMove, snapResize, snapTargets, STORY_SAFE, type SnapGuide, type SnapTargets } from "@/lib/social/snapping";
 import type { SocialPalette, SocialTheme } from "@/lib/social/types";
@@ -118,6 +119,14 @@ function wrappedSize(el: CanvasTextEl, plain: string): number {
   return 12;
 }
 
+/** Largura, em corpos, da linha mais comprida que a pessoa escreveu. */
+function widestRow(el: CanvasTextEl, plain: string): number {
+  const rows = (el.upper ? plain.toUpperCase() : plain).split("\n").map(r => measuredWidth(el.webFont, el.weight, Boolean(el.italic), r, el.letterSpacing ?? 0) ?? liveWidth(el, r));
+  return Math.max(...rows.map((r, i) => (r ?? 0) + staggerEm(el.stagger, i)));
+}
+/** O corpo escolhido só cabe se a linha quebrar (ver `wrappedSize`). */
+const mustWrap = (el: CanvasTextEl, rawText: string, size: number) => el.measured === "lines" && widestRow(el, stripMarks(rawText).trim()) * size > el.w * 1.04;
+
 /** Gently shrinks font size when text grows longer than its box, avoiding clipping or overlap. */
 function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
@@ -130,8 +139,7 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   }
   // Linha medida na fonte real: só encolhe quando o texto passa da caixa, e nunca por estimativa.
   if (el.measured === "lines") {
-    const rows = (el.upper ? plain.toUpperCase() : plain).split("\n").map(r => measuredWidth(el.webFont, el.weight, Boolean(el.italic), r, el.letterSpacing ?? 0) ?? liveWidth(el, r));
-    const em = Math.max(...rows.map((r, i) => (r ?? 0) + staggerEm(el.stagger, i)));
+    const em = widestRow(el, plain);
     const whole = em > 0 ? Math.max(12, Math.min(el.size, Math.floor((el.w * 1.02) / em))) : el.size;
     // Texto novo, bem mais comprido que o do modelo: quebra em mais linhas em vez de virar uma linha miúda.
     return whole < el.size * 0.8 && !el.stagger && !el.lineRule ? Math.max(whole, wrappedSize(el, plain)) : whole;
@@ -849,6 +857,9 @@ function WavyBack({ el, fill, border, oval }: { el: Pick<CanvasShapeEl, "w" | "h
   );
 }
 
+/** Alto em meio círculo; embaixo, o canto comum. */
+const archRadius = (w: number, r: number) => `${Math.max(0, w / 2)}px ${Math.max(0, w / 2)}px ${r}px ${r}px`;
+
 function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
   const color = resolveColor(el.fill, palette, slideBg);
   const borderHex = el.borderWidth ? resolveColor(el.borderColor ?? "primary", palette, slideBg) : undefined;
@@ -1139,19 +1150,19 @@ function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palett
           position: "relative",
           boxSizing: "border-box",
           border: `${fw}px solid ${color}`,
-          borderRadius: `${r}px`,
+          borderRadius: el.arch ? archRadius(el.w, r) : `${r}px`,
           opacity: el.opacity ?? 0.16,
           pointerEvents: "none",
         }}
       >
-        <div
+        {el.single ? null : <div
           style={{
             position: "absolute",
             inset: 8 + fw,
             border: `${Math.max(1, fw / 2)}px solid ${color}`,
-            borderRadius: `${Math.max(8, r - 8)}px`,
+            borderRadius: el.arch ? archRadius(el.w - 16 - 4 * fw, Math.max(8, r - 8)) : `${Math.max(8, r - 8)}px`,
           }}
-        />
+        />}
       </div>
     );
   }
@@ -1225,7 +1236,7 @@ function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palett
         boxSizing: "border-box",
         background: color,
         opacity: el.opacity ?? 1,
-        borderRadius: el.shape === "circle" ? (el.oval ? "50%" : "9999px") : `${el.radius ?? 24}px`,
+        borderRadius: el.shape === "circle" ? (el.oval ? "50%" : "9999px") : el.arch ? archRadius(el.w, el.radius ?? 0) : `${el.radius ?? 24}px`,
         ...edgeCss(el.borderWidth, borderHex, el.dash),
         boxShadow: shadowCss(el.shadow),
       }}
@@ -1509,6 +1520,13 @@ export default function CanvasSlideView({
 
     if (d.kind === "move") {
       if (d.fullBleed) return;
+      const mover = slide.elements.find(x => x.id === d.id), horizon = mover && horizonOf(mover);
+      if (horizon !== undefined) {
+        // Quem anda pela sala encolhe ao subir e cresce ao descer, com os pés onde a pessoa soltou.
+        setGuides([]);
+        onChangeElement(d.id, clampToMargin(walk(s, horizon, dx, dy), aspect), recordHistory);
+        return;
+      }
       const free = { x: s.x + dx, y: s.y + dy, w: s.w, h: s.h };
       const rotated = Boolean(s.rotation);
       const clamped = clampToMargin(snapping ? snapMove(free, d.snap, threshold, rotated) : free, aspect);
@@ -1753,7 +1771,7 @@ export default function CanvasSlideView({
       textAlignLast: el.justify === "spread" ? "justify" : undefined,
       wordBreak: "break-word",
       whiteSpace: "pre-wrap",
-      textWrap: el.measured && !isEditing ? "nowrap" : fontSize >= 48 && !el.justify && !el.list ? "balance" : undefined,
+      textWrap: el.measured && !isEditing && !mustWrap(el, resolved || el.text, fontSize) ? "nowrap" : fontSize >= 48 && !el.justify && !el.list ? "balance" : undefined,
       fontVariantNumeric: el.role === "chrome" || el.role === "step" ? "tabular-nums" : undefined,
     };
 

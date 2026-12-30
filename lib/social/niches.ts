@@ -359,6 +359,36 @@ const ORDEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "ord_sol", typeSet: "ordem" },
 };
 
+/** Meia Voz: o tom do post e a letra que combinam com o nicho. */
+const MEIA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "mei_ceu", typeSet: "mei_sussurro" },
+  mesa_contabil: { paletteId: "mei_pedra", typeSet: "mei_angulo" },
+  mesa_idiomas: { paletteId: "mei_ceu", typeSet: "mei_folga" },
+  mesa_estetica: { paletteId: "mei_argila", typeSet: "mei_umso" },
+  mesa_psico: { paletteId: "mei_areia", typeSet: "mei_limpo" },
+  mesa_nutri: { paletteId: "mei_oliva", typeSet: "mei_demora" },
+  mesa_arquitetura: { paletteId: "mei_pedra", typeSet: "mei_alicerce" },
+  mesa_direito: { paletteId: "mei_noite", typeSet: "mei_basta" },
+  mesa_fitness: { paletteId: "mei_cacau", typeSet: "mei_angulo" },
+  mesa_doce: { paletteId: "mei_argila", typeSet: "mei_folga" },
+  mesa_moda: { paletteId: "mei_areia", typeSet: "mei_umso" },
+  mesa_pet: { paletteId: "mei_musgo", typeSet: "mei_sussurro" },
+};
+/** Exposição: a cor da palavra e a letra que combinam com o nicho. */
+const MUSEU_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "mus_azul", typeSet: "mus_acervo" },
+  mesa_contabil: { paletteId: "mus_amarelo", typeSet: "mus_rascunho" },
+  mesa_idiomas: { paletteId: "mus_laranja", typeSet: "mus_visita" },
+  mesa_estetica: { paletteId: "mus_rosa", typeSet: "mus_detalhe" },
+  mesa_psico: { paletteId: "mus_grafite", typeSet: "mus_calma" },
+  mesa_nutri: { paletteId: "mus_verde", typeSet: "mus_redoma" },
+  mesa_arquitetura: { paletteId: "mus_petroleo", typeSet: "mus_vago" },
+  mesa_direito: { paletteId: "mus_vinho", typeSet: "mus_emenda" },
+  mesa_fitness: { paletteId: "mus_laranja", typeSet: "mus_acervo" },
+  mesa_doce: { paletteId: "mus_rosa", typeSet: "mus_emenda" },
+  mesa_moda: { paletteId: "mus_amarelo", typeSet: "mus_redoma" },
+  mesa_pet: { paletteId: "mus_petroleo", typeSet: "mus_visita" },
+};
 /** Achados: o risco vivo e o céu que combinam com o nicho. */
 const ACHADO_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_creator: { paletteId: "ach_limao", typeSet: "ach_sites" },
@@ -561,6 +591,8 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
+  if (family === "meia") return MEIA_LOOK[kit.paletteId] ?? MEIA_LOOK.mesa_creator!;
+  if (family === "museu") return MUSEU_LOOK[kit.paletteId] ?? MUSEU_LOOK.mesa_creator!;
   if (family === "achado") return ACHADO_LOOK[kit.paletteId] ?? ACHADO_LOOK.mesa_creator!;
   if (family === "tecla") return TECLA_LOOK[kit.paletteId] ?? TECLA_LOOK.mesa_creator!;
   if (family === "natureza") return NATUREZA_LOOK[kit.paletteId] ?? NATUREZA_LOOK.mesa_creator!;

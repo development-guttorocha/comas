@@ -17,6 +17,11 @@ import { interfLayouts } from "./interfLayouts";
 import { metaforaLayouts, propSet, type PropSet } from "./metaforaLayouts";
 import { diaLayouts } from "./diaLayouts";
 import { achadoLayouts } from "./achadoLayouts";
+import { museuLayouts } from "./museuLayouts";
+import { meiaLayouts, softHeadline } from "./meiaLayouts";
+import { photoColorOf, tonalPalette } from "./photoPalette";
+import { carryHorizon } from "./perspective";
+import { visitor } from "./visitors";
 import { teclaLayouts } from "./teclaLayouts";
 import { naturezaLayouts } from "./naturezaLayouts";
 import { prazerLayouts } from "./prazerLayouts";
@@ -56,7 +61,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "achado" | "tecla" | "natureza" | "prazer" | "preco" | "dia" | "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "meia" | "museu" | "achado" | "tecla" | "natureza" | "prazer" | "preco" | "dia" | "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -64,6 +69,18 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "meia",
+    label: "Meia Voz",
+    shortLabel: "Meia Voz",
+    description: "Post minimalista, em um tom de cor só. Frase calma e segura, sem exclamação. O título da capa tem até seis palavras e termina na palavra mais forte, que aparece enorme; o apoio é uma etiqueta de até quatro palavras. Cada página de dentro traz um título de duas a quatro palavras, que também termina na palavra forte, e um texto de até duas frases curtas, com um trecho em *negrito*. O fecho é um convite simples.",
+  },
+  {
+    id: "museu",
+    label: "Exposição",
+    shortLabel: "Exposição",
+    description: "Post como visita a um museu: uma coisa comum do assunto é exibida em tamanho de estátua. A frase da capa tem até seis palavras e termina na palavra mais forte, que cresce atrás da peça; o apoio é uma cursiva curta, de até quatro palavras. Cada página de dentro é uma parada da visita, com um título de duas a quatro palavras e um texto de até três frases curtas, com um trecho em *negrito*. O fecho convida a voltar ou a trazer alguém.",
+  },
   {
     id: "achado",
     label: "Achados",
@@ -294,7 +311,7 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   },
 ];
 
-export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | "pop" | "paper" | `#${string}`;
+export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | "pop" | "twist" | "paper" | `#${string}`;
 export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono" | "script";
 export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic" | "gingham" | "weave" | "scan" | "stripes" | "pixels";
 /** Espessura padrão do contorno de adesivo, em % do corpo da letra. */
@@ -520,6 +537,10 @@ export type CanvasShapeEl = ElBase & {
   /** Retângulo e círculo: borda ondulada (largura da onda em px) e contorno tracejado. */
   wave?: number;
   dash?: DashKind;
+  /** Retângulo e moldura: o alto vira meio círculo, como um arco de porta. */
+  arch?: true;
+  /** Moldura de um fio só, sem a linha de dentro. */
+  single?: true;
   /** Círculo esticado vira oval, no lugar da pílula. */
   oval?: true;
 };
@@ -582,8 +603,8 @@ export type CanvasImageEl = ElBase & {
   /** Original image source when a local background cutout has been applied. */
   backgroundOriginalSrc?: string;
   fit?: "contain";
-  /** Tratamento de foto: preto e branco contrastado (recorte de colagem), duotone ou carimbo (só duas tintas, sem meio-tom). */
-  tone?: "bw" | "duo" | "stamp";
+  /** Tratamento de foto: preto e branco contrastado (recorte de colagem), duotone, carimbo (só duas tintas, sem meio-tom) ou um tom só (a foto inteira na cor de `duoDark`, com todo o detalhe). */
+  tone?: "bw" | "duo" | "stamp" | "tint";
   /** Carimbo: quanto da foto vira tinta clara, 0–100 (padrão 50). */
   stampLevel?: number;
   /** Duotone: cor das luzes (padrão `accent`). */
@@ -626,6 +647,10 @@ export type CanvasImageEl = ElBase & {
   texture?: "grain" | "halftone" | "weave" | "scan";
   /** Por onde a textura começa a sumir: ela fica cheia deste lado e some até o outro. */
   textureFade?: "top" | "bottom" | "left" | "right";
+  /** Linha do horizonte, em px da página: a figura encolhe ao subir e cresce ao descer (lib/social/perspective.ts). */
+  horizon?: number;
+  /** Foto deitada: a imagem gira dentro da moldura, que continua reta. */
+  turn?: 90 | 180 | 270;
   /** Janela de navegador (`mask: "browser"`): o que está escrito na barra de endereço. */
   address?: string;
 };
@@ -756,6 +781,8 @@ export const DEFAULT_PALETTE_ID = CANVAS_PALETTES[0]!.id;
 
 export function paletteById(id: string | undefined, theme?: Pick<SocialTheme, "palette"> | null): SocialPalette {
   if (id === BRAND_PALETTE_ID && theme?.palette) return theme.palette;
+  const fromPhoto = photoColorOf(id);
+  if (fromPhoto) return tonalPalette(fromPhoto);
   return (CANVAS_PALETTES.find(p => p.id === id) ?? CANVAS_PALETTES[0]!).palette;
 }
 
@@ -812,10 +839,10 @@ export function resolveColor(token: CanvasColor | undefined, palette: SocialPale
     if (cWhite >= cDeep) return "#FFFFFF";
     return cBlack >= 4.55 ? FIXED.black! : "#08060E";
   }
-  if (token === "pop") {
-    // A cor mais viva da paleta que ainda se lê sobre o fundo; sem nenhuma, a tinta de contraste.
+  if (token === "pop" || token === "twist") {
+    // A cor mais viva da paleta que ainda se lê sobre o fundo; sem nenhuma, a tinta de contraste. `twist` começa pela segunda cor.
     const bg = behind && behind !== "transparent" ? behind : palette.background;
-    const vivid = [palette.accent, palette.accentSoft, palette.surface].find(c => contrastRatio(c, bg) >= 4.5);
+    const vivid = (token === "pop" ? [palette.accent, palette.accentSoft, palette.surface] : [palette.accentSoft, palette.accent, palette.surface]).find(c => contrastRatio(c, bg) >= 4.5);
     return vivid ?? resolveColor("contrast", palette, bg);
   }
   if (token === "paper") {
@@ -6195,6 +6222,8 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...meiaLayouts(),
+  ...museuLayouts(),
   ...achadoLayouts(),
   ...teclaLayouts(),
   ...naturezaLayouts(),
@@ -6239,7 +6268,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["achado", "tecla", "natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["meia", "museu", "achado", "tecla", "natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6289,6 +6318,7 @@ export function scaleElement<T extends CanvasElement>(el: T, k: number): T {
   if ("radius" in next && next.radius !== undefined) next.radius = px(next.radius);
   if ("borderWidth" in next && next.borderWidth) next.borderWidth = Math.max(1, next.borderWidth * k);
   if ("wave" in next && next.wave) next.wave = px(next.wave);
+  if (next.type === "image" && next.horizon !== undefined) next.horizon = px(next.horizon);
   if (next.type === "text") {
     if (next.corner) next.corner = px(next.corner);
     if (next.boxPad) next.boxPad = px(next.boxPad);
@@ -6302,6 +6332,10 @@ export function scaleElement<T extends CanvasElement>(el: T, k: number): T {
  * saindo do quadrado o elemento também muda de tamanho, como o resto do layout.
  */
 function moveToAspect<T extends CanvasElement>(el: T, from: StudioAspect, to: StudioAspect): T {
+  const next = placeInAspect(el, from, to);
+  return next !== el && el.type === "image" && el.horizon !== undefined ? { ...next, horizon: carryHorizon({ ...el, horizon: el.horizon }, next) } : next;
+}
+function placeInAspect<T extends CanvasElement>(el: T, from: StudioAspect, to: StudioAspect): T {
   if (from === to) return el;
   const a = CANVAS_SIZE[from];
   const b = CANVAS_SIZE[to];
@@ -7070,6 +7104,27 @@ const stickerPreset = (id: StickerSet, label: string): ElementPreset => {
   return { id: `figurinha-${id}`, label, make: a => all(a)[0]!, all };
 };
 
+/** Quatro pessoas soltas, que mudam de tamanho quando andam pela página. */
+function museumCrowd(a: StudioAspect): CanvasElement[] {
+  const { width: W, height: H } = CANVAS_SIZE[a], horizon = Math.round(H * 0.55), foot = Math.round(H * 0.86);
+  return ([[4, 0.24, 0.9], [8, 0.42, 1], [3, 0.62, 0.94], [7, 0.8, 1.06]] as const).map(([id, x, k]) => {
+    const y = Math.round(horizon + (foot - horizon) * k);
+    return { ...visitor(id, W * x, y, (y - horizon) * 0.6, horizon), role: "free" as const };
+  });
+}
+/** Pedestal, objeto e cordão, em um grupo. */
+function museumPiece(a: StudioAspect): CanvasElement[] {
+  const b = centerBox(a, 620, 700), group = uid("g"), img = (id: string, x: number, y: number, w: number, tall: number) => imageEl("free", `/studio-resources/museu/${id}.webp`, { x: b.x + x, y: b.y + y, w, h: w * tall }, { fit: "contain" });
+  return [img("pedestal", 20, 500, 580, 0.28), shapeEl("free", "object-photo", { x: b.x + 70, y: b.y + 80, w: 470, h: 470 }, "accent", { glyph: "camera" }), img("cordao", 0, 545, 620, 0.25)].map(el => ({ ...el, groupId: group }));
+}
+/** Etiqueta de parede: número, nome da peça e descrição. */
+function museumLabel(a: StudioAspect): CanvasElement[] {
+  const b = centerBox(a, 460, 340), group = uid("g"), t = (text: string, y: number, h: number, size: number, weight: number, color: CanvasColor) => textEl("free", text, { x: b.x + 34, y: b.y + y, w: 392, h }, { size, weight, lineHeight: 1.28, letterSpacing: -0.01, color });
+  return [
+    shapeEl("free", "rect", b, "#FFFFFF", { radius: 3, shadow: "note" }), t("Peça 1", 30, 36, 26, 700, "#B4231F"),
+    t("Nome da peça", 72, 52, 38, 700, "#17171A"), t("O que ela conta sobre o seu trabalho, em até três linhas.", 134, 170, 34, 400, "#17171A"),
+  ].map(el => ({ ...el, groupId: group }));
+}
 /** Peças do Dia Bom: cada parte é um elemento solto dentro do grupo. */
 const handleBand = (a: StudioAspect): CanvasElement[] => {
   const { width: w, height: h } = CANVAS_SIZE[a], y = h - 96, groupId = "g-faixa-arroba";
@@ -7086,7 +7141,30 @@ const scriptOverBlock = (a: StudioAspect): CanvasElement[] => {
   ];
 };
 
+/** Peças do Meia Voz: a frase em duas letras, a frase no vazio de uma escada e a foto deitada com o menu em cima. */
+const twoVoices = (a: StudioAspect): CanvasElement[] => softHeadline("fale menos e diga *melhor*", { ...centerBox(a, 800, 300) }, uid("g"));
+const stairPhrase = (a: StudioAspect): CanvasElement[] => {
+  const w = 600, h = Math.round((w * 16) / 9), b = centerBox(a, w, h), groupId = uid("g");
+  return [
+    { ...shapeEl("free", "circle", { x: b.x + w * 0.16, y: b.y + h * 0.31, w: Math.round(w * 0.68), h: Math.round(w * 0.68) }, "accent"), groupId },
+    { ...imageEl("free", "/studio-resources/vaos/escada.webp", b, { fit: "contain", tone: "tint", duoDark: "accent" }), groupId },
+    ...softHeadline("abra um *vão*", { x: Math.round(b.x + w * 0.26), y: Math.round(b.y + h * 0.43), w: Math.round(w * 0.48), h: 180 }, groupId, true),
+  ];
+};
+const lyingPhoto = (a: StudioAspect): CanvasElement[] => {
+  const b = centerBox(a, 820, 520), groupId = uid("g");
+  return [{ ...imageEl("free", "", b, { radius: 84, turn: 90, tone: "tint", duoDark: "accent" }), groupId }, { ...shapeEl("free", "menu-bar", { x: b.x + 60, y: b.y - 34, w: 500, h: 70 }, "primary", { glyph: "Cortar/Copiar/Girar" }), groupId }];
+};
+
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  { id: "frase-duas-vozes", label: "Linha fina e palavra enorme", make: a => twoVoices(a)[1]!, all: twoVoices },
+  { id: "frase-vao", label: "Frase no vão da escada", make: a => stairPhrase(a)[1]!, all: stairPhrase },
+  { id: "foto-deitada", label: "Foto deitada", make: a => lyingPhoto(a)[0]!, all: lyingPhoto },
+  { id: "foto-um-tom", label: "Foto em um tom só", make: a => imageEl("free", "", centerBox(a, 620, 720), { radius: 60, tone: "tint", duoDark: "accent" }) },
+  { id: "fio-arco", label: "Fio em arco", make: a => shapeEl("free", "frame", centerBox(a, 520, 760), "accent", { arch: true, radius: 14, borderWidth: 4, single: true, opacity: 1 }) },
+  { id: "publico-museu", label: "Público da sala", make: a => museumCrowd(a)[0]!, all: museumCrowd },
+  { id: "peca-pedestal", label: "Peça no pedestal", make: a => museumPiece(a)[0]!, all: museumPiece },
+  { id: "etiqueta-museu", label: "Etiqueta de museu", make: a => museumLabel(a)[0]!, all: museumLabel },
   { id: "faixa-arroba", label: "Faixa com o seu @", make: a => handleBand(a)[0]!, all: handleBand },
   { id: "cursiva-bloco", label: "Cursiva sobre palavra grande", make: a => scriptOverBlock(a)[0]!, all: scriptOverBlock },
   { id: "texto-colunas", label: "Texto em colunas", make: a => ({ ...textEl("free", "Escreva aqui um texto mais longo. Ele se divide sozinho em duas colunas, e você escolhe quantas quer no painel do texto.", centerBox(a, 840, 260), { size: 38, weight: 500, lineHeight: 1.3, color: "contrast" }), columns: 2 }) },
@@ -7334,7 +7412,7 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; category: AddCategoryId; l
     id: "fotos-efeito",
     category: "fotos",
     label: "Efeitos de foto",
-    presets: ["foto-pb"],
+    presets: ["foto-pb", "foto-um-tom", "foto-deitada"],
   },
   {
     id: "desenhados",
@@ -7343,10 +7421,16 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; category: AddCategoryId; l
     presets: ["objeto", "celular", "pasta", "televisao", "cassete", "disco", "letreiro", "xilogravura", "objeto-reticula", "objeto-foto"],
   },
   {
+    id: "museu",
+    category: "objetos",
+    label: "Sala de museu",
+    presets: ["publico-museu", "peca-pedestal", "etiqueta-museu"],
+  },
+  {
     id: "com-frase",
     category: "objetos",
     label: "Com a sua frase",
-    presets: ["metafora-outdoor", "metafora-monitor", "metafora-maquina", "metafora-pastas"],
+    presets: ["frase-vao", "metafora-outdoor", "metafora-monitor", "metafora-maquina", "metafora-pastas"],
   },
   {
     id: "personagens",
@@ -7388,7 +7472,7 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; category: AddCategoryId; l
     id: "molduras",
     category: "formas",
     label: "Molduras",
-    presets: ["moldura", "traco-moldura", "moldura-selecao", "moldura-arame", "arame", "marcas-corte"],
+    presets: ["moldura", "fio-arco", "traco-moldura", "moldura-selecao", "moldura-arame", "arame", "marcas-corte"],
   },
   {
     id: "papelaria",
@@ -7466,6 +7550,6 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; category: AddCategoryId; l
     id: "arranjos",
     category: "letras",
     label: "Arranjos de palavras",
-    presets: ["frase-solta", "frase-fio", "duas-letras", "palavras-alternadas", "capital-floreio", "cascata", "cursiva-bloco"],
+    presets: ["frase-duas-vozes", "frase-solta", "frase-fio", "duas-letras", "palavras-alternadas", "capital-floreio", "cascata", "cursiva-bloco"],
   },
 ];

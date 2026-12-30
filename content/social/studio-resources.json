@@ -1619,6 +1619,26 @@
       "height": 1920,
       "author": "izibizi, cena 3D própria",
       "sourceUrl": "https://izibizi.app"
+    },
+    {
+      "id": "cenario-museu",
+      "label": "Sala de museu com claraboia",
+      "keywords": "fundo galeria exposicao arte claro",
+      "category": "photos",
+      "width": 1080,
+      "height": 1920,
+      "author": "izibizi, cena 3D própria",
+      "sourceUrl": "https://izibizi.app"
+    },
+    {
+      "id": "cenario-museu-parede",
+      "label": "Parede de galeria iluminada",
+      "keywords": "fundo museu exposicao parede claro",
+      "category": "photos",
+      "width": 1080,
+      "height": 1920,
+      "author": "izibizi, cena 3D própria",
+      "sourceUrl": "https://izibizi.app"
     }
   ]
 }

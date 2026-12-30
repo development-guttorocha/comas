@@ -199,6 +199,13 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
         </div>
       ) : null}
 
+      {(el.shape === "rect" && !el.wave) || el.shape === "frame" ? (
+        <div className={st.pillGrid}>
+          <button type="button" className={st.softChip} aria-pressed={Boolean(el.arch)} onClick={() => patch({ arch: el.arch ? undefined : true })}>Alto em arco</button>
+          {el.shape === "frame" ? <button type="button" className={st.softChip} aria-pressed={Boolean(el.single)} onClick={() => patch({ single: el.single ? undefined : true })}>Um fio só</button> : null}
+        </div>
+      ) : null}
+
       <Slider
         label="Opacidade"
         value={Math.round(opacity * 100)}
