@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import sharp from "sharp";
-import { assertLeadTime, captionLength, IntegrationError, MAX_CAPTION_LENGTH, parseSchedule, truncateCaption, type ProviderPost, type PublishingProvider, type ScheduleInput } from "./contracts";
+import { assertLeadTime, captionLength, IntegrationError, MAX_CAPTION_LENGTH, parseReschedule, parseSchedule, truncateCaption, type ProviderPost, type PublishingProvider, type ScheduleInput } from "./contracts";
 import { makeConnectState, validConnectState } from "./oauth";
 import { ZernioRestProvider } from "./provider";
 import { fitBlobsToBudget, formatPayloadMb, formatPayloadTooLargeError, ZERNIO_JPEG_QUALITY } from "./payload";
-import { prepareImage, refreshPost, schedulePost } from "./schedule";
+import { cancelActiveSchedulesForPost, cancelPost, prepareImage, refreshPost, reschedulePost, schedulePost } from "./schedule";
 import { boundedBody, effectiveAccountId, readZernioEnv, requireSameOrigin, type ZernioConfig } from "./server";
 import { SupabaseScheduleStore, type Intent, type ScheduleStore } from "./store";
 import { readPublicationEvent } from "./webhook";
@@ -353,6 +353,8 @@ test("publishNow sends immediate REST payload, sanitizes platformPostUrl, reconc
     },
     getPost: async () => remote!,
     findPost: async () => remote,
+    reschedule: async () => assert.fail("unexpected reschedule"),
+    cancel: async () => assert.fail("unexpected cancel"),
   };
 
   const firstAttempt: ScheduleInput = {
@@ -442,6 +444,8 @@ test("timeout after provider create is reconciled before any new upload or publi
     },
     getPost: async () => expected,
     findPost: async () => remote,
+    reschedule: async () => assert.fail("unexpected reschedule"),
+    cancel: async () => assert.fail("unexpected cancel"),
   };
   await assert.rejects(schedulePost(input, client, store, accountId), { code: "provider_unavailable" });
   assert.equal(creates, 1);
@@ -587,4 +591,126 @@ test("fitBlobsToBudget keeps initial quality when within budget, steps down when
   assert.match(msg, /10 imagens/);
   assert.match(msg, /5,1 MB/);
   assert.match(msg, /413/);
+});
+
+test("reschedule, cancel and failure errorMessage work end-to-end across REST provider and schedule orchestration", async () => {
+  const futureIso = new Date(Date.now() + 60 * 60_000).toISOString();
+  assert.equal(parseReschedule({ scheduledFor: "2027-02-10T18:00:00-03:00" }).scheduledFor, "2027-02-10T21:00:00.000Z");
+  assert.throws(() => parseReschedule({ scheduledFor: "2027-02-30T18:00:00Z" }), { code: "invalid_schedule" });
+  assert.throws(() => parseReschedule({ scheduledFor: "2027-02-10T18:00:00" }), { code: "invalid_schedule" });
+
+  const seen: Array<{ method?: string; url: string; body?: string }> = [];
+  const responses: Array<() => Response> = [
+    () => Response.json({
+      post: {
+        _id: providerId,
+        externalId: operationId,
+        updatedAt: "2026-12-30T16:00:00.000Z",
+        status: "scheduled",
+        platforms: [{ platform: "instagram", accountId }],
+      },
+    }),
+    () => new Response(null, { status: 204 }),
+    () => Response.json({ error: "not_found" }, { status: 404 }),
+    () => Response.json({
+      post: {
+        _id: providerId,
+        externalId: operationId,
+        updatedAt: "2026-12-30T16:05:00.000Z",
+        status: "failed",
+        platforms: [{ platform: "instagram", accountId, errorMessage: "Instagram token expired" }],
+      },
+    }),
+  ];
+  const rest = new ZernioRestProvider("test-key", profileId, async (input, init) => {
+    seen.push({ method: init?.method, url: String(input), body: init?.body ? String(init.body) : undefined });
+    return responses.shift()!();
+  });
+
+  const rescheduled = await rest.reschedule(providerId, operationId, accountId, futureIso);
+  assert.equal(rescheduled.id, providerId);
+  assert.equal(rescheduled.status, "scheduled");
+  assert.equal(seen[0].method, "PUT");
+  assert.match(seen[0].url, new RegExp(`/posts/${providerId}$`));
+  assert.deepEqual(JSON.parse(seen[0].body!), { scheduledFor: futureIso, timezone: "UTC", isDraft: false });
+
+  await rest.cancel(providerId);
+  assert.equal(seen[1].method, "DELETE");
+  // 404 on DELETE is treated as idempotent (already removed in Zernio).
+  await rest.cancel(providerId);
+  assert.equal(seen[2].method, "DELETE");
+
+  const failedPost = await rest.getPost(providerId, operationId, accountId);
+  assert.equal(failedPost.status, "failed");
+  assert.equal(failedPost.errorMessage, "Instagram token expired");
+
+  // Orchestration: reschedulePost, cancelPost, refreshPost errorMessage and cancelActiveSchedulesForPost.
+  let currentStatus: ProviderPost["status"] = "scheduled";
+  let currentScheduledFor = new Date(Date.now() + 30 * 60_000).toISOString();
+  let cancelCalls = 0;
+  const intent: Intent = {
+    id: operationId,
+    studio_post_id: "studio_post",
+    account_id: accountId,
+    scheduled_for: currentScheduledFor,
+    payload_hash: "hash",
+    created_at: new Date().toISOString(),
+    remote_id: providerId,
+  };
+  const store: ScheduleStore = {
+    reserve: async () => intent,
+    find: async () => intent,
+    save: async (_id, post) => { currentStatus = post.status; },
+    reschedule: async (_id, nextFor, post) => {
+      currentScheduledFor = nextFor;
+      currentStatus = post.status;
+    },
+    markCancelled: async () => { currentStatus = "cancelled"; },
+    listActiveForPost: async () => (currentStatus === "scheduled" ? [{
+      id: operationId, studioPostId: "studio_post", accountId,
+      scheduledFor: currentScheduledFor, status: currentStatus, statusUpdatedAt: null,
+    }] : []),
+    status: async () => ({
+      id: operationId, studioPostId: "studio_post", accountId,
+      scheduledFor: currentScheduledFor, status: currentStatus, statusUpdatedAt: "2026-12-30T16:05:00.000Z",
+    }),
+  };
+  const provider: PublishingProvider = {
+    listAccounts: async () => [{ id: accountId, username: "example" }],
+    canPost: async () => true,
+    connectUrl: async () => assert.fail("unexpected OAuth"),
+    upload: async () => assert.fail("unexpected upload"),
+    schedule: async () => assert.fail("unexpected schedule"),
+    reschedule: async id => ({
+      id, status: "scheduled", updatedAt: "2026-12-30T16:01:00.000Z",
+    }),
+    cancel: async () => { cancelCalls++; },
+    getPost: async () => ({
+      id: providerId, status: "failed", updatedAt: "2026-12-30T16:05:00.000Z", errorMessage: "Media aspect rejected",
+    }),
+    findPost: async () => null,
+  };
+
+  const moved = await reschedulePost(operationId, futureIso, provider, store);
+  assert.equal(moved.scheduledFor, futureIso);
+
+  const cancelledList = await cancelActiveSchedulesForPost("studio_post", provider, store);
+  assert.equal(cancelledList.length, 1);
+  assert.equal(cancelledList[0].status, "cancelled");
+  assert.equal(cancelCalls, 1);
+
+  // Cancelling an already cancelled schedule is idempotent and does not hit provider again.
+  const again = await cancelPost(operationId, provider, store);
+  assert.equal(again.status, "cancelled");
+  assert.equal(cancelCalls, 1);
+
+  // Published schedules cannot be rescheduled or cancelled.
+  currentStatus = "published";
+  await assert.rejects(reschedulePost(operationId, futureIso, provider, store), { code: "schedule_not_mutable", status: 409 });
+  await assert.rejects(cancelPost(operationId, provider, store), { code: "schedule_not_mutable", status: 409 });
+
+  // refreshPost surfaces errorMessage from Zernio.
+  const refreshed = await refreshPost(operationId, provider, store);
+  assert.equal(refreshed.status, "failed");
+  assert.equal((refreshed as { errorMessage?: string }).errorMessage, "Media aspect rejected");
 });

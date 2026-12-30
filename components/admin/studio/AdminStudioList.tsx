@@ -552,13 +552,30 @@ export default function AdminStudioList() {
   async function deletePost(doc: PostSummary) {
     if (!confirm(`Mover o post inteiro "${doc.title}" para a lixeira? Ele pode ser restaurado por 30 dias.`)) return;
     try {
-      const res = await fetch(`/api/social/posts?id=${encodeURIComponent(doc.id)}`, { method: "DELETE" });
-      const data = await res.json().catch(() => null);
+      const baseUrl = `/api/social/posts?id=${encodeURIComponent(doc.id)}`;
+      let res = await fetch(baseUrl, { method: "DELETE" });
+      let data = (await res.json().catch(() => null)) as {
+        error?: string;
+        code?: string;
+        schedules?: Array<{ scheduledFor: string }>;
+        googleSync?: GoogleCalendarSyncResult;
+      } | null;
+      if (res.status === 409 && data?.code === "active_instagram_schedule") {
+        const firstIso = data.schedules?.[0]?.scheduledFor;
+        const when = firstIso
+          ? new Date(firstIso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+          : "em breve";
+        if (!confirm(`Este post ainda está agendado no Instagram (${when}). Deseja cancelar o envio no Instagram e mover o post para a lixeira?`)) {
+          return;
+        }
+        res = await fetch(`${baseUrl}&cancelSchedules=1`, { method: "DELETE" });
+        data = (await res.json().catch(() => null)) as typeof data;
+      }
       if (!res.ok) {
-        throw new Error((data as { error?: string } | null)?.error || "Não foi possível excluir o post.");
+        throw new Error(data?.error || "Não foi possível excluir o post.");
       }
       setDocs(list => (list ?? []).filter(item => item.id !== doc.id));
-      const warning = googleSyncTrashWarning((data as { googleSync?: GoogleCalendarSyncResult } | null)?.googleSync, "trash");
+      const warning = googleSyncTrashWarning(data?.googleSync, "trash");
       if (warning) {
         show(
           warning.text,

@@ -50,17 +50,17 @@ const TERMINAL_ATTEMPT_ERRORS = new Set([
 ]);
 
 const ERROR_MESSAGES: Record<string, string> = {
-  invalid_origin: "A origem deste endereço não corresponde a ZERNIO_APP_ORIGIN no servidor.",
+  invalid_origin: "Não foi possível confirmar o endereço desta página. Recarregue e tente novamente.",
   provider_publish_failed: "O Instagram não concluiu a publicação. Confira a conta em Conexões e tente novamente.",
-  provider_write_pending: "O envio anterior ainda está sendo processado na Zernio. Aguarde alguns segundos e confirme de novo.",
+  provider_write_pending: "O envio anterior ainda está sendo confirmado. Aguarde alguns segundos e verifique antes de tentar de novo.",
   provider_conflict: "Este mesmo conteúdo já foi enviado para esta conta nas últimas 24 horas.",
-  provider_billing_required: "A Zernio pede faturamento ativo neste workspace antes de publicar.",
-  provider_rate_limited: "A Zernio limitou os envios por alguns instantes. Aguarde um minuto e tente de novo.",
-  provider_unavailable: "A conexão com a Zernio oscilou. Confirme novamente para verificar sem duplicar o post.",
-  provider_upload_failed: "Falha ao enviar as imagens para a Zernio. Tente confirmar novamente.",
+  provider_billing_required: "O serviço de envio está indisponível no momento. Seu post continua salvo — você pode baixar as imagens.",
+  provider_rate_limited: "Muitos envios seguidos nesta conta. Aguarde um minuto e tente novamente.",
+  provider_unavailable: "A conexão com o serviço de publicação oscilou. Confirme novamente para verificar sem duplicar o post.",
+  provider_upload_failed: "Não foi possível enviar as imagens. Nada foi agendado — tente novamente.",
   account_not_connected: "A conta do Instagram precisa ser conectada ou reautorizada em Conexões.",
   account_not_enabled: "Esta conta do Instagram não está habilitada para publicação neste espaço.",
-  scheduling_disabled: "A publicação direta está desligada neste ambiente (ZERNIO_SCHEDULING_ENABLED).",
+  scheduling_disabled: "A publicação direta no Instagram está desativada neste espaço.",
   caption_too_long: "A legenda ultrapassou o limite de 2.200 caracteres do Instagram. Reduza o texto e tente novamente.",
   invalid_schedule: "Não foi possível validar os dados do agendamento. Confira conta, horário e legenda e tente novamente.",
   insufficient_schedule_lead: "Escolha um horário com pelo menos 10 minutos de antecedência.",
@@ -103,7 +103,8 @@ export default function ZernioScheduleDialog({
 }) {
   const [status, setStatus] = useState<ZernioAccountsResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<PublishMode>("now");
+  const [mode, setMode] = useState<PublishMode>("schedule");
+  const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "horário do dispositivo";
   const [accountId, setAccountId] = useState("");
   const [scheduledLocal, setScheduledLocal] = useState(defaultScheduleDateTime);
   const [caption, setCaption] = useState(initialCaption);
@@ -418,6 +419,9 @@ export default function ZernioScheduleDialog({
                     onChange={e => setScheduledLocal(e.target.value)}
                     required
                   />
+                  <span className={styles.hint} style={{ fontSize: 12 }}>
+                    Fuso horário local: {localTimeZone}
+                  </span>
                 </label>
               ) : null}
 
@@ -448,7 +452,7 @@ export default function ZernioScheduleDialog({
                     <button
                       type="button"
                       className={`${styles.button} ${styles.small}`}
-                      style={{ minHeight: 36 }}
+                      style={{ minHeight: 44 }}
                       disabled={submitting}
                       onClick={() => {
                         setCaption(prev => truncateCaption(prev));

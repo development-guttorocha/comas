@@ -26,6 +26,15 @@ function optionalPostUrl(value: unknown): string | undefined {
   return url.href;
 }
 
+function optionalErrorMessage(...candidates: unknown[]): string | undefined {
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") continue;
+    const cleaned = candidate.replace(/\s+/g, " ").trim();
+    if (cleaned) return cleaned.slice(0, 300);
+  }
+  return undefined;
+}
+
 function readPost(raw: unknown, externalId: string, accountId: string): ProviderPost {
   const post = object(raw);
   const targets = Array.isArray(post.platforms) ? post.platforms : [];
@@ -37,11 +46,13 @@ function readPost(raw: unknown, externalId: string, accountId: string): Provider
     throw new IntegrationError("unexpected_provider_response", 502);
   }
   const platformPostUrl = optionalPostUrl(target.platformPostUrl);
+  const errorMessage = optionalErrorMessage(target.errorMessage, target.error, post.errorMessage, post.error);
   return {
     id: post._id,
     status: post.status,
     updatedAt: new Date(post.updatedAt).toISOString(),
     ...(platformPostUrl ? { platformPostUrl } : {}),
+    ...(errorMessage ? { errorMessage } : {}),
   };
 }
 
@@ -54,13 +65,20 @@ export class ZernioRestProvider implements PublishingProvider {
 
   private async request(
     path: string,
-    options: { body?: unknown; id?: string; timeoutMs?: number } = {},
+    options: {
+      method?: "GET" | "POST" | "PUT" | "DELETE";
+      body?: unknown;
+      id?: string;
+      timeoutMs?: number;
+      allowEmptyResponse?: boolean;
+    } = {},
   ): Promise<Record<string, unknown>> {
-    const { body, id, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+    const { body, id, timeoutMs = DEFAULT_TIMEOUT_MS, allowEmptyResponse = false } = options;
+    const method = options.method ?? (body === undefined ? "GET" : "POST");
     let response: Response;
     try {
       response = await this.fetcher(API + path, {
-        method: body === undefined ? "GET" : "POST",
+        method,
         headers: {
           Authorization: `Bearer ${this.key}`,
           Accept: "application/json",
@@ -92,8 +110,12 @@ export class ZernioRestProvider implements PublishingProvider {
       }
       throw new IntegrationError("provider_request_failed", response.status >= 500 ? 502 : 422);
     }
+    if (allowEmptyResponse && response.status === 204) {
+      return {};
+    }
     const data: unknown = await response.json().catch(() => null);
     if (data === null || Object.keys(object(data)).length === 0) {
+      if (allowEmptyResponse) return {};
       throw new IntegrationError("unexpected_provider_response", 502);
     }
     return object(data);
@@ -186,6 +208,29 @@ export class ZernioRestProvider implements PublishingProvider {
       },
     });
     return readPost(result.post, input.id, input.accountId);
+  }
+
+  async reschedule(id: string, externalId: string, accountId: string, scheduledFor: string): Promise<ProviderPost> {
+    if (!OBJECT_ID.test(id)) throw new IntegrationError("invalid_post_id");
+    assertLeadTime(scheduledFor);
+    const result = await this.request(`/posts/${id}`, {
+      method: "PUT",
+      body: { scheduledFor, timezone: "UTC", isDraft: false },
+    });
+    const post = readPost(result.post, externalId, accountId);
+    if (post.id !== id) throw new IntegrationError("unexpected_provider_response", 502);
+    return post;
+  }
+
+  async cancel(id: string): Promise<void> {
+    if (!OBJECT_ID.test(id)) throw new IntegrationError("invalid_post_id");
+    try {
+      await this.request(`/posts/${id}`, { method: "DELETE", allowEmptyResponse: true });
+    } catch (error) {
+      // Treating 404 as already removed keeps cancel idempotent when the post was deleted directly in Zernio.
+      if (error instanceof IntegrationError && error.code === "provider_not_found") return;
+      throw error;
+    }
   }
 
   async getPost(id: string, externalId: string, accountId: string): Promise<ProviderPost> {
