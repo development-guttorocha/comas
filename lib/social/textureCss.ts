@@ -100,6 +100,15 @@ export function veilCss(kind: VeilKind, hex: string, strength = 1): CSSPropertie
   };
 }
 
+/** A textura cheia de um lado, sumindo até o outro. */
+export function textureFadeCss(from: CanvasImageEl["textureFade"]): CSSProperties {
+  if (!from) return {};
+  const to = { top: "bottom", bottom: "top", left: "right", right: "left" }[from];
+  if (!to) return {};
+  const fade = `linear-gradient(to ${to}, #000 12%, transparent 62%)`;
+  return { WebkitMaskImage: fade, maskImage: fade };
+}
+
 /**
  * Grão e retícula por cima de uma foto: a mesma retícula das páginas e o mesmo tamanho de grão,
  * mas com o grão em PNG (`photoGrainUrl`) para sair igual na exportação.

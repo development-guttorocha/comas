@@ -16,6 +16,7 @@ import { tracoLayouts } from "./tracoLayouts";
 import { interfLayouts } from "./interfLayouts";
 import { metaforaLayouts, propSet, type PropSet } from "./metaforaLayouts";
 import { diaLayouts } from "./diaLayouts";
+import { achadoLayouts } from "./achadoLayouts";
 import { teclaLayouts } from "./teclaLayouts";
 import { naturezaLayouts } from "./naturezaLayouts";
 import { prazerLayouts } from "./prazerLayouts";
@@ -55,7 +56,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "tecla" | "natureza" | "prazer" | "preco" | "dia" | "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "achado" | "tecla" | "natureza" | "prazer" | "preco" | "dia" | "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -63,6 +64,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "achado",
+    label: "Achados",
+    shortLabel: "Achados",
+    description: "Post de indicação. A capa promete uma lista curta, em até seis palavras, com um objeto fora de lugar no campo e uma linha de apoio que provoca. Cada página de dentro traz um achado: o nome vira título e o texto diz para que serve e quando usar, com um ou dois trechos em *negrito*. Só indique o que existe; na dúvida, fale do hábito e não do nome. O fecho pede para salvar.",
+  },
   {
     id: "tecla",
     label: "Mesma Tecla",
@@ -422,8 +429,8 @@ export type CanvasTextEl = ElBase & {
   dash?: DashKind;
   /** Caixa oval, no lugar do retângulo. */
   oval?: true;
-  /** Texto corrido alinhado nos dois lados. */
-  justify?: boolean;
+  /** Texto corrido alinhado nos dois lados. `"spread"`: cada linha, até a última, vai de ponta a ponta. */
+  justify?: boolean | "spread";
   /** Placa atrás da letra deformada, com a mesma forma: cor e folga (px). */
   plate?: CanvasColor;
   platePad?: number;
@@ -604,7 +611,7 @@ export type CanvasImageEl = ElBase & {
   /**
    * Foto dentro de uma forma (lib/social/photoMask.ts). Sem máscara, a foto é um retângulo
    * (com `radius`). Em `"phone"`, a foto vira a tela de um celular cuja moldura usa `borderColor`
-   * e, se houver, `borderWidth` como espessura.
+   * e, se houver, `borderWidth` como espessura. Em `"browser"`, vira a página aberta numa janela de navegador.
    */
   mask?: PhotoMask;
   /** Objetos de nicho (ids separados por vírgula) mostrados enquanto não há foto. */
@@ -617,6 +624,10 @@ export type CanvasImageEl = ElBase & {
   artInk?: boolean;
   /** Textura por cima da foto (só onde há foto): grão de impressão ou retícula. */
   texture?: "grain" | "halftone" | "weave" | "scan";
+  /** Por onde a textura começa a sumir: ela fica cheia deste lado e some até o outro. */
+  textureFade?: "top" | "bottom" | "left" | "right";
+  /** Janela de navegador (`mask: "browser"`): o que está escrito na barra de endereço. */
+  address?: string;
 };
 
 export type PhotoShade = "bottom" | "top" | "ends" | "left" | "head" | "foot";
@@ -635,7 +646,7 @@ export function photoIsDarkAt(img: Pick<CanvasImageEl, "src" | "overlay" | "shad
   return img.shade === "ends" && (y >= 0.54 || y <= 0.36);
 }
 
-export type PhotoMask = "circle" | "oval" | "arch" | "blob" | "torn" | "star" | "burst" | "heart" | "head" | "phone";
+export type PhotoMask = "circle" | "oval" | "arch" | "blob" | "torn" | "star" | "burst" | "heart" | "head" | "phone" | "browser";
 
 export type CanvasIconEl = ElBase & {
   type: "icon";
@@ -6184,6 +6195,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...achadoLayouts(),
   ...teclaLayouts(),
   ...naturezaLayouts(),
   ...prazerLayouts(),
@@ -6227,7 +6239,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["tecla", "natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["achado", "tecla", "natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -7289,6 +7301,7 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "feixe", label: "Feixe de luz", make: a => shapeEl("free", "beam", centerBox(a, 600, 600), "white", { opacity: 0.92 }) },
   { id: "foto-circulo", label: "Foto em círculo", make: a => imageEl("free", "", centerBox(a, 560, 560), { mask: "circle", shadow: "soft" }) },
   { id: "foto-arco", label: "Foto em arco", make: a => imageEl("free", "", centerBox(a, 520, 700), { mask: "arch", shadow: "soft" }) },
+  { id: "janela-navegador", label: "Janela de navegador", make: a => imageEl("free", "", centerBox(a, 760, 540), { mask: "browser", borderColor: "white", address: "seusite.com.br", shadow: "soft" }) },
   { id: "celular-foto", label: "Celular com foto", make: a => imageEl("free", "", centerBox(a, 480, 960), { mask: "phone", borderColor: "black", shadow: "soft" }) },
   {
     id: "balao-recebido",
@@ -7315,7 +7328,7 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; category: AddCategoryId; l
     id: "fotos",
     category: "fotos",
     label: "Molduras para foto",
-    presets: ["foto-circulo", "foto-arco", "celular-foto"],
+    presets: ["foto-circulo", "foto-arco", "celular-foto", "janela-navegador"],
   },
   {
     id: "fotos-efeito",

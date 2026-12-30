@@ -494,6 +494,46 @@ export const TYPE_SETS: readonly TypeSet[] = [
     fonts: { sans: HOST, display: { family: "Pirata One", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
   {
+    id: "ach_sites", label: "Navegador", hint: "Larga e esperta, com texto limpo",
+    fonts: { sans: FIGT, display: { family: "Syne", styles: "800", scale: 1 }, condensed: { family: "Syne", styles: "800", scale: 1 }, script: { family: "Permanent Marker", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
+  },
+  {
+    id: "ach_salvos", label: "Prateleira", hint: "Larga e reta de letreiro",
+    fonts: { sans: FIGT, display: { family: "Krona One", styles: "400", scale: 1 }, condensed: { family: "Krona One", styles: "400", scale: 1 }, script: { family: "Permanent Marker", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "ach_indico", label: "Recado", hint: "Larga e redonda",
+    fonts: { sans: FIGT, display: { family: "Unbounded", styles: "800", scale: 1 }, condensed: { family: "Unbounded", styles: "800", scale: 1 }, script: { family: "Permanent Marker", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
+  },
+  {
+    id: "ach_menos", label: "Sofá", hint: "Espaçosa e grossa",
+    fonts: { sans: FIGT, display: { family: "Lexend Mega", styles: "800", scale: 1 }, condensed: { family: "Lexend Mega", styles: "800", scale: 1 }, script: { family: "Permanent Marker", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
+  },
+  {
+    id: "ach_ferramenta", label: "Canal", hint: "Quadrada de aparelho antigo",
+    fonts: { sans: FIGT, display: { family: "Zen Dots", styles: "400", scale: 1 }, condensed: { family: "Zen Dots", styles: "400", scale: 1 }, script: { family: "Permanent Marker", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "ach_antes", label: "Entrada", hint: "Expandida e pesada",
+    fonts: { sans: FIGT, display: { family: "Encode Sans Expanded", styles: "900", scale: 1 }, condensed: { family: "Encode Sans Expanded", styles: "900", scale: 1 }, script: { family: "Permanent Marker", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "display", weight: 900 }, accent: { font: "display", weight: 900 } },
+  },
+  {
+    id: "ach_degraca", label: "Bloco", hint: "De um tamanho só, em bloco",
+    fonts: { sans: FIGT, display: { family: "Rubik Mono One", styles: "400", scale: 1 }, condensed: { family: "Rubik Mono One", styles: "400", scale: 1 }, script: { family: "Permanent Marker", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "ach_costume", label: "Rega", hint: "Pesada de cartaz",
+    fonts: { sans: FIGT, display: { family: "Dela Gothic One", styles: "400", scale: 1 }, condensed: { family: "Dela Gothic One", styles: "400", scale: 1 }, script: { family: "Permanent Marker", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
     id: "tec_repete", label: "Refrão", hint: "Redonda e pesada com bilhete",
     fonts: { sans: FIGT, display: { family: "Gabarito", styles: "800", scale: 1 }, condensed: { family: "Gabarito", styles: "800", scale: 1 }, script: { family: "Gochi Hand", styles: "400", scale: 1 }, hand: { family: "Gochi Hand", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
     voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
@@ -646,7 +686,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { tecla: "tec_repete", natureza: "nat_pavio", prazer: "prz_oi", preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { achado: "ach_sites", tecla: "tec_repete", natureza: "nat_pavio", prazer: "prz_oi", preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 

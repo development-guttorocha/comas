@@ -41,6 +41,7 @@ export function ElementPresetThumb({ el, all, palette, slideBg }: { el: CanvasEl
           </linearGradient>
         </defs>
         {mask === "phone" ? <rect width={w} height={h} rx={w * 0.16} fill={resolveColor(el.borderColor ?? "black", palette)} /> : null}
+        {mask === "browser" ? <rect width={w} height={h} rx={w * 0.05} fill={resolveColor(el.borderColor ?? "white", palette)} /> : null}
         <path d={photoMaskPath(mask, w, h, mask === "phone" ? 3 : undefined)} fill={`url(#${id})`} />
       </svg>
     );

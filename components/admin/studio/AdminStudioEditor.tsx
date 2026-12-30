@@ -142,6 +142,7 @@ import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
 import AddPanel, { ADD_SEARCH_ID, AddSections, type AddView } from "./AddPanel";
+import { hugBoxes, photosTogether } from "@/lib/social/hug";
 import { followPhoto, swapPhoto, traceOver } from "@/lib/social/photoTrace";
 import { pathStrokes, strokesD } from "@/lib/social/pathPoints";
 import { moveSketchEdits } from "@/lib/social/sketch";
@@ -1206,6 +1207,19 @@ function StudioInner({
     } finally {
       setBusyLabel("");
     }
+  }
+
+  /** Um risco só em volta da foto e das que encostam nela, por cima de todas. */
+  function hugPhotos(img: Extract<CanvasElement, { type: "image" }>) {
+    const slide = slides[safeIdx];
+    if (!slide) return;
+    const group = photosTogether(slide.elements, img.id), made: CanvasElement = { ...hugBoxes(group, "accent"), role: "free" };
+    updateSlideAt(safeIdx, s => {
+      const at = Math.max(...group.map(g => s.elements.findIndex(el => el.id === g.id)));
+      return { ...s, elements: [...s.elements.slice(0, at + 1), made, ...s.elements.slice(at + 1)] };
+    });
+    setSelectedElementIds([made.id]);
+    show(group.length > 1 ? `Um traço em volta das ${group.length} fotos. Troque a cor, a ponta ou edite os pontos.` : "Traço criado em volta da foto. Encoste outra foto nela e use de novo para abraçar as duas.", "good");
   }
 
   /** A linha vira texto que segue o mesmo caminho, no mesmo lugar da pilha. */
@@ -2509,8 +2523,9 @@ function StudioInner({
               <span className={st.sectionLabel}>Rabiscar por cima</span>
               <div className={st.pillGrid}>
                 <button type="button" className={st.softChip} disabled={Boolean(busyLabel)} onClick={() => void outlinePhoto(selectedElement)}>Riscar em volta</button>
+                <button type="button" className={st.softChip} onClick={() => hugPhotos(selectedElement)}>Abraçar com traço</button>
               </div>
-              <p style={{ fontSize: 11.5, opacity: 0.7, margin: "6px 0 0" }}>Acha a borda da roupa, da pessoa ou do objeto e desenha por cima. Cada traço fica editável.</p>
+              <p style={{ fontSize: 11.5, opacity: 0.7, margin: "6px 0 0" }}>Acha a borda da roupa, da pessoa ou do objeto e desenha por cima. Abraçar passa um risco só em volta desta foto e das que encostam nela. Cada traço fica editável.</p>
             </div>
           ) : null}
           {selectedElement.type === "image" ? (

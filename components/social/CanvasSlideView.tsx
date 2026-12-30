@@ -101,6 +101,23 @@ function LooseLines({ el, text, draw }: { el: CanvasTextEl; text: string; draw: 
   );
 }
 
+/** Maior corpo em que o texto, quebrado pela largura real das palavras, cabe na caixa. */
+function wrappedSize(el: CanvasTextEl, plain: string): number {
+  const em = (t: string) => measuredWidth(el.webFont, el.weight, Boolean(el.italic), t, el.letterSpacing ?? 0) ?? liveWidth(el, t) ?? t.length * 0.6;
+  const words = (el.upper ? plain.toUpperCase() : plain).split(/\s+/).filter(Boolean).map(em), gap = em(" "), lh = el.lineHeight ?? 1.2;
+  for (let size = el.size; size > 12; size -= 1) {
+    const room = (el.w * 0.99) / size;
+    if (words.some(w => w > room)) continue;
+    let lines = 1, cur = 0;
+    for (const w of words) {
+      const next = cur ? cur + gap + w : w;
+      if (next > room) { lines++; cur = w; } else cur = next;
+    }
+    if (lines * size * lh <= el.h * 1.02) return size;
+  }
+  return 12;
+}
+
 /** Gently shrinks font size when text grows longer than its box, avoiding clipping or overlap. */
 function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
@@ -115,7 +132,9 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   if (el.measured === "lines") {
     const rows = (el.upper ? plain.toUpperCase() : plain).split("\n").map(r => measuredWidth(el.webFont, el.weight, Boolean(el.italic), r, el.letterSpacing ?? 0) ?? liveWidth(el, r));
     const em = Math.max(...rows.map((r, i) => (r ?? 0) + staggerEm(el.stagger, i)));
-    return em > 0 ? Math.max(12, Math.min(el.size, Math.floor((el.w * 1.02) / em))) : el.size;
+    const whole = em > 0 ? Math.max(12, Math.min(el.size, Math.floor((el.w * 1.02) / em))) : el.size;
+    // Texto novo, bem mais comprido que o do modelo: quebra em mais linhas em vez de virar uma linha miúda.
+    return whole < el.size * 0.8 && !el.stagger && !el.lineRule ? Math.max(whole, wrappedSize(el, plain)) : whole;
   }
   if (el.measured) {
     const shown = el.upper ? plain.toUpperCase() : plain;
@@ -821,11 +840,11 @@ function WavyBack({ el, fill, border, oval }: { el: Pick<CanvasShapeEl, "w" | "h
   const draw = oval ? wavyOval : wavyBox, wave = el.wave ?? 40, bw = border && el.borderWidth ? el.borderWidth : 0;
   // Por dentro: a mesma onda numa caixa menor, para o traço correr paralelo à beira.
   const gap = wave * 0.34 + bw, inside = bw > 0 && el.dash === "inside";
-  const line = { fill: "none", stroke: border, strokeWidth: bw, strokeLinejoin: "round" as const, strokeDasharray: el.dash ? `${bw * 3} ${bw * 2.2}` : undefined };
+  const strokeProps = { stroke: border, strokeWidth: bw, strokeLinejoin: "round" as const, strokeDasharray: el.dash ? `${bw * 3} ${bw * 2.2}` : undefined };
   return (
     <svg aria-hidden viewBox={`0 0 ${el.w} ${el.h}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, overflow: "visible", filter: shapeDropShadow(el.shadow) }}>
-      <path d={draw(el.w, el.h, wave)} fill={fill} {...(bw && !inside ? { ...line, fill } : {})} />
-      {inside ? <path transform={`translate(${gap} ${gap})`} d={draw(el.w - 2 * gap, el.h - 2 * gap, (wave * (el.w - 2 * gap)) / el.w)} {...line} /> : null}
+      <path d={draw(el.w, el.h, wave)} fill={fill} {...(bw && !inside ? strokeProps : {})} />
+      {inside ? <path transform={`translate(${gap} ${gap})`} d={draw(el.w - 2 * gap, el.h - 2 * gap, (wave * (el.w - 2 * gap)) / el.w)} fill="none" {...strokeProps} /> : null}
     </svg>
   );
 }
@@ -1731,6 +1750,7 @@ export default function CanvasSlideView({
       WebkitTextFillColor: lineOnly ? "transparent" : undefined,
       WebkitTextStroke: lineOnly ? `${FRONT_LINE}px ${textHex}` : undefined,
       textAlign: el.justify ? "justify" : el.align,
+      textAlignLast: el.justify === "spread" ? "justify" : undefined,
       wordBreak: "break-word",
       whiteSpace: "pre-wrap",
       textWrap: el.measured && !isEditing ? "nowrap" : fontSize >= 48 && !el.justify && !el.list ? "balance" : undefined,
