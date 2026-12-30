@@ -7,21 +7,48 @@ import { IntegrationError, OBJECT_ID, OPERATION_ID } from "./contracts";
 import { ZernioRestProvider } from "./provider";
 import { SupabaseScheduleStore } from "./store";
 
+function httpsOrigin(raw: string | undefined): string | null {
+  const value = raw?.trim().replace(/\/+$/, "");
+  if (!value || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  return url.protocol === "https:" && value === url.origin ? url.origin : null;
+}
+
+/**
+ * Addresses the browser may call the integration from: ZERNIO_APP_ORIGIN first, then the platform's own
+ * address (NEXT_PUBLIC_SITE_URL, with and without www) and the Vercel production domain. The first is the default.
+ */
+export function allowedOrigins(env: RuntimeEnv): string[] {
+  const host = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const site = httpsOrigin(env.NEXT_PUBLIC_SITE_URL);
+  const sibling = site
+    ? new URL(site).hostname.startsWith("www.")
+      ? site.replace("://www.", "://")
+      : site.replace("://", "://www.")
+    : null;
+  const candidates = [
+    httpsOrigin(env.ZERNIO_APP_ORIGIN),
+    site,
+    sibling,
+    host && /^[a-z0-9.-]+$/i.test(host) ? `https://${host}` : null,
+  ];
+  return [...new Set(candidates.filter((value): value is string => Boolean(value)))];
+}
+
 /** Reads the Zernio settings. Without ZERNIO_PROFILE_ID the profile is found later from the key (see loadZernioConfig). */
 export function readZernioEnv(env: RuntimeEnv = process.env) {
   const key = env.ZERNIO_API_KEY?.trim();
   if (!key) return null;
   const rawProfile = env.ZERNIO_PROFILE_ID?.trim();
   const accountId = env.ZERNIO_INSTAGRAM_ACCOUNT_ID?.trim();
-  const host = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  const rawOrigin = env.ZERNIO_APP_ORIGIN?.trim() || (host && /^[a-z0-9.-]+$/i.test(host) ? `https://${host}` : "");
-  const origin = rawOrigin && URL.canParse(rawOrigin) ? new URL(rawOrigin) : null;
+  const origins = allowedOrigins(env);
   return {
     key,
     profileId: rawProfile && OBJECT_ID.test(rawProfile) ? rawProfile : null,
     invalidProfileId: Boolean(rawProfile && !OBJECT_ID.test(rawProfile)),
     accountId: accountId && OBJECT_ID.test(accountId) ? accountId : null,
-    origin: origin && origin.protocol === "https:" && rawOrigin === origin.origin ? origin.origin : null,
+    origin: origins[0] ?? null,
+    origins,
     connectEnabled: env.ZERNIO_CONNECT_ENABLED === "true",
     schedulingEnabled: env.ZERNIO_SCHEDULING_ENABLED === "true",
   };
@@ -34,6 +61,8 @@ export type ZernioConfig = {
   profileId: string;
   accountId: string | null;
   origin: string | null;
+  /** Every address allowed to call the integration; `origin` is the first. */
+  origins?: string[];
   connectEnabled: boolean;
   schedulingEnabled: boolean;
 };
@@ -44,7 +73,9 @@ const discoveredProfiles = new Map<string, string>();
  * Switches of the deploy, set once in Vercel: the public origin and whether connecting and scheduling are allowed.
  * Every workspace follows them; the key, the profile and the Instagram account are each workspace's own.
  */
-const DEPLOY_SWITCHES = ["ZERNIO_APP_ORIGIN", "ZERNIO_CONNECT_ENABLED", "ZERNIO_SCHEDULING_ENABLED", "VERCEL_PROJECT_PRODUCTION_URL"];
+const DEPLOY_SWITCHES = [
+  "ZERNIO_APP_ORIGIN", "ZERNIO_CONNECT_ENABLED", "ZERNIO_SCHEDULING_ENABLED", "VERCEL_PROJECT_PRODUCTION_URL", "NEXT_PUBLIC_SITE_URL",
+];
 
 async function zernioEnvFor(workspaceId: string): Promise<RuntimeEnv> {
   const env = await getRuntimeEnvSafe(workspaceId);
@@ -94,15 +125,18 @@ export async function requireConfig(workspaceId: string) {
   return config;
 }
 
-export function matchesConfiguredHost(request: Request, origin: string | null): origin is string {
-  return origin !== null &&
-    (request.headers.get("host") ?? new URL(request.url).host) === new URL(origin).host;
+/** The allowed address the request came to, or null when its host is not one of them. */
+export function configuredOriginFor(request: Request, config: Pick<ZernioConfig, "origin" | "origins">): string | null {
+  const host = request.headers.get("host") ?? new URL(request.url).host;
+  const origins = config.origins ?? (config.origin ? [config.origin] : []);
+  return origins.find(origin => new URL(origin).host === host) ?? null;
 }
 
-export function requireSameOrigin(request: Request, config: ZernioConfig) {
-  if (!matchesConfiguredHost(request, config.origin) || request.headers.get("origin") !== config.origin) {
-    throw new IntegrationError("invalid_origin", 403);
-  }
+/** Browser mutations must come from an allowed address, with a matching Origin header. Returns that address. */
+export function requireSameOrigin(request: Request, config: Pick<ZernioConfig, "origin" | "origins">): string {
+  const origin = configuredOriginFor(request, config);
+  if (!origin || request.headers.get("origin") !== origin) throw new IntegrationError("invalid_origin", 403);
+  return origin;
 }
 
 export async function boundedBody(request: Request, limit: number): Promise<Buffer> {

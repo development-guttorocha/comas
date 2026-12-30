@@ -488,6 +488,21 @@ test("the API key alone finds the default profile and the only connected account
   assert.equal(effectiveAccountId({ ...config, accountId }, [{ id: providerId }]), null);
 });
 
+test("the platform address (with and without www) is accepted besides ZERNIO_APP_ORIGIN", () => {
+  const env = readZernioEnv({
+    ZERNIO_API_KEY: "k", ZERNIO_APP_ORIGIN: "https://old.example", NEXT_PUBLIC_SITE_URL: "https://izibizi.example/",
+    VERCEL_PROJECT_PRODUCTION_URL: "izibizi.example",
+  } as unknown as NodeJS.ProcessEnv)!;
+  assert.deepEqual(env.origins, ["https://old.example", "https://izibizi.example", "https://www.izibizi.example"]);
+  const request = (origin: string, host: string) => new Request("http://localhost:3000/api/social/zernio/connect", {
+    method: "POST", headers: { origin, host },
+  });
+  assert.equal(requireSameOrigin(request("https://www.izibizi.example", "www.izibizi.example"), env), "https://www.izibizi.example");
+  assert.equal(requireSameOrigin(request("https://old.example", "old.example"), env), "https://old.example");
+  assert.throws(() => requireSameOrigin(request("https://old.example", "www.izibizi.example"), env), { code: "invalid_origin" });
+  assert.throws(() => requireSameOrigin(request("https://evil.example", "evil.example"), env), { code: "invalid_origin" });
+});
+
 test("prepareImage converts opaque PNGs (RGB and opaque RGBA) to JPEG, preserves transparent PNGs and keeps JPEGs", async () => {
   const rgbPng = await sharp({ create: { width: 108, height: 135, channels: 3, background: { r: 240, g: 120, b: 60 } } })
     .png()

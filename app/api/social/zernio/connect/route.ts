@@ -7,12 +7,12 @@ export async function POST(request: Request) {
   try {
     const { email: owner, workspaceId } = await requireZernioOwner();
     const config = await requireConfig(workspaceId);
-    requireSameOrigin(request, config);
+    const origin = requireSameOrigin(request, config);
     if (!config.connectEnabled) throw new IntegrationError("connection_disabled", 403);
     const provider = createProvider(config);
     if ((await provider.listAccounts()).length) throw new IntegrationError("account_already_connected", 409);
     const state = makeConnectState(owner + ":" + config.profileId, config.key);
-    const callback = new URL(CALLBACK_PATH, config.origin!);
+    const callback = new URL(CALLBACK_PATH, origin);
     callback.searchParams.set("comas_nonce", state.nonce);
     const authUrl = await provider.connectUrl(callback);
     const response = NextResponse.json({ authUrl: authUrl.href }, { headers: NO_STORE });

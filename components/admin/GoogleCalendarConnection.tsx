@@ -43,14 +43,14 @@ const oauthErrorMessages: Record<string, string> = {
   falha: "Não foi possível concluir a conexão. Tente novamente.",
 };
 
-export default function GoogleCalendarConnection({ oauth }: { oauth?: string }) {
+export default function GoogleCalendarConnection({ oauth, detail }: { oauth?: string; detail?: string }) {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [loading, setLoading] = useState(true);
   const [choice, setChoice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(() =>
     oauth && !oauthSuccessMessages[oauth]
-      ? (oauthErrorMessages[oauth] ?? "Não foi possível concluir a conexão. Tente novamente.")
+      ? [oauthErrorMessages[oauth] ?? "Não foi possível concluir a conexão. Tente novamente.", detail].filter(Boolean).join(" ")
       : "",
   );
   const [notice, setNotice] = useState(() => (oauth ? oauthSuccessMessages[oauth] ?? "" : ""));
