@@ -212,19 +212,13 @@ function recordToRow(ws: string, record: SitePageRecord): SupabaseSitePageRow {
   };
 }
 
-/** Starter pages are rebuilt on every read until the first save, so their date (and the revision made
- *  from it) must not change between reads, or the first save would look like a conflict. */
-const STARTER_UPDATED_AT = "2026-01-01T00:00:00.000Z";
-
-function starterRecord(template: SitePageTemplate, slug: string, name: string): SitePageRecord {
-  return migrateLegacyV1ToRecord({ ...createStarterSitePage(template, slug, name), updatedAt: STARTER_UPDATED_AT });
-}
-
+/**
+ * IZI-18: new spaces start empty. There is no automatic seed or fallback home:
+ * existing pages/addresses in `comas_site_pages` (or legacy `social_settings`)
+ * are preserved untouched, and a space without pages simply lists none.
+ */
 function defaultRecords(): SitePageRecord[] {
-  return [
-    starterRecord("landing", "home", "Página Principal — Texto em Ciclo"),
-    starterRecord("links", "links", "Links da Bio (@textoemciclo)"),
-  ];
+  return [];
 }
 
 function sortRecordsHomeFirst(records: SitePageRecord[]): SitePageRecord[] {
@@ -239,26 +233,19 @@ function sortRecordsHomeFirst(records: SitePageRecord[]): SitePageRecord[] {
   return home ? [home, ...rest] : rest;
 }
 
-function ensureHomeFirstRecords(records: SitePageRecord[]): SitePageRecord[] {
-  const ordered = sortRecordsHomeFirst(records);
-  if (ordered[0]?.slug === "home") return ordered;
-  const fallbackHome = starterRecord("landing", "home", "Página Principal — Texto em Ciclo");
-  return [fallbackHome, ...ordered];
-}
-
 function parseEnvelopeOrLegacy(raw: unknown): SitePageRecord[] {
   if (Array.isArray(raw) && raw.length) {
-    return ensureHomeFirstRecords(raw.map(item => migrateLegacyV1ToRecord(item as Partial<SitePage> as SitePage)));
+    return sortRecordsHomeFirst(raw.map(item => migrateLegacyV1ToRecord(item as Partial<SitePage> as SitePage)));
   }
   if (raw && typeof raw === "object") {
     const obj = raw as { version?: number; records?: unknown[]; pages?: unknown[] };
     if (Array.isArray(obj.records) && obj.records.length) {
-      return ensureHomeFirstRecords(
+      return sortRecordsHomeFirst(
         obj.records.map(item => normalizeRecord(item as Partial<SitePageRecord>)),
       );
     }
     if (Array.isArray(obj.pages) && obj.pages.length) {
-      return ensureHomeFirstRecords(
+      return sortRecordsHomeFirst(
         obj.pages.map(item => migrateLegacyV1ToRecord(normalizeSitePage(item as Partial<SitePage>))),
       );
     }
@@ -267,7 +254,7 @@ function parseEnvelopeOrLegacy(raw: unknown): SitePageRecord[] {
 }
 
 function buildEnvelope(records: SitePageRecord[]): StoredSiteEnvelope {
-  const ordered = ensureHomeFirstRecords(records);
+  const ordered = sortRecordsHomeFirst(records);
   return {
     version: 2,
     records: ordered,
@@ -400,6 +387,10 @@ async function bootstrapDedicatedTable(
   ws: string,
 ): Promise<{ available: boolean; records: SitePageRecord[] }> {
   const seedRecords = await readSettingsRecords(sb, ws).catch(() => defaultRecords());
+  if (!seedRecords.length) {
+    // IZI-18: new space with no legacy settings rows — stay empty, write nothing.
+    return { available: true, records: [] };
+  }
   const rows = seedRecords.map(r => recordToRow(ws, r));
   const res = await fetch(`${sb.url}/rest/v1/comas_site_pages?on_conflict=workspace_id,slug`, {
     method: "POST",
@@ -595,9 +586,9 @@ async function listRecordsStrict(ws: string): Promise<SitePageRecord[]> {
   }
   if (!dedicated.rows.length) {
     const seeded = await bootstrapDedicatedTable(sb, cleanWs);
-    return ensureHomeFirstRecords(seeded.records);
+    return sortRecordsHomeFirst(seeded.records);
   }
-  return ensureHomeFirstRecords(dedicated.rows.map(rowToRecord));
+  return sortRecordsHomeFirst(dedicated.rows.map(rowToRecord));
 }
 
 export async function listSitePageRecords(ws: string): Promise<SitePageRecord[]> {
@@ -678,7 +669,7 @@ export async function getSitePageRecord(ws: string, slug: string): Promise<SiteP
     }
     return null;
   } catch {
-    return defaultRecords().find(r => r.slug === clean) ?? null;
+    return null;
   }
 }
 

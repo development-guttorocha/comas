@@ -6,7 +6,7 @@ import path from "node:path";
 import { listDocuments, writeDocument } from "@/lib/documents/store";
 import { isWorkspaceMediaUrl, mediaBlobPath } from "@/lib/social/media";
 import { listSocialState, saveSocialPost, saveSocialTheme } from "@/lib/social/store";
-import { listSitePages, saveSitePage } from "@/lib/site/store";
+import { createSitePageRecord, listSitePages, saveSitePage } from "@/lib/site/store";
 import type { SocialPost } from "@/lib/social/types";
 import { assertWorkspaceId, localStudioFile, settingsRowId } from "./scope";
 
@@ -89,10 +89,14 @@ test("without Supabase each workspace has its own local files", async () => {
       assert.deepEqual(b.posts, []);
       assert.equal((await listSocialState("default")).posts.some(p => p.id === "post_a"), false);
 
+      // IZI-18: espaços novos começam vazios — sem seed automático.
+      assert.deepEqual(await listSitePages("cliente-a"), []);
+      assert.deepEqual(await listSitePages("cliente-b"), []);
+      await createSitePageRecord("cliente-a", { name: "Home do A", slug: "home", template: "landing" });
       const pagesA = await listSitePages("cliente-a");
       await saveSitePage("cliente-a", { ...pagesA[0]!, name: "Home do A" });
       assert.equal((await listSitePages("cliente-a"))[0]!.name, "Home do A");
-      assert.notEqual((await listSitePages("cliente-b"))[0]!.name, "Home do A");
+      assert.deepEqual(await listSitePages("cliente-b"), []);
     });
   } finally {
     process.chdir(cwd);
