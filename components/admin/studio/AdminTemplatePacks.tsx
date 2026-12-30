@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { memo, startTransition, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { templateForBrand } from "@/lib/social/brandLook";
 import type { StyleFamily } from "@/lib/social/canvas";
 import { PACK_FAMILIES, PACK_INFO, packName, templateWithTitle } from "@/lib/social/familyPreview";
@@ -18,6 +18,7 @@ import { api, Toast, useToast } from "../client";
 import NichePicker from "./NichePicker";
 import { TemplateThumb } from "./SlideThumb";
 import TemplateQuickView from "./TemplateQuickView";
+import { useGrowingList } from "./useGrowingList";
 import { useNiche } from "./useNiche";
 import styles from "../admin.module.css";
 import m from "./templatePacks.module.css";
@@ -29,6 +30,11 @@ const FORMATS: Array<{ id: TemplateFormatKind; label: string }> = [
 ];
 
 const ROW = 5;
+/** Quantos pacotes montar na abertura e a cada bloco rolado. */
+const PACK_INITIAL = 3;
+const PACK_STEP = 3;
+/** Pausa curta ao digitar o título antes de redesenhar as prévias visíveis. */
+const TITLE_DEBOUNCE_MS = 220;
 /** Duas linhas cheias no computador. */
 const BEST: Record<TemplateFormatKind, number> = { carousel: 10, single: 10, story: 12 };
 
@@ -56,7 +62,7 @@ type ResultsProps = {
   onView: (template: StarterTemplate) => void;
 };
 
-function Cards({ id, templates, withPack = false, format, theme, niche, title, wait, disabled, onView }: ResultsProps & { id?: string; templates: StarterTemplate[]; withPack?: boolean }) {
+const Cards = memo(function Cards({ id, templates, withPack = false, format, theme, niche, title, wait, disabled, onView }: ResultsProps & { id?: string; templates: StarterTemplate[]; withPack?: boolean }) {
   return (
     <ul id={id} className={m.grid} data-story={format === "story" || undefined}>
       {templates.map(template => (
@@ -70,9 +76,9 @@ function Cards({ id, templates, withPack = false, format, theme, niche, title, w
       ))}
     </ul>
   );
-}
+});
 
-function Pack({ family, ...props }: ResultsProps & { family: StyleFamily }) {
+const Pack = memo(function Pack({ family, ...props }: ResultsProps & { family: StyleFamily }) {
   const [expanded, setExpanded] = useState(false);
   const list = useMemo(() => rankTemplates(family, props.format, props.niche), [family, props.format, props.niche]);
   if (!list.length) return null;
@@ -91,19 +97,34 @@ function Pack({ family, ...props }: ResultsProps & { family: StyleFamily }) {
       <Cards {...props} id={`pack-grid-${family}`} templates={expanded ? list : list.slice(0, ROW)} />
     </section>
   );
-}
+});
 
 /**
  * A lista de modelos de um nicho: os melhores primeiro, depois os pacotes que combinam e, a pedido, os demais.
  * Quem usa troca a `key` com o nicho e o formato: a lista recomeça do zero, sem capa do nicho anterior na tela.
  */
-function PackResults(props: ResultsProps) {
+const PackResults = memo(function PackResults(props: ResultsProps) {
   const { niche, format } = props;
   const wanted = useSyncExternalStore(onHash, readPackHash, () => "");
   const [all, setAll] = useState(false);
   const { best, others } = useMemo(() => rankPacks(niche), [niche]);
   const picks = useMemo(() => bestTemplates(niche, format, BEST[format]), [niche, format]);
-  const showOthers = all || !best.length || others.some(f => f === wanted);
+  const wantedInBest = wanted ? best.indexOf(wanted as StyleFamily) : -1;
+  const wantedInOthers = wanted ? others.indexOf(wanted as StyleFamily) : -1;
+  const showOthers = all || !best.length || wantedInOthers >= 0;
+
+  const { count: bestCount, ref: bestRef } = useGrowingList(best.length, {
+    initial: PACK_INITIAL,
+    step: PACK_STEP,
+    rootMargin: "1200px",
+    minCount: wantedInBest >= 0 ? wantedInBest + 1 : 0,
+  });
+  const { count: othersCount, ref: othersRef } = useGrowingList(showOthers ? others.length : 0, {
+    initial: PACK_INITIAL,
+    step: PACK_STEP,
+    rootMargin: "1200px",
+    minCount: wantedInOthers >= 0 ? wantedInOthers + 1 : 0,
+  });
 
   useEffect(() => {
     if (wanted) document.getElementById(`pacote-${wanted}`)?.scrollIntoView({ block: "start" });
@@ -126,14 +147,20 @@ function PackResults(props: ResultsProps) {
           <p>Do mais ao menos indicado para {niche!.label}.</p>
         </div>
       ) : null}
-      {best.map(family => <Pack key={family} family={family} {...props} />)}
+      {best.slice(0, bestCount).map(family => <Pack key={family} family={family} {...props} />)}
+      {bestCount < best.length ? <div ref={bestRef} aria-hidden /> : null}
       {best.length && showOthers ? <div className={m.sectionHead}><h2 ref={all ? focusOnMount : undefined} tabIndex={-1}>Outros estilos</h2></div> : null}
-      {showOthers
-        ? others.map(family => <Pack key={family} family={family} {...props} />)
-        : <button type="button" className={`${styles.button} ${m.more}`} onClick={() => setAll(true)}>Ver outros {others.length} pacotes</button>}
+      {showOthers ? (
+        <>
+          {others.slice(0, othersCount).map(family => <Pack key={family} family={family} {...props} />)}
+          {othersCount < others.length ? <div ref={othersRef} aria-hidden /> : null}
+        </>
+      ) : (
+        <button type="button" className={`${styles.button} ${m.more}`} onClick={() => setAll(true)}>Ver outros {others.length} pacotes</button>
+      )}
     </>
   );
-}
+});
 
 /**
  * Modelos: os melhores para o nicho escolhido e, abaixo, um pacote por linha (tipografia, cores e jeito de tratar a foto próprios),
@@ -152,7 +179,15 @@ export default function AdminTemplatePacks() {
   const [busy, setBusy] = useState("");
   const { toast, show, clear } = useToast();
   const niche = useNiche(theme.handle, theme.niche);
-  const previewTitle = useDeferredValue(title.trim());
+  const [previewTitle, setPreviewTitle] = useState("");
+  useEffect(() => {
+    const trimmed = title.trim();
+    if (trimmed === previewTitle) return;
+    const timer = window.setTimeout(() => {
+      startTransition(() => setPreviewTitle(trimmed));
+    }, TITLE_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [title, previewTitle]);
   const view = useCallback((template: StarterTemplate) => { clear(); setViewing(template); }, [clear]);
   /** Trocar de nicho é uma busca nova: o pacote que veio no endereço deixa de valer. */
   const picker = { ...niche, choose: (id: string) => { dropPackHash(); niche.choose(id); }, add: (kit: NicheKit) => { dropPackHash(); niche.add(kit); } };
