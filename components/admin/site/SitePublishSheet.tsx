@@ -14,6 +14,7 @@ type Props = {
   hasDraftDiff: boolean;
   saving: boolean;
   publishedUrl: string | null;
+  error?: string;
   onClose: () => void;
   onConfirm: (options: { confirmSamples: boolean }) => Promise<void> | void;
   onEditItem: (item: SitePublishChecklistItem) => void;
@@ -51,6 +52,7 @@ export default function SitePublishSheet({
   hasDraftDiff,
   saving,
   publishedUrl,
+  error,
   onClose,
   onConfirm,
   onEditItem,
@@ -128,7 +130,7 @@ export default function SitePublishSheet({
               {publishedUrl}
             </code>
             <div className="flex flex-wrap gap-2">
-              <Button variant="primary" size="sm" onClick={onCopyLink}>
+              <Button variant="primary" size="lg" onClick={onCopyLink}>
                 Copiar link
               </Button>
               <a
@@ -139,7 +141,7 @@ export default function SitePublishSheet({
               >
                 Ver site
               </a>
-              <Button variant="secondary" size="sm" onClick={onClose}>
+              <Button variant="secondary" size="lg" onClick={onClose}>
                 Continuar editando
               </Button>
             </div>
@@ -203,6 +205,19 @@ export default function SitePublishSheet({
               </section>
             ) : null}
 
+            {/* Com a opção marcada o aviso de contato some; o controle fica para poder desfazer. */}
+            {checklist.publishWithoutContact ? (
+              <label className="flex min-h-11 items-center gap-2 rounded-xl border border-comas-border bg-comas-surface px-3 py-2 text-xs font-medium text-comas-ink">
+                <input
+                  type="checkbox"
+                  checked
+                  onChange={event => onTogglePublishWithoutContact(event.target.checked)}
+                  className="h-4 w-4"
+                />
+                Publicar sem botões de contato
+              </label>
+            ) : null}
+
             {blockingCount === 0 && warningCount === 0 ? (
               <p className="m-0 text-sm text-comas-ink">
                 Tudo pronto: sua página não tem pendências para publicar.
@@ -211,14 +226,20 @@ export default function SitePublishSheet({
           </div>
         )}
 
+        {!publishedUrl && error ? (
+          <p role="alert" className="m-0 border-t border-comas-danger/30 bg-comas-danger-soft px-4 py-2 text-sm font-medium text-comas-danger">
+            {error}
+          </p>
+        ) : null}
+
         {!publishedUrl ? (
           <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-comas-border bg-comas-surface px-4 py-3">
-            <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>
+            <Button variant="secondary" size="lg" onClick={onClose} disabled={saving}>
               Cancelar
             </Button>
             <Button
               variant="primary"
-              size="sm"
+              size="lg"
               disabled={publishDisabled}
               aria-busy={saving || undefined}
               onClick={() => void onConfirm({ confirmSamples })}

@@ -64,6 +64,7 @@ import SiteBlocksPanel, { type LeftPanelTab } from "./SiteBlocksPanel";
 import SiteBlockCatalogModal from "./SiteBlockCatalogModal";
 import { SiteCanvasInsertTrigger, SiteCanvasQuickBar } from "./SiteCanvasQuickBar";
 import SiteTemplateGalleryModal, { type SiteTemplateGallerySwitchOptions } from "./SiteTemplateGalleryModal";
+import { isContactOptedOut } from "@/lib/site/contactOptOut";
 import SitePublishSheet from "./SitePublishSheet";
 import { publicSiteUrl } from "@/lib/workspaces/sitePath";
 import {
@@ -1321,6 +1322,7 @@ function SiteEditorInner({
   const [showAllIssues, setShowAllIssues] = useState(false);
   const [publishSheetOpen, setPublishSheetOpen] = useState(false);
   const [publishedSuccessUrl, setPublishedSuccessUrl] = useState<string | null>(null);
+  const [publishError, setPublishError] = useState("");
   const [pendingFocusField, setPendingFocusField] = useState<string | null>(null);
   const railBodyRef = useRef<HTMLDivElement>(null);
   // Which text the AI dialog rewrites: the whole page or one block.
@@ -1391,7 +1393,12 @@ function SiteEditorInner({
   const runMutation = useCallback(
     (
       action: SiteMutationAction,
-      options?: { silent?: boolean; successMessage?: string; extraBody?: Record<string, unknown> },
+      options?: {
+        silent?: boolean;
+        successMessage?: string;
+        extraBody?: Record<string, unknown>;
+        onError?: (message: string) => void;
+      },
     ): Promise<boolean> => {
       const target = historyRef.current.present;
       const versionAtStart = editVersionRef.current;
@@ -1439,6 +1446,7 @@ function SiteEditorInner({
         } catch (err) {
           const status = (err as { status?: number })?.status;
           const message = err instanceof Error ? err.message : "Erro ao salvar página.";
+          options?.onError?.(message);
           if (status === 409) {
             setConflictError(message);
             show(message, "bad");
@@ -1655,13 +1663,16 @@ function SiteEditorInner({
   function openPublishSheet() {
     setMenuOpen(false);
     setPublishedSuccessUrl(null);
+    setPublishError("");
     setPublishSheetOpen(true);
   }
 
   async function confirmPublish({ confirmSamples }: { confirmSamples: boolean }) {
+    setPublishError("");
     const ok = await runMutation("publish", {
       successMessage: `Página publicada em ${publicSiteUrl(publicPathForPage(historyRef.current.present.slug, publicBase))}.`,
       extraBody: { confirmSamples },
+      onError: setPublishError,
     });
     if (ok) {
       const url = publicSiteUrl(publicPathForPage(historyRef.current.present.slug, publicBase));
@@ -1690,7 +1701,14 @@ function SiteEditorInner({
     updateDoc(prev => {
       const copy = { ...prev };
       if (next) copy.publishWithoutContact = true;
-      else delete copy.publishWithoutContact;
+      else {
+        delete copy.publishWithoutContact;
+        // No piloto a mesma escolha também pode vir do seletor de canal.
+        if (copy.pilot?.contactChannel === "none") {
+          copy.pilot = { ...copy.pilot };
+          delete copy.pilot.contactChannel;
+        }
+      }
       return copy;
     });
   }
@@ -1798,6 +1816,10 @@ function SiteEditorInner({
       issue.reason === "invalid_contact",
   );
   const whatsappAudit = auditSiteDocumentWhatsApp(doc, theme.whatsappNumber);
+  const showWhatsAppWarning =
+    !isPilot &&
+    whatsappAudit.hasIssues &&
+    (!isContactOptedOut(doc) || Boolean(whatsappAudit.invalidPageNumber));
   const effectiveWhatsApp = isPilot
     ? publishReadiness.contact.channel === "whatsapp"
       ? publishReadiness.contact.effectiveWhatsApp
@@ -1900,7 +1922,7 @@ function SiteEditorInner({
             issue.reason === "invalid_contact" ||
             issue.reason === "sample"),
       )
-    : whatsappAudit.hasIssues;
+    : showWhatsAppWarning;
 
   function handleConfirmTemplateSwitch(
     template: SiteTemplate,
@@ -2118,7 +2140,7 @@ function SiteEditorInner({
       <label className={se.check}>
         <input
           type="checkbox"
-          checked={doc.publishWithoutContact === true}
+          checked={isContactOptedOut(doc)}
           onChange={e => togglePublishWithoutContact(e.target.checked)}
         />
         Publicar sem botões de contato
@@ -2574,7 +2596,7 @@ function SiteEditorInner({
 
       {(leaveGuard.note ||
         conflictError ||
-        (!isPilot && whatsappAudit.hasIssues) ||
+        showWhatsAppWarning ||
         (isPilot && (pilotHiddenBlocks.length > 0 || publishReadiness.issues.length > 0)) ||
         publishChecklist.blocking.length > 0 ||
         publishChecklist.warnings.length > 0 ||
@@ -2722,7 +2744,7 @@ function SiteEditorInner({
               ) : null}
             </div>
           ) : null}
-          {!isPilot && whatsappAudit.hasIssues ? (
+          {showWhatsAppWarning ? (
             <div className={se.warnBanner} role="alert">
               <span>
                 {whatsappAudit.invalidPageNumber
@@ -2965,6 +2987,7 @@ function SiteEditorInner({
         hasDraftDiff={hasDraftDiff}
         saving={saving}
         publishedUrl={publishedSuccessUrl}
+        error={publishError}
         onClose={() => setPublishSheetOpen(false)}
         onConfirm={confirmPublish}
         onEditItem={focusChecklistItem}
