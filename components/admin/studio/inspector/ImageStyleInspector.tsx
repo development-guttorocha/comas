@@ -5,6 +5,7 @@ import type { CanvasImageEl, CanvasShadow } from "@/lib/social/canvas";
 import { imageMayBeTransparent } from "@/components/social/CanvasImageArt";
 import { readFocus, ZOOM_MAX, ZOOM_MIN } from "@/lib/social/imageFrame";
 import { phoneGeometry, PHOTO_MASKS, photoMaskPath, readPhotoMask, type PhotoMask } from "@/lib/social/photoMask";
+import { horizonFor, swapVisitor, VISITORS, visitorOf, visitorSrc } from "@/lib/social/visitors";
 import type { SocialPalette } from "@/lib/social/types";
 import st from "../studioEditor.module.css";
 import { ColorField } from "./ColorField";
@@ -14,6 +15,8 @@ export type ImageInspectorProps = {
   palette: SocialPalette;
   /** Aplica um patch no elemento selecionado (com histórico de desfazer). */
   patch: (changes: Partial<CanvasImageEl>) => void;
+  /** Põe mais uma pessoa ao lado da figura selecionada. */
+  onCompany?: () => void;
 };
 
 const TONES: Array<{ id: CanvasImageEl["tone"]; label: string }> = [
@@ -101,16 +104,36 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Controles avançados da foto no painel do estúdio. */
-export function ImageStyleInspector({ el, palette, patch }: ImageInspectorProps) {
+export function ImageStyleInspector({ el, palette, patch, onCompany }: ImageInspectorProps) {
   const focus = readFocus(el);
   const centered = focus.fx === 0.5 && focus.fy === 0.5;
   const shadow: CanvasShadow = el.shadow === "hard" ? "hard" : el.shadow && el.shadow !== "none" ? "soft" : "none";
   const border = el.borderWidth ?? 0;
   const mask = readPhotoMask(el.mask);
+  const person = visitorOf(el.src);
   const phone = mask === "phone", browser = mask === "browser";
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
+      {person ? (
+        <Section title="Público">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 6 }} role="group" aria-label="Quem aparece">
+            {VISITORS.map(v => (
+              <button key={v.id} type="button" className={st.softChip} title={v.label} aria-label={v.label} aria-pressed={v.id === person.id} onClick={() => patch(swapVisitor(el, v.id))} style={{ display: "grid", placeItems: "center", padding: 4, minHeight: 60 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={visitorSrc(v.id)} alt="" width={34} height={50} loading="lazy" style={{ width: 34, height: 50, objectFit: "contain" }} />
+              </button>
+            ))}
+          </div>
+          <div className={st.pillGrid}>
+            <button type="button" className={st.softChip} aria-pressed={el.horizon !== undefined} onClick={() => patch({ horizon: el.horizon === undefined ? horizonFor(el) : undefined })}>
+              Muda de tamanho ao andar
+            </button>
+            {onCompany ? <button type="button" className={st.softChip} onClick={onCompany}>Mais gente</button> : null}
+          </div>
+        </Section>
+      ) : null}
+
       <Section title="Formato da foto">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 6 }}>
           {SHAPES.map(m => (

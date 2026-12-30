@@ -17,6 +17,9 @@ import { interfLayouts } from "./interfLayouts";
 import { metaforaLayouts, propSet, type PropSet } from "./metaforaLayouts";
 import { diaLayouts } from "./diaLayouts";
 import { achadoLayouts } from "./achadoLayouts";
+import { museuLayouts } from "./museuLayouts";
+import { carryHorizon } from "./perspective";
+import { visitor } from "./visitors";
 import { teclaLayouts } from "./teclaLayouts";
 import { naturezaLayouts } from "./naturezaLayouts";
 import { prazerLayouts } from "./prazerLayouts";
@@ -56,7 +59,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "achado" | "tecla" | "natureza" | "prazer" | "preco" | "dia" | "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "museu" | "achado" | "tecla" | "natureza" | "prazer" | "preco" | "dia" | "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -64,6 +67,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "museu",
+    label: "Exposição",
+    shortLabel: "Exposição",
+    description: "Post como visita a um museu: uma coisa comum do assunto é exibida em tamanho de estátua. A frase da capa tem até seis palavras e termina na palavra mais forte, que cresce atrás da peça; o apoio é uma cursiva curta, de até quatro palavras. Cada página de dentro é uma parada da visita, com um título de duas a quatro palavras e um texto de até três frases curtas, com um trecho em *negrito*. O fecho convida a voltar ou a trazer alguém.",
+  },
   {
     id: "achado",
     label: "Achados",
@@ -294,7 +303,7 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   },
 ];
 
-export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | "pop" | "paper" | `#${string}`;
+export type CanvasColor = keyof SocialPalette | "white" | "black" | "note" | "transparent" | "contrast" | "pop" | "twist" | "paper" | `#${string}`;
 export type CanvasFont = "serif" | "sans" | "display" | "hand" | "condensed" | "mono" | "script";
 export type CanvasTexture = "none" | "paper" | "grid" | "lines" | "dots" | "grain" | "halftone" | "plastic" | "gingham" | "weave" | "scan" | "stripes" | "pixels";
 /** Espessura padrão do contorno de adesivo, em % do corpo da letra. */
@@ -626,6 +635,8 @@ export type CanvasImageEl = ElBase & {
   texture?: "grain" | "halftone" | "weave" | "scan";
   /** Por onde a textura começa a sumir: ela fica cheia deste lado e some até o outro. */
   textureFade?: "top" | "bottom" | "left" | "right";
+  /** Linha do horizonte, em px da página: a figura encolhe ao subir e cresce ao descer (lib/social/perspective.ts). */
+  horizon?: number;
   /** Janela de navegador (`mask: "browser"`): o que está escrito na barra de endereço. */
   address?: string;
 };
@@ -812,10 +823,10 @@ export function resolveColor(token: CanvasColor | undefined, palette: SocialPale
     if (cWhite >= cDeep) return "#FFFFFF";
     return cBlack >= 4.55 ? FIXED.black! : "#08060E";
   }
-  if (token === "pop") {
-    // A cor mais viva da paleta que ainda se lê sobre o fundo; sem nenhuma, a tinta de contraste.
+  if (token === "pop" || token === "twist") {
+    // A cor mais viva da paleta que ainda se lê sobre o fundo; sem nenhuma, a tinta de contraste. `twist` começa pela segunda cor.
     const bg = behind && behind !== "transparent" ? behind : palette.background;
-    const vivid = [palette.accent, palette.accentSoft, palette.surface].find(c => contrastRatio(c, bg) >= 4.5);
+    const vivid = (token === "pop" ? [palette.accent, palette.accentSoft, palette.surface] : [palette.accentSoft, palette.accent, palette.surface]).find(c => contrastRatio(c, bg) >= 4.5);
     return vivid ?? resolveColor("contrast", palette, bg);
   }
   if (token === "paper") {
@@ -6195,6 +6206,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...museuLayouts(),
   ...achadoLayouts(),
   ...teclaLayouts(),
   ...naturezaLayouts(),
@@ -6239,7 +6251,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["achado", "tecla", "natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["museu", "achado", "tecla", "natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6289,6 +6301,7 @@ export function scaleElement<T extends CanvasElement>(el: T, k: number): T {
   if ("radius" in next && next.radius !== undefined) next.radius = px(next.radius);
   if ("borderWidth" in next && next.borderWidth) next.borderWidth = Math.max(1, next.borderWidth * k);
   if ("wave" in next && next.wave) next.wave = px(next.wave);
+  if (next.type === "image" && next.horizon !== undefined) next.horizon = px(next.horizon);
   if (next.type === "text") {
     if (next.corner) next.corner = px(next.corner);
     if (next.boxPad) next.boxPad = px(next.boxPad);
@@ -6302,6 +6315,10 @@ export function scaleElement<T extends CanvasElement>(el: T, k: number): T {
  * saindo do quadrado o elemento também muda de tamanho, como o resto do layout.
  */
 function moveToAspect<T extends CanvasElement>(el: T, from: StudioAspect, to: StudioAspect): T {
+  const next = placeInAspect(el, from, to);
+  return next !== el && el.type === "image" && el.horizon !== undefined ? { ...next, horizon: carryHorizon({ ...el, horizon: el.horizon }, next) } : next;
+}
+function placeInAspect<T extends CanvasElement>(el: T, from: StudioAspect, to: StudioAspect): T {
   if (from === to) return el;
   const a = CANVAS_SIZE[from];
   const b = CANVAS_SIZE[to];
@@ -7070,6 +7087,27 @@ const stickerPreset = (id: StickerSet, label: string): ElementPreset => {
   return { id: `figurinha-${id}`, label, make: a => all(a)[0]!, all };
 };
 
+/** Quatro pessoas soltas, que mudam de tamanho quando andam pela página. */
+function museumCrowd(a: StudioAspect): CanvasElement[] {
+  const { width: W, height: H } = CANVAS_SIZE[a], horizon = Math.round(H * 0.55), foot = Math.round(H * 0.86);
+  return ([[4, 0.24, 0.9], [8, 0.42, 1], [3, 0.62, 0.94], [7, 0.8, 1.06]] as const).map(([id, x, k]) => {
+    const y = Math.round(horizon + (foot - horizon) * k);
+    return { ...visitor(id, W * x, y, (y - horizon) * 0.6, horizon), role: "free" as const };
+  });
+}
+/** Pedestal, objeto e cordão, em um grupo. */
+function museumPiece(a: StudioAspect): CanvasElement[] {
+  const b = centerBox(a, 620, 700), group = uid("g"), img = (id: string, x: number, y: number, w: number, tall: number) => imageEl("free", `/studio-resources/museu/${id}.webp`, { x: b.x + x, y: b.y + y, w, h: w * tall }, { fit: "contain" });
+  return [img("pedestal", 20, 500, 580, 0.28), shapeEl("free", "object-photo", { x: b.x + 70, y: b.y + 80, w: 470, h: 470 }, "accent", { glyph: "camera" }), img("cordao", 0, 545, 620, 0.25)].map(el => ({ ...el, groupId: group }));
+}
+/** Etiqueta de parede: número, nome da peça e descrição. */
+function museumLabel(a: StudioAspect): CanvasElement[] {
+  const b = centerBox(a, 460, 340), group = uid("g"), t = (text: string, y: number, h: number, size: number, weight: number, color: CanvasColor) => textEl("free", text, { x: b.x + 34, y: b.y + y, w: 392, h }, { size, weight, lineHeight: 1.28, letterSpacing: -0.01, color });
+  return [
+    shapeEl("free", "rect", b, "#FFFFFF", { radius: 3, shadow: "note" }), t("Peça 1", 30, 36, 26, 700, "#B4231F"),
+    t("Nome da peça", 72, 52, 38, 700, "#17171A"), t("O que ela conta sobre o seu trabalho, em até três linhas.", 134, 170, 34, 400, "#17171A"),
+  ].map(el => ({ ...el, groupId: group }));
+}
 /** Peças do Dia Bom: cada parte é um elemento solto dentro do grupo. */
 const handleBand = (a: StudioAspect): CanvasElement[] => {
   const { width: w, height: h } = CANVAS_SIZE[a], y = h - 96, groupId = "g-faixa-arroba";
@@ -7087,6 +7125,9 @@ const scriptOverBlock = (a: StudioAspect): CanvasElement[] => {
 };
 
 export const ELEMENT_PRESETS: ElementPreset[] = [
+  { id: "publico-museu", label: "Público da sala", make: a => museumCrowd(a)[0]!, all: museumCrowd },
+  { id: "peca-pedestal", label: "Peça no pedestal", make: a => museumPiece(a)[0]!, all: museumPiece },
+  { id: "etiqueta-museu", label: "Etiqueta de museu", make: a => museumLabel(a)[0]!, all: museumLabel },
   { id: "faixa-arroba", label: "Faixa com o seu @", make: a => handleBand(a)[0]!, all: handleBand },
   { id: "cursiva-bloco", label: "Cursiva sobre palavra grande", make: a => scriptOverBlock(a)[0]!, all: scriptOverBlock },
   { id: "texto-colunas", label: "Texto em colunas", make: a => ({ ...textEl("free", "Escreva aqui um texto mais longo. Ele se divide sozinho em duas colunas, e você escolhe quantas quer no painel do texto.", centerBox(a, 840, 260), { size: 38, weight: 500, lineHeight: 1.3, color: "contrast" }), columns: 2 }) },
@@ -7341,6 +7382,12 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; category: AddCategoryId; l
     category: "objetos",
     label: "Desenhados na sua paleta",
     presets: ["objeto", "celular", "pasta", "televisao", "cassete", "disco", "letreiro", "xilogravura", "objeto-reticula", "objeto-foto"],
+  },
+  {
+    id: "museu",
+    category: "objetos",
+    label: "Sala de museu",
+    presets: ["publico-museu", "peca-pedestal", "etiqueta-museu"],
   },
   {
     id: "com-frase",

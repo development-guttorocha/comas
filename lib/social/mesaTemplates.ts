@@ -450,12 +450,42 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
       aspect: format === "story" ? "story" : "carousel",
       paletteId: "",
       layouts: pages.map(([, layout]) => layout),
-      // Dia Bom e Achados numeram os passos a partir do 1.
-      blocks: pages.map(([kind], i) => page(kind, (family === "dia" || family === "achado") && kind === "step" ? pages.slice(0, i + 1).filter(p => p[0] === "step").length : 0)),
+      // Dia Bom, Achados e Exposição numeram os passos a partir do 1.
+      blocks: pages.map(([kind], i) => page(kind, (family === "dia" || family === "achado" || family === "museu") && kind === "step" ? pages.slice(0, i + 1).filter(p => p[0] === "step").length : 0)),
       idea: { id: idea, scenes: pages.map(([, , scene]) => scene), ...(["ide-virada", "dnt-metade", "mao-antes"].includes(pages[0]![1]) ? { turn: ["escada", "boneca", "vitrine"].includes(idea) ? 5 : 4 } : {}), ...(phrase ? { phrase } : {}) },
     },
     nicheById(niche)!,
   );
+
+/** Exposição: uma coisa comum em tamanho de estátua, e o post é a visita. */
+const MUSEU: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["mus-acervo-serie", "O que você repete", "Um objeto comum do nicho, em tamanho de estátua.", "creator", "repertorio", "acervo", [["cover", "mus-sala", 1], ["step", "mus-parede", 2], ["step", "mus-catalogo", 3], ["step", "mus-parede", 4], ["compare", "mus-duas", 1], ["cta", "mus-ingresso", 5]]],
+    ["mus-redoma-serie", "Tire do vidro", "Uma ideia protegida demais, embaixo da redoma.", "nutricao", "correcao", "redoma", [["cover", "mus-sala", 1], ["step", "mus-catalogo", 2], ["step", "mus-parede", 3], ["quote", "mus-frase", 1], ["step", "mus-catalogo", 4], ["cta", "mus-ingresso", 5]]],
+    ["mus-emenda-serie", "Consertado com ouro", "Um vaso colado à vista e o que fazer depois do erro.", "advocacia", "correcao", "emenda", [["cover", "mus-sala", 1], ["step", "mus-parede", 2], ["step", "mus-catalogo", 3], ["step", "mus-parede", 4], ["compare", "mus-duas", 1], ["cta", "mus-ingresso", 5]]],
+    ["mus-vago-serie", "Pedestal vazio", "Todo mundo olha para um lugar que ainda é seu.", "arquitetura", "engajamento", "vago", [["cover", "mus-sala", 1], ["quote", "mus-frase", 2], ["step", "mus-parede", 2], ["step", "mus-catalogo", 3], ["step", "mus-parede", 4], ["cta", "mus-ingresso", 5]]],
+    ["mus-visita-serie", "Audioguia", "Como explicar para quem chega pela primeira vez.", "idiomas", "metodo", "visita", [["cover", "mus-sala", 1], ["step", "mus-catalogo", 2], ["step", "mus-parede", 3], ["step", "mus-parede", 4], ["list", "mus-salas", 1], ["cta", "mus-ingresso", 5]]],
+    ["mus-rascunho-serie", "Estudo número um", "A folha amassada que virou peça principal.", "contabilidade", "metodo", "rascunho", [["cover", "mus-sala", 1], ["step", "mus-parede", 2], ["step", "mus-catalogo", 3], ["step", "mus-parede", 4], ["compare", "mus-duas", 1], ["cta", "mus-ingresso", 5]]],
+    ["mus-detalhe-serie", "Miudeza gigante", "Um clipe do tamanho de uma estátua.", "estetica", "repertorio", "detalhe", [["cover", "mus-sala", 1], ["step", "mus-catalogo", 2], ["step", "mus-parede", 3], ["quote", "mus-frase", 1], ["step", "mus-parede", 4], ["cta", "mus-ingresso", 5]]],
+    ["mus-calma-serie", "O banco da sala", "Uma visita sem pressa.", "psicologia", "metodo", "calma", [["cover", "mus-sala", 1], ["step", "mus-parede", 2], ["step", "mus-catalogo", 3], ["list", "mus-salas", 1], ["step", "mus-parede", 4], ["cta", "mus-ingresso", 5]]],
+  ],
+  single: [
+    ["mus-peca", "Peça da semana", "O objeto do nicho em cima do pedestal.", "fitness", "engajamento", "acervo", [["cover", "mus-sala", 1]]],
+    ["mus-vazio", "Lugar reservado", "Um pedestal vazio e uma provocação.", "moda", "engajamento", "vago", [["quote", "mus-sala", 1]]],
+    ["mus-parede", "Texto de parede", "Uma frase do tamanho da sala.", "exatas", "engajamento", "rascunho", [["quote", "mus-frase", 1]]],
+    ["mus-ficha", "Ficha de catálogo", "Uma dica com a peça em destaque.", "confeitaria", "metodo", "detalhe", [["step", "mus-catalogo", 3]]],
+    ["mus-par", "Duas peças", "O que cansa e o que resolve, lado a lado.", "cursos", "correcao", "redoma", [["compare", "mus-duas", 1]]],
+    ["mus-mapa", "Planta das salas", "Uma lista em placa de museu.", "enem", "metodo", "visita", [["list", "mus-salas", 1]]],
+  ],
+  story: [
+    ["story-mus-sala", "Story sala do museu", "Peça gigante e público pequeno.", "pet", "repertorio", "acervo", [["cover", "mus-sala", 1]]],
+    ["story-mus-vaso", "Story emenda de ouro", "Um vaso colado e uma frase.", "manifesto", "engajamento", "emenda", [["quote", "mus-sala", 1]]],
+    ["story-mus-frase", "Story texto de parede", "Uma frase para uma pessoa só ler.", "concursos", "engajamento", "calma", [["quote", "mus-frase", 1]]],
+    ["story-mus-ficha", "Story ficha de catálogo", "Uma dica com a peça em destaque.", "reforco", "metodo", "visita", [["step", "mus-catalogo", 2]]],
+    ["story-mus-mapa", "Story planta das salas", "Uma lista em placa de museu.", "creator", "metodo", "detalhe", [["list", "mus-salas", 1]]],
+    ["story-mus-ingresso", "Story ingresso", "Convite com ingresso para destacar.", "arquitetura", "engajamento", "vago", [["cta", "mus-ingresso", 5]]],
+  ],
+};
 
 /** Achados: posts de indicação, com objeto no campo por fora e janelas abraçadas por dentro. */
 const ACHADO: Record<TemplateFormatKind, IdeaSpec[]> = {
@@ -872,6 +902,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => MUSEU[format].map(buildIdea(format, "museu"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => ACHADO[format].map(buildIdea(format, "achado"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => TECLA[format].map(buildIdea(format, "tecla"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => NATUREZA[format].map(buildIdea(format, "natureza"))),

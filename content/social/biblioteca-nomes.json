@@ -1,5 +1,6 @@
 {
   "pastas": {
+    "museu": "Museu e público",
     "figurinhas": "Emojis 3D",
     "naturezas": "Naturezas-mortas",
     "metaforas": "Metáforas visuais",
@@ -12,6 +13,23 @@
     "recortes": "Recortes"
   },
   "imagens": {
+    "museu/pessoa-1": ["Visitante de mãos para trás", "pessoa gente público museu plateia de costas"],
+    "museu/pessoa-2": ["Visitante de braços cruzados", "pessoa gente público museu plateia de costas"],
+    "museu/pessoa-3": ["Visitante apontando", "pessoa gente público museu plateia de costas"],
+    "museu/pessoa-4": ["Visitante parada", "pessoa gente público museu plateia de costas"],
+    "museu/pessoa-5": ["Visitante pensando", "pessoa gente público museu plateia de costas"],
+    "museu/pessoa-6": ["Visitante olhando", "pessoa gente público museu plateia de costas"],
+    "museu/pessoa-7": ["Adulto com criança", "pessoa gente público museu plateia de costas"],
+    "museu/pessoa-8": ["Dupla de visitantes", "pessoa gente público museu plateia de costas"],
+    "museu/pessoa-9": ["Visitante de lado", "pessoa gente público museu plateia de costas"],
+    "museu/pessoa-10": ["Visitante sozinha", "pessoa gente público museu plateia de costas"],
+    "museu/pedestal": ["Pedestal de museu", "base palco exposição"],
+    "museu/cubo": ["Cubo de exposição", "pedestal base alto"],
+    "museu/cordao": ["Cordão de isolamento", "fila museu vip"],
+    "museu/redoma": ["Redoma de vidro", "vidro proteção vitrine"],
+    "museu/vaso-ouro": ["Vaso colado com ouro", "kintsugi conserto quebrado"],
+    "museu/audioguia": ["Audioguia", "som ouvir aparelho museu"],
+    "museu/banco": ["Banco de madeira", "sentar pausa sala"],
     "figurinhas/olhos": ["Olhos 3D", "emoji olhar curioso atenção veja"],
     "figurinhas/flor": ["Flor 3D", "emoji flor primavera rosa delicado"],
     "figurinhas/brilhos": ["Brilhos 3D", "emoji brilho estrela novo destaque"],
@@ -206,6 +224,7 @@
     "recortes/relogio": ["Pessoa olhando o relógio", "tempo treino hora pulso prazo"]
   },
   "pecas": {
+    "fade:cima": ["Degradê de cima", "sombra luz topo clarear apagar"],
     "fabric:liso": ["Retalho liso", "tecido pano costura"],
     "fabric:listra": ["Retalho listrado", "tecido pano listras costura"],
     "fabric:poa": ["Retalho de poá", "tecido pano bolinhas costura"],

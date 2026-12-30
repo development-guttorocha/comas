@@ -494,6 +494,46 @@ export const TYPE_SETS: readonly TypeSet[] = [
     fonts: { sans: HOST, display: { family: "Pirata One", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
   {
+    id: "mus_acervo", label: "Sala principal", hint: "Reta e pesada, com cursiva de assinatura",
+    fonts: { sans: FIGT, display: { family: "Archivo Black", styles: "400", scale: 1 }, condensed: { family: "League Gothic", styles: "400", scale: 1 }, script: { family: "Mr Dafoe", styles: "400", scale: 1 }, hand: { family: "Mr Dafoe", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "condensed", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_redoma", label: "Vitrine", hint: "Alto contraste de moda, com cursiva fina",
+    fonts: { sans: FIGT, display: { family: "Bodoni Moda", styles: "800", scale: 1 }, condensed: { family: "Oswald", styles: "500", scale: 1 }, script: { family: "Herr Von Muellerhoff", styles: "400", scale: 1.35 }, hand: { family: "Herr Von Muellerhoff", styles: "400", scale: 1.35 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "condensed", weight: 500 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_emenda", label: "Restauro", hint: "Serifa cheia, com cursiva de pena",
+    fonts: { sans: FIGT, display: { family: "Rozha One", styles: "400", scale: 1 }, condensed: { family: "League Gothic", styles: "400", scale: 1 }, script: { family: "Mrs Sheppards", styles: "400", scale: 1.05 }, hand: { family: "Mrs Sheppards", styles: "400", scale: 1.05 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "condensed", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_vago", label: "Sala vazia", hint: "Estreita e alta de cartaz",
+    fonts: { sans: FIGT, display: { family: "Big Shoulders Display", styles: "900", scale: 1 }, condensed: { family: "Oswald", styles: "500", scale: 1 }, script: { family: "Yellowtail", styles: "400", scale: 1 }, hand: { family: "Yellowtail", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "condensed", weight: 500 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_visita", label: "Audioguia", hint: "Compacta e simpática",
+    fonts: { sans: FIGT, display: { family: "Darker Grotesque", styles: "900", scale: 1 }, condensed: { family: "Oswald", styles: "500", scale: 1 }, script: { family: "Meow Script", styles: "400", scale: 1.1 }, hand: { family: "Meow Script", styles: "400", scale: 1.1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "condensed", weight: 500 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_rascunho", label: "Estudo", hint: "Egípcia de cartaz antigo, com letra à mão",
+    fonts: { sans: FIGT, display: { family: "Ultra", styles: "400", scale: 1 }, condensed: { family: "League Gothic", styles: "400", scale: 1 }, script: { family: "Nothing You Could Do", styles: "400", scale: 0.9 }, hand: { family: "Nothing You Could Do", styles: "400", scale: 0.9 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "condensed", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_detalhe", label: "Miniatura", hint: "Serifa elegante, com cursiva solta",
+    fonts: { sans: FIGT, display: { family: "Playfair Display", styles: "900", scale: 1 }, condensed: { family: "League Gothic", styles: "400", scale: 1 }, script: { family: "Licorice", styles: "400", scale: 1.25 }, hand: { family: "Licorice", styles: "400", scale: 1.25 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "condensed", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "mus_calma", label: "Banco da sala", hint: "Serifa quieta, com cursiva redonda",
+    fonts: { sans: FIGT, display: { family: "Gloock", styles: "400", scale: 1 }, condensed: { family: "Oswald", styles: "500", scale: 1 }, script: { family: "Sacramento", styles: "400", scale: 1.2 }, hand: { family: "Sacramento", styles: "400", scale: 1.2 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "condensed", weight: 500 }, accent: { font: "script", weight: 400 } },
+  },
+  {
     id: "ach_sites", label: "Navegador", hint: "Larga e esperta, com texto limpo",
     fonts: { sans: FIGT, display: { family: "Syne", styles: "800", scale: 1 }, condensed: { family: "Syne", styles: "800", scale: 1 }, script: { family: "Permanent Marker", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
     voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
@@ -686,7 +726,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { achado: "ach_sites", tecla: "tec_repete", natureza: "nat_pavio", prazer: "prz_oi", preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { museu: "mus_acervo", achado: "ach_sites", tecla: "tec_repete", natureza: "nat_pavio", prazer: "prz_oi", preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 

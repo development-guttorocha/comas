@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { companion } from "@/lib/social/visitors";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { domToJpeg, domToPng } from "modern-screenshot";
@@ -2529,7 +2530,11 @@ function StudioInner({
             </div>
           ) : null}
           {selectedElement.type === "image" ? (
-            <ImageStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+            <ImageStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} onCompany={() => {
+              const made = companion(selectedElement, activeSlide.elements, CANVAS_SIZE[aspect]);
+              updateSlideAt(safeIdx, s => { const at = s.elements.findIndex(el => el.id === selectedElement.id); return { ...s, elements: [...s.elements.slice(0, at + 1), made, ...s.elements.slice(at + 1)] }; });
+              setSelectedElementId(made.id);
+            }} />
           ) : null}
           {selectedElement.type === "shape" ? (
             <ShapeStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
