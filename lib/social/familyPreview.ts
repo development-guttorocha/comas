@@ -3,9 +3,10 @@ import { STYLE_FAMILIES } from "./canvas";
 import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
 
 /** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
-export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["museu", "achado", "tecla", "natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["meia", "museu", "achado", "tecla", "natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
 
 export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  meia: { name: "Meia Voz", blurb: "Minimalista: uma cor só por post, muito espaço e uma palavra enorme embaixo de uma linha fina. A pessoa, o vão de um prédio ou uma foto deitada seguram a página." },
   museu: { name: "Exposição", blurb: "Uma coisa comum vira peça de museu: sala clara, pedestal, cordão e gente pequena em volta. O público anda pela sala e muda de tamanho com a distância." },
   achado: { name: "Achados", blurb: "Para indicar: um objeto fora de lugar no campo, letra larga de ponta a ponta, janelas de navegador e um risco de pincel que abraça as fotos. Tudo é peça solta." },
   tecla: { name: "Mesma Tecla", blurb: "Tudo se repete para ser lembrado: palavra em três adesivos, moldura dourada, o mesmo bicho em grade e tarjas de borda tracejada sobre papel amassado. Tudo é peça solta." },

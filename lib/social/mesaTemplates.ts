@@ -450,12 +450,42 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
       aspect: format === "story" ? "story" : "carousel",
       paletteId: "",
       layouts: pages.map(([, layout]) => layout),
-      // Dia Bom, Achados e Exposição numeram os passos a partir do 1.
-      blocks: pages.map(([kind], i) => page(kind, (family === "dia" || family === "achado" || family === "museu") && kind === "step" ? pages.slice(0, i + 1).filter(p => p[0] === "step").length : 0)),
+      // Dia Bom, Achados, Exposição e Meia Voz numeram os passos a partir do 1.
+      blocks: pages.map(([kind], i) => page(kind, (family === "dia" || family === "achado" || family === "museu" || family === "meia") && kind === "step" ? pages.slice(0, i + 1).filter(p => p[0] === "step").length : 0)),
       idea: { id: idea, scenes: pages.map(([, , scene]) => scene), ...(["ide-virada", "dnt-metade", "mao-antes"].includes(pages[0]![1]) ? { turn: ["escada", "boneca", "vitrine"].includes(idea) ? 5 : 4 } : {}), ...(phrase ? { phrase } : {}) },
     },
     nicheById(niche)!,
   );
+
+/** Meia Voz: minimalista, um tom de cor por post e uma palavra enorme embaixo de uma linha fina. */
+const MEIA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["mei-sussurro-serie", "Fale mais baixo", "Uma pessoa, um tom de cor e uma palavra enorme.", "creator", "correcao", "sussurro", [["cover", "mei-cabeca", 1], ["step", "mei-foto", 2], ["step", "mei-cena", 3], ["compare", "mei-par", 1], ["step", "mei-foto", 4], ["cta", "mei-quieta", 5]]],
+    ["mei-folga-serie", "O espaço vazio", "A frase no céu de um pátio visto do chão.", "psicologia", "metodo", "folga", [["cover", "mei-vao", 1], ["step", "mei-foto", 2], ["step", "mei-cena", 3], ["quote", "mei-quieta", 2], ["step", "mei-foto", 4], ["cta", "mei-vao", 5]]],
+    ["mei-basta-serie", "O suficiente", "Uma foto inteira no tom do post e uma lista com fios.", "advocacia", "metodo", "basta", [["cover", "mei-cena", 1], ["step", "mei-foto", 2], ["list", "mei-lista", 1], ["step", "mei-cena", 3], ["step", "mei-foto", 4], ["cta", "mei-quieta", 5]]],
+    ["mei-angulo-serie", "Vire a foto", "A foto deitada para olhar o assunto de outro lado.", "fitness", "repertorio", "angulo", [["cover", "mei-foto", 1], ["step", "mei-foto", 2], ["step", "mei-foto", 3], ["compare", "mei-par", 1], ["step", "mei-cena", 4], ["cta", "mei-cabeca", 5]]],
+    ["mei-alicerce-serie", "O que sustenta", "Uma passagem em arco e um objeto no fim dela.", "arquitetura", "repertorio", "alicerce", [["cover", "mei-vao", 1], ["step", "mei-foto", 2], ["step", "mei-cena", 3], ["list", "mei-lista", 1], ["step", "mei-foto", 4], ["cta", "mei-vao", 5]]],
+    ["mei-umso-serie", "Uma coisa só", "Um objeto, uma linha e o resto em silêncio.", "moda", "repertorio", "umso", [["cover", "mei-quieta", 1], ["step", "mei-cena", 2], ["step", "mei-foto", 3], ["quote", "mei-vao", 2], ["step", "mei-cena", 4], ["cta", "mei-quieta", 5]]],
+    ["mei-demora-serie", "Sem pressa", "Um sofá na relva e tempo de sobra na página.", "nutricao", "metodo", "demora", [["cover", "mei-quieta", 1], ["step", "mei-foto", 2], ["step", "mei-cena", 3], ["compare", "mei-par", 1], ["step", "mei-foto", 4], ["cta", "mei-quieta", 5]]],
+    ["mei-limpo-serie", "Tire o excesso", "Do cheio ao limpo, uma página de cada vez.", "estetica", "correcao", "limpo", [["cover", "mei-cabeca", 1], ["compare", "mei-par", 1], ["step", "mei-foto", 2], ["step", "mei-cena", 3], ["list", "mei-lista", 1], ["cta", "mei-cabeca", 5]]],
+  ],
+  single: [
+    ["mei-pessoa", "Pessoa na palavra", "A cabeça cobre o pé da palavra.", "moda", "engajamento", "umso", [["cover", "mei-cabeca", 1]]],
+    ["mei-patio", "Texto no céu", "A frase no vazio de um pátio.", "arquitetura", "engajamento", "folga", [["quote", "mei-vao", 1]]],
+    ["mei-deitada", "Foto deitada", "Uma dica com a foto virada de lado.", "cursos", "metodo", "angulo", [["step", "mei-foto", 3]]],
+    ["mei-par", "Dois arcos", "A mesma foto apagada e inteira.", "contabilidade", "correcao", "limpo", [["compare", "mei-par", 1]]],
+    ["mei-lista", "Lista com fios", "Cinco linhas finas e muito espaço.", "enem", "metodo", "basta", [["list", "mei-lista", 1]]],
+    ["mei-coisa", "Uma coisa só", "Um objeto no pé da página.", "confeitaria", "engajamento", "sussurro", [["cover", "mei-quieta", 1]]],
+  ],
+  story: [
+    ["story-mei-pessoa", "Story pessoa na palavra", "A cabeça cobre o pé da palavra.", "estetica", "engajamento", "sussurro", [["cover", "mei-cabeca", 1]]],
+    ["story-mei-arco", "Story passagem", "A frase no fundo de um arco.", "advocacia", "engajamento", "alicerce", [["quote", "mei-vao", 1]]],
+    ["story-mei-cena", "Story foto inteira", "Uma dica sobre a foto no tom do post.", "pet", "metodo", "folga", [["step", "mei-cena", 2]]],
+    ["story-mei-sofa", "Story sem pressa", "Um sofá na relva e uma frase.", "psicologia", "engajamento", "demora", [["quote", "mei-quieta", 1]]],
+    ["story-mei-lista", "Story lista com fios", "Cinco linhas finas e muito espaço.", "nutricao", "metodo", "limpo", [["list", "mei-lista", 1]]],
+    ["story-mei-escada", "Story escada", "Convite no vazio de uma escada.", "idiomas", "engajamento", "umso", [["cta", "mei-vao", 5]]],
+  ],
+};
 
 /** Exposição: uma coisa comum em tamanho de estátua, e o post é a visita. */
 const MUSEU: Record<TemplateFormatKind, IdeaSpec[]> = {
@@ -902,6 +932,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => MEIA[format].map(buildIdea(format, "meia"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => MUSEU[format].map(buildIdea(format, "museu"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => ACHADO[format].map(buildIdea(format, "achado"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => TECLA[format].map(buildIdea(format, "tecla"))),

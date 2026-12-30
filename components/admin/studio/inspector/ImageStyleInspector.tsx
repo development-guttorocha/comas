@@ -22,6 +22,7 @@ export type ImageInspectorProps = {
 const TONES: Array<{ id: CanvasImageEl["tone"]; label: string }> = [
   { id: undefined, label: "Original" },
   { id: "bw", label: "Preto e branco" },
+  { id: "tint", label: "Um tom só" },
   { id: "duo", label: "Duas cores" },
   { id: "stamp", label: "Carimbo" },
 ];
@@ -170,6 +171,9 @@ export function ImageStyleInspector({ el, palette, patch, onCompany }: ImageInsp
           <button type="button" className={st.softChip} disabled={centered && focus.zoom === 1} onClick={() => patch({ focusX: undefined, focusY: undefined, zoom: undefined })}>
             Mostrar foto toda
           </button>
+          <button type="button" className={st.softChip} aria-pressed={Boolean(el.turn)} title="A moldura fica reta e só a foto gira" onClick={() => patch({ turn: el.turn === 90 ? 180 : el.turn === 180 ? 270 : el.turn === 270 ? undefined : 90 })}>
+            Deitar a foto{el.turn ? ` (${el.turn}°)` : ""}
+          </button>
         </div>
       </Section>
 
@@ -181,6 +185,7 @@ export function ImageStyleInspector({ el, palette, patch, onCompany }: ImageInsp
             </button>
           ))}
         </div>
+        {el.tone === "tint" ? <ColorField label="Cor do tom" value={el.duoDark ?? "accent"} palette={palette} onChange={v => patch({ duoDark: v })} /> : null}
         {el.tone === "duo" || el.tone === "stamp" ? (
           <>
             {el.tone === "stamp" ? <Slider label="Tinta clara" value={el.stampLevel ?? 50} min={0} max={100} suffix="%" onChange={v => patch({ stampLevel: v })} /> : null}

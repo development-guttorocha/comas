@@ -41,7 +41,8 @@ export function pieceKeys(el: CanvasElement): string[] {
       ...(el.variant === "plain" ? [] : [`texto:${el.variant}`]),
       ...(el.warp ? [`texto:warp-${el.warp}`] : []),
       ...(el.sketch ? [`texto:desenhada-${el.sketch.voice}-${el.sketch.tip}`] : []),
-      ...(el.arc ? ["texto:arco"] : []),
+      // Legenda miúda em curva não serve de exemplo de título em arco.
+      ...(el.arc && el.size >= 60 ? ["texto:arco"] : []),
       ...(el.spread && !el.follow ? ["texto:espalhado"] : []),
       ...(el.dropCap ? ["texto:capitular"] : []),
     ];

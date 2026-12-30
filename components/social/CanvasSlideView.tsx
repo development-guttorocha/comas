@@ -857,6 +857,9 @@ function WavyBack({ el, fill, border, oval }: { el: Pick<CanvasShapeEl, "w" | "h
   );
 }
 
+/** Alto em meio círculo; embaixo, o canto comum. */
+const archRadius = (w: number, r: number) => `${Math.max(0, w / 2)}px ${Math.max(0, w / 2)}px ${r}px ${r}px`;
+
 function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
   const color = resolveColor(el.fill, palette, slideBg);
   const borderHex = el.borderWidth ? resolveColor(el.borderColor ?? "primary", palette, slideBg) : undefined;
@@ -1147,19 +1150,19 @@ function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palett
           position: "relative",
           boxSizing: "border-box",
           border: `${fw}px solid ${color}`,
-          borderRadius: `${r}px`,
+          borderRadius: el.arch ? archRadius(el.w, r) : `${r}px`,
           opacity: el.opacity ?? 0.16,
           pointerEvents: "none",
         }}
       >
-        <div
+        {el.single ? null : <div
           style={{
             position: "absolute",
             inset: 8 + fw,
             border: `${Math.max(1, fw / 2)}px solid ${color}`,
-            borderRadius: `${Math.max(8, r - 8)}px`,
+            borderRadius: el.arch ? archRadius(el.w - 16 - 4 * fw, Math.max(8, r - 8)) : `${Math.max(8, r - 8)}px`,
           }}
-        />
+        />}
       </div>
     );
   }
@@ -1233,7 +1236,7 @@ function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palett
         boxSizing: "border-box",
         background: color,
         opacity: el.opacity ?? 1,
-        borderRadius: el.shape === "circle" ? (el.oval ? "50%" : "9999px") : `${el.radius ?? 24}px`,
+        borderRadius: el.shape === "circle" ? (el.oval ? "50%" : "9999px") : el.arch ? archRadius(el.w, el.radius ?? 0) : `${el.radius ?? 24}px`,
         ...edgeCss(el.borderWidth, borderHex, el.dash),
         boxShadow: shadowCss(el.shadow),
       }}

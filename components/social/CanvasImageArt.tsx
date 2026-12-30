@@ -73,17 +73,19 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
   const transparent = imageMayBeTransparent(el);
   const stamp = el.tone === "stamp";
   const duo = el.tone === "duo" || stamp;
+  const tint = el.tone === "tint";
   const overlay = clamp(el.overlay ?? 0, 0, 0.9);
   const shade = el.shade ? SHADE_CSS[el.shade] : undefined;
   const texture = el.texture && ["grain", "halftone", "weave", "scan"].includes(el.texture) ? el.texture : undefined;
   // Em foto com transparência, a cor do duotone, o escurecimento e a textura só valem onde há pixels.
-  const masked = transparent && (duo || overlay > 0 || Boolean(texture));
+  const masked = transparent && (duo || tint || overlay > 0 || Boolean(texture));
   const isRemote = /^https?:\/\//i.test(el.src);
   const borderColor = resolveColor(el.borderColor ?? (mask === "phone" ? "black" : "white"), palette);
   const textureStyle = texture ? { ...abs, ...photoTextureCss(texture), ...textureFadeCss(el.textureFade), pointerEvents: "none" as const } : undefined;
 
   const imgStyle: CSSProperties = { display: "block", maxWidth: "none", width: "100%", height: "100%" };
   if (el.tone === "bw") imgStyle.filter = "grayscale(1) contrast(1.35) brightness(1.04)";
+  if (tint) imgStyle.filter = "grayscale(1) contrast(1.06) brightness(1.08)";
   if (duo) {
     // Carimbo: o brilho escolhe o corte e o contraste alto apaga o meio-tom.
     const cutoff = 0.55 + clamp(el.stampLevel ?? 50, 0, 100) * 0.012;
@@ -109,13 +111,17 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
       {duo ? <div style={{ ...abs, background: resolveColor(el.duoLight ?? "accent", palette) }} /> : null}
       <img src={el.src} alt="" draggable={false} crossOrigin={isRemote ? "anonymous" : undefined} style={imgStyle} />
       {duo ? <div style={{ ...abs, background: resolveColor(el.duoDark ?? "primary", palette), mixBlendMode: "lighten", pointerEvents: "none" }} /> : null}
+      {tint ? <div style={{ ...abs, background: resolveColor(el.duoDark ?? "accent", palette), mixBlendMode: "color", opacity: 0.62, pointerEvents: "none" }} /> : null}
       {masked && texture ? <div style={textureStyle} /> : null}
       {masked && overlay > 0 ? <div style={{ ...abs, background: overlayCss(overlay), pointerEvents: "none" }} /> : null}
     </>
   );
 
   // Área onde a foto aparece: descontado o contorno (retângulo), a moldura toda (formas) ou a tela (celular).
-  const area = photoArea({ w: el.w, h: el.h, borderWidth: el.borderWidth, mask });
+  const frame = photoArea({ w: el.w, h: el.h, borderWidth: el.borderWidth, mask });
+  // Foto deitada: ela é montada na moldura com os lados trocados e gira por dentro.
+  const turn = el.turn === 90 || el.turn === 180 || el.turn === 270 ? el.turn : 0;
+  const area = turn % 180 ? { ...frame, w: frame.h, h: frame.w } : frame;
   let media: ReactNode;
   if (crop) {
     const { region, image } = cropLayout(area, crop, focus, fit);
@@ -136,6 +142,11 @@ export function CanvasImageArt({ el, palette }: { el: CanvasImageEl; palette: So
       >
         {layers}
       </div>
+    );
+  }
+  if (turn) {
+    media = (
+      <div style={{ position: "absolute", left: (frame.w - area.w) / 2, top: (frame.h - area.h) / 2, width: area.w, height: area.h, transform: `rotate(${turn}deg)` }}>{media}</div>
     );
   }
   // Textura e escurecimento por cima da foto inteira (quando a foto não tem transparência).

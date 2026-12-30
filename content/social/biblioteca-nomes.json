@@ -1,5 +1,6 @@
 {
   "pastas": {
+    "vaos": "Vãos de prédio",
     "museu": "Museu e público",
     "figurinhas": "Emojis 3D",
     "naturezas": "Naturezas-mortas",
@@ -13,6 +14,9 @@
     "recortes": "Recortes"
   },
   "imagens": {
+    "vaos/patio": ["Pátio visto de baixo", "prédio arquitetura céu vazio octógono janela moldura texto"],
+    "vaos/escada": ["Escada caracol vista de cima", "prédio arquitetura espiral vazio degrau moldura texto"],
+    "vaos/arco": ["Passagem em arco", "prédio arquitetura porta portal vazio moldura texto"],
     "museu/pessoa-1": ["Visitante de mãos para trás", "pessoa gente público museu plateia de costas"],
     "museu/pessoa-2": ["Visitante de braços cruzados", "pessoa gente público museu plateia de costas"],
     "museu/pessoa-3": ["Visitante apontando", "pessoa gente público museu plateia de costas"],

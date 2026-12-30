@@ -359,6 +359,21 @@ const ORDEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "ord_sol", typeSet: "ordem" },
 };
 
+/** Meia Voz: o tom do post e a letra que combinam com o nicho. */
+const MEIA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "mei_ceu", typeSet: "mei_sussurro" },
+  mesa_contabil: { paletteId: "mei_pedra", typeSet: "mei_angulo" },
+  mesa_idiomas: { paletteId: "mei_ceu", typeSet: "mei_folga" },
+  mesa_estetica: { paletteId: "mei_argila", typeSet: "mei_umso" },
+  mesa_psico: { paletteId: "mei_areia", typeSet: "mei_limpo" },
+  mesa_nutri: { paletteId: "mei_oliva", typeSet: "mei_demora" },
+  mesa_arquitetura: { paletteId: "mei_pedra", typeSet: "mei_alicerce" },
+  mesa_direito: { paletteId: "mei_noite", typeSet: "mei_basta" },
+  mesa_fitness: { paletteId: "mei_cacau", typeSet: "mei_angulo" },
+  mesa_doce: { paletteId: "mei_argila", typeSet: "mei_folga" },
+  mesa_moda: { paletteId: "mei_areia", typeSet: "mei_umso" },
+  mesa_pet: { paletteId: "mei_musgo", typeSet: "mei_sussurro" },
+};
 /** Exposição: a cor da palavra e a letra que combinam com o nicho. */
 const MUSEU_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_creator: { paletteId: "mus_azul", typeSet: "mus_acervo" },
@@ -576,6 +591,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
+  if (family === "meia") return MEIA_LOOK[kit.paletteId] ?? MEIA_LOOK.mesa_creator!;
   if (family === "museu") return MUSEU_LOOK[kit.paletteId] ?? MUSEU_LOOK.mesa_creator!;
   if (family === "achado") return ACHADO_LOOK[kit.paletteId] ?? ACHADO_LOOK.mesa_creator!;
   if (family === "tecla") return TECLA_LOOK[kit.paletteId] ?? TECLA_LOOK.mesa_creator!;

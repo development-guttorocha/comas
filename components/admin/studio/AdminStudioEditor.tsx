@@ -106,6 +106,7 @@ import { SlicedHeadlineField } from "./SlicedHeadlineField";
 import { ColorField } from "./inspector/ColorField";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
 import { PostFonts, PostObjects, typeSetLabel } from "./LookPanel";
+import { PhotoColors } from "./PhotoColors";
 import { themeFonts } from "@/lib/social/brandLook";
 import { brandTypeSetId } from "@/lib/social/typeSets";
 import { EchoField } from "./inspector/EchoField";
@@ -3256,6 +3257,8 @@ function StudioInner({
                       <button type="button" aria-pressed={colorScope === "page"} onClick={() => setColorScope("page")}>Só a página {safeIdx + 1}</button>
                     </div>
                     {colorScope === "post" ? (
+                    <>
+                    <PhotoColors slide={activeSlide} paletteId={canvas.paletteId} onPick={paletteId => commitCanvas({ ...canvas, paletteId }, { syncBlocks: false })} />
                     <div>
                       <span className={st.sectionLabel}>Combinação de cores</span>
                       <div className={st.paletteList}>
@@ -3290,6 +3293,7 @@ function StudioInner({
                         ))}
                       </div>
                     </div>
+                    </>
                     ) : (
                     <>
                     <div>

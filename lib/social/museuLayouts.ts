@@ -23,7 +23,7 @@ const INK: CanvasColor = "contrast";
 const isSquare = (ctx: LayoutCtx) => ctx.H <= ctx.W * 1.05;
 const topY = (ctx: LayoutCtx) => (isStory(ctx) ? 280 : isSquare(ctx) ? 140 : 150);
 const lowY = (ctx: LayoutCtx) => ctx.H - (isStory(ctx) ? 300 : 84);
-const clean = (text: string) => text.replace(/\*/g, "");
+export const clean = (text: string) => text.replace(/\*/g, "");
 const ideaOf = (c: SlideContent) => MUSEU_IDEAS.find(i => i.typeSet === setOf(c).id);
 const wordOf = (c: SlideContent) => ideaOf(c)?.word ?? "Acervo";
 const num = (c: SlideContent) => Math.max(1, Number.parseInt(c.step ?? "1", 10) || 1);
@@ -37,7 +37,7 @@ const slim = (c: SlideContent): Face => setOf(c).fonts.condensed ?? { family: "L
 const pen = (c: SlideContent): Face => setOf(c).fonts.script ?? { family: "Mr Dafoe", styles: "400" };
 type Opts = Omit<LineOpts, "voice" | "role"> & { role?: LineOpts["role"]; up?: boolean };
 /** Linha de uma fonte só, posta pela tinta: `top` é o alto da maiúscula. */
-function put(f: Face, text: string, box: { x: number; w: number; top: number }, { up, role = "decor", ...o }: Opts): Line {
+export function put(f: Face, text: string, box: { x: number; w: number; top: number }, { up, role = "decor", ...o }: Opts): Line {
   const l = line(up ? text.toUpperCase() : text, box, { voice: { family: f.family, styles: f.styles, weight: heavy(f) }, role, ...o });
   return { ...l, el: { ...l.el, text, ...(up ? { upper: true } : {}) } };
 }
@@ -60,7 +60,7 @@ function vinyl(c: SlideContent, box: Frame, o: { max?: number; rows?: number; co
 const body = (c: SlideContent, role: CanvasTextEl["role"], text: string, box: { x: number; y: number; w: number; h?: number }, o: Partial<CanvasTextEl> = {}) =>
   read(c, role, text, box, { size: 40, weight: 400, lineHeight: 1.3, letterSpacing: -0.01, color: INK, ...o });
 /** Texto com a altura que ele ocupa de fato, para a etiqueta fechar rente. */
-const snug = (c: SlideContent, el: CanvasTextEl): CanvasTextEl => {
+export const snug = (c: SlideContent, el: CanvasTextEl): CanvasTextEl => {
   const sans = setOf(c).fonts.sans, k = el.size * (sans?.scale ?? 1), space = (measuredWidth(sans?.family ?? "Figtree", 400, false, "a a") ?? 1.3) - 2 * (measuredWidth(sans?.family ?? "Figtree", 400, false, "a") ?? 0.55);
   let rows = 1, at = 0, strong = false;
   for (const raw of el.text.split(/\s+/)) {
@@ -72,7 +72,7 @@ const snug = (c: SlideContent, el: CanvasTextEl): CanvasTextEl => {
 };
 const small = (text: string, x: number, y: number, w: number, o: Partial<CanvasTextEl> = {}) =>
   textEl("decor", text, { x, y, w, h: 38 }, { size: 25, weight: 600, lineHeight: 1.3, letterSpacing: 0, color: INK, ...o });
-const rule = (x: number, y: number, w: number, color: CanvasColor = INK, h = 2) => shapeEl("decor", "rect", { x, y, w, h }, color, { radius: 0 });
+export const rule = (x: number, y: number, w: number, color: CanvasColor = INK, h = 2) => shapeEl("decor", "rect", { x, y, w, h }, color, { radius: 0 });
 
 /** Assinatura e página nos cantos de cima, com o nome da mostra no meio. */
 function chrome(c: SlideContent, ctx: LayoutCtx, color: CanvasColor = INK): CanvasElement[] {
