@@ -1,10 +1,228 @@
-.picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.field { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; font-size: 13px; font-weight: 600; color: var(--muted); }
-.field select, .other input {
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.picker[data-variant="chips"] {
+  display: grid;
+  gap: 10px;
+  align-items: stretch;
+  width: 100%;
+}
+
+.compactLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+
+.chip:hover:not(:disabled) {
+  background: var(--raised);
+  border-color: var(--ink);
+}
+
+.chip:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+  font-weight: 600;
+}
+
+.control {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.picker[data-variant="compact"] .control {
+  flex: 0 1 auto;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker[data-variant="chips"] .trigger {
+  width: 100%;
+}
+
+.picker[data-variant="compact"] .trigger {
+  max-width: 280px;
+}
+
+.triggerText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  max-width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.picker[data-variant="chips"] .popover {
+  width: 100%;
+}
+
+.search {
+  width: 100%;
   min-height: 44px;
   min-width: 0;
   padding: 0 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  max-height: 264px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option[data-active],
+.option:hover {
+  background: var(--raised);
+}
+
+.option[data-selected] {
+  background: var(--select-soft);
+  font-weight: 600;
+}
+
+.option[data-custom] {
+  color: var(--soft);
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 10px;
+  border-radius: 0 0 10px 10px;
+}
+
+.group {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.check {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+
+.empty {
+  padding: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.other {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 280px;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.other input {
+  flex: 1 1 180px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--control);
   border-radius: 12px;
   background: var(--panel);
   color: var(--ink);
@@ -12,11 +230,46 @@
   font-size: 16px;
   font-weight: 500;
 }
-.field select { max-width: 260px; }
-.field select:focus-visible, .other input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.other { display: flex; flex: 1 1 280px; gap: 8px; min-width: 0; }
-.other input { flex: 1 1 auto; }
+
+.createBtn {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.chip:focus-visible,
+.trigger:focus-visible,
+.search:focus-visible,
+.option:focus-visible,
+.other input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 @media (max-width: 640px) {
-  .picker, .field { width: 100%; }
-  .field select { flex: 1 1 auto; max-width: none; }
+  .picker {
+    width: 100%;
+  }
+
+  .picker[data-variant="compact"] .control {
+    flex: 1 1 160px;
+  }
+
+  .picker[data-variant="compact"] .trigger {
+    width: 100%;
+    max-width: none;
+  }
+
+  .popover {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
+
+  .chip:active:not(:disabled) {
+    transform: none;
+  }
 }
