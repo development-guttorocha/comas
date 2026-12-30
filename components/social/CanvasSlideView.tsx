@@ -101,6 +101,23 @@ function LooseLines({ el, text, draw }: { el: CanvasTextEl; text: string; draw: 
   );
 }
 
+/** Maior corpo em que o texto, quebrado pela largura real das palavras, cabe na caixa. */
+function wrappedSize(el: CanvasTextEl, plain: string): number {
+  const em = (t: string) => measuredWidth(el.webFont, el.weight, Boolean(el.italic), t, el.letterSpacing ?? 0) ?? liveWidth(el, t) ?? t.length * 0.6;
+  const words = (el.upper ? plain.toUpperCase() : plain).split(/\s+/).filter(Boolean).map(em), gap = em(" "), lh = el.lineHeight ?? 1.2;
+  for (let size = el.size; size > 12; size -= 1) {
+    const room = (el.w * 0.99) / size;
+    if (words.some(w => w > room)) continue;
+    let lines = 1, cur = 0;
+    for (const w of words) {
+      const next = cur ? cur + gap + w : w;
+      if (next > room) { lines++; cur = w; } else cur = next;
+    }
+    if (lines * size * lh <= el.h * 1.02) return size;
+  }
+  return 12;
+}
+
 /** Gently shrinks font size when text grows longer than its box, avoiding clipping or overlap. */
 function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
@@ -115,7 +132,9 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   if (el.measured === "lines") {
     const rows = (el.upper ? plain.toUpperCase() : plain).split("\n").map(r => measuredWidth(el.webFont, el.weight, Boolean(el.italic), r, el.letterSpacing ?? 0) ?? liveWidth(el, r));
     const em = Math.max(...rows.map((r, i) => (r ?? 0) + staggerEm(el.stagger, i)));
-    return em > 0 ? Math.max(12, Math.min(el.size, Math.floor((el.w * 1.02) / em))) : el.size;
+    const whole = em > 0 ? Math.max(12, Math.min(el.size, Math.floor((el.w * 1.02) / em))) : el.size;
+    // Texto novo, bem mais comprido que o do modelo: quebra em mais linhas em vez de virar uma linha miúda.
+    return whole < el.size * 0.8 && !el.stagger && !el.lineRule ? Math.max(whole, wrappedSize(el, plain)) : whole;
   }
   if (el.measured) {
     const shown = el.upper ? plain.toUpperCase() : plain;
