@@ -491,7 +491,7 @@ export default function AdminReelsGallery({ tracks }: { tracks: ReelTrack[] }) {
               className={g.heroInput}
               value={idea}
               onChange={e => setIdea(e.target.value)}
-              placeholder="Ex.: 3 erros comuns na introdução da redação do ENEM e como corrigir na hora…"
+              placeholder="Ex.: 3 erros comuns de quem está começando e como corrigir na prática…"
               aria-label="Tema ou ideia do vídeo"
             />
           </div>

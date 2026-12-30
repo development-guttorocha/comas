@@ -1290,7 +1290,7 @@ export const LAYOUTS: LayoutDef[] = [
       const { f, H, W } = ctx;
       const els: CanvasElement[] = [];
       const role: ContentKey = c.title ? "title" : c.quote ? "quote" : "body";
-      const headline = mainText(c) || "Escrita é processo";
+      const headline = mainText(c) || "Uma ideia clara";
       const chunks = splitChunks(headline, Math.max(12, Math.ceil(headline.length / 4.4)), 5);
       const longest = Math.max(...chunks.map(ch => ch.length), 4);
       const size = Math.max(52, Math.min(176, Math.floor((f.w - 60) / (longest * 0.62))));
@@ -1567,10 +1567,10 @@ export const LAYOUTS: LayoutDef[] = [
     hint: "Estouro chapado gigante no centro com pergunta em caixa-baixa pesada",
     kinds: ["cta", "cover", "quote", "free"],
     build: (c, ctx) => {
-      const { f, W, H } = ctx;
+      const { f, W } = ctx;
       const els: CanvasElement[] = [];
       const role: ContentKey = c.title ? "title" : c.quote ? "quote" : "body";
-      const text = mainText(c) || "mas afinal, o que é redação?";
+      const text = mainText(c) || "mas afinal, o que muda na prática?";
       const sub = first(c.subtitle, c.body !== text ? c.body : undefined, c.author);
       const burst = Math.round(Math.min(W * 1.1, f.h * 1.02));
       const cx = W / 2;
@@ -2095,7 +2095,7 @@ export const LAYOUTS: LayoutDef[] = [
     build: (c, ctx) => {
       const { f, W, H } = ctx;
       const els: CanvasElement[] = [];
-      const word = (first(c.eyebrow, "texto em ciclo").split(/[·|,]/)[0] ?? "texto").trim().slice(0, 16) || "texto";
+      const word = (first(c.eyebrow, "destaque").split(/[·|,]/)[0] ?? "destaque").trim().slice(0, 16) || "destaque";
       const fills: CanvasColor[] = ["accent", "primary", "accentSoft", "surface"];
       const cols = 3;
       const rowsN = Math.ceil(H / 190) + 1;
@@ -2464,7 +2464,7 @@ export const LAYOUTS: LayoutDef[] = [
       els.push(shapeEl("decor", "line", { x: ix, y, w: iw, h: 3 }, "contrast"));
       y += 40;
 
-      const head = mainText(c) || "Aula aberta de redação";
+      const head = mainText(c) || "Encontro aberto da semana";
       const sub = first(c.subtitle, c.body !== head ? c.body : undefined, c.author);
       const area = perfY - 50 - y;
       const subH = sub ? measureTextHeight(sub, { w: iw, size: 34, font: "serif", lineHeight: 1.2, minH: 44, maxH: 170 }) : 0;
@@ -2795,7 +2795,7 @@ export const LAYOUTS: LayoutDef[] = [
       els.push({ ...textEl("decor", band, { x: -Math.round(W * 0.4), y: b1y, w: Math.round(W * 1.8), h: 96 }, bandOpts("accentSoft")), rotation: -8 });
       els.push({ ...textEl("decor", band, { x: -Math.round(W * 0.4), y: b2y, w: Math.round(W * 1.8), h: 96 }, bandOpts("accent")), rotation: 6 });
 
-      const head = mainText(c) || "Não entregue a redação em branco";
+      const head = mainText(c) || "O ponto que muda tudo";
       const role: ContentKey = c.title ? "title" : c.quote ? "quote" : c.body ? "body" : "items";
       const sub = first(c.subtitle, c.body !== head ? c.body : undefined, c.author);
       const subRole: ContentKey = c.subtitle ? "subtitle" : c.body && c.body !== head ? "body" : "author";
@@ -2838,10 +2838,10 @@ export const LAYOUTS: LayoutDef[] = [
     build: (c, ctx) => {
       const { f, W } = ctx;
       const els: CanvasElement[] = [];
-      const head = first(c.title, c.quote) || "Recados para a sua próxima redação";
+      const head = first(c.title, c.quote) || "Três lembretes para a semana";
       const notes = listLines(first(c.items, c.body, c.subtitle)).slice(0, 6);
       const notesRole: ContentKey = c.items ? "items" : c.body ? "body" : "subtitle";
-      const cards = notes.length ? notes : ["Leia a proposta duas vezes", "Defina a tese antes de escrever", "Revise com calma"];
+      const cards = notes.length ? notes : ["Comece pelo que importa", "Defina o próximo passo", "Revise com calma"];
       let y = f.y;
       if (c.eyebrow) {
         els.push({ ...textEl("eyebrow", c.eyebrow, { x: f.x, y, w: f.w, h: 56 }, { font: "hand", size: 44, weight: 700, lineHeight: 1.1 }), rotation: -2 });
@@ -3004,7 +3004,7 @@ export const LAYOUTS: LayoutDef[] = [
       els.push(shapeEl("decor", "glyph-grid", { x: 0, y: 0, w: W, h: H - (ctx.aspect === "story" ? 240 : 140) }, "background", { glyph: "?", opacity: 0.9 }));
       const items = listLines(c.items ?? "");
       const num = c.step ? c.step.replace(/^0+(?=\d)/, "") : String(items.length || 3);
-      const head = first(c.title, c.quote, c.body) || "Documentários para entender a redação";
+      const head = first(c.title, c.quote, c.body) || "Referências para guardar";
       const role: ContentKey = c.title ? "title" : c.quote ? "quote" : "body";
       const numSize = Math.round(H * (ctx.aspect === "story" ? 0.42 : 0.56));
       const numH = Math.round(numSize * 0.92);
@@ -3457,7 +3457,7 @@ export const LAYOUTS: LayoutDef[] = [
       const size = head.length > 30 ? 84 : 112;
       const th = measureTextHeight(head, { w: f.w, size, lineHeight: 0.98, minH: 100, maxH: 300 });
       const lines = listLines(first(c.items, c.body, c.subtitle)).slice(0, 6);
-      const bubbles = lines.length ? lines : c.author ? ["Prô, me ajuda?", c.author] : ["Prô, corrige minha redação?", "Claro! Manda aqui", "Mandei!!", "Vou ler hoje ✨"];
+      const bubbles = lines.length ? lines : c.author ? ["Posso tirar uma dúvida?", c.author] : ["Posso tirar uma dúvida?", "Claro! Manda aqui", "Acabei de enviar!", "Já vou te responder"];
       const role: ContentKey = c.items ? "items" : c.body ? "body" : c.subtitle ? "subtitle" : ("decor" as ContentKey);
       const authorOnly = !lines.length && Boolean(c.author);
       const headY = Math.round(f.y + f.h * 0.3);
@@ -3642,7 +3642,7 @@ export const LAYOUTS: LayoutDef[] = [
     build: (c, ctx) => {
       const { f, W, H } = ctx;
       const els: CanvasElement[] = [];
-      const head = first(c.title, c.quote) || "Redação nota mil";
+      const head = first(c.title, c.quote) || "Resultado na prática";
       const words = head.split(/\s+/);
       const last = words.length > 1 ? words.pop()! : "";
       const main = words.join(" ");
@@ -4167,14 +4167,14 @@ export const LAYOUTS: LayoutDef[] = [
     id: "verbete",
     family: "editorial",
     label: "Ficha de Dicionário",
-    hint: "Cartão elevado com fita adesiva, ❌ erro real e ✔️ norma-padrão",
+    hint: "Cartão elevado com fita adesiva, ❌ erro comum e ✔️ forma recomendada",
     kinds: ["before_after"],
     build: (c, ctx) => {
       const { f } = ctx;
       const innerW = f.w - 112;
       const innerX = f.x + 56;
 
-      const headword = first(c.title, c.quote) || "corroborar";
+      const headword = first(c.title, c.quote) || "Conceito-chave";
       const grammarTag = first(c.eyebrow, c.subtitle, c.step);
       const wrong = first(c.wrong, c.body);
       const right = first(c.right);
@@ -4392,7 +4392,7 @@ export const LAYOUTS: LayoutDef[] = [
         shapeEl("decor", "frame", { x: 44, y: 44, w: W - 88, h: H - 88 }, "primary", { radius: 22, opacity: 0.16 }),
       ];
 
-      const quoteText = first(c.quote, c.title, c.body) || "Escrita é processo, não modelo engessado.";
+      const quoteText = first(c.quote, c.title, c.body) || "Clareza é tirar o que atrapalha a ideia principal.";
       const authorText = first(c.author, c.eyebrow);
       const quoteW = Math.round(f.w * 0.92);
       const quoteX = f.x + Math.round((f.w - quoteW) / 2);
@@ -4455,7 +4455,7 @@ export const LAYOUTS: LayoutDef[] = [
       const titleText = first(c.title) || "Para revisar antes de entregar";
       const itemsText =
         first(c.items, c.wrong && c.right ? `Evite: ${c.wrong}\nPrefira: ${c.right}` : undefined, c.body) ||
-        "Ler toda a coletânea\nDefinir tese clara\nRevisar regência e concordância";
+        "Conferir o objetivo principal\nDefinir o próximo passo\nRevisar clareza e contexto";
 
       const eyebrowH = c.eyebrow ? 54 : 0;
       const titleH = measureTextHeight(titleText, { w: f.w, size: 64, font: "serif", lineHeight: 1.06, minH: 84, maxH: 220 });
@@ -4634,7 +4634,7 @@ export const LAYOUTS: LayoutDef[] = [
       const { f } = ctx;
       const els: CanvasElement[] = [];
 
-      const titleText = first(c.title) || "Na folha de redação";
+      const titleText = first(c.title) || "Antes e depois na prática";
       const wrongLabel = first(c.wrongLabel, "Antes");
       const wrongText = first(c.wrong) || "Frase vaga do senso comum";
       const rightLabel = first(c.rightLabel, "Depois");
@@ -4863,7 +4863,7 @@ export const LAYOUTS: LayoutDef[] = [
       const { f } = ctx;
       const els: CanvasElement[] = [];
 
-      const main = mainText(c) || "Escrita é processo";
+      const main = mainText(c) || "O que muda o jogo";
       const role: ContentKey = c.title ? "title" : c.quote ? "quote" : c.body ? "body" : "items";
       const marked = /==/.test(main) ? main : main.replace(/(\S+)(\s*[.!?…:)]*)$/, "==$1==$2");
       const sub = first(c.subtitle, role !== "body" ? c.body : undefined, c.author, c.note);
@@ -4998,7 +4998,7 @@ export const LAYOUTS: LayoutDef[] = [
       const els: CanvasElement[] = [];
 
       const role: ContentKey = c.title ? "title" : c.quote ? "quote" : "body";
-      const chunks = splitChunks(mainText(c) || "Escrita é processo vivo", 16, 4);
+      const chunks = splitChunks(mainText(c) || "Clareza em cada etapa", 16, 4);
       const sub = first(c.subtitle, c.body !== mainText(c) ? c.body : undefined, c.author, c.cta);
 
       const eyebrowH = c.eyebrow ? 58 : 0;
@@ -5717,11 +5717,11 @@ export const LAYOUTS: LayoutDef[] = [
       const { f, H } = ctx;
       const chromeY = H - (ctx.aspect === "story" ? 206 : 88);
       const maxBottom = chromeY - 24;
-      const titleText = first(c.title, "Qual frase está certa na redação?");
+      const titleText = first(c.title, "Qual caminho funciona melhor?");
       const optALabel = first(c.wrongLabel, "MITO · OPÇÃO A");
-      const optAText = first(c.wrong, "Decorar modelo pronto garante nota máxima.");
+      const optAText = first(c.wrong, "Repetir o que todo mundo faz sem testar.");
       const optBLabel = first(c.rightLabel, "VERDADE · OPÇÃO B");
-      const optBText = first(c.right, "Projeto de texto autoral sustenta qualquer tema.");
+      const optBText = first(c.right, "Ajustar o processo ao que funciona na prática.");
 
       let y = f.y + 8;
       const els: CanvasElement[] = [];
@@ -5806,7 +5806,7 @@ export const LAYOUTS: LayoutDef[] = [
       const { f, H } = ctx;
       const chromeY = H - (ctx.aspect === "story" ? 206 : 88);
       const maxBottom = chromeY - 28;
-      const issue = first(c.eyebrow, "EDIÇÃO ESPECIAL · REDAÇÃO");
+      const issue = first(c.eyebrow, "EDIÇÃO ESPECIAL · DESTAQUE");
       const titleText = mainText(c) || "A manchete que abre o debate";
       const subText = first(c.subtitle, c.body !== titleText ? c.body : undefined);
       const ctaText = first(c.cta, "leia a matéria →");
@@ -6048,7 +6048,7 @@ export const LAYOUTS: LayoutDef[] = [
     id: "ficha-obra",
     family: "jornal",
     label: "Ficha de Obra / Repertório",
-    hint: "Cartão catalográfico com obra, citação comentada e gancho para redação",
+    hint: "Cartão catalográfico com referência, citação comentada e aplicação prática",
     kinds: ["quote", "step", "cover", "free"],
     build: (c, ctx) => {
       const { f, H } = ctx;

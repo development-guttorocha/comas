@@ -86,7 +86,7 @@ export default function AdminSocialReels({ id, tracks }: { id: string; tracks: R
         const found = data.post ?? null;
         let normalized = found;
         if (found && found.reel) {
-          const handle = loadedTheme.handle || "@textoemciclo";
+          const handle = loadedTheme.handle || loadedTheme.brandName || "";
           const cleanedScenes = found.reel.scenes.map(sc =>
             sc.kind === "end" && sc.signature?.toLowerCase().includes("gutto")
               ? { ...sc, signature: handle }

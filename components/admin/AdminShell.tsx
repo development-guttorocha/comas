@@ -367,7 +367,7 @@ function AdminFrame({ crumbs, actions, immersive, children }: Parameters<typeof 
             <Link href="/admin/estudio?criar=ia" className={styles.createActionCard} data-primary onClick={closeCreateSheet}>
               <span className={styles.createActionIcon}><SparkIcon /></span>
               <strong>Criar com IA</strong>
-              <span>Texto, voz, foto de redação ou link</span>
+              <span>Texto, voz, foto/print ou link</span>
             </Link>
             <Link href="/admin/modelos" className={styles.createActionCard} onClick={closeCreateSheet}>
               <span className={styles.createActionIcon}><ImagesIcon /></span>

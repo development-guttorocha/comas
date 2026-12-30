@@ -278,7 +278,7 @@ export default function AdminSocialMedia() {
               {items.length ? "Nenhum arquivo encontrado com esses filtros." : "Sua biblioteca de mídia ainda está vazia."}
             </p>
             <p className={styles.hint} style={{ margin: 0 }}>
-              Envie fotos de redação, texturas, recortes de jornal ou gere ilustrações editoriais com IA.
+              Envie fotos da marca, produtos, bastidores ou gere ilustrações editoriais com IA.
             </p>
           </div>
         ) : (

@@ -24,6 +24,7 @@ import { rankPacks } from "@/lib/social/nicheRanking";
 import { STARTER_TEMPLATES } from "@/lib/social/starterTemplates";
 import { ASPECT_DIMENSIONS, readAspect, STARTER_STUDIO_DOC, STUDIO_ASPECTS, type StudioAspect } from "@/lib/social/studioTypes";
 import {
+  TEMPLATE_PRESET_OPTIONS,
   type SocialPost,
   type SocialTheme,
   type TemplatePreset,
@@ -41,13 +42,7 @@ import { CloseIcon, CopyIcon, ImageIcon, LinkIcon, MicIcon, PlusIcon, SearchIcon
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
 
-const PRESET_FRIENDLY: Array<{ value: TemplatePreset; label: string }> = [
-  { value: "repertorio_banca", label: "Repertório e atualidades" },
-  { value: "before_after", label: "Erro comum × forma certa" },
-  { value: "cycle_steps", label: "Passo a passo de estudo" },
-  { value: "radar_temas", label: "Temas de vestibular" },
-  { value: "quick_tip", label: "Frase rápida / recado" },
-];
+const PRESET_FRIENDLY = TEMPLATE_PRESET_OPTIONS;
 
 const OUTPUT_LABELS: Record<StudioOutputKind, string> = {
   carousel: "Carrossel",
@@ -373,7 +368,7 @@ export default function AdminStudioList() {
 
   async function handleEssayPhoto(file: File | undefined) {
     if (!file) return;
-    setBusyLabel("Lendo a foto da redação…");
+    setBusyLabel("Lendo a foto…");
     try {
       const form = new FormData();
       form.append("image", file);
@@ -905,7 +900,7 @@ export default function AdminStudioList() {
               rows={4}
               value={idea}
               onChange={e => setIdea(e.target.value)}
-              placeholder="Ex.: Quero explicar como usar O Bem-Amado e o conceito de Homem Cordial na prova da UERJ…"
+              placeholder="Ex.: Quero mostrar um erro comum que quase todo cliente comete no começo e o ajuste simples que resolve na prática…"
               aria-label="Ideia para o post"
             />
 
@@ -939,7 +934,7 @@ export default function AdminStudioList() {
                   )}
                 </button>
                 <button type="button" className={st.softChip} onClick={() => photoInputRef.current?.click()}>
-                  <ImageIcon /> Foto de redação
+                  <ImageIcon /> Foto / print
                 </button>
                 <input
                   ref={photoInputRef}
@@ -985,12 +980,12 @@ export default function AdminStudioList() {
             </div>
 
             {design === "templates" ? <label className={styles.field}>
-              <span className={styles.label}>Tipo de aula / estrutura</span>
+              <span className={styles.label}>Intenção editorial</span>
               <select
                 className={styles.select}
                 value={preset}
                 onChange={e => setPreset(e.target.value as TemplatePreset)}
-                aria-label="Tipo de aula"
+                aria-label="Intenção editorial"
               >
                 {PRESET_FRIENDLY.map(p => (
                   <option key={p.value} value={p.value}>

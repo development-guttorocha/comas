@@ -5,43 +5,22 @@ import { canvasFromCompiled, withLook, type SlideContent, type SlideLook, type S
 import { nichePrompt, readNicheKit, type NicheKit } from "./niches";
 import { palettesForFamily, pickStudioStyle } from "./studioStyle";
 import { compileDocToSlides } from "./compileDoc";
-import { adaptForBrand, brandAuthor, brandIntro, currentBrandVoice, LEGACY_BRAND_VOICE, type BrandVoice } from "./brandVoice";
-import { getSocialKnowledgeBase, socialKnowledgePrompt } from "./knowledgeBase";
+import { brandAuthor, brandIntro, currentBrandVoice, NEUTRAL_BRAND_VOICE, type BrandVoice } from "./brandVoice";
 import type { StudioAspect } from "./studioTypes";
-import { makeSlideId, SLIDE_LIMITS, type SlideKind, type SocialPost, type SocialSlide, type TemplatePreset } from "./types";
+import { makeSlideId, SLIDE_LIMITS, templatePresetLabel, type SlideKind, type SocialPost, type SocialSlide, type TemplatePreset } from "./types";
 
-export function buildSystemPrompt(preset: TemplatePreset, voice: BrandVoice = LEGACY_BRAND_VOICE): string {
-  if (!voice.legacy) return adaptForBrand(brandSystemPrompt(voice), voice);
-  const kbBlock = socialKnowledgePrompt(preset);
-
-  return `Você é a assistente editorial da professora Renata Romero, criadora do perfil @textoemciclo ("Texto em Ciclo").
-
-${kbBlock}
-
-Seu trabalho agora é transformar uma ideia bruta, notícia, obra literária/cultural, dúvida de aluno ou transcrição de aula da Renata em um post pronto para o Instagram (1080×1350), fiel à didática e à voz real do @textoemciclo.
-${slideRulesPrompt()}`;
-}
-
-/** System prompt for a workspace with its own brand: its persona instead of the Texto em Ciclo knowledge base. */
-function brandSystemPrompt(voice: BrandVoice): string {
+export function buildSystemPrompt(voice: BrandVoice = NEUTRAL_BRAND_VOICE): string {
   return `${brandIntro(voice)}
 
-Seu trabalho agora é transformar uma ideia bruta, notícia, referência ou anotação da marca em um post pronto para o Instagram (1080×1350), fiel à voz da marca descrita acima. Se a diretriz do formato citar um nicho diferente do da marca, adapte a estrutura ao assunto da marca.
-${slideRulesPrompt()
-  .replace(/ \(curto, forte, específico para vestibulandos\)/, " (curto, forte e específico)")
-  .replace(/REGRAS DA LEGENDA[\s\S]*?(?=\nFORMATO DE RESPOSTA)/, `REGRAS DA LEGENDA ("caption"):
-- 1ª linha: gancho direto e específico para o público da marca.
-- Desenvolvimento curto (2 parágrafos enxutos) com o valor prático do conteúdo.
-- Fechamento com convite para salvar, comentar ou chamar na DM.
-- 5 a 7 hashtags reais do nicho da marca.
-`)}`;
+Seu trabalho agora é transformar uma ideia bruta, notícia, referência ou anotação da marca em um post pronto para o Instagram (1080×1350), fiel à voz e ao público da marca descritos acima.
+${slideRulesPrompt(voice)}`;
 }
 
-function slideRulesPrompt(): string {
+function slideRulesPrompt(voice: BrandVoice): string {
   return `
 REGRAS ESTRITAS DE TAMANHO (para nunca quebrar o layout 1080x1350):
 - eyebrow: máximo ${SLIDE_LIMITS.eyebrow} caracteres
-- cover.title: máximo ${SLIDE_LIMITS.coverTitle} caracteres (curto, forte, específico para vestibulandos)
+- cover.title: máximo ${SLIDE_LIMITS.coverTitle} caracteres (curto, forte e específico para o público da marca)
 - cover.body: máximo ${SLIDE_LIMITS.coverBody} caracteres
 - content.title: máximo ${SLIDE_LIMITS.contentTitle} caracteres
 - content.body: máximo ${SLIDE_LIMITS.contentBody} caracteres
@@ -54,10 +33,10 @@ REGRAS ESTRITAS DE TAMANHO (para nunca quebrar o layout 1080x1350):
 - highlight: máximo ${SLIDE_LIMITS.highlight} caracteres
 
 REGRAS DA LEGENDA ("caption"):
-- 1ª linha: gancho direto (observação de banca, provocação gentil contra "fórmula pronta" ou identificação imediata com a rotina do vestibulando).
-- Desenvolvimento curto (2 parágrafos enxutos) conectando o conteúdo à prática de redação como processo.
-- Fechamento convidando a salvar, mandar dúvida nos comentários ou chamar na DM ":)" ("Vamos juntos?").
-- 5 a 7 hashtags reais do nicho (#textoemciclo #redacao #vestibular e bancas/temas pertinentes como #enem #fuvest #vunesp #unicamp #uerj #repertoriosociocultural).
+- 1ª linha: gancho direto e específico para o público da marca.
+- Desenvolvimento curto (2 parágrafos enxutos) com o valor prático do conteúdo.
+- Fechamento com convite natural para salvar, comentar ou enviar mensagem.
+- 5 a 7 hashtags reais e pertinentes ao nicho e ao assunto do post.
 
 FORMATO DE RESPOSTA:
 Retorne APENAS um JSON válido com esta estrutura exata:
@@ -73,11 +52,11 @@ Retorne APENAS um JSON válido com esta estrutura exata:
       "title": "...",
       "body": "...",
       "highlight": "...",
-      "wrongLabel": "Senso comum / Evite",
+      "wrongLabel": "Mito / Evite",
       "wrongText": "...",
-      "rightLabel": "Na redação / Norma-padrão",
+      "rightLabel": "Na prática / Recomendado",
       "rightText": "...",
-      "author": "Renata · @textoemciclo"
+      "author": "${brandAuthor(voice)}"
     }
   ]
 }`;
@@ -86,33 +65,33 @@ Retorne APENAS um JSON válido com esta estrutura exata:
 export function presetInstruction(preset: TemplatePreset, slideCount: number): string {
   switch (preset) {
     case "repertorio_banca":
-      return `Crie um carrossel de Repertório & Bancas ("format": "carousel") com EXATAMENTE ${slideCount} slides, seguindo a estrutura real do @textoemciclo:
-- Slide 1: kind "cover" (conecte o fato atual, obra cultural ou eixo diretamente à redação de vestibular; use highlight curto como "deslize →").
-- Slide 2: kind "content" contextualizando o fato ("VOCÊ DEVE TER VISTO ISSO" ou apresentação objetiva da obra/autor e por que importa para as bancas).
-- Slides intermediários: desenvolva a articulação usando kind "content" (separando ângulos como "ARGUMENTO · CAUSA", "ARGUMENTO · CONSEQUÊNCIA" ou conceito de pensador legitimado já explicado em linguagem de dissertação; use "highlight" para mostrar como esse eixo cai em provas reais ou recortes estilo VUNESP/ENEM/UNICAMP/FUVEST/UERJ) e, se enriquecer a didática, 1 slide kind "comparison" contrastando senso comum vago vs. parágrafo articulado com repertório.
-- Último slide: kind "cta" convidando a salvar (porque traz repertório/argumento aplicável) ou pedir proposta de treino na DM ":)".`;
+      return `Crie um carrossel de Análise e Repertório ("format": "carousel") com EXATAMENTE ${slideCount} slides:
+- Slide 1: kind "cover" conectando um fato atual, referência, obra ou caso real diretamente ao universo do público da marca (use highlight curto como "deslize →").
+- Slide 2: kind "content" contextualizando a referência, notícia ou situação e explicando por que ela importa na prática.
+- Slides intermediários: desenvolva a análise com slides kind "content" (separando ângulos claros como causa, consequência, contexto ou aplicação prática; use "highlight" para a conclusão-chave de cada slide) e, se enriquecer o argumento, 1 slide kind "comparison" contrastando uma visão superficial vs. uma leitura bem fundamentada.
+- Último slide: kind "cta" convidando a salvar para consultar depois ou comentar o ponto de vista.`;
 
     case "before_after":
-      return `Crie um carrossel de Norma-Padrão / Mesa de Correção ("format": "carousel") com EXATAMENTE ${slideCount} slides, inspirado na série "Palavras e construções que os vestibulandos juram que sabem usar":
-- Slide 1: kind "cover" com gancho leve e bem-humorado de professora corretora.
-- Slides do meio: pelo menos ${Math.max(2, slideCount - 3)} slides kind "comparison" em formato de ficha comentada de redação (title com o termo/regra + função entre colchetes; wrongLabel e wrongText com frase típica de erro em redação dissertativa; rightLabel e rightText com a construção adequada na norma-padrão; body explicando com leveza o critério real do corretor — regência, concordância, coesão ou ortografia) e opcionalmente 1 slide kind "quote" com dica-síntese da Prô.
-- Último slide: kind "cta" convidando a salvar para revisar antes de passar a redação a limpo.`;
+      return `Crie um carrossel de Erro Comum × Forma Certa ("format": "carousel") com EXATAMENTE ${slideCount} slides:
+- Slide 1: kind "cover" com gancho direto e próximo sobre erros, mitos ou hábitos comuns no tema da marca.
+- Slides do meio: pelo menos ${Math.max(2, slideCount - 3)} slides kind "comparison" contrastando o jeito equivocado ou mito (wrongLabel e wrongText) com a prática recomendada (rightLabel e rightText), usando body para explicar com clareza o porquê da diferença; inclua opcionalmente 1 slide kind "quote" com frase-síntese.
+- Último slide: kind "cta" convidando a salvar para consultar na hora de aplicar.`;
 
     case "radar_temas":
-      return `Crie um carrossel estilo Radar de Temas de Vestibular ("format": "carousel") com EXATAMENTE ${slideCount} slides:
-- Slide 1: kind "cover" apresentando o recorte/eixo do compilado de propostas para treino.
-- Slides 2 a ${slideCount - 1}: slides kind "content" apresentando propostas de redação (reais do repertório das bancas ou explicitamente rotuladas no eyebrow como "PROPOSTA DE TREINO · ESTILO VUNESP / ENEM"), destacando formulações clássicas como "Tema: entre X e Y" ou pergunta direta, explicando no body qual tensão a coletânea exige discutir e indicando no highlight um repertório ou eixo possível.
-- Último slide: kind "cta" lembrando que treinar com recortes variados destrava o projeto de texto e convidando a salvar ":)".`;
+      return `Crie um carrossel de Curadoria / Lista Comentada ("format": "carousel") com EXATAMENTE ${slideCount} slides:
+- Slide 1: kind "cover" apresentando o recorte da seleção (tendências, exemplos, critérios ou itens que valem salvar).
+- Slides 2 a ${slideCount - 1}: slides kind "content" apresentando cada item da seleção de forma objetiva, explicando no body por que merece atenção e destacando no highlight como aplicar ou o que observar primeiro.
+- Último slide: kind "cta" convidando a salvar a lista e compartilhar com quem precisa desse resumo.`;
 
     case "quick_tip":
-      return `Crie um card único ("format": "single_card") com EXATAMENTE 1 slide kind "quote" (ou "comparison" se a ideia pedir contraste direto), entregando uma pílula memorável de posicionamento pedagógico ("Escrita é processo", domínio de estrutura + eixos temáticos), acolhimento pré-prova ou citação legitimada com autoria clara, acompanhado de legenda completa.`;
+      return `Crie um card único ("format": "single_card") com EXATAMENTE 1 slide kind "quote" (ou "comparison" se a ideia pedir contraste direto), entregando uma frase memorável, posicionamento claro da marca ou dica prática imediata, acompanhado de legenda completa.`;
 
     case "cycle_steps":
     default:
-      return `Crie um carrossel de Estratégia de Redação & Processo ("format": "carousel") com EXATAMENTE ${slideCount} slides:
-- Slide 1: kind "cover" nomeando a dor real do vestibulando sem terrorismo (ex.: organização, leitura de coletânea, projeto de texto, reta final).
-- Slides 2 a ${slideCount - 1}: combine slides kind "content" (com stepNumber "01", "02"... e orientações concretas e sustentáveis) e, quando fizer sentido prático, 1 slide kind "comparison" mostrando a diferença real na folha de redação.
-- Último slide: kind "cta" validando o esforço do aluno ("Você está indo bem", "Vamos juntos?") e convidando a salvar e comentar.`;
+      return `Crie um carrossel de Passo a Passo / Guia ("format": "carousel") com EXATAMENTE ${slideCount} slides:
+- Slide 1: kind "cover" nomeando com clareza a dor ou o objetivo real do público, sem exageros nem alarmismo.
+- Slides 2 a ${slideCount - 1}: combine slides kind "content" (com stepNumber "01", "02"... e orientações concretas e aplicáveis) e, quando ajudar na prática, 1 slide kind "comparison" mostrando a diferença entre fazer no improviso e seguir o método.
+- Último slide: kind "cta" incentivando o próximo passo e convidando a salvar e comentar.`;
   }
 }
 
@@ -171,16 +150,19 @@ export const getConfiguredAiProvider = (env: RuntimeEnv): AiTextProvider | null 
 
 const runTextProvider = (env: RuntimeEnv, system: string, prompt: string) => askAnyAi(env, { system, prompt, json: true });
 
-export async function generateSocialDraft(input: {
-  idea: string;
-  preset: TemplatePreset;
-  slideCount?: number;
-}): Promise<SocialPost> {
-  const env = await getRuntimeEnv();
+export async function generateSocialDraft(
+  ws: string,
+  input: {
+    idea: string;
+    preset: TemplatePreset;
+    slideCount?: number;
+  },
+): Promise<SocialPost> {
+  const env = await getRuntimeEnv(ws);
   const slideCount = input.preset === "quick_tip" ? 1 : Math.min(10, Math.max(3, input.slideCount ?? 6));
-  const voice = await currentBrandVoice();
-  const systemPrompt = buildSystemPrompt(input.preset, voice);
-  const userPrompt = `${adaptForBrand(`${presetInstruction(input.preset, slideCount)}\n\nIDEIA / ANOTAÇÃO DA RENATA:`, voice)}\n"""\n${input.idea.trim()}\n"""`;
+  const voice = await currentBrandVoice(ws);
+  const systemPrompt = buildSystemPrompt(voice);
+  const userPrompt = `${presetInstruction(input.preset, slideCount)}\n\nPAUTA / SEMENTE:\n"""\n${input.idea.trim()}\n"""`;
 
   const provider = getConfiguredAiProvider(env);
   if (!provider) {
@@ -213,14 +195,56 @@ export async function generateSocialDraft(input: {
 
 const VALID_REEL_MOTIONS = new Set(["energetic", "premium", "corporate", "playful"]);
 
-export async function generateSocialReelDraft(input: {
-  idea: string;
-  trackId: string;
-  accent?: string;
-  seconds?: number;
-  personality?: "energetic" | "premium" | "corporate" | "playful";
-}): Promise<{ reel: NonNullable<SocialPost["reel"]>; tokens: number }> {
-  const env = await getRuntimeEnv();
+export function buildReelDraftPrompt(
+  input: {
+    idea: string;
+    targetSeconds: number;
+    motion: NonNullable<NonNullable<SocialPost["reel"]>["motion"]>;
+  },
+  voice: BrandVoice,
+): string {
+  const motionTone: Record<typeof input.motion, string> = {
+    energetic: "ritmo dinâmico e frases bem curtas de impacto",
+    premium: "tom editorial elegante e cadenciado",
+    corporate: "clareza objetiva e estruturada",
+    playful: "tom leve, acolhedor e próximo",
+  };
+  const brandTitle = voice.handle ? `${voice.brandName} (${voice.handle})` : voice.brandName;
+  const ideaText = input.idea.trim() || "Uma ideia central da marca explicada em 3 passos práticos";
+  return `Crie um roteiro curto de vídeo tipográfico animado (Reels) para a marca ${brandTitle}.
+Duração alvo: cerca de ${input.targetSeconds} segundos. Estilo de movimento/ritmo: ${motionTone[input.motion]}.
+Retorne APENAS um JSON válido com esta estrutura exata:
+{
+  "title": "Título curto da capa (máx 45 caracteres)",
+  "openingLines": ["Linha 1 curta (use *asteriscos* em 1 palavra de destaque)", "Linha 2 curta"],
+  "eyebrow": "${voice.brandName.toUpperCase().slice(0, 24)}",
+  "stepsHeading": "Como aplicar na prática",
+  "steps": [
+    { "title": "Passo 1 curto", "body": "Detalhe prático", "accent": true },
+    { "title": "Passo 2 curto", "body": "Detalhe prático", "accent": false },
+    { "title": "Passo 3 curto", "body": "Detalhe prático", "accent": false }
+  ],
+  "quote": "Uma frase-síntese forte com a voz da marca.",
+  "endLine": "Salve este vídeo para consultar depois"
+}
+
+IDEIA / TEMA:
+"""
+${ideaText}
+"""`;
+}
+
+export async function generateSocialReelDraft(
+  ws: string,
+  input: {
+    idea: string;
+    trackId: string;
+    accent?: string;
+    seconds?: number;
+    personality?: "energetic" | "premium" | "corporate" | "playful";
+  },
+): Promise<{ reel: NonNullable<SocialPost["reel"]>; tokens: number }> {
+  const env = await getRuntimeEnv(ws);
   const provider = getConfiguredAiProvider(env);
   if (!provider) {
     throw new Error(NO_AI);
@@ -238,52 +262,16 @@ export async function generateSocialReelDraft(input: {
   const endAt = Math.max(quoteAt + 8, Math.round((totalBeats * 0.81) / 2) * 2);
   const fadeStart = Math.max(endAt, totalBeats - 8);
 
-  const motionTone: Record<typeof motion, string> = {
-    energetic: "ritmo dinâmico e frases bem curtas de impacto",
-    premium: "tom editorial elegante e cadenciado",
-    corporate: "clareza objetiva e estruturada",
-    playful: "tom leve, acolhedor e próximo de sala de aula",
-  };
-
-  const voice = await currentBrandVoice();
-  const reelSystemPrompt = voice.legacy
-    ? `Você é a assistente editorial da professora Renata Romero (@textoemciclo).\n\n${getSocialKnowledgeBase().compact}`
-    : brandIntro(voice);
-  const prompt = adaptForBrand(`Crie um roteiro curto de vídeo tipográfico animado (Reels) para o perfil @textoemciclo, voltado a vestibulandos (ENEM, Fuvest, Vunesp, Unicamp, UERJ).
-Duração alvo: cerca de ${targetSeconds} segundos. Estilo de movimento/ritmo: ${motionTone[motion]}.
-Retorne APENAS um JSON válido com esta estrutura exata:
-{
-  "title": "Título curto da capa (máx 45 caracteres)",
-  "openingLines": ["Linha 1 curta (use *asteriscos* em 1 palavra de destaque)", "Linha 2 curta"],
-  "eyebrow": "REDAÇÃO EM CICLO",
-  "stepsHeading": "Como aplicar na redação",
-  "steps": [
-    { "title": "Passo 1 curto", "body": "Detalhe prático", "accent": true },
-    { "title": "Passo 2 curto", "body": "Detalhe prático", "accent": false },
-    { "title": "Passo 3 curto", "body": "Detalhe prático", "accent": false }
-  ],
-  "quote": "Uma frase-síntese com a voz da Prô Renata (ex.: Escrita é processo, não modelo engessado).",
-  "endLine": "Salve para revisar antes da prova :)"
-}
-
-IDEIA / TEMA:
-"""
-__IDEIA__
-"""`, voice).replace(
-    "__IDEIA__",
-    () =>
-      input.idea.trim() ||
-      (voice.legacy
-        ? "Por que dominar os eixos temáticos e a leitura de coletânea vale mais do que chutar o tema da redação"
-        : "Uma ideia central da marca explicada em 3 passos práticos"),
-  );
+  const voice = await currentBrandVoice(ws);
+  const reelSystemPrompt = brandIntro(voice);
+  const prompt = buildReelDraftPrompt({ idea: input.idea, targetSeconds, motion }, voice);
 
   const rawText = await runTextProvider(env, reelSystemPrompt, prompt);
 
   const parsed = extractJson(rawText);
   const openingLines = Array.isArray(parsed.openingLines)
     ? parsed.openingLines.map(x => String(x)).slice(0, 3)
-    : ["Escrita é *processo*,", "não modelo pronto"];
+    : ["Uma ideia *clara*,", "em poucos passos"];
   const steps = Array.isArray(parsed.steps)
     ? parsed.steps.slice(0, 4).map(s => {
         const rec = (s ?? {}) as Record<string, unknown>;
@@ -294,9 +282,9 @@ __IDEIA__
         };
       })
     : [
-        { title: "Coletânea", body: "Leia o recorte da banca", accent: true },
-        { title: "Projeto", body: "Defina Causa e Consequência" },
-        { title: "Repertório", body: "Articule sem decorar fórmula" },
+        { title: "Contexto", body: "Entenda o ponto central", accent: true },
+        { title: "Prática", body: "Aplique no dia a dia" },
+        { title: "Consistência", body: "Ajuste e repita o que funciona" },
       ];
 
   const reel: NonNullable<SocialPost["reel"]> = {
@@ -305,14 +293,14 @@ __IDEIA__
     end: totalBeats,
     fadeOut: [fadeStart, totalBeats],
     accent: input.accent || "#190701",
-    title: clip(parsed.title, 48) ?? "Texto em Ciclo",
+    title: clip(parsed.title, 48) ?? voice.brandName,
     motion,
     scenes: [
       {
         id: "title-1",
         kind: "title",
         at: 0,
-        eyebrow: clip(parsed.eyebrow, 28) ?? "TEXTO EM CICLO",
+        eyebrow: clip(parsed.eyebrow, 28) ?? voice.brandName.toUpperCase().slice(0, 28),
         lines: openingLines,
       },
       {
@@ -321,7 +309,7 @@ __IDEIA__
         at: flowAt,
         enter: "fade",
         eyebrow: "NA PRÁTICA",
-        heading: clip(parsed.stepsHeading, 48) ?? "Projeto de texto",
+        heading: clip(parsed.stepsHeading, 48) ?? "Como funciona na prática",
         nodes: steps,
       },
       {
@@ -329,9 +317,7 @@ __IDEIA__
         kind: "quote",
         at: quoteAt,
         enter: "fade",
-        quote:
-          clip(parsed.quote, 140) ??
-          (voice.legacy ? "Tanto faz o tema se você domina estrutura e os eixos temáticos." : voice.brandName),
+        quote: clip(parsed.quote, 140) ?? voice.brandName,
         author: brandAuthor(voice),
       },
       {
@@ -339,16 +325,16 @@ __IDEIA__
         kind: "end",
         at: endAt,
         enter: "fade",
-        lines: [clip(parsed.endLine, 48) ?? "Vamos juntos? Salve esta dica :)"],
-        signature: voice.legacy ? "@textoemciclo" : voice.handle || voice.brandName,
+        lines: [clip(parsed.endLine, 48) ?? "Salve para consultar depois"],
+        signature: voice.handle || voice.brandName,
       },
     ],
   };
 
   return { reel, tokens: 1200 };
 }
-export async function transcribeAudio(file: File): Promise<string> {
-  const env = await getRuntimeEnv();
+export async function transcribeAudio(ws: string, file: File): Promise<string> {
+  const env = await getRuntimeEnv(ws);
   const groqKey = env.GROQ_API_KEY?.trim();
   const openaiKey = env.OPENAI_API_KEY?.trim();
 
@@ -385,18 +371,84 @@ export async function transcribeAudio(file: File): Promise<string> {
 
 export type StudioOutputKind = "carousel" | "single" | "story";
 
-export async function generateStudioDocument(input: {
-  idea: string;
-  artDirection?: "editorial" | "notebook" | "dark" | "book";
-  preset?: TemplatePreset;
-  output?: StudioOutputKind;
-  paletteId?: string;
-  seed?: number;
-  styleFamily?: StyleFamily;
-  /** Objetos de nicho e combinação de fontes das páginas. */
-  look?: SlideLook;
-}): Promise<SocialPost> {
-  const env = await getRuntimeEnv();
+export function buildStudioDocumentPrompt(
+  input: {
+    idea: string;
+    preset: TemplatePreset;
+    output: StudioOutputKind;
+  },
+  voice: BrandVoice,
+): string {
+  const countGuide =
+    input.output === "single"
+      ? "Crie EXATAMENTE 1 bloco (socialQuote ou socialBeforeAfter) que funcione sozinho como card único memorável e compartilhável."
+      : input.output === "story"
+        ? "Crie EXATAMENTE 4 blocos curtos e diretos pensados para sequência vertical de Stories (9:16), começando com socialCover e fechando com socialCta convidativo."
+        : "Crie entre 5 e 7 blocos variando entre socialCover, socialStep, socialBeforeAfter, socialChecklist, socialQuote e socialCta conforme o conteúdo pedir. Sempre comece com socialCover e termine com socialCta.";
+
+  const formatLabel =
+    input.output === "single" ? "Card Único" : input.output === "story" ? "Stories 9:16" : "Carrossel 4:5";
+
+  return `Transforme a pauta abaixo em um post visual para o Estúdio (${formatLabel}).
+Você pode destacar 1 ou 2 palavras-chave fortes cercando-as com ==duplo igual== (ex.: "foco no ==essencial==").
+Retorne APENAS um JSON válido com esta estrutura:
+{
+  "title": "Título interno curto (máx 60 caracteres)",
+  "artDirection": "editorial" | "notebook" | "dark" | "book",
+  "caption": "Legenda pronta com gancho na 1ª linha, desenvolvimento claro, convite final e 4-6 hashtags do nicho",
+  "blocks": [
+    {
+      "type": "socialCover",
+      "props": { "eyebrow": "TEMA CENTRAL", "title": "Título forte até 55 chars", "subtitle": "Subtítulo curto", "cta": "deslize →" }
+    },
+    {
+      "type": "socialStep",
+      "props": { "stepNumber": "01", "eyebrow": "PASSO 01", "title": "Título curto", "body": "Explicação clara em 2 frases", "tip": "Dica prática curta" }
+    },
+    {
+      "type": "socialBeforeAfter",
+      "props": { "eyebrow": "NA PRÁTICA", "title": "MITO VS. REALIDADE", "wrongLabel": "Evite", "wrongText": "Exemplo do jeito comum ou equivocado", "rightLabel": "Prefira", "rightText": "Exemplo do jeito certo e claro", "note": "Explicação breve do porquê" }
+    },
+    {
+      "type": "socialChecklist",
+      "props": { "eyebrow": "CHECKLIST", "title": "Pontos para conferir", "items": ["Item 1 curto", "Item 2 curto", "Item 3 curto"], "footerNote": "Resumo curto" }
+    },
+    {
+      "type": "socialQuote",
+      "props": { "eyebrow": "DESTAQUE", "quote": "Frase memorável alinhada à voz da marca", "author": "${brandAuthor(voice)}" }
+    },
+    {
+      "type": "socialCta",
+      "props": { "eyebrow": "SALVE ESSE POST", "title": "Chamada final", "body": "Convite direto para salvar, comentar ou compartilhar", "buttonLabel": "Salve para consultar" }
+    }
+  ]
+}
+
+${countGuide}
+Diretriz editorial (${templatePresetLabel(input.preset)}):
+${presetInstruction(input.preset, input.output === "single" ? 1 : input.output === "story" ? 4 : 6)}
+
+PAUTA / SEMENTE:
+"""
+${input.idea.trim()}
+"""`;
+}
+
+export async function generateStudioDocument(
+  ws: string,
+  input: {
+    idea: string;
+    artDirection?: "editorial" | "notebook" | "dark" | "book";
+    preset?: TemplatePreset;
+    output?: StudioOutputKind;
+    paletteId?: string;
+    seed?: number;
+    styleFamily?: StyleFamily;
+    /** Objetos de nicho e combinação de fontes das páginas. */
+    look?: SlideLook;
+  },
+): Promise<SocialPost> {
+  const env = await getRuntimeEnv(ws);
   const provider = getConfiguredAiProvider(env);
   if (!provider) {
     throw new Error(NO_AI);
@@ -405,59 +457,9 @@ export async function generateStudioDocument(input: {
   const preset: TemplatePreset = input.preset ?? "repertorio_banca";
   const output: StudioOutputKind = input.output ?? (preset === "quick_tip" ? "single" : "carousel");
   const aspect: StudioAspect = output === "story" ? "story" : "carousel";
-  const voice = await currentBrandVoice();
-  const systemPrompt = buildSystemPrompt(preset, voice);
-
-  const countGuide =
-    output === "single"
-      ? "Crie EXATAMENTE 1 bloco (socialQuote ou socialBeforeAfter) que funcione sozinho como card único memorável e compartilhável."
-      : output === "story"
-        ? "Crie EXATAMENTE 4 blocos curtos e diretos pensados para sequência vertical de Stories (9:16), começando com socialCover e fechando com socialCta convidativo."
-        : "Crie entre 5 e 7 blocos variando entre socialCover, socialStep, socialBeforeAfter, socialChecklist, socialQuote e socialCta conforme o conteúdo pedir. Sempre comece com socialCover e termine com socialCta.";
-
-  const prompt = adaptForBrand(`Transforme a pauta da professora Renata (@textoemciclo) em um post visual para o Estúdio (${output === "single" ? "Card Único" : output === "story" ? "Stories 9:16" : "Carrossel 4:5"}).
-Você pode destacar 1 ou 2 palavras-chave fortes cercando-as com ==duplo igual== (ex.: "agir pelo ==coração==").
-Retorne APENAS um JSON válido com esta estrutura:
-{
-  "title": "Título interno curto (máx 60 caracteres)",
-  "artDirection": "editorial" | "notebook" | "dark" | "book",
-  "caption": "Legenda pronta com gancho na 1ª linha, desenvolvimento acolhedor, pergunta final e 4-6 hashtags",
-  "blocks": [
-    {
-      "type": "socialCover",
-      "props": { "eyebrow": "REPERTÓRIO DE REDAÇÃO", "title": "Título forte até 55 chars", "subtitle": "Subtítulo curto", "cta": "deslize →" }
-    },
-    {
-      "type": "socialStep",
-      "props": { "stepNumber": "01", "eyebrow": "EIXO CENTRAL", "title": "Título curto", "body": "Explicação clara em 2 frases", "tip": "Dica prática curta da Prô" }
-    },
-    {
-      "type": "socialBeforeAfter",
-      "props": { "eyebrow": "[regência verbal]", "title": "CORROBORAR", "wrongLabel": "Erro comum", "wrongText": "As ONGs corroboram com o governo.", "rightLabel": "Na dissertação", "rightText": "Os dados corroboram a tese apresentada.", "note": "Comentário sincerão da Prô sobre o critério da banca" }
-    },
-    {
-      "type": "socialChecklist",
-      "props": { "eyebrow": "CHECKLIST", "title": "Para revisar no seu texto", "items": ["Item 1 curto", "Item 2 curto", "Item 3 curto"], "footerNote": "Resumo curto" }
-    },
-    {
-      "type": "socialQuote",
-      "props": { "eyebrow": "PÍLULA", "quote": "Frase memorável sobre escrita ou repertório", "author": "Renata · @textoemciclo" }
-    },
-    {
-      "type": "socialCta",
-      "props": { "eyebrow": "SALVE ESSE POST", "title": "Chamada final", "body": "Convite parceiro para salvar e treinar", "buttonLabel": "Vamos juntos? :)" }
-    }
-  ]
-}
-
-${countGuide}
-Diretriz editorial do formato (${preset}):
-${presetInstruction(preset, output === "single" ? 1 : output === "story" ? 4 : 6)}
-
-PAUTA / SEMENTE DA RENATA:
-"""
-__IDEIA__
-"""`, voice).replace("__IDEIA__", () => input.idea.trim());
+  const voice = await currentBrandVoice(ws);
+  const systemPrompt = buildSystemPrompt(voice);
+  const prompt = buildStudioDocumentPrompt({ idea: input.idea, preset, output }, voice);
 
   const rawText = await runTextProvider(env, systemPrompt, prompt);
 
@@ -492,13 +494,13 @@ __IDEIA__
   const style = pickStudioStyle(preset, 0, Math.floor(Math.random() * 1000));
   const styleFamily = input.styleFamily ?? style.family;
   const paletteId = input.paletteId ?? (input.styleFamily ? palettesForFamily(input.styleFamily)[0] : undefined) ?? style.paletteId;
-  const compiled = compileDocToSlides(blocks);
+  const compiled = compileDocToSlides(blocks, voice);
   const canvas = canvasFromCompiled(compiled, aspect, paletteId, input.seed ?? 0, styleFamily, undefined, input.look);
 
   const now = new Date().toISOString();
   return {
     id: `studio_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-    title: clip(parsed.title, 72) ?? "Novo post · Texto em Ciclo",
+    title: clip(parsed.title, 72) ?? `Novo post · ${voice.brandName}`,
     format: "studio_doc",
     status: "draft_ai",
     slides: [],
@@ -516,11 +518,14 @@ __IDEIA__
 }
 
 /** Generates multiple distinct Studio formats, graphic families & palettes from a single seed idea. */
-export async function generateStudioVariations(input: {
-  idea: string;
-  preset?: TemplatePreset;
-  outputs?: StudioOutputKind[];
-}): Promise<SocialPost[]> {
+export async function generateStudioVariations(
+  ws: string,
+  input: {
+    idea: string;
+    preset?: TemplatePreset;
+    outputs?: StudioOutputKind[];
+  },
+): Promise<SocialPost[]> {
   const preset: TemplatePreset = input.preset ?? "repertorio_banca";
   const outputs: StudioOutputKind[] =
     input.outputs && input.outputs.length > 0 ? input.outputs.slice(0, 3) : ["carousel", "single", "story"];
@@ -529,7 +534,7 @@ export async function generateStudioVariations(input: {
   const paletteSeed = Math.floor(Math.random() * 1000);
   const tasks = outputs.map((out, idx) => {
     const style = pickStudioStyle(preset, idx, paletteSeed + idx);
-    return generateStudioDocument({
+    return generateStudioDocument(ws, {
       idea: input.idea,
       preset: out === "single" ? "quick_tip" : preset,
       output: out,
@@ -542,33 +547,98 @@ export async function generateStudioVariations(input: {
   return Promise.all(tasks);
 }
 
-/** Rewrites a single slide's semantic content slots according to an inline AI instruction. */
-export async function rewriteSlideContent(input: {
+export type SlideRewriteNeighbor = {
+  index: number;
+  kind?: string;
+  eyebrow?: string;
+  title?: string;
+  subtitle?: string;
+  body?: string;
+  quote?: string;
+  items?: string;
+  cta?: string;
+};
+
+export type SlideRewriteContext = {
+  postTitle?: string;
+  caption?: string;
+  slideIndex?: number;
+  totalSlides?: number;
+  previousSlide?: SlideRewriteNeighbor | null;
+  nextSlide?: SlideRewriteNeighbor | null;
+};
+
+function formatNeighborSlide(label: string, slide: SlideRewriteNeighbor | null | undefined): string | null {
+  if (!slide) return null;
+  const parts = [
+    slide.eyebrow ? `eyebrow="${clip(slide.eyebrow, 60)}"` : null,
+    slide.title ? `title="${clip(slide.title, 120)}"` : null,
+    slide.subtitle ? `subtitle="${clip(slide.subtitle, 120)}"` : null,
+    slide.body ? `body="${clip(slide.body, 220)}"` : null,
+    slide.quote ? `quote="${clip(slide.quote, 180)}"` : null,
+    slide.items ? `items="${clip(slide.items, 220)}"` : null,
+    slide.cta ? `cta="${clip(slide.cta, 80)}"` : null,
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  const header = `${label} (página ${slide.index}${slide.kind ? ` · ${slide.kind}` : ""})`;
+  return `- ${header}: ${parts.join(" | ")}`;
+}
+
+export function buildSlideRewritePrompt(input: {
   content: SlideContent;
   instruction: string;
-  preset?: TemplatePreset;
-}): Promise<SlideContent> {
-  const env = await getRuntimeEnv();
+  context?: SlideRewriteContext;
+}): string {
+  const ctxLines: string[] = [];
+  if (input.context?.postTitle?.trim()) {
+    ctxLines.push(`- Título do post: "${clip(input.context.postTitle, 120)}"`);
+  }
+  if (input.context?.caption?.trim()) {
+    ctxLines.push(`- Legenda do post: "${clip(input.context.caption, 600)}"`);
+  }
+  if (typeof input.context?.slideIndex === "number" && typeof input.context?.totalSlides === "number" && input.context.totalSlides > 0) {
+    ctxLines.push(`- Posição: página ${input.context.slideIndex} de ${input.context.totalSlides}`);
+  }
+  const prevLine = formatNeighborSlide("Página anterior", input.context?.previousSlide);
+  if (prevLine) ctxLines.push(prevLine);
+  const nextLine = formatNeighborSlide("Próxima página", input.context?.nextSlide);
+  if (nextLine) ctxLines.push(nextLine);
+
+  const contextBlock = ctxLines.length
+    ? `\nCONTEXTO DO POST (mantenha a continuidade narrativa, o fio lógico e o tom com o restante do carrossel, sem repetir literalmente o que já está nas páginas vizinhas):\n${ctxLines.join("\n")}\n`
+    : "";
+
+  return `Reescreva APENAS os campos de texto deste slide seguindo o pedido abaixo.
+Mantenha o mesmo "kind" ("${input.content.kind}") e devolva SOMENTE um JSON válido com as chaves pertinentes entre:
+"kind", "eyebrow", "title", "subtitle", "body", "wrongLabel", "wrong", "rightLabel", "right", "note", "quote", "author", "step", "items", "cta".
+Para grifar 1 ou 2 palavras-chave em destaque, envolva-as em ==duplo igual== (ex.: ==essencial==).
+Para listas em "items", separe cada item com quebra de linha "\\n".
+${contextBlock}
+CONTEÚDO ATUAL DO SLIDE:
+${JSON.stringify(input.content, null, 2)}
+
+PEDIDO DE AJUSTE:
+"${input.instruction.trim()}"`;
+}
+
+/** Rewrites a single slide's semantic content slots according to an inline AI instruction. */
+export async function rewriteSlideContent(
+  ws: string,
+  input: {
+    content: SlideContent;
+    instruction: string;
+    context?: SlideRewriteContext;
+  },
+): Promise<SlideContent> {
+  const env = await getRuntimeEnv(ws);
   const provider = getConfiguredAiProvider(env);
   if (!provider) {
     throw new Error(NO_AI);
   }
 
-  const voice = await currentBrandVoice();
-  const systemPrompt = buildSystemPrompt(input.preset ?? "repertorio_banca", voice);
-  const prompt = adaptForBrand(`Reescreva APENAS os campos de texto deste slide do @textoemciclo seguindo o pedido da professora Renata.
-Mantenha o mesmo "kind" ("${input.content.kind}") e devolva SOMENTE um JSON válido com as chaves pertinentes entre:
-"kind", "eyebrow", "title", "subtitle", "body", "wrongLabel", "wrong", "rightLabel", "right", "note", "quote", "author", "step", "items", "cta".
-Para grifar 1 ou 2 palavras-chave em mostarda/destaque, envolva-as em ==duplo igual== (ex.: ==coração==).
-Para listas em "items", separe cada item com quebra de linha "\\n".
-
-CONTEÚDO ATUAL DO SLIDE:
-__CONTEUDO__
-
-PEDIDO DA RENATA:
-"__PEDIDO__"`, voice)
-    .replace("__CONTEUDO__", () => JSON.stringify(input.content, null, 2))
-    .replace("__PEDIDO__", () => input.instruction.trim());
+  const voice = await currentBrandVoice(ws);
+  const systemPrompt = buildSystemPrompt(voice);
+  const prompt = buildSlideRewritePrompt(input);
 
   const rawText = await runTextProvider(env, systemPrompt, prompt);
   const parsed = extractJson(rawText);
@@ -587,8 +657,8 @@ PEDIDO DA RENATA:
 }
 
 /** Escreve um nicho que não está na lista: textos de exemplo, objetos, fontes e cores para os modelos. */
-export async function generateNicheKit(niche: string): Promise<NicheKit> {
-  const env = await getRuntimeEnv();
+export async function generateNicheKit(ws: string, niche: string): Promise<NicheKit> {
+  const env = await getRuntimeEnv(ws);
   const provider = getConfiguredAiProvider(env);
   if (!provider) throw new Error("Para criar um nicho novo, conecte a IA em Conexões. Os nichos da lista funcionam sem IA.");
   const raw = await runTextProvider(env, "Você é redator de conteúdo para redes sociais. Responda somente com JSON válido.", nichePrompt(niche));
@@ -598,8 +668,8 @@ export async function generateNicheKit(niche: string): Promise<NicheKit> {
 }
 
 /** Descreve o jeito de escrever de uma marca a partir do texto do site dela. Sem chave de IA, devolve vazio. */
-export async function describeBrandVoice(site: { name: string; description: string; text: string }): Promise<string> {
-  const env = await getRuntimeEnv();
+export async function describeBrandVoice(ws: string, site: { name: string; description: string; text: string }): Promise<string> {
+  const env = await getRuntimeEnv(ws);
   const provider = getConfiguredAiProvider(env);
   if (!provider || site.text.length < 80) return "";
   const raw = await runTextProvider(
@@ -611,18 +681,15 @@ export async function describeBrandVoice(site: { name: string; description: stri
   return typeof persona === "string" ? persona.trim().slice(0, 1200) : "";
 }
 
-const LEGACY_IMAGE_INSTRUCTION =
-  "Você auxilia a professora de redação Renata Romero (@textoemciclo). Leia esta imagem (pode ser foto de redação manuscrita, proposta de banca, página de livro ou print de notícia) e extraia em 3 a 5 frases objetivas: o tema/assunto central, eventuais desvios ou acertos de escrita observáveis (com trechos literais se houver) e um ângulo pedagógico rico para virar post de redação.";
-
 function brandImageInstruction(voice: BrandVoice): string {
   return `${brandIntro(voice, "quem auxilia a equipe")}
 
 Leia esta imagem (foto, página, print de notícia ou anotação) e extraia em 3 a 5 frases objetivas: o assunto central, os pontos ou trechos que chamam atenção (com trechos literais se houver) e um ângulo rico para virar post da marca.`;
 }
 
-/** Reads a photo of a student essay, book page, or screenshot using multimodal vision and extracts a pedagogical seed. */
-export async function extractSeedFromImage(file: File): Promise<string> {
-  const env = await getRuntimeEnv();
+/** Reads a photo, document page, or screenshot using multimodal vision and extracts a post seed. */
+export async function extractSeedFromImage(ws: string, file: File): Promise<string> {
+  const env = await getRuntimeEnv(ws);
   const raw = Buffer.from(await file.arrayBuffer());
   const jpeg = await sharp(raw)
     .rotate()
@@ -630,8 +697,8 @@ export async function extractSeedFromImage(file: File): Promise<string> {
     .jpeg({ quality: 82 })
     .toBuffer();
   const b64 = jpeg.toString("base64");
-  const voice = await currentBrandVoice();
-  const instruction = voice.legacy ? LEGACY_IMAGE_INSTRUCTION : brandImageInstruction(voice);
+  const voice = await currentBrandVoice(ws);
+  const instruction = brandImageInstruction(voice);
 
   if (!connectedProviders(env).length) throw new Error(NO_AI);
   return (await askAnyAi(env, { prompt: instruction, image: { mime: "image/jpeg", base64: b64 } })).trim();
@@ -707,7 +774,7 @@ export async function extractSeedFromUrl(rawUrl: string): Promise<string> {
   let res: Response | null = null;
   for (let hop = 0; hop < 4; hop++) {
     res = await fetch(currentUrl, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; TextoEmCicloStudio/1.0)" },
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; IzibiziStudio/1.0)" },
       redirect: "manual",
       signal: AbortSignal.timeout(12_000),
     });

@@ -89,9 +89,7 @@ ${input.idea.trim()}
 }
 
 function system(voice: BrandVoice): string {
-  const who = voice.legacy
-    ? "Você é diretor de arte e redator do perfil @textoemciclo, da professora de redação Renata Romero, voltado a vestibulandos. O tom é próximo, claro e sem formalidade vazia."
-    : brandIntro(voice, "diretor de arte e redator");
+  const who = brandIntro(voice, "diretor de arte e redator");
   return `${who}\n\nVocê pensa como designer de cartaz: uma ideia por peça, hierarquia evidente, composição ousada e legível no celular.`;
 }
 
@@ -125,7 +123,7 @@ export async function generateNewDesign(ws: string, input: { idea: string; outpu
   const output = input.output ?? "carousel";
   const aspect: StudioAspect = output === "story" ? "story" : "carousel";
   const started = Date.now();
-  const voice = await currentBrandVoice();
+  const voice = await currentBrandVoice(ws);
   const answer = await askJson(env, {
     system: system(voice),
     prompt: newDesignPrompt({ idea: input.idea, output, aspect, images: imageProviders(env).length > 0, brand: input.brand, directions: pickDirections() }),

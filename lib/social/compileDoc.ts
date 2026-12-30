@@ -47,11 +47,28 @@ function parseList(raw: unknown): string[] {
   return [];
 }
 
+export type CompileDocBrand = {
+  brandName?: string;
+  handle?: string;
+};
+
+function brandEyebrow(brand?: CompileDocBrand, fallback = ""): string {
+  const name = (brand?.brandName ?? "").trim();
+  if (name && !/^(a marca|sua marca)$/i.test(name)) {
+    return name.toUpperCase().slice(0, 36);
+  }
+  const handle = (brand?.handle ?? "").trim();
+  if (handle) {
+    return handle.toUpperCase().slice(0, 36);
+  }
+  return fallback;
+}
+
 /**
  * Compiles a BlockNote document (mix of rich social blocks + free-form Notion text)
  * into an ordered array of slides ready for 4:5 Carousel or 9:16 Stories rendering.
  */
-export function compileDocToSlides(blocks: StudioBlockJson[]): CompiledSlide[] {
+export function compileDocToSlides(blocks: StudioBlockJson[], brand?: CompileDocBrand): CompiledSlide[] {
   const slides: CompiledSlide[] = [];
   let freeBuffer: {
     id: string;
@@ -362,7 +379,7 @@ export function compileDocToSlides(blocks: StudioBlockJson[]): CompiledSlide[] {
         slides.push({
           id,
           kind: "cta",
-          eyebrow: str(props.eyebrow, "TEXTO EM CICLO"),
+          eyebrow: str(props.eyebrow, brandEyebrow(brand, "SALVE ESSE POST")),
           title: str(props.title, "Salve para consultar depois"),
           body: str(props.body) || undefined,
           buttonLabel: str(props.buttonLabel) || undefined,
@@ -416,7 +433,7 @@ export function compileDocToSlides(blocks: StudioBlockJson[]): CompiledSlide[] {
  */
 export function compileSlidesToReel(
   slides: CompiledSlide[],
-  options: { title: string; accent: string; handle: string; trackId?: string },
+  options: { title: string; accent: string; handle: string; brandName?: string; trackId?: string },
 ): ReelDoc {
   const scenes: ReelScene[] = [];
   let beat = 0;
@@ -430,7 +447,7 @@ export function compileSlidesToReel(
           kind: "title",
           at: beat,
           enter,
-          eyebrow: sl.eyebrow || "TEXTO EM CICLO",
+          eyebrow: sl.eyebrow || brandEyebrow(options, "DESTAQUE"),
           lines: [sl.title, ...(sl.subtitle ? [sl.subtitle] : [])].slice(0, 2),
           ...(sl.imageUrl ? { image: sl.imageUrl } : {}),
         });

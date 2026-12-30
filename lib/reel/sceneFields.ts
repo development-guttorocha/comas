@@ -322,12 +322,12 @@ export function newScene(kind: SceneKind, at: number, id: string): ReelScene {
     case "quote": return { ...base, kind, quote: "O que alguém disse sobre *o trabalho*.", author: "Nome", role: "Cargo, empresa" };
     case "role": return { ...base, kind, heading: "O que eu *liderei*", facts: [{ label: "Função", value: "Head de Design" }, { label: "Time", value: "8 designers" }, { label: "Tempo", value: "18 meses" }] };
     case "delta": return { ...base, kind, label: "Tempo para *publicar*", before: { value: 14, caption: "antes" }, after: { value: 2, caption: "depois" }, suffix: "dias" };
-    case "end": return { ...base, kind, lines: ["Salve este vídeo", "*para revisar*"], signature: "@textoemciclo" };
+    case "end": return { ...base, kind, lines: ["Salve este vídeo", "*para revisar*"], signature: "" };
   }
 }
 
 /** A new video starts as a draft: it reaches the site only when published. */
-export const newReel = (accent: string, title: string, track: string, signature = "@textoemciclo"): ReelDoc => ({
+export const newReel = (accent: string, title: string, track: string, signature = ""): ReelDoc => ({
   draft: true,
   track,
   end: 64,

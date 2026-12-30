@@ -1,52 +1,58 @@
 import { DEFAULT_WORKSPACE_ID } from "@/lib/workspaces/scope";
+import { getSocialKnowledgeBase } from "./knowledgeBase";
 import type { SocialTheme } from "./types";
 
 /**
- * Who the AI writes as. The default workspace without a persona of its own keeps the original Texto em Ciclo
- * prompts word for word (`legacy`); every other case writes as the workspace's own brand.
+ * Who the AI writes as. Every workspace uses its own brand identity and persona.
  */
 export type BrandVoice = {
-  legacy: boolean;
   brandName: string;
   handle: string;
   persona: string;
 };
 
-export const LEGACY_BRAND_VOICE: BrandVoice = {
-  legacy: true,
-  brandName: "Texto em Ciclo",
-  handle: "@textoemciclo",
+export const NEUTRAL_BRAND_VOICE: BrandVoice = {
+  brandName: "a marca",
+  handle: "",
   persona: "",
 };
 
+/**
+ * Transitional persona fallback exclusively for the `default` workspace until its `theme.aiPersona`
+ * is migrated in the database. Non-default workspaces never read this file.
+ */
+function defaultWorkspaceFallbackPersona(): string {
+  try {
+    return getSocialKnowledgeBase().compact.trim();
+  } catch {
+    return "";
+  }
+}
+
 export function brandVoiceFor(ws: string, theme: Pick<SocialTheme, "brandName" | "handle" | "aiPersona">): BrandVoice {
-  const persona = (theme.aiPersona ?? "").trim();
-  if (ws === DEFAULT_WORKSPACE_ID && !persona) return LEGACY_BRAND_VOICE;
+  const savedPersona = (theme.aiPersona ?? "").trim();
+  const persona = savedPersona || (ws === DEFAULT_WORKSPACE_ID ? defaultWorkspaceFallbackPersona() : "");
   const handle = (theme.handle ?? "").trim();
   return {
-    legacy: false,
     brandName: (theme.brandName ?? "").trim() || "a marca",
     handle: handle && !handle.startsWith("@") ? `@${handle}` : handle,
     persona,
   };
 }
 
-/** Brand voice of the signed-in session's workspace; the legacy voice when there is no session. */
-export async function currentBrandVoice(): Promise<BrandVoice> {
+/** Brand voice of an explicit workspace; falls back to a neutral voice if state cannot be read. */
+export async function currentBrandVoice(ws: string): Promise<BrandVoice> {
   try {
-    const { sessionWorkspaceId } = await import("@/lib/workspaces/request");
-    const ws = (await sessionWorkspaceId()) ?? DEFAULT_WORKSPACE_ID;
     const { listSocialState } = await import("./store");
     const { theme } = await listSocialState(ws);
     return brandVoiceFor(ws, theme);
   } catch {
-    return LEGACY_BRAND_VOICE;
+    return NEUTRAL_BRAND_VOICE;
   }
 }
 
 /** Signature used on quote slides ("Nome · @perfil"). */
 export function brandAuthor(voice: BrandVoice): string {
-  if (voice.legacy) return "Renata · @textoemciclo";
   return voice.handle ? `${voice.brandName} · ${voice.handle}` : voice.brandName;
 }
 
@@ -60,30 +66,4 @@ export function brandIntro(voice: BrandVoice, role = "a assistente editorial"): 
     ? `\n\nVOZ E CONTEXTO DA MARCA (siga à risca):\n${voice.persona}`
     : "\n\nEscreva em português do Brasil, claro, humano e sem clichês de marketing agressivo. Não invente fatos sobre a marca.";
   return `Você é ${role} da marca ${brandLabel(voice)}.${persona}`;
-}
-
-const REPLACEMENTS: Array<[RegExp, (v: BrandVoice) => string]> = [
-  [/TEXTO EM CICLO · PROFESSORA RENATA ROMERO/g, v => v.brandName.toUpperCase()],
-  [/REDAÇÃO EM CICLO/g, v => v.brandName.toUpperCase()],
-  [/, voltado a vestibulandos \([^)]*\)/g, () => ""],
-  [/Renata · @textoemciclo/g, v => brandAuthor(v)],
-  [/(?:a )?professora(?: de redação)? Renata Romero,? criadora do perfil @textoemciclo \("Texto em Ciclo"\)/gi, v => brandLabel(v)],
-  [/(?:a |da )?professora(?: de redação)? Renata(?: Romero)? \(@textoemciclo\)/gi, v => brandLabel(v)],
-  [/(?:o )?método Texto em Ciclo da Professora Renata Romero/gi, v => `a proposta de ${v.brandName}`],
-  [/IDEIA \/ ANOTAÇÃO DA RENATA/g, () => "IDEIA / ANOTAÇÃO DA MARCA"],
-  [/PAUTA \/ SEMENTE DA RENATA/g, () => "PAUTA / SEMENTE DA MARCA"],
-  [/PEDIDO DA RENATA/g, () => "PEDIDO DA MARCA"],
-  [/(?:da )?professora Renata/g, v => `de ${v.brandName}`],
-  [/(?:da )?Prô Renata/g, v => `de ${v.brandName}`],
-  [/da Prô\b/g, () => "da marca"],
-  [/da Renata/g, v => `de ${v.brandName}`],
-  [/#textoemciclo/g, v => (v.handle ? `#${v.handle.slice(1).toLowerCase()}` : "")],
-  [/@textoemciclo/g, v => v.handle || v.brandName],
-  [/Texto em Ciclo/g, v => v.brandName],
-];
-
-/** Swaps the Texto em Ciclo identity in a prompt for the workspace's brand. Legacy prompts come back unchanged. */
-export function adaptForBrand(text: string, voice: BrandVoice): string {
-  if (voice.legacy) return text;
-  return REPLACEMENTS.reduce((out, [pattern, to]) => out.replace(pattern, () => to(voice)), text);
 }

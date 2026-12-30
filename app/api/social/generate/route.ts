@@ -10,6 +10,8 @@ import {
   generateStudioVariations,
   rewriteSlideContent,
   transcribeAudio,
+  type SlideRewriteContext,
+  type SlideRewriteNeighbor,
   type StudioOutputKind,
 } from "@/lib/social/ai";
 import { requestWorkspaceId } from "@/lib/workspaces/request";
@@ -21,6 +23,38 @@ import type { ArtDirection } from "@/lib/social/studioTypes";
 import { isValidTemplatePreset, type TemplatePreset } from "@/lib/social/types";
 
 export const maxDuration = 300;
+
+function readSlideNeighbor(raw: unknown): SlideRewriteNeighbor | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const index = typeof r.index === "number" && Number.isFinite(r.index) && r.index > 0 ? Math.round(r.index) : 0;
+  if (!index) return null;
+  const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+  return {
+    index,
+    kind: str(r.kind, 32),
+    eyebrow: str(r.eyebrow, 80),
+    title: str(r.title, 160),
+    subtitle: str(r.subtitle, 160),
+    body: str(r.body, 320),
+    quote: str(r.quote, 240),
+    items: str(r.items, 320),
+    cta: str(r.cta, 100),
+  };
+}
+
+function readSlideRewriteContext(raw: unknown): SlideRewriteContext | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const postTitle = typeof r.postTitle === "string" && r.postTitle.trim() ? r.postTitle.trim().slice(0, 160) : undefined;
+  const caption = typeof r.caption === "string" && r.caption.trim() ? r.caption.trim().slice(0, 800) : undefined;
+  const slideIndex = typeof r.slideIndex === "number" && Number.isFinite(r.slideIndex) && r.slideIndex > 0 ? Math.round(r.slideIndex) : undefined;
+  const totalSlides = typeof r.totalSlides === "number" && Number.isFinite(r.totalSlides) && r.totalSlides > 0 ? Math.round(r.totalSlides) : undefined;
+  const previousSlide = readSlideNeighbor(r.previousSlide);
+  const nextSlide = readSlideNeighbor(r.nextSlide);
+  if (!postTitle && !caption && !slideIndex && !totalSlides && !previousSlide && !nextSlide) return undefined;
+  return { postTitle, caption, slideIndex, totalSlides, previousSlide, nextSlide };
+}
 
 export async function POST(request: NextRequest) {
   const ws = await requestWorkspaceId(request);
@@ -40,7 +74,7 @@ export async function POST(request: NextRequest) {
       const image = form.get("image");
       if (image instanceof File) {
         const [seed, savedMedia] = await Promise.all([
-          extractSeedFromImage(image),
+          extractSeedFromImage(ws, image),
           uploadSocialMedia(ws, image, "redacoes").catch(() => null),
         ]);
         return NextResponse.json({ seed, mediaUrl: savedMedia?.url ?? null });
@@ -50,12 +84,12 @@ export async function POST(request: NextRequest) {
       if (!(audio instanceof File)) {
         return NextResponse.json({ error: "Envie um arquivo de áudio ou imagem." }, { status: 400 });
       }
-      const transcript = await transcribeAudio(audio);
+      const transcript = await transcribeAudio(ws, audio);
       const autoGenerate = form.get("generate") === "1";
       if (!autoGenerate) {
         return NextResponse.json({ transcript });
       }
-      const post = await generateStudioDocument({ idea: transcript });
+      const post = await generateStudioDocument(ws, { idea: transcript });
       await saveSocialPost(ws, post);
       return NextResponse.json({
         transcript,
@@ -85,6 +119,7 @@ export async function POST(request: NextRequest) {
     paletteId?: string;
     content?: SlideContent;
     instruction?: string;
+    context?: SlideRewriteContext;
     slideCount?: number;
     save?: boolean;
     styleFamily?: StyleFamily;
@@ -102,7 +137,7 @@ export async function POST(request: NextRequest) {
     if (body?.kind === "niche_kit") {
       const niche = (body.idea ?? "").trim().slice(0, 60);
       if (niche.length < 3) return NextResponse.json({ error: "Escreva qual é o nicho." }, { status: 400 });
-      return NextResponse.json({ niche: await generateNicheKit(niche) });
+      return NextResponse.json({ niche: await generateNicheKit(ws, niche) });
     }
 
     if (body?.kind === "slide_rewrite") {
@@ -113,8 +148,11 @@ export async function POST(request: NextRequest) {
       if (instruction.length < 3) {
         return NextResponse.json({ error: "Informe o que deseja ajustar no slide." }, { status: 400 });
       }
-      const preset: TemplatePreset = isValidTemplatePreset(body.preset) ? body.preset : "repertorio_banca";
-      const content = await rewriteSlideContent({ content: body.content, instruction, preset });
+      const content = await rewriteSlideContent(ws, {
+        content: body.content,
+        instruction,
+        context: readSlideRewriteContext(body.context),
+      });
       return NextResponse.json({ content });
     }
 
@@ -130,7 +168,7 @@ export async function POST(request: NextRequest) {
       const validOutputs = Array.isArray(body.outputs)
         ? body.outputs.filter((o): o is StudioOutputKind => o === "carousel" || o === "single" || o === "story")
         : undefined;
-      const posts = await generateStudioVariations({ idea, preset, outputs: validOutputs });
+      const posts = await generateStudioVariations(ws, { idea, preset, outputs: validOutputs });
       return NextResponse.json({ posts });
     }
 
@@ -148,7 +186,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ post, notice, editUrl: `/admin/estudio/${encodeURIComponent(post.id)}` });
       }
       const preset: TemplatePreset = isValidTemplatePreset(body.preset) ? body.preset : "repertorio_banca";
-      const post = await generateStudioDocument({
+      const post = await generateStudioDocument(ws, {
         idea,
         artDirection: body.artDirection,
         preset,
@@ -167,7 +205,7 @@ export async function POST(request: NextRequest) {
     // Support ReelStudio's "Gerar com IA" payload (`track`, `notes`, `seconds`, `personality`, etc.)
     if (body?.kind === "reel" || typeof body?.track === "string") {
       const idea = (body?.notes ?? body?.idea ?? "").trim();
-      const result = await generateSocialReelDraft({
+      const result = await generateSocialReelDraft(ws, {
         idea,
         trackId: body?.track || "chillax-jay-someday",
         accent: body?.accent,
@@ -186,7 +224,7 @@ export async function POST(request: NextRequest) {
     }
 
     const preset: TemplatePreset = isValidTemplatePreset(body?.preset) ? body.preset : "repertorio_banca";
-    const post = await generateSocialDraft({
+    const post = await generateSocialDraft(ws, {
       idea,
       preset,
       slideCount: body?.slideCount,

@@ -169,7 +169,7 @@ export async function POST(request: NextRequest) {
       if (blockId && !current.blocks.some(block => block.id === blockId)) {
         return NextResponse.json({ error: "Bloco não encontrado nesta página." }, { status: 400, headers: NO_STORE });
       }
-      const doc = await writeSiteTextWithAi({ doc: current, brief, blockId });
+      const doc = await writeSiteTextWithAi(ws, { doc: current, brief, blockId });
       return NextResponse.json(
         { doc, page: projectV2ToV1Page(doc, Boolean(rawV1?.published)) },
         { headers: NO_STORE },
