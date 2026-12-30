@@ -49,7 +49,7 @@ export async function PATCH(request: NextRequest) {
         title: post.title,
         plannedDate: post.plannedDate,
         formatLabel: CALENDAR_FORMAT_LABELS[post.format],
-        studioUrl: studioPostUrl(post.id, new URL(request.url).origin),
+        studioUrl: studioPostUrl(post.id, new URL(request.url).origin, post.format),
       });
     }
 

@@ -386,10 +386,39 @@ test("upsertCalendarEvent inclui link de edição/prévia e não expõe o ID int
   }
 });
 
-test("studioPostUrl monta URL absoluta do Estúdio com origem ou fallback", async () => {
+test("studioPostUrl monta URL absoluta por formato (reel -> /admin/reels, demais -> /admin/estudio)", async () => {
   const { studioPostUrl } = await import("./sync");
   assert.equal(studioPostUrl("post-1", "http://localhost:3000/"), "http://localhost:3000/admin/estudio/post-1");
-  assert.equal(studioPostUrl("post-1", ""), "https://izibizi.app/admin/estudio/post-1");
+  assert.equal(studioPostUrl("post-1", "", "studio_doc"), "https://izibizi.app/admin/estudio/post-1");
+  assert.equal(studioPostUrl("post-1", "", "carousel"), "https://izibizi.app/admin/estudio/post-1");
+  assert.equal(studioPostUrl("post-1", "", "single_card"), "https://izibizi.app/admin/estudio/post-1");
+  assert.equal(studioPostUrl("reel-1", "http://localhost:3000/", "reel"), "http://localhost:3000/admin/reels/reel-1");
+  assert.equal(studioPostUrl("reel-1", "", "reel"), "https://izibizi.app/admin/reels/reel-1");
+});
+
+test("upsertCalendarEvent para reel grava link /admin/reels/{id} na descrição", async () => {
+  const { studioPostUrl } = await import("./sync");
+  const original = globalThis.fetch;
+  const bodies: Record<string, unknown>[] = [];
+  try {
+    globalThis.fetch = async (_input, init) => {
+      bodies.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+      return Response.json({ id: "ev-reel" });
+    };
+    await upsertCalendarEvent("tok", "cal-1", {
+      eventId: null,
+      postId: "reel-42",
+      title: "Vídeo editorial",
+      date: "2026-12-31",
+      formatLabel: "Vídeo",
+      editUrl: studioPostUrl("reel-42", "https://izibizi.app", "reel"),
+    });
+    const description = String(bodies[0]?.description ?? "");
+    assert.match(description, /Abrir\/editar: https:\/\/izibizi\.app\/admin\/reels\/reel-42/);
+    assert.ok(!description.includes("/admin/estudio/"), "reel não deve apontar para /admin/estudio/");
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 function makeFakeSyncEnv(initialCalendarId: string | null = "cal-a") {

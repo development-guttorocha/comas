@@ -1,13 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sameOrigin } from "@/lib/translations/auth";
 import { getSocialSession, workspaceIdOf } from "@/lib/social/auth";
-import { isCalendarDate } from "@/lib/social/calendar";
+import { CALENDAR_FORMAT_LABELS, isCalendarDate } from "@/lib/social/calendar";
 import { listCalendarEvents } from "@/lib/social/googleCalendar/client";
 import { GoogleTokenError } from "@/lib/social/googleCalendar/oauth";
 import { GoogleStorageMissingError, listGoogleEventLinks } from "@/lib/social/googleCalendar/store";
 import { resolveGoogleCalendarAccess, studioPostUrl, syncPostToGoogleCalendar } from "@/lib/social/googleCalendar/sync";
+import { getSocialPostById } from "@/lib/social/store";
+import type { SocialFormat } from "@/lib/social/types";
 
 const headers = { "Cache-Control": "no-store" };
+const SOCIAL_FORMATS: ReadonlySet<SocialFormat> = new Set(["carousel", "single_card", "reel", "studio_doc"]);
 
 /** G03: List external events from the user's selected Google Calendar + izibizi sync links. */
 export async function GET(request: NextRequest) {
@@ -103,6 +106,7 @@ export async function POST(request: NextRequest) {
     postId?: string;
     title?: string;
     plannedDate?: string | null;
+    format?: string;
     formatLabel?: string;
   } | null;
 
@@ -112,14 +116,38 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Informe postId e data válida." }, { status: 400, headers });
   }
 
+  const ws = workspaceIdOf(session);
+  const explicitFormat: SocialFormat | undefined =
+    typeof body?.format === "string" && SOCIAL_FORMATS.has(body.format as SocialFormat)
+      ? (body.format as SocialFormat)
+      : undefined;
+  let resolvedFormat = explicitFormat;
+  if (!resolvedFormat && plannedDate !== null) {
+    const stored = await getSocialPostById(ws, postId).catch(() => null);
+    if (stored?.post) {
+      resolvedFormat = stored.post.format;
+    } else if (
+      typeof body?.formatLabel === "string" &&
+      body.formatLabel.trim().toLowerCase() === CALENDAR_FORMAT_LABELS.reel.toLowerCase()
+    ) {
+      resolvedFormat = "reel";
+    }
+  }
+  const formatLabel =
+    typeof body?.formatLabel === "string" && body.formatLabel.trim()
+      ? body.formatLabel.trim()
+      : resolvedFormat
+        ? CALENDAR_FORMAT_LABELS[resolvedFormat]
+        : undefined;
+
   const result = await syncPostToGoogleCalendar({
-    workspaceId: workspaceIdOf(session),
+    workspaceId: ws,
     ownerEmail: session.email,
     postId,
     title: typeof body?.title === "string" ? body.title.trim() : "Post editorial",
     plannedDate,
-    formatLabel: typeof body?.formatLabel === "string" ? body.formatLabel : undefined,
-    studioUrl: studioPostUrl(postId, new URL(request.url).origin),
+    formatLabel,
+    studioUrl: plannedDate !== null ? studioPostUrl(postId, new URL(request.url).origin, resolvedFormat) : undefined,
   });
 
   if (result.status === "skipped") {

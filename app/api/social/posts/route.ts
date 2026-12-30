@@ -228,7 +228,7 @@ export async function POST(request: NextRequest) {
             title: restored.title,
             plannedDate: restored.plannedDate,
             formatLabel: CALENDAR_FORMAT_LABELS[restored.format],
-            studioUrl: studioPostUrl(restored.id, new URL(request.url).origin),
+            studioUrl: studioPostUrl(restored.id, new URL(request.url).origin, restored.format),
           });
         }
       }
@@ -289,7 +289,6 @@ export async function DELETE(request: NextRequest) {
           ownerEmail: session.email,
           postId: id,
           plannedDate: null,
-          studioUrl: studioPostUrl(id, new URL(request.url).origin),
         })
       : undefined;
     return NextResponse.json({ ok: true, ...(googleSync ? { googleSync } : {}) }, { headers: NO_STORE });

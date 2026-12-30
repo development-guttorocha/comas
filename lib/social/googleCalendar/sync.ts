@@ -1,4 +1,5 @@
 import { getSupabaseConfig } from "@/lib/supabase";
+import type { SocialFormat } from "../types";
 import { deleteCalendarEvent, findCalendarEventByPostId, upsertCalendarEvent } from "./client";
 import { decryptRefreshToken, GoogleTokenError, loadGoogleConfig, refreshAccessToken } from "./oauth";
 import {
@@ -46,10 +47,11 @@ export type GoogleCalendarSyncInput = {
   studioUrl?: string;
 };
 
-/** Absolute Studio edit URL for a post, used as the edit/preview link in the mirrored Google event. */
-export function studioPostUrl(postId: string, origin?: string | null): string {
+/** Absolute editor URL for a post, used as the edit/preview link in the mirrored Google event. */
+export function studioPostUrl(postId: string, origin?: string | null, format?: SocialFormat | null): string {
   const base = (origin?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://izibizi.app").replace(/\/+$/, "");
-  return `${base}/admin/estudio/${encodeURIComponent(postId)}`;
+  const section = format === "reel" ? "reels" : "estudio";
+  return `${base}/admin/${section}/${encodeURIComponent(postId)}`;
 }
 
 export type GoogleCalendarSyncDeps = {
