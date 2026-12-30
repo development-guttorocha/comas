@@ -76,7 +76,7 @@ export function Toast({ toast, onClose }: { toast: ToastState; onClose?: () => v
       {toast.action ? (
         <button
           type="button"
-          className="rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/30"
+          className="rounded-full bg-white/20 px-4 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/30"
           onClick={toast.action.onClick}
         >
           {toast.action.label}

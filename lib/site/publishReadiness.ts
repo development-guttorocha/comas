@@ -487,6 +487,12 @@ export function validateSiteEmail(raw?: string | null): SiteEmailValidation {
   return { valid: true, empty: false, normalized: trimmed };
 }
 
+/** Destino de uma oferta sem link próprio: o e-mail da página, se for válido e não for de exemplo. */
+export function offerEmailHref(email?: string | null): string | null {
+  const check = validateSiteEmail(email);
+  return check.valid && !isSampleEmailValue(check.normalized) ? `mailto:${check.normalized}` : null;
+}
+
 export function isSampleEmailValue(raw?: string | null): boolean {
   const trimmed = (raw ?? "").trim();
   if (!trimmed) return false;
@@ -1525,7 +1531,7 @@ function countMissingImageAlt(doc: SiteDocumentV2): number {
   return missing;
 }
 
-function countEmptyCtas(doc: SiteDocumentV2): number {
+function countEmptyCtas(doc: SiteDocumentV2, emailCoversOffers: boolean): number {
   let empty = 0;
   const count = (cta?: { label?: string; href?: string; whatsappMessage?: string } | null) => {
     if (!cta || !cta.label?.trim()) return;
@@ -1542,8 +1548,11 @@ function countEmptyCtas(doc: SiteDocumentV2): number {
     } else if (block.type === "content") {
       count(block.props.cta);
     } else if (block.type === "offers") {
-      for (const item of block.props.items) {
-        count({ label: item.ctaLabel, href: item.ctaHref, whatsappMessage: item.whatsappMessage });
+      // A lista sanfonada não usa o e-mail: nela o botão sem link continua oculto.
+      if (!emailCoversOffers || block.variant === "accordion_list") {
+        for (const item of block.props.items) {
+          count({ label: item.ctaLabel, href: item.ctaHref, whatsappMessage: item.whatsappMessage });
+        }
       }
       count(block.props.footerCta);
     } else if (block.type === "contact") {
@@ -1737,7 +1746,7 @@ export function buildSitePublishChecklist(
     }
   }
 
-  const emptyCtaCount = countEmptyCtas(doc);
+  const emptyCtaCount = countEmptyCtas(doc, !isPilot && !publishWithoutContact && Boolean(validEmail));
   if (emptyCtaCount > 0) {
     warnings.push({
       id: "links",
