@@ -33,6 +33,10 @@ export type AddItem = { key: string; fav: string; label: string; words: string; 
 
 /** Outros nomes que as pessoas usam para os elementos prontos. */
 const PRESET_WORDS: Record<string, string> = {
+  "letra-fachada": "placa perspectiva fuga promocao loja vitrine campanha varejo",
+  preco: "valor reais promocao oferta desconto etiqueta loja varejo",
+  "preco-riscado": "desconto de por antigo promocao oferta liquidacao",
+  "etiqueta-grossa": "tag balao aviso promocao oferta destaque 3d",
   "letra-adesivo": "figurinha sticker contorno branco titulo colado",
   "figurinha-giro": "figurinha adesivo selo circular smile sorriso girando",
   "figurinha-icones": "figurinha instagram curtir comentar enviar salvar coracao",

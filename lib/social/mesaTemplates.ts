@@ -457,6 +457,36 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
     nicheById(niche)!,
   );
 
+/** Preço Bom: promoção e varejo, com a manchete em placa e o preço em etiqueta. */
+const PRECO: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["pre-liquida-serie", "Queima de estoque", "Placa em fuga, produto por cima e preço em etiqueta.", "moda", "engajamento", "liquida", [["cover", "pre-campanha", 1], ["step", "pre-produto", 2], ["step", "pre-fala", 3], ["list", "pre-lista", 1], ["step", "pre-parede", 4], ["cta", "pre-loja", 5]]],
+    ["pre-chegada-serie", "Acabou de chegar", "Novidade na loja, da caixa para a prateleira.", "confeitaria", "engajamento", "chegada", [["cover", "pre-campanha", 1], ["step", "pre-produto", 2], ["step", "pre-parede", 3], ["compare", "pre-dois", 1], ["step", "pre-fala", 4], ["cta", "pre-loja", 5]]],
+    ["pre-combo-serie", "Leve três, pague duas", "Kit com a conta feita, para quem compra junto.", "pet", "engajamento", "combo", [["cover", "pre-campanha", 1], ["step", "pre-produto", 2], ["step", "pre-fala", 3], ["compare", "pre-dois", 1], ["step", "pre-cupom", 4], ["cta", "pre-parede", 5]]],
+    ["pre-entrega-serie", "Frete grátis", "Prazo, embalagem e entrega, sem letra miúda.", "geral", "metodo", "entrega", [["cover", "pre-parede", 1], ["step", "pre-cupom", 2], ["step", "pre-fala", 3], ["list", "pre-lista", 1], ["step", "pre-produto", 4], ["cta", "pre-loja", 5]]],
+    ["pre-ultimas-serie", "Últimas unidades", "Aviso honesto de estoque no fim.", "fitness", "engajamento", "ultimas", [["cover", "pre-campanha", 1], ["step", "pre-produto", 2], ["step", "pre-parede", 3], ["compare", "pre-dois", 1], ["step", "pre-fala", 4], ["cta", "pre-cupom", 5]]],
+    ["pre-cupom-serie", "Seu cupom chegou", "Cupom com picote e a regra na cara.", "cursos", "engajamento", "cupom", [["cover", "pre-cupom", 1], ["step", "pre-produto", 2], ["step", "pre-fala", 3], ["list", "pre-lista", 1], ["step", "pre-parede", 4], ["cta", "pre-campanha", 5]]],
+    ["pre-valor-serie", "O que tem no preço", "Explica o valor antes de falar de desconto.", "arquitetura", "metodo", "valor", [["cover", "pre-fala", 1], ["step", "pre-produto", 2], ["step", "pre-parede", 3], ["compare", "pre-dois", 1], ["step", "pre-cupom", 4], ["cta", "pre-loja", 5]]],
+    ["pre-volte-serie", "Cliente da casa", "Agradece, premia a volta e pede indicação.", "estetica", "engajamento", "volte", [["cover", "pre-campanha", 1], ["step", "pre-cupom", 2], ["step", "pre-parede", 3], ["list", "pre-lista", 1], ["step", "pre-fala", 4], ["cta", "pre-loja", 5]]],
+  ],
+  single: [
+    ["pre-oferta", "Oferta da semana", "Produto, preço antigo riscado e preço novo em etiqueta.", "moda", "engajamento", "liquida", [["step", "pre-produto", 2]]],
+    ["pre-novidade", "Novidade na loja", "Fachada com toldo e o produto no balcão.", "confeitaria", "engajamento", "chegada", [["cover", "pre-loja", 1]]],
+    ["pre-cupom-post", "Cupom de desconto", "Cupom grande com picote, pronto para trocar o código.", "geral", "engajamento", "cupom", [["cover", "pre-cupom", 1]]],
+    ["pre-aviso", "Aviso em placa", "Só letra, em fuga, enchendo a página.", "fitness", "engajamento", "ultimas", [["quote", "pre-parede", 1]]],
+    ["pre-pessoa", "Pessoa e placa", "Alguém embaixo da frase e o texto ao lado.", "creator", "engajamento", "valor", [["quote", "pre-fala", 1]]],
+    ["pre-dois-avisos", "Dois avisos", "O jeito vago e o jeito claro de anunciar.", "concursos", "correcao", "liquida", [["compare", "pre-dois", 1]]],
+  ],
+  story: [
+    ["story-pre-oferta", "Story oferta", "Produto e etiqueta de preço na tela inteira.", "moda", "engajamento", "liquida", [["step", "pre-produto", 2]]],
+    ["story-pre-chegou", "Story chegou", "Campanha com pessoa, placa e produto.", "creator", "engajamento", "chegada", [["quote", "pre-campanha", 1]]],
+    ["story-pre-cupom", "Story cupom", "Cupom com picote e condição.", "confeitaria", "engajamento", "cupom", [["quote", "pre-cupom", 1]]],
+    ["story-pre-entrega", "Story entrega", "Placa inteira com o prazo embaixo.", "pet", "bastidores", "entrega", [["quote", "pre-parede", 1]]],
+    ["story-pre-loja", "Story loja aberta", "Toldo, frase e produto no balcão.", "geral", "bastidores", "volte", [["quote", "pre-loja", 1]]],
+    ["story-pre-ultimas", "Story últimas", "Aviso de estoque com a pessoa embaixo da placa.", "fitness", "engajamento", "ultimas", [["quote", "pre-fala", 1]], 1],
+  ],
+};
+
 /** Dia Bom: lifestyle, com a palavra por trás de quem está na foto. */
 const DIA: Record<TemplateFormatKind, IdeaSpec[]> = {
   carousel: [
@@ -722,6 +752,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => PRECO[format].map(buildIdea(format, "preco"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => DIA[format].map(buildIdea(format, "dia"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => VOZ[format].map(buildIdea(format, "voz"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => FIGURA[format].map(buildIdea(format, "figura"))),

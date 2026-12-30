@@ -9,24 +9,24 @@ import type { StarterTemplate, TemplateFormatKind } from "./starterTemplates";
  * O que não está na lista continua disponível, depois. Pacote novo: ponha aqui nos nichos em que ele brilha.
  */
 const BEST_PACKS: Record<string, readonly StyleFamily[]> = {
-  creator: ["figura", "dia", "metafora", "voz", "gente", "interf", "traco", "entre", "mural", "cena"],
+  creator: ["figura", "dia", "metafora", "voz", "gente", "preco", "interf", "traco", "entre", "mural"],
   contabilidade: ["metafora", "ideia", "tiragem", "ensaio", "entre", "interf", "traco", "revista", "dia", "voz"],
-  idiomas: ["traco", "letra", "interf", "metafora", "voz", "dia", "figura", "rasgo", "mural", "entre"],
-  estetica: ["entre", "dia", "ensaio", "respiro", "revista", "figura", "interf", "cena", "traco", "voz"],
+  idiomas: ["traco", "letra", "interf", "metafora", "voz", "dia", "preco", "figura", "rasgo", "mural"],
+  estetica: ["entre", "dia", "ensaio", "preco", "respiro", "revista", "figura", "interf", "cena", "traco"],
   psicologia: ["dentro", "interf", "entre", "dia", "traco", "metafora", "ideia", "voz", "respiro", "figura"],
   nutricao: ["cena", "entre", "dia", "ensaio", "respiro", "figura", "traco", "tiragem", "revista", "voz"],
-  arquitetura: ["cena", "entre", "respiro", "revista", "dia", "tiragem", "metafora", "ensaio", "mural", "mesa"],
+  arquitetura: ["cena", "entre", "respiro", "revista", "dia", "tiragem", "metafora", "ensaio", "preco", "mural"],
   advocacia: ["ensaio", "entre", "metafora", "revista", "tiragem", "respiro", "traco", "dia", "cena", "voz"],
-  fitness: ["revista", "ordem", "voz", "traco", "dia", "metafora", "tiragem", "cena", "figura", "interf"],
-  confeitaria: ["entre", "figura", "dia", "traco", "ensaio", "tiragem", "revista", "metafora", "voz", "cena"],
-  moda: ["revista", "dia", "entre", "interf", "figura", "voz", "traco", "cena", "respiro", "metafora"],
-  pet: ["cena", "dia", "traco", "figura", "entre", "letra", "ensaio", "respiro", "metafora", "voz"],
-  enem: ["letra", "traco", "interf", "rasgo", "voz", "figura", "metafora", "dia", "ideia", "mural"],
-  exatas: ["ideia", "letra", "rasgo", "metafora", "traco", "mural", "gente", "voz", "tiragem", "dia"],
-  concursos: ["ideia", "metafora", "letra", "rasgo", "interf", "voz", "traco", "figura", "dia", "mural"],
-  reforco: ["letra", "traco", "rasgo", "mesa", "figura", "ideia", "dia", "mural", "costura", "voz"],
+  fitness: ["revista", "ordem", "voz", "traco", "preco", "dia", "metafora", "tiragem", "cena", "figura"],
+  confeitaria: ["entre", "preco", "figura", "dia", "traco", "ensaio", "tiragem", "revista", "metafora", "voz"],
+  moda: ["revista", "dia", "entre", "preco", "interf", "figura", "voz", "traco", "cena", "respiro"],
+  pet: ["cena", "dia", "preco", "traco", "figura", "entre", "letra", "ensaio", "respiro", "metafora"],
+  enem: ["letra", "traco", "interf", "rasgo", "voz", "figura", "metafora", "dia", "preco", "ideia"],
+  exatas: ["ideia", "letra", "rasgo", "metafora", "traco", "mural", "gente", "voz", "preco", "tiragem"],
+  concursos: ["ideia", "metafora", "letra", "rasgo", "interf", "voz", "traco", "figura", "preco", "dia"],
+  reforco: ["letra", "traco", "rasgo", "mesa", "figura", "ideia", "preco", "dia", "mural", "costura"],
   manifesto: ["ordem", "tiragem", "voz", "ideia", "interf", "metafora", "traco", "rasgo", "gente", "dia"],
-  cursos: ["metafora", "figura", "mural", "traco", "voz", "dia", "interf", "entre", "gente", "letra"],
+  cursos: ["metafora", "figura", "preco", "mural", "traco", "voz", "dia", "interf", "entre", "gente"],
 };
 
 /** O nicho da lista que orienta a ordem: o próprio, ou o mais parecido quando ele foi criado com IA. */

@@ -308,6 +308,73 @@ const I = {
       stroke([[566, 180, 440, 200], [576, 270, 450, 300], [620, 360, 490, 400], [690, 440, 560, 500]], "light", 30), shape([oval(360, 250, 76, 76, 10)], "soft"), shape([[360, 196, 376, 234, 416, 238, 386, 264, 396, 304, 360, 282, 324, 304, 334, 264, 304, 238, 344, 234]], "light", { sharp: true, line: undefined }),
     ],
   },
+  toldo: {
+    label: "Toldo de loja", words: "loja vitrine comercio fachada mercado balcao", tall: 0.36, parts: [
+      shape([[70, 20, 930, 20, 1000, 210, 0, 210]], "light", { sharp: true, w: 12 }),
+      shape([[70, 20, 193, 20, 143, 210, 0, 210], [316, 20, 439, 20, 429, 210, 286, 210], [561, 20, 684, 20, 714, 210, 571, 210], [807, 20, 930, 20, 1000, 210, 857, 210]], "main", { sharp: true, w: 12 }),
+      shape([[0, 210, 143, 210, 143, 290, 71, 345, 0, 290], [286, 210, 429, 210, 429, 290, 357, 345, 286, 290], [571, 210, 714, 210, 714, 290, 643, 345, 571, 290], [857, 210, 1000, 210, 1000, 290, 929, 345, 857, 290]], "main", { w: 12 }),
+      shape([[143, 210, 286, 210, 286, 290, 214, 345, 143, 290], [429, 210, 571, 210, 571, 290, 500, 345, 429, 290], [714, 210, 857, 210, 857, 290, 786, 345, 714, 290]], "light", { w: 12 }),
+    ],
+  },
+  carrinho: {
+    label: "Carrinho de compras", words: "compra loja mercado promocao venda", tall: 0.96, parts: [
+      stroke([[20, 90, 170, 90, 310, 640, 860, 640]], "ink", 46, { sharp: true }), shape([[206, 190, 970, 190, 870, 540, 290, 540]], "main", { sharp: true, w: 30 }),
+      stroke([[400, 200, 430, 530], [590, 200, 590, 530], [780, 200, 750, 530], [250, 360, 915, 360]], "ink", 16), shape([oval(390, 820, 84, 84, 10), oval(780, 820, 84, 84, 10)], "ink"), shape([oval(390, 820, 34, 34, 7), oval(780, 820, 34, 34, 7)], "soft", { line: undefined }),
+    ],
+  },
+  sacola: {
+    label: "Sacola de compras", words: "compra loja presente bolsa promocao", tall: 1.24, parts: [
+      stroke([[330, 400, 330, 190, 400, 70, 500, 40, 600, 70, 670, 190, 670, 400]], "ink", 40), shape([[110, 300, 890, 300, 960, 1200, 40, 1200]], "main", { sharp: true, w: 26 }), shape([[790, 300, 890, 300, 960, 1200, 830, 1200]], "soft", { sharp: true, w: 16 }),
+      shape([oval(330, 400, 28, 28, 7), oval(670, 400, 28, 28, 7)], "ink"), stroke([[290, 720, 350, 850, 440, 890, 530, 850, 590, 720]], "ink", 44), stroke([[200, 400, 180, 640]], "light", 26),
+    ],
+  },
+  etiqueta: {
+    label: "Etiqueta de preço", words: "preco valor desconto promocao oferta produto", tall: 0.62, parts: [
+      shape([[230, 30, 960, 30, 960, 590, 230, 590, 30, 310]], "ink", { w: 60, sharp: true }), shape([[240, 50, 940, 50, 940, 570, 240, 570, 54, 310]], "main", { sharp: true, line: "light", w: 18 }), shape([oval(210, 310, 42, 42, 9)], "ink"), stroke([[210, 310, 120, 200, 70, 90, 20, 60]], "ink", 16),
+    ],
+  },
+  presente: {
+    label: "Caixa de presente", words: "brinde surpresa laco natal aniversario", tall: 1.06, parts: [
+      shape([[100, 430, 900, 430, 860, 1030, 140, 1030]], "main", { sharp: true, w: 24 }), shape([[420, 430, 580, 430, 575, 1030, 425, 1030]], "soft", { sharp: true, w: 14 }), shape([[50, 280, 950, 280, 950, 440, 50, 440]], "main", { sharp: true, w: 24 }), shape([[410, 280, 590, 280, 590, 440, 410, 440]], "soft", { sharp: true, w: 14 }),
+      shape([[500, 280, 380, 90, 240, 40, 180, 130, 250, 250]], "soft", { w: 20 }), shape([[500, 280, 620, 90, 760, 40, 820, 130, 750, 250]], "soft", { w: 20 }), shape([oval(500, 262, 58, 50, 8)], "main", { w: 16 }),
+    ],
+  },
+  caminhao: {
+    label: "Caminhão de entrega", words: "frete entrega envio correio transporte loja", tall: 0.6, parts: [
+      shape([[30, 60, 640, 60, 640, 460, 30, 460]], "main", { sharp: true, w: 24 }), shape([[640, 170, 820, 170, 960, 310, 960, 460, 640, 460]], "soft", { sharp: true, w: 24 }), shape([[700, 220, 800, 220, 880, 310, 700, 310]], "light", { sharp: true, w: 14 }),
+      shape([oval(210, 480, 88, 88, 10), oval(790, 480, 88, 88, 10)], "ink"), shape([oval(210, 480, 36, 36, 8), oval(790, 480, 36, 36, 8)], "light", { line: undefined }), stroke([[120, 180, 480, 180], [120, 260, 380, 260]], "light", 30),
+    ],
+  },
+  moeda: {
+    label: "Moeda", words: "dinheiro cifrao economia desconto pagamento", tall: 1, parts: [
+      shape([oval(530, 530, 440, 440, 16)], "ink", { w: 20 }), shape([oval(480, 480, 440, 440, 16)], "main", { w: 24 }), stroke([oval(480, 480, 340, 340, 16)], "ink", 14, { closed: true }),
+      stroke([[620, 370, 560, 310, 460, 300, 370, 340, 360, 430, 450, 480, 540, 500, 610, 560, 590, 650, 490, 680, 390, 660, 340, 600], [480, 230, 480, 750]], "ink", 46),
+    ],
+  },
+  porcento: {
+    label: "Selo de desconto", words: "porcentagem promocao oferta liquidacao selo", tall: 1, parts: [
+      shape([ring(500, 500, i => (i % 2 ? 390 : 480), 28)], "main", { w: 24, sharp: true }), stroke([[660, 300, 340, 700]], "ink", 60), shape([oval(350, 370, 82, 82, 10), oval(650, 630, 82, 82, 10)], "light", { w: 44 }),
+    ],
+  },
+  bandeirola: {
+    label: "Faixa dobrada", words: "fita banner destaque novidade mais", tall: 0.42, parts: [
+      shape([[20, 190, 230, 170, 230, 390, 20, 410, 100, 300]], "soft", { sharp: true, w: 20 }), shape([[980, 190, 770, 170, 770, 390, 980, 410, 900, 300]], "soft", { sharp: true, w: 20 }), shape([[140, 60, 320, 34, 500, 26, 680, 34, 860, 60, 860, 290, 680, 266, 500, 258, 320, 266, 140, 290]], "main", { w: 22 }),
+    ],
+  },
+  reacao: {
+    label: "Balão com coração", words: "curtida notificacao comentario rede social amei", tall: 0.72, parts: [
+      shape([[60, 60, 660, 130, 720, 330, 960, 440, 690, 450, 660, 660, 40, 500]], "light", { sharp: true, w: 40 }),
+      shape([[350, 460, 240, 370, 190, 270, 250, 200, 340, 250, 430, 220, 500, 300, 460, 390]], "main", { w: 10 }),
+    ],
+  },
+  faisca: {
+    label: "Faísca", words: "brilho destaque estalo atencao tracos", tall: 1, parts: [stroke([[80, 200, 390, 330], [610, 360, 860, 160], [330, 620, 170, 900], [600, 640, 920, 760]], "ink", 48)],
+  },
+  vale: {
+    label: "Cupom destacável", words: "cupom desconto vale ingresso codigo picote", tall: 0.52, parts: [
+      shape([[30, 30, 970, 30, 970, 190, 930, 205, 915, 260, 930, 315, 970, 330, 970, 490, 30, 490, 30, 330, 70, 315, 85, 260, 70, 205, 30, 190]], "main", { sharp: true, w: 22 }), stroke([[700, 70, 700, 110], [700, 150, 700, 190], [700, 230, 700, 270], [700, 310, 700, 350], [700, 390, 700, 430]], "ink", 14), stroke([[880, 170, 780, 350]], "ink", 28), stroke([oval(790, 190, 24, 24, 8), oval(872, 330, 24, 24, 8)], "ink", 20, { closed: true }),
+    ],
+  },
   garrancho: { label: "Garrancho", words: "rabisco raiva confusao risco", tall: 0.7, parts: [stroke([[20, 540, 170, 90, 200, 600, 360, 120, 380, 640, 530, 80, 560, 620, 720, 140, 730, 560, 900, 60, 880, 480, 985, 250]], "main", 13, { tip: "caneta" })] },
 } satisfies Record<string, Illo>;
 
