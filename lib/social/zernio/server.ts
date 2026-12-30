@@ -148,7 +148,7 @@ export function json(data: unknown, status = 200) {
 export function reportError(operation: string, failure: unknown): Response {
   const error = failure instanceof IntegrationError ? failure : new IntegrationError("integration_error", 500);
   const requestId = randomUUID();
-  if (error.status >= 500 || error.status === 402 || error.status === 429) {
+  if (error.status >= 400) {
     console.warn("[zernio]", { operation, requestId, code: error.code, status: error.status });
   }
   return Response.json({ error: error.code, requestId }, {

@@ -148,6 +148,7 @@ import MuapiGeneratorDialog from "../MuapiGeneratorDialog";
 import Skeleton from "../Skeleton";
 import FormatVersionsDialog from "./FormatVersionsDialog";
 import ZernioScheduleDialog from "./ZernioScheduleDialog";
+import { captionLength, MAX_CAPTION_LENGTH } from "@/lib/social/zernio/contracts";
 import { fitBlobsToBudget, ZERNIO_JPEG_QUALITY } from "@/lib/social/zernio/payload";
 import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
@@ -2636,11 +2637,18 @@ function StudioInner({
     </div>
   );
 
+  const captionChars = captionLength(post.caption);
+  const captionOverLimit = captionChars > MAX_CAPTION_LENGTH;
   const captionForm = (
     <div className={st.captionForm}>
       <div className={st.captionText}>
         <div className={st.fieldHead}>
-          <label htmlFor="studio-caption">Legenda do Instagram</label>
+          <label htmlFor="studio-caption">
+            Legenda do Instagram{" "}
+            <span style={{ fontWeight: captionOverLimit ? 700 : 400, color: captionOverLimit ? "var(--bad)" : "var(--muted)" }}>
+              ({captionChars.toLocaleString("pt-BR")}/{MAX_CAPTION_LENGTH.toLocaleString("pt-BR")})
+            </span>
+          </label>
           <button
             type="button"
             className={`${styles.button} ${styles.small}`}
@@ -2658,6 +2666,7 @@ function StudioInner({
           className={styles.textarea}
           rows={compactView ? 12 : 6}
           value={post.caption}
+          aria-invalid={captionOverLimit || undefined}
           placeholder="Escreva a legenda que vai acompanhar o post…"
           onChange={e => {
             const val = e.target.value;
@@ -2665,6 +2674,11 @@ function StudioInner({
             markDirty();
           }}
         />
+        {captionOverLimit ? (
+          <p className={styles.error} style={{ margin: "6px 0 0", fontSize: 12.5 }}>
+            Passou {(captionChars - MAX_CAPTION_LENGTH).toLocaleString("pt-BR")} caracteres do limite do Instagram ({MAX_CAPTION_LENGTH.toLocaleString("pt-BR")}).
+          </p>
+        ) : null}
       </div>
       <label>
         <span className={st.sectionLabel}>Link do post publicado no Instagram (opcional)</span>
