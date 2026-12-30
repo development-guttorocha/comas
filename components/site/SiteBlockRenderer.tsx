@@ -19,6 +19,7 @@ import {
 import { instagramPostUrl } from "@/lib/social/instagramPostUrl";
 import { resolveStudioFeedPosts, type SitePostPreview } from "@/lib/site/studioFeed";
 import { visibleSiteDescription } from "@/lib/site/previewCopy";
+import { offerEmailHref } from "@/lib/site/publishReadiness";
 import { contentBlockHasBody } from "@/lib/site/visibility";
 import { buildOfferWhatsAppMessage, isWhatsAppUrl, resolvePilotCtaLabel, resolveSiteCtaHref } from "@/lib/site/whatsapp";
 import { MarkedSiteText, displayFont, externalLinkProps, instagramProfileUrl, mediaImgProps, monoFont } from "./shared";
@@ -429,8 +430,10 @@ function OffersBlockView({
   revisedBio,
   number,
   brand,
+  email,
   layoutMode,
   effectiveWhatsApp,
+  isPilot = false,
   pilotFallbackEmail,
   pilotContactChannel,
   isEditorPreview,
@@ -461,9 +464,9 @@ function OffersBlockView({
       fallbackEmail: pilotFallbackEmail,
       pilotContactChannel,
     });
-    if (resolved) return resolved;
-    return null;
+    return resolved ?? (isPilot ? null : offerEmailHref(email));
   };
+  const ctaText = (label: string, href: string) => (isPilot ? label : resolvePilotCtaLabel(label, href, "email"));
 
   if (isLinks) {
     const items = block.props.items
@@ -573,7 +576,7 @@ function OffersBlockView({
                         : "inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--sp-radius-btn)] border border-(--sp-ink) px-5 text-sm font-semibold transition-colors hover:bg-(--sp-ink) hover:text-(--sp-on-ink)"
                     }
                   >
-                    {item.ctaLabel || "Saiba mais"} →
+                    {ctaText(item.ctaLabel || "Saiba mais", href)} →
                   </a>
                 ) : isEditorPreview ? (
                   <span className="inline-flex min-h-11 items-center justify-center rounded-[var(--sp-radius-btn)] border border-dashed border-current/40 px-4 text-xs opacity-75">
@@ -630,7 +633,7 @@ function OffersBlockView({
                         : "group inline-flex min-h-11 items-center justify-between gap-2 rounded-[var(--sp-radius-btn)] border border-(--sp-ink) px-5 text-sm font-semibold transition-colors hover:bg-(--sp-ink) hover:text-(--sp-on-ink)"
                     }
                   >
-                    {item.ctaLabel || "Saiba mais"}
+                    {ctaText(item.ctaLabel || "Saiba mais", href)}
                     <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
                   </a>
                 ) : isEditorPreview ? (

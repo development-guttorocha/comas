@@ -225,6 +225,36 @@ test("publicação clássica: título bloqueia; e-mail válido ou opt-in liberam
     assert.match(htmlEmail, /mailto:oi@marealta\.test/);
     assert.doesNotMatch(htmlEmail, /wa\.me/);
 
+    // Oferta sem link próprio continua visível, levando ao e-mail (QA do #152).
+    const offerWithoutLink: SiteDocumentV2 = {
+      ...publishedEmail.publishedDoc!,
+      blocks: publishedEmail.publishedDoc!.blocks.map(block =>
+        block.type === "offers"
+          ? {
+              ...block,
+              props: {
+                ...block.props,
+                title: "Meus atendimentos",
+                items: [{ ...block.props.items[0]!, title: "Avaliação inicial", ctaLabel: "Falar no WhatsApp", ctaHref: "", whatsappMessage: undefined }],
+              },
+            }
+          : block,
+      ),
+    };
+    for (const variant of ["cards", "list"] as const) {
+      for (const templateRevision of [3, undefined] as const) {
+        const doc: SiteDocumentV2 = {
+          ...offerWithoutLink,
+          templateRevision,
+          blocks: offerWithoutLink.blocks.map(block => (block.type === "offers" ? { ...block, variant } : block)),
+        };
+        const html = renderPage(doc);
+        assert.match(html, /Meus atendimentos/);
+        assert.match(html, /href="mailto:oi@marealta\.test"[^>]*>Enviar e-mail/);
+        assert.doesNotMatch(renderPage({ ...doc, publishWithoutContact: true }), /mailto:/);
+      }
+    }
+
     // Opt-in "Publicar sem botões de contato" sem contato algum: publica sem botões.
     const optedOut: SiteDocumentV2 = {
       ...withEmptyContact(record.draftDoc),

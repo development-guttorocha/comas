@@ -68,6 +68,30 @@ test("troca a marca de demonstração e preserva o que foi editado", () => {
   assert.equal(again.changes.filter(change => change.key !== "theme").length, 0);
 });
 
+test("marca e perfil do criador que lembram a demonstração não são sobrescritos", () => {
+  const doc = fromTemplate("atelier-full-bleed");
+  doc.brandDisplayName = "Casa Ipê Arquitetura";
+  doc.contact = { ...doc.contact, instagramHandle: "@solara.atelier" };
+
+  const plan = planBrandSwap(doc, BRAND);
+  assert.equal(plan.brandName, "Casa Ipê Arquitetura");
+  assert.equal(plan.nextDoc.brandDisplayName, "Casa Ipê Arquitetura");
+  assert.equal(plan.nextDoc.contact.instagramHandle, "@solara.atelier");
+  assert.ok(plan.changes.some(change => change.before === "SOLARA" && /CASA IP[EÊ]/i.test(change.after)));
+
+  const fromTheme = planBrandSwap(fromTemplate("atelier-full-bleed"), { ...BRAND, brandName: "Casa Ipê Arquitetura" });
+  assert.equal(fromTheme.brandName, "Casa Ipê Arquitetura");
+  assert.ok(fromTheme.changedBlockCount > 0);
+});
+
+test("nome de página de demonstração ou provisório vira a marca do espaço", () => {
+  for (const pageBrand of ["SOLARA", "Sua marca"]) {
+    const doc = fromTemplate("atelier-full-bleed");
+    doc.brandDisplayName = pageBrand;
+    assert.equal(planBrandSwap(doc, BRAND).nextDoc.brandDisplayName, "Maré Alta Studio");
+  }
+});
+
 test("sem nome de marca configurado, nada é trocado", () => {
   const doc = fromTemplate("atelier-full-bleed");
   for (const brandName of ["", "Sua marca"]) {

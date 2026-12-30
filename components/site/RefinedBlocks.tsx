@@ -22,6 +22,7 @@ import {
 } from "@/lib/site/schema";
 import { resolveStudioFeedPosts, type SitePostPreview } from "@/lib/site/studioFeed";
 import { visibleSiteDescription } from "@/lib/site/previewCopy";
+import { offerEmailHref } from "@/lib/site/publishReadiness";
 import { buildOfferWhatsAppMessage, resolvePilotCtaLabel, resolveSiteCtaHref } from "@/lib/site/whatsapp";
 import {
   PortfolioContactPoster,
@@ -866,7 +867,7 @@ function OfferFacts({ item }: { item: SiteOfferBlockItem }) {
   );
 }
 
-function Offers({ block, shared }: { block: SiteOffersBlock; shared: Shared; email?: string }) {
+function Offers({ block, shared, email }: { block: SiteOffersBlock; shared: Shared; email?: string }) {
   const { eyebrow, title, subtitle, frameless, footerCta, items } = block.props;
   if (items.length === 0) {
     return <EmptyBlock pad={shared.pad} title={title}>Adicione ofertas ou serviços no painel ao lado. Sem itens, este bloco não aparece no site.</EmptyBlock>;
@@ -880,7 +881,7 @@ function Offers({ block, shared }: { block: SiteOffersBlock; shared: Shared; ema
       effectiveWhatsApp: shared.effectiveWhatsApp,
       fallbackEmail: shared.pilotFallbackEmail,
       pilotContactChannel: shared.pilotContactChannel,
-    });
+    }) ?? (shared.isPilot ? null : offerEmailHref(email));
   const actionableItems = shared.isEditorPreview
     ? items
     : items.filter(item => Boolean(resolveHref(item)));
@@ -888,9 +889,7 @@ function Offers({ block, shared }: { block: SiteOffersBlock; shared: Shared; ema
   const action = (item: SiteOfferBlockItem, className: string) => {
     const href = resolveHref(item);
     const rawLabel = item.ctaLabel || "Saber mais";
-    const label = shared.isPilot
-      ? resolvePilotCtaLabel(rawLabel, href || null, shared.pilotContactChannel)
-      : rawLabel;
+    const label = resolvePilotCtaLabel(rawLabel, href, shared.isPilot ? shared.pilotContactChannel : "email");
     if (!href) return shared.isEditorPreview ? <PendingButton label={label} isPilot={shared.isPilot} /> : null;
     return (
       <a href={href} {...externalLinkProps(href)} aria-label={`${label}: ${plainSiteText(item.title)}`} className={className}>

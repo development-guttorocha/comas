@@ -61,6 +61,9 @@ export type BrandSwapPlan = {
 
 const SAMPLE_IMAGE_PREFIX = "/site-modelos/";
 const HANDLE_PATTERN = /^@?[A-Za-z0-9._]{1,30}$/;
+// Só o valor inteiro conta como demonstração: "Casa Ipê Arquitetura" e
+// "@solara.atelier" podem ser de alguém.
+const DEMO_BRAND_ONLY = new RegExp(`^(?:${DEMO_BRAND_PATTERN.source})$`, "i");
 
 const SKIPPED_KEYS = new Set([
   "id",
@@ -155,13 +158,13 @@ const isDefaultValue = (scope: string, shape: string, value: string) =>
 function cleanBrandName(raw: string | null | undefined): string {
   const value = (raw ?? "").trim();
   if (!value || isPlaceholderBrandName(value)) return "";
-  if (/^texto em ciclo$/i.test(value) || new RegExp(DEMO_BRAND_PATTERN.source, "i").test(value)) return "";
+  if (/^texto em ciclo$/i.test(value) || DEMO_BRAND_ONLY.test(value)) return "";
   return value;
 }
 
 function cleanHandle(raw: string | null | undefined): string {
   const value = (raw ?? "").trim();
-  if (!HANDLE_PATTERN.test(value) || /^@?(textoemciclo|solara)/i.test(value)) return "";
+  if (!HANDLE_PATTERN.test(value) || /^@?(?:textoemciclo|solara)$/i.test(value)) return "";
   return `@${value.replace(/^@/, "")}`;
 }
 
@@ -260,7 +263,9 @@ export function planBrandSwap(
       if (!brandName || !demo.test(value)) return;
       const after = swapDemoBrand(value, key, brandName);
       // Sobrou "(exemplo)" ou outro marcador: não é confiável, vai para a revisão.
-      if (hasExplicitSampleMarker(after)) return;
+      // O próprio nome do criador não conta, mesmo que lembre um nome de demonstração.
+      const rest = after.toLocaleLowerCase("pt-BR").replaceAll(brandName.toLocaleLowerCase("pt-BR"), "");
+      if (hasExplicitSampleMarker(rest)) return;
       set(after);
       changes.push({ key: entryKey, label: where, before: value, after, blockId });
       if (blockId) changedBlocks.add(blockId);
@@ -270,11 +275,12 @@ export function planBrandSwap(
   for (const block of nextDoc.blocks) visitScope(block.type, block.props, block.id, blockLabel(block));
   if (nextDoc.projects) visitScope("projects", nextDoc.projects, null, "Coleção");
 
-  if (brandName && nextDoc.brandDisplayName && demo.test(nextDoc.brandDisplayName)) {
-    changes.push({ key: "brandDisplayName", label: "Nome da marca na página", before: nextDoc.brandDisplayName, after: brandName, blockId: null });
+  const pageBrand = nextDoc.brandDisplayName?.trim() ?? "";
+  if (brandName && pageBrand && (DEMO_BRAND_ONLY.test(pageBrand) || isPlaceholderBrandName(pageBrand))) {
+    changes.push({ key: "brandDisplayName", label: "Nome da marca na página", before: pageBrand, after: brandName, blockId: null });
     nextDoc.brandDisplayName = brandName;
   }
-  if (handle && /^@?solara[\w.]*$/i.test(nextDoc.contact.instagramHandle.trim())) {
+  if (handle && /^@?solara$/i.test(nextDoc.contact.instagramHandle.trim())) {
     changes.push({ key: "contact.instagramHandle", label: "Instagram", before: nextDoc.contact.instagramHandle, after: handle, blockId: null });
     nextDoc.contact = { ...nextDoc.contact, instagramHandle: handle };
   }
