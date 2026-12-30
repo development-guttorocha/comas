@@ -3,20 +3,31 @@ import sharp from "sharp";
 import { assertLeadTime, IntegrationError, RETRY_WINDOW_MS, type ImageUpload, type PublishingProvider, type ScheduleInput } from "./contracts";
 import type { ScheduleStore } from "./store";
 
-async function prepareImage(file: File): Promise<ImageUpload> {
+const SERVER_JPEG_QUALITY = 84;
+
+export async function prepareImage(file: File): Promise<ImageUpload> {
   try {
-    const image = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 12_000_000 });
-    const { format, pages = 1 } = await image.metadata();
+    const raw = Buffer.from(await file.arrayBuffer());
+    const image = sharp(raw, { limitInputPixels: 12_000_000 });
+    const { format, pages = 1, hasAlpha = false } = await image.metadata();
     if (pages !== 1 || `image/${format}` !== file.type) {
       throw new IntegrationError("invalid_images");
     }
-    // Re-encoding validates the pixels and removes original metadata.
-    const { data, info } = await image.autoOrient().toFormat(format === "jpeg" ? "jpeg" : "png")
-      .toBuffer({ resolveWithObject: true });
+    let outputFormat: "jpeg" | "png" = format === "jpeg" ? "jpeg" : "png";
+    if (outputFormat === "png") {
+      const opaque = !hasAlpha || (await sharp(raw, { limitInputPixels: 12_000_000 }).stats()).isOpaque;
+      if (opaque) outputFormat = "jpeg";
+    }
+    // Re-encoding validates the pixels, removes original metadata and shrinks opaque PNGs to JPEG.
+    const oriented = image.autoOrient();
+    const { data, info } = await (outputFormat === "jpeg"
+      ? (hasAlpha ? oriented.flatten({ background: "#ffffff" }) : oriented).jpeg({ quality: SERVER_JPEG_QUALITY, mozjpeg: true })
+      : oriented.png()
+    ).toBuffer({ resolveWithObject: true });
     const ratio = info.width / info.height;
     // O feed do Instagram aceita, pela API, de 4:5 a 1.91:1 (com folga para arredondamento).
     if (data.length > 8_000_000 || ratio < 0.795 || ratio > 1.92) throw new IntegrationError("invalid_images");
-    return { bytes: data, contentType: format === "jpeg" ? "image/jpeg" : "image/png" };
+    return { bytes: data, contentType: outputFormat === "jpeg" ? "image/jpeg" : "image/png" };
   } catch {
     throw new IntegrationError("invalid_images");
   }

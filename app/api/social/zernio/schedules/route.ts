@@ -51,6 +51,9 @@ export async function POST(request: Request) {
     const status = await schedulePost(input, provider, createStore(config), accountId);
     return json(status);
   } catch (error) {
-    return reportError("schedule", error instanceof UploadError ? new IntegrationError("invalid_upload", error.status) : error);
+    const mapped = error instanceof UploadError
+      ? new IntegrationError(error.status === 413 ? "payload_too_large" : "invalid_upload", error.status)
+      : error;
+    return reportError("schedule", mapped);
   }
 }

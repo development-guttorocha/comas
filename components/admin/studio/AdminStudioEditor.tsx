@@ -137,6 +137,7 @@ import MuapiGeneratorDialog from "../MuapiGeneratorDialog";
 import Skeleton from "../Skeleton";
 import FormatVersionsDialog from "./FormatVersionsDialog";
 import ZernioScheduleDialog from "./ZernioScheduleDialog";
+import { fitBlobsToBudget, ZERNIO_JPEG_QUALITY } from "@/lib/social/zernio/payload";
 import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
@@ -1797,13 +1798,40 @@ function StudioInner({
     );
   }
 
-  async function renderSlideToBlob(idx: number, format: "png" | "jpg" = "png"): Promise<Blob | null> {
+  async function reencodeBlobAsJpeg(blob: Blob, quality: number): Promise<Blob> {
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      img.decoding = "async";
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("Falha ao decodificar imagem exportada."));
+        img.src = objectUrl;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth || W;
+      canvas.height = img.naturalHeight || H;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return blob;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const next = await new Promise<Blob | null>(resolve =>
+        canvas.toBlob(resolve, "image/jpeg", quality),
+      );
+      return next ?? blob;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  async function renderSlideToBlob(idx: number, format: "png" | "jpg" = "png", quality = 0.92): Promise<Blob | null> {
     const node = exportRefs.current[idx];
     if (!node) return null;
     await waitForExportAssets(node);
     const size = { width: W, height: H, scale: 1 };
     const dataUrl = format === "jpg"
-      ? await domToJpeg(node, { ...size, quality: 0.92, backgroundColor: "#ffffff" })
+      ? await domToJpeg(node, { ...size, quality, backgroundColor: "#ffffff" })
       : await domToPng(node, size);
     return await (await fetch(dataUrl)).blob();
   }
@@ -1814,10 +1842,11 @@ function StudioInner({
     try {
       const blobs: Blob[] = [];
       for (let i = 0; i < slides.length; i++) {
-        const blob = await renderSlideToBlob(i);
+        const blob = await renderSlideToBlob(i, "jpg", ZERNIO_JPEG_QUALITY);
         if (blob) blobs.push(blob);
       }
-      return blobs;
+      const budgeted = await fitBlobsToBudget(blobs, reencodeBlobAsJpeg);
+      return budgeted.blobs;
     } finally {
       setExportMounted(false);
     }

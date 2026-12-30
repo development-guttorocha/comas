@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CloseIcon, SparkIcon } from "../icons";
 import { ASPECT_DIMENSIONS, canScheduleAspect, type StudioAspect } from "@/lib/social/studioTypes";
+import { MAX_FORM_BYTES } from "@/lib/social/zernio/contracts";
+import { formatPayloadTooLargeError, totalBlobBytes } from "@/lib/social/zernio/payload";
 import styles from "../admin.module.css";
 
 type ZernioAccountsResponse = {
@@ -40,6 +42,8 @@ const TERMINAL_ATTEMPT_ERRORS = new Set([
   "insufficient_schedule_lead",
   "invalid_images",
   "images_too_large",
+  "payload_too_large",
+  "invalid_upload",
 ]);
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -57,6 +61,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   insufficient_schedule_lead: "Escolha um horário com pelo menos 10 minutos de antecedência.",
   invalid_images: "As imagens exportadas não atenderam ao formato ou proporção aceitos pelo Instagram.",
   images_too_large: "As imagens exportadas ultrapassaram o limite de tamanho do envio.",
+  payload_too_large: "O envio ultrapassou o limite de tamanho aceito pelo servidor.",
+  invalid_upload: "Não foi possível ler os arquivos enviados. Recarregue a página e tente novamente.",
 };
 
 function formatLocalDate(d: Date) {
@@ -172,6 +178,11 @@ export default function ZernioScheduleDialog({
 
       const blobs = await onExportBlobs();
       if (!blobs.length) throw new Error("Nenhuma página encontrada para enviar.");
+      const totalBytes = totalBlobBytes(blobs);
+      if (totalBytes > MAX_FORM_BYTES) {
+        attemptRef.current = null;
+        throw new Error(formatPayloadTooLargeError(blobs.length, totalBytes));
+      }
       const isoUtc = immediate ? attempt.startedAt : new Date(targetMs).toISOString();
       const form = new FormData();
       form.set("id", attempt.id);
@@ -181,7 +192,8 @@ export default function ZernioScheduleDialog({
       form.set("caption", caption);
       form.set("confirm", immediate ? "publish_now" : "schedule");
       blobs.forEach((blob, idx) => {
-        form.append("images", blob, `pagina-${String(idx + 1).padStart(2, "0")}.png`);
+        const ext = blob.type === "image/jpeg" ? "jpg" : "png";
+        form.append("images", blob, `pagina-${String(idx + 1).padStart(2, "0")}.${ext}`);
       });
 
       const res = await fetch("/api/social/zernio/schedules", {
@@ -191,6 +203,10 @@ export default function ZernioScheduleDialog({
       const data = (await res.json().catch(() => null)) as ScheduleApiResponse | null;
       if (!res.ok) {
         errorCode = data?.error;
+        if (res.status === 413 || errorCode === "payload_too_large" || errorCode === "images_too_large") {
+          attemptRef.current = null;
+          throw new Error(formatPayloadTooLargeError(blobs.length, totalBytes));
+        }
         if (errorCode && TERMINAL_ATTEMPT_ERRORS.has(errorCode)) {
           attemptRef.current = null;
         }
