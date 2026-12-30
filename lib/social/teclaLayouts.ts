@@ -125,7 +125,7 @@ function who(c: SlideContent, cx: number, y: number, w: number, h: number, part:
   const r = ratioOf(c), hh = Math.round(Math.min(h, w / r)), ww = Math.round(hh * r);
   return imageEl("image", cutSrc(c), { x: Math.round(cx - ww / 2), y: Math.round(y - hh), w: ww, h: hh }, { fit: "contain", focusY: 100, ...(part ? { part } : {}), ...o });
 }
-const burst = (cx: number, cy: number, w: number, main: CanvasColor = "accent", rotation = 0): CanvasElement[] => illoElements("estouro", { x: Math.round(cx - w / 2), y: Math.round(cy - w / 2), w: Math.round(w) }, { main, rotation });
+const burst = (cx: number, cy: number, w: number, main: CanvasColor = "accent", rotation = 0): CanvasElement[] => illoElements("estouro", { x: Math.round(cx - w / 2), y: Math.round(cy - w / 2), w: Math.round(w) }, { colors: { main }, rotation });
 
 /** Moldura dourada: onde fica a abertura, em fração da peça. */
 const FRAME = { tall: 1300 / 1002, x: 0.482, y: 0.492, w: 0.5, h: 0.51 };

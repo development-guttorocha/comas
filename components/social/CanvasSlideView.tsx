@@ -821,11 +821,11 @@ function WavyBack({ el, fill, border, oval }: { el: Pick<CanvasShapeEl, "w" | "h
   const draw = oval ? wavyOval : wavyBox, wave = el.wave ?? 40, bw = border && el.borderWidth ? el.borderWidth : 0;
   // Por dentro: a mesma onda numa caixa menor, para o traço correr paralelo à beira.
   const gap = wave * 0.34 + bw, inside = bw > 0 && el.dash === "inside";
-  const line = { fill: "none", stroke: border, strokeWidth: bw, strokeLinejoin: "round" as const, strokeDasharray: el.dash ? `${bw * 3} ${bw * 2.2}` : undefined };
+  const strokeProps = { stroke: border, strokeWidth: bw, strokeLinejoin: "round" as const, strokeDasharray: el.dash ? `${bw * 3} ${bw * 2.2}` : undefined };
   return (
     <svg aria-hidden viewBox={`0 0 ${el.w} ${el.h}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, overflow: "visible", filter: shapeDropShadow(el.shadow) }}>
-      <path d={draw(el.w, el.h, wave)} fill={fill} {...(bw && !inside ? { ...line, fill } : {})} />
-      {inside ? <path transform={`translate(${gap} ${gap})`} d={draw(el.w - 2 * gap, el.h - 2 * gap, (wave * (el.w - 2 * gap)) / el.w)} {...line} /> : null}
+      <path d={draw(el.w, el.h, wave)} fill={fill} {...(bw && !inside ? strokeProps : {})} />
+      {inside ? <path transform={`translate(${gap} ${gap})`} d={draw(el.w - 2 * gap, el.h - 2 * gap, (wave * (el.w - 2 * gap)) / el.w)} fill="none" {...strokeProps} /> : null}
     </svg>
   );
 }
