@@ -55,6 +55,7 @@ import {
   type TextVariant,
 } from "@/lib/social/canvas";
 import { compileDocToSlides, compileSlidesToReel } from "@/lib/social/compileDoc";
+import { changeCharacter, personOf, sameCharacterEverywhere } from "@/lib/social/characters";
 import { continueOnNextPage, placeCutoutInFront, syncRuns } from "@/lib/social/pageContinuity";
 import { applyBackgroundCutout, restoreBackgroundOriginal } from "@/lib/social/backgroundCutout";
 import {
@@ -108,6 +109,7 @@ import { themeFonts } from "@/lib/social/brandLook";
 import { brandTypeSetId } from "@/lib/social/typeSets";
 import { EchoField } from "./inspector/EchoField";
 import { ShapeStyleInspector, Slider } from "./inspector/ShapeStyleInspector";
+import { CharacterInspector } from "./inspector/CharacterInspector";
 import { GroupColors } from "./inspector/GroupColors";
 import { PathStyleInspector } from "./inspector/PathStyleInspector";
 import { DEFAULT_PEN, PenToolbar, penMode, type PenSettings } from "./PenToolbar";
@@ -2062,6 +2064,16 @@ function StudioInner({
             {selectionIsOneGroup ? `Grupo com ${selectedCount} elementos` : `${selectedCount} elementos selecionados`}
           </strong>
           {compositionBar}
+          {selectionIsOneGroup ? <CharacterInspector els={selectedEls} others={slides.some(s => s.elements.some(el => el.type === "path" && el.person && JSON.stringify(el.person) !== JSON.stringify(personOf(selectedEls)?.person)))} onEverywhere={headId => {
+            const next = sameCharacterEverywhere(slides, headId), group = selectedEls[0]?.groupId;
+            commitCanvas({ ...canvas, slides: next });
+            setSelectedElementIds(next[safeIdx]!.elements.filter(el => el.groupId === group).map(el => el.id));
+          }} onChange={(headId, look) => {
+            const next = changeCharacter(slides, headId, look);
+            const head = next[safeIdx]?.elements.find(el => el.id === headId);
+            commitCanvas({ ...canvas, slides: next });
+            if (head) setSelectedElementIds(next[safeIdx]!.elements.filter(el => el.groupId === head.groupId).map(el => el.id));
+          }} /> : null}
           {selectionIsOneGroup ? <GroupColors els={selectedEls} palette={palette} onChange={next => updateSlideAt(safeIdx, s => ({ ...s, elements: s.elements.map(el => next.get(el.id) ?? el) }))} /> : null}
         </div>
       ) : null}

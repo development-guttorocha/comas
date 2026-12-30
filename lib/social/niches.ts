@@ -1,4 +1,5 @@
 import { ideaById, ideaCover, ideaLook, ideaTexts } from "./ideias";
+import { NO_PRICE, NO_PRICE_MARK } from "./ideiasPreco";
 import type { SlideLook } from "./canvas";
 import { cutsAndScenes } from "./cutouts";
 import { NICHE_OBJECTS } from "./nicheObjects";
@@ -358,6 +359,22 @@ const ORDEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "ord_sol", typeSet: "ordem" },
 };
 
+/** Muito Prazer, para páginas soltas: os modelos prontos seguem a cor da própria história. */
+const PRAZER_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "prz_lilas", typeSet: "prz_oi" },
+  mesa_contabil: { paletteId: "prz_menta", typeSet: "prz_comeco" },
+  mesa_idiomas: { paletteId: "prz_ceu", typeSet: "prz_mitos" },
+  mesa_estetica: { paletteId: "prz_rosa", typeSet: "prz_dia" },
+  mesa_psico: { paletteId: "prz_areia", typeSet: "prz_comeco" },
+  mesa_nutri: { paletteId: "prz_limao", typeSet: "prz_equipe" },
+  mesa_arquitetura: { paletteId: "prz_areia", typeSet: "prz_dia" },
+  mesa_direito: { paletteId: "prz_ceu", typeSet: "prz_comeco" },
+  mesa_fitness: { paletteId: "prz_coral", typeSet: "prz_jogo" },
+  mesa_doce: { paletteId: "prz_rosa", typeSet: "prz_equipe" },
+  mesa_moda: { paletteId: "prz_lilas", typeSet: "prz_dia" },
+  mesa_pet: { paletteId: "prz_gema", typeSet: "prz_oi" },
+};
+
 /** Preço Bom, para páginas soltas: os modelos prontos seguem a cor da própria história. */
 const PRECO_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_creator: { paletteId: "preco_uva", typeSet: "preco_liquida" },
@@ -487,7 +504,7 @@ const ENTRE_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
 };
 
 /** Pacotes que mostram pessoa ou objeto recortado e cenas na mesma página. */
-const CUT_FAMILIES = ["letra", "rasgo", "mural", "entre", "traco", "interf", "figura", "voz", "dia", "preco"];
+const CUT_FAMILIES = ["letra", "rasgo", "mural", "entre", "traco", "interf", "figura", "voz", "dia", "preco", "prazer"];
 
 /** Paleta e fontes que o nicho usa nos pacotes que mudam de cara com ele; null nos que têm cara própria. */
 export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; typeSet: string } | null {
@@ -499,6 +516,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
+  if (family === "prazer") return PRAZER_LOOK[kit.paletteId] ?? PRAZER_LOOK.mesa_creator!;
   if (family === "preco") return PRECO_LOOK[kit.paletteId] ?? PRECO_LOOK.mesa_creator!;
   if (family === "dia") return DIA_LOOK[kit.paletteId] ?? DIA_LOOK.mesa_creator!;
   if (family === "voz") return VOZ_LOOK[kit.paletteId] ?? VOZ_LOOK.mesa_creator!;
@@ -520,7 +538,9 @@ export function nicheLook(kit: NicheKit | null | undefined, family: string): Sli
   const photos = CUT_FAMILIES.includes(family) ? cutsAndScenes(kit?.id, kit?.photosFrom).join(",") : family === "cena" || family === "respiro" || family === "dentro" || family === "gente" || family === "ordem" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
   if (!kit) return photos ? { photos } : {};
   const style = nicheStyle(kit, family);
-  return { art: kit.objects.join(","), ...(style ? { typeSet: style.typeSet } : {}), ...(photos ? { photos } : {}) };
+  // Sem a marca, o post criado pela IA para um nicho regulado traria cifrão, porcentagem e cupom no desenho.
+  const calm = family === "preco" && [kit.id, kit.photosFrom].some(id => id && (NO_PRICE.has(id) || id === "manifesto"));
+  return { art: kit.objects.join(","), ...(style ? { typeSet: style.typeSet } : {}), ...(photos ? { photos: calm ? `${NO_PRICE_MARK},${photos}` : photos } : {}) };
 }
 
 const hashOf = (s: string) => [...s].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);

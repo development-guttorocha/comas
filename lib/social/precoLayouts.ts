@@ -76,8 +76,8 @@ function tags(c: SlideContent, x: number, y: number, w: number, center = false):
 
 type Priced = { old?: string; now: string; rest: string };
 /** "De R$ 89,90 por R$ 59,90. Resto do texto." */
-function priced(text: string): Priced | null {
-  const m = /^(?:(De R\$\s?\d[\d.,]*\d) )?(por R\$\s?\d[\d.,]*\d)\.?\s*([\s\S]*)$/i.exec(text.trim());
+export function priced(text: string): Priced | null {
+  const m = /^(?:(De R\$\s?\d+(?:[.,]\d+)*) )?(por R\$\s?\d+(?:[.,]\d+)*)\.?\s*([\s\S]*)$/i.exec(text.trim());
   return m ? { old: m[1], now: m[2]!, rest: m[3]! } : null;
 }
 /** Preço com o número enchendo `w` até a altura `cap`. */

@@ -212,9 +212,9 @@ export const PRECO_IDEAS: readonly Idea[] = [
   },
 ];
 
-/** Nichos que não anunciam preço nem desconto: os conselhos profissionais restringem. */
 /** Marca que segue nas fotos do modelo para a página trocar cifrão, porcentagem e cupom por desenhos neutros. */
 export const NO_PRICE_MARK = "sem-preco";
+/** Nichos que não anunciam preço nem desconto: os conselhos profissionais restringem. */
 export const NO_PRICE = new Set(["advocacia", "psicologia", "nutricao", "contabilidade"]);
 
 /** Capa de cada história em cada nicho: título e apoio. */

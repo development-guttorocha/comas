@@ -15,10 +15,12 @@ import { tracoLayouts } from "./tracoLayouts";
 import { interfLayouts } from "./interfLayouts";
 import { metaforaLayouts, propSet, type PropSet } from "./metaforaLayouts";
 import { diaLayouts } from "./diaLayouts";
+import { prazerLayouts } from "./prazerLayouts";
 import { precoLayouts } from "./precoLayouts";
 import { vozLayouts } from "./vozLayouts";
 import { figurinhaLayouts, stickerSet, type StickerSet } from "./figurinhaLayouts";
 import { doodle } from "./doodles";
+import { drawCharacter, PEOPLE, type CharacterLook } from "./characters";
 import { ILLO_IDS, illoElements, ILLOS, type IlloId } from "./illustrations";
 import { relinkTraces, strokesD } from "./pathPoints";
 import { ordemLayouts } from "./ordemLayouts";
@@ -50,7 +52,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "preco" | "dia" | "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "prazer" | "preco" | "dia" | "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -58,6 +60,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "prazer",
+    label: "Muito Prazer",
+    shortLabel: "Muito Prazer",
+    description: "Apresentação pessoal com um personagem desenhado que a pessoa monta. Fala em primeira pessoa, com humor leve e detalhe concreto: quem é, como trabalha, de onde veio, do que gosta. Título de duas a cinco palavras e um apoio curto. A capa sai para a segunda página, então as duas primeiras pedem uma frase que continua. Não invente nome, formação, prêmio nem número que a pessoa não informou.",
+  },
   {
     id: "preco",
     label: "Preço Bom",
@@ -642,6 +650,8 @@ export type CanvasPathEl = ElBase & {
   dash?: CanvasColor;
   /** Traço grosso sem arremate nas pontas, para emendar com outro que passa por trás. */
   butt?: boolean;
+  /** Receita do personagem de que esta parte é o rosto: dela o editor redesenha o grupo inteiro. */
+  person?: CharacterLook;
 };
 
 export type CanvasElement = CanvasTextEl | CanvasShapeEl | CanvasImageEl | CanvasIconEl | CanvasPathEl;
@@ -6135,6 +6145,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...prazerLayouts(),
   ...precoLayouts(),
   ...diaLayouts(),
   ...vozLayouts(),
@@ -6175,7 +6186,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -7036,6 +7047,10 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   propPreset("monitor", "Tela com busca"),
   propPreset("maquina", "Folha na máquina de escrever"),
   propPreset("pastas", "Pastas com abas"),
+  ...PEOPLE.map(({ id, label, look }): ElementPreset => {
+    const all = (a: StudioAspect) => drawCharacter(look, { ...centerBox(a, 560, 745) }, { role: "free" });
+    return { id: `gente-${id}`, label, make: a => all(a)[0]!, all };
+  }),
   ...ILLO_IDS.map(illoPreset),
   { id: "letra-bojo", label: "Letra em bojo", make: a => ({ ...textEl("free", "sua palavra de ordem", centerBox(a, 860, 760), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "bojo", warpAmount: 72, warpEdge: 46, warpLoose: 12, ink: "copy", webFont: "Londrina Solid", webFontStyles: "100,300,400,900" }) },
   { id: "letra-perspectiva", label: "Letra em perspectiva", make: a => ({ ...textEl("free", "vem com a gente", centerBox(a, 880, 620), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "primary" }), warp: "perspectiva", warpAmount: 74, warpEdge: 24, warpLoose: 0, ink: "copy", webFont: "Protest Strike", webFontStyles: "400" }) },
@@ -7264,6 +7279,12 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; category: AddCategoryId; l
     category: "objetos",
     label: "Com a sua frase",
     presets: ["metafora-outdoor", "metafora-monitor", "metafora-maquina", "metafora-pastas"],
+  },
+  {
+    id: "personagens",
+    category: "ilustracoes",
+    label: "Personagens que você monta",
+    presets: PEOPLE.map(p => `gente-${p.id}`),
   },
   {
     id: "ilustracoes",

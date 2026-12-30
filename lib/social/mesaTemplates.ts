@@ -457,6 +457,36 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
     nicheById(niche)!,
   );
 
+/** Muito Prazer: apresentação pessoal, com personagem montável que atravessa as páginas. */
+const PRAZER: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["prz-oi-serie", "Muito prazer", "Quem é você, em seis páginas que emendam.", "creator", "bastidores", "oi", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-foto", 3], ["step", "prz-bichos", 4], ["list", "prz-lista", 1], ["cta", "prz-tchau", 5]]],
+    ["prz-equipe-serie", "Conheça a equipe", "Os bichos da casa com cargo e crachá.", "pet", "bastidores", "equipe", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-bichos", 3], ["compare", "prz-dois", 1], ["step", "prz-contorno", 4], ["cta", "prz-tchau", 5]]],
+    ["prz-rotina-serie", "Um dia comigo", "Do primeiro café ao fim do expediente.", "arquitetura", "bastidores", "rotina", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-contorno", 3], ["compare", "prz-dois", 1], ["step", "prz-foto", 4], ["cta", "prz-tchau", 5]]],
+    ["prz-comeco-serie", "Como eu comecei", "Tropeço, virada e o que ficou.", "confeitaria", "bastidores", "comeco", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-lapis", 3], ["step", "prz-foto", 4], ["compare", "prz-dois", 1], ["cta", "prz-lapis", 5]]],
+    ["prz-achismo-serie", "O que acham que eu faço", "Três achismos desfeitos com humor.", "psicologia", "correcao", "achismo", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-lapis", 3], ["step", "prz-contorno", 4], ["compare", "prz-dois", 1], ["cta", "prz-tchau", 5]]],
+    ["prz-jogo-serie", "Duas verdades e uma mentira", "Jogo para a pessoa votar nos comentários.", "geral", "engajamento", "jogo", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-lapis", 3], ["step", "prz-contorno", 4], ["compare", "prz-dois", 1], ["cta", "prz-inteiro", 5]]],
+    ["prz-combinado-serie", "Trabalhar comigo", "O caminho do primeiro oi até a entrega.", "contabilidade", "metodo", "combinado", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-lapis", 3], ["list", "prz-lista", 1], ["step", "prz-foto", 4], ["cta", "prz-tchau", 5]]],
+    ["prz-motivo-serie", "Por que eu faço isso", "O que move o seu trabalho, dito de perto.", "reforco", "bastidores", "motivo", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-contorno", 3], ["step", "prz-foto", 4], ["list", "prz-lista", 1], ["cta", "prz-inteiro", 5]]],
+  ],
+  single: [
+    ["prz-ola", "Prazer, sou eu", "O personagem acena e você se apresenta.", "creator", "bastidores", "oi", [["cover", "prz-inteiro", 1]]],
+    ["prz-cargos", "Cargos da equipe", "Cachorro e gato com seta e função.", "pet", "bastidores", "equipe", [["cover", "prz-bichos", 1]]],
+    ["prz-retrato", "Eu, sem filtro", "Foto sua em polaroide com clipe.", "psicologia", "bastidores", "comeco", [["quote", "prz-foto", 1]]],
+    ["prz-balao", "O que acham e o que é", "Dois balões e o personagem no meio.", "contabilidade", "correcao", "achismo", [["compare", "prz-dois", 1]]],
+    ["prz-riscado", "Recado riscado", "Mão gigante com lápis e uma frase.", "enem", "engajamento", "combinado", [["quote", "prz-lapis", 1]]],
+    ["prz-de-perto", "De perto", "Foto recortada com contorno e estrelas.", "moda", "bastidores", "motivo", [["cover", "prz-contorno", 1]]],
+  ],
+  story: [
+    ["story-prz-oi", "Story oi", "O personagem acenando na tela inteira.", "creator", "bastidores", "oi", [["quote", "prz-inteiro", 1]]],
+    ["story-prz-equipe", "Story equipe", "Os bichos e os cargos.", "pet", "bastidores", "equipe", [["quote", "prz-bichos", 1]]],
+    ["story-prz-dia", "Story do dia", "Polaroide e um recado curto.", "geral", "bastidores", "rotina", [["quote", "prz-foto", 1]]],
+    ["story-prz-jogo", "Story jogo", "Convite para votar.", "fitness", "engajamento", "jogo", [["quote", "prz-contorno", 1]]],
+    ["story-prz-achismo", "Story achismo", "Dois balões sobre o seu trabalho.", "estetica", "correcao", "achismo", [["compare", "prz-dois", 1]]],
+    ["story-prz-convite", "Story convite", "Chamada para conversar no direct.", "idiomas", "engajamento", "combinado", [["cta", "prz-tchau", 5]]],
+  ],
+};
+
 /** Preço Bom: promoção e varejo, com a manchete em placa e o preço em etiqueta. */
 const PRECO: Record<TemplateFormatKind, IdeaSpec[]> = {
   carousel: [
@@ -752,6 +782,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => PRAZER[format].map(buildIdea(format, "prazer"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => PRECO[format].map(buildIdea(format, "preco"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => DIA[format].map(buildIdea(format, "dia"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => VOZ[format].map(buildIdea(format, "voz"))),

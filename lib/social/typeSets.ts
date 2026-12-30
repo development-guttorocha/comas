@@ -494,6 +494,36 @@ export const TYPE_SETS: readonly TypeSet[] = [
     fonts: { sans: HOST, display: { family: "Pirata One", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
   {
+    id: "prz_oi", label: "Muito prazer", hint: "Letra larga e recado à mão",
+    fonts: { sans: INTER, display: { family: "Special Gothic Expanded One", styles: "400", scale: 1 }, script: { family: "Covered By Your Grace", styles: "400", scale: 1 }, hand: { family: "Covered By Your Grace", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "prz_equipe", label: "Crachá", hint: "Bloco pesado com letra de caderno",
+    fonts: { sans: FIGT, display: { family: "Dela Gothic One", styles: "400", scale: 1 }, script: { family: "Gochi Hand", styles: "400", scale: 1 }, hand: { family: "Gochi Hand", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "prz_dia", label: "Diário", hint: "Redonda e larga com caneta fina",
+    fonts: { sans: HOST, display: { family: "Unbounded", styles: "800", scale: 1 }, script: { family: "Mansalva", styles: "400", scale: 1 }, hand: { family: "Mansalva", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
+  },
+  {
+    id: "prz_comeco", label: "Primeira página", hint: "Grotesca de personalidade com cursiva solta",
+    fonts: { sans: FAMI, display: { family: "Bricolage Grotesque", styles: "800", scale: 1 }, script: { family: "Nothing You Could Do", styles: "400", scale: 1 }, hand: { family: "Nothing You Could Do", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
+  },
+  {
+    id: "prz_mitos", label: "Não é bem assim", hint: "Letra gorda com bilhete",
+    fonts: { sans: INTER, display: { family: "Bowlby One", styles: "400", scale: 1 }, script: { family: "Just Me Again Down Here", styles: "400", scale: 1 }, hand: { family: "Just Me Again Down Here", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "prz_jogo", label: "Jogo rápido", hint: "Curva e firme com pincel",
+    fonts: { sans: HOST, display: { family: "Gabarito", styles: "800", scale: 1 }, script: { family: "Caveat Brush", styles: "400", scale: 1 }, hand: { family: "Caveat Brush", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
+  },
+  {
     id: "preco_liquida", label: "Liquidação", hint: "Letra de placa de feira com sans firme",
     fonts: { sans: INTER, display: { family: "Londrina Solid", styles: "900", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
     voices: { main: { font: "display", weight: 900 }, alt: { font: "display", weight: 900 }, accent: { font: "display", weight: 900 } },
@@ -536,7 +566,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { prazer: "prz_oi", preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 
