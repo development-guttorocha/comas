@@ -6944,6 +6944,17 @@ export function styleMarkKey(key: string): { font: CanvasFont } | { color: Canva
 const MARKS_RE = /\{([^{}|\n]{1,24})\|([^{}\n]+)\}|==([^=]+)==|\*([^*\n]+)\*|(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu;
 
 export function parseMarks(text: string): TextRun[] {
+  return parseMarkedText(text, 0);
+}
+
+/** Intervalos, incluindo delimitadores, dos trechos que o parser lê como negrito. */
+export function boldMarkRanges(text: string): Array<{ start: number; end: number }> {
+  const ranges: Array<{ start: number; end: number }> = [];
+  parseMarkedText(text, 0, ranges);
+  return ranges;
+}
+
+function parseMarkedText(text: string, offset: number, boldRanges?: Array<{ start: number; end: number }>): TextRun[] {
   const runs: TextRun[] = [];
   const re = new RegExp(MARKS_RE.source, MARKS_RE.flags);
   let last = 0;
@@ -6966,12 +6977,16 @@ export function parseMarks(text: string): TextRun[] {
         continue;
       }
       flush();
-      for (const inner of parseMarks(m[2]!)) runs.push({ ...inner, ...style });
+      const innerOffset = offset + m.index + m[1].length + 2;
+      for (const inner of parseMarkedText(m[2]!, innerOffset, boldRanges)) runs.push({ ...inner, ...style });
       continue;
     }
     flush();
     if (m[3] !== undefined) runs.push({ text: m[3], mark: true });
-    else if (m[4] !== undefined) runs.push({ text: m[4], bold: true });
+    else if (m[4] !== undefined) {
+      runs.push({ text: m[4], bold: true });
+      boldRanges?.push({ start: offset + m.index, end: offset + last });
+    }
     else runs.push({ text: m[5]!, italic: true });
   }
   pending += text.slice(last);

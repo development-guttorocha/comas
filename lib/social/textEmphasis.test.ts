@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseMarks } from "./canvas";
+import { parseMarks, stripMarks } from "./canvas";
 import { hasEmphasis, removeBoldEmphasis, toggleEmphasis } from "./textEmphasis";
 
 test("negrito na seleção vira *marca* que o motor lê como negrito", () => {
@@ -57,4 +57,28 @@ test("uma edição recente sem negrito não recebe marcas nem perde asteriscos l
   assert.equal(removeBoldEmphasis("Na loja hoje", { start: 3, end: 7 }), "Na loja hoje");
   const literal = "==no *meu* post==";
   assert.equal(removeBoldEmphasis(literal, null), literal);
+});
+
+test("a remoção preserva asteriscos literais em grifo e itálico na mesma seleção", () => {
+  const text = "==no *meu* post== e *seu*";
+  for (const range of [null, { start: 0, end: text.length }]) {
+    const next = removeBoldEmphasis(text, range);
+    assert.equal(next, "==no *meu* post== e seu");
+    assert.equal(stripMarks(next), stripMarks(text));
+    assert.deepEqual(parseMarks(next)[0], { text: "no *meu* post", mark: true });
+  }
+
+  for (const literal of ["==Preço*==", "_leia*_"]) {
+    const mixed = `${literal} *hoje*`;
+    const start = mixed.indexOf("hoje");
+    assert.equal(removeBoldEmphasis(mixed, { start, end: start + 4 }), `${literal} hoje`);
+  }
+});
+
+test("a remoção usa os intervalos do texto original dentro de uma marca de cor", () => {
+  const text = "🎨 {accent|*hoje*} e *amanhã*";
+  const start = text.indexOf("hoje");
+  const next = removeBoldEmphasis(text, { start, end: start + 4 });
+  assert.equal(next, "🎨 {accent|hoje} e *amanhã*");
+  assert.deepEqual(parseMarks(next).filter(run => run.bold).map(run => run.text), ["amanhã"]);
 });
