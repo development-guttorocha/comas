@@ -22,6 +22,7 @@ type PublishMode = "now" | "schedule";
 export type ZernioPublishResult = {
   mode: PublishMode;
   plannedDate: string;
+  contentType?: "feed" | "story";
   status?: string;
   platformPostUrl?: string;
   googleSync?: GoogleCalendarSyncResult;
@@ -87,6 +88,7 @@ export default function ZernioScheduleDialog({
   postId,
   initialCaption,
   slideCount,
+  currentSlideIndex = 0,
   aspect,
   onExportBlobs,
   onScheduled,
@@ -96,11 +98,14 @@ export default function ZernioScheduleDialog({
   postId: string;
   initialCaption: string;
   slideCount: number;
+  currentSlideIndex?: number;
   aspect: StudioAspect;
   onExportBlobs: () => Promise<Blob[]>;
   onScheduled: (plannedDate: string, result?: ZernioPublishResult) => void;
   onClose: () => void;
 }) {
+  const isStory = aspect === "story";
+  const contentType = isStory ? "story" : "feed";
   const [status, setStatus] = useState<ZernioAccountsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<PublishMode>("schedule");
@@ -108,6 +113,7 @@ export default function ZernioScheduleDialog({
   const [accountId, setAccountId] = useState("");
   const [scheduledLocal, setScheduledLocal] = useState(defaultScheduleDateTime);
   const [caption, setCaption] = useState(initialCaption);
+  const [storySlideIndex, setStorySlideIndex] = useState(currentSlideIndex);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
@@ -120,6 +126,7 @@ export default function ZernioScheduleDialog({
     }
     attemptRef.current = null;
     setPublishedUrl(null);
+    setStorySlideIndex(Math.max(0, Math.min(currentSlideIndex, Math.max(0, slideCount - 1))));
     if (!canScheduleAspect(aspect)) return;
     setCaption(initialCaption);
     setError("");
@@ -136,7 +143,7 @@ export default function ZernioScheduleDialog({
       })
       .catch(() => setStatus(null))
       .finally(() => setLoading(false));
-  }, [open, initialCaption, aspect]);
+  }, [open, initialCaption, aspect, currentSlideIndex, slideCount]);
 
   useEffect(() => {
     if (!open) return;
@@ -164,7 +171,7 @@ export default function ZernioScheduleDialog({
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!canSchedule || submitting) return;
-    if (captionTooLong) {
+    if (!isStory && captionTooLong) {
       setError(`A legenda tem ${captionChars.toLocaleString("pt-BR")} caracteres (máximo do Instagram: ${MAX_CAPTION_LENGTH.toLocaleString("pt-BR")}). Remova ${captionExcess.toLocaleString("pt-BR")} ${captionExcess === 1 ? "caractere" : "caracteres"} para publicar.`);
       return;
     }
@@ -179,7 +186,10 @@ export default function ZernioScheduleDialog({
     let errorCode: string | undefined;
     try {
       const targetAccountId = accountId || accounts[0]!.id;
-      const attemptKey = JSON.stringify([mode, postId, targetAccountId, immediate ? "now" : scheduledLocal, caption, slideCount]);
+      const attemptKey = JSON.stringify([
+        mode, contentType, postId, targetAccountId, immediate ? "now" : scheduledLocal,
+        isStory ? storySlideIndex : caption, slideCount,
+      ]);
       if (attemptRef.current?.key !== attemptKey) {
         attemptRef.current = {
           key: attemptKey,
@@ -189,8 +199,10 @@ export default function ZernioScheduleDialog({
       }
       const attempt = attemptRef.current;
 
-      const blobs = await onExportBlobs();
-      if (!blobs.length) throw new Error("Nenhuma página encontrada para enviar.");
+      const exportedBlobs = await onExportBlobs();
+      if (!exportedBlobs.length) throw new Error("Nenhuma página encontrada para enviar.");
+      const safeStoryIdx = Math.max(0, Math.min(storySlideIndex, exportedBlobs.length - 1));
+      const blobs = isStory ? [exportedBlobs[safeStoryIdx]!] : exportedBlobs;
       const totalBytes = totalBlobBytes(blobs);
       if (totalBytes > MAX_FORM_BYTES) {
         attemptRef.current = null;
@@ -206,11 +218,13 @@ export default function ZernioScheduleDialog({
       form.set("studioPostId", postId);
       form.set("accountId", targetAccountId);
       form.set("scheduledFor", isoUtc);
-      form.set("caption", caption);
+      form.set("contentType", contentType);
+      form.set("caption", isStory ? "" : caption);
       form.set("confirm", immediate ? "publish_now" : "schedule");
       blobs.forEach((blob, idx) => {
         const ext = blob.type === "image/jpeg" ? "jpg" : "png";
-        form.append("images", blob, `pagina-${String(idx + 1).padStart(2, "0")}.${ext}`);
+        const pageNum = isStory ? safeStoryIdx + 1 : idx + 1;
+        form.append("images", blob, `pagina-${String(pageNum).padStart(2, "0")}.${ext}`);
       });
 
       const res = await fetch("/api/social/zernio/schedules", {
@@ -247,6 +261,7 @@ export default function ZernioScheduleDialog({
       const publishResult: ZernioPublishResult = {
         mode,
         plannedDate,
+        contentType,
         status: data?.status,
         platformPostUrl: typeof data?.platformPostUrl === "string" ? data.platformPostUrl : undefined,
         googleSync: calendarPayload?.googleSync,
@@ -294,7 +309,7 @@ export default function ZernioScheduleDialog({
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 18px", borderBottom: "1px solid var(--line)", background: "var(--panel-hover)" }}>
           <h2 id="zernio-schedule-title" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
-            Publicar no Instagram
+            {isStory ? "Agendar Story no Instagram" : "Publicar no Instagram"}
           </h2>
           <button type="button" className={`${styles.button} ${styles.ghost} ${styles.iconButton}`} aria-label="Fechar" disabled={submitting} onClick={requestClose}>
             <CloseIcon />
@@ -392,10 +407,35 @@ export default function ZernioScheduleDialog({
               </div>
 
               <p className={styles.hint} style={{ margin: 0 }}>
-                {mode === "now"
-                  ? `Serão exportadas ${slideCount} ${slideCount === 1 ? "imagem" : "imagens"} em alta resolução e publicadas imediatamente em ${chosenLabel}.`
-                  : `Serão exportadas ${slideCount} ${slideCount === 1 ? "imagem" : "imagens"} em alta resolução para publicação automática no horário escolhido.`}
+                {isStory
+                  ? (mode === "now"
+                    ? `A imagem 9:16 selecionada será publicada imediatamente como Story em ${chosenLabel}.`
+                    : `A imagem 9:16 selecionada será publicada automaticamente como Story no horário escolhido em ${chosenLabel}.`)
+                  : (mode === "now"
+                    ? `Serão exportadas ${slideCount} ${slideCount === 1 ? "imagem" : "imagens"} em alta resolução e publicadas imediatamente em ${chosenLabel}.`
+                    : `Serão exportadas ${slideCount} ${slideCount === 1 ? "imagem" : "imagens"} em alta resolução para publicação automática no horário escolhido.`)}
               </p>
+
+              {isStory && slideCount > 1 ? (
+                <label className={styles.field}>
+                  <span className={styles.label}>Página do Story</span>
+                  <select
+                    className={styles.select}
+                    value={storySlideIndex}
+                    disabled={submitting}
+                    onChange={e => setStorySlideIndex(Number(e.target.value))}
+                  >
+                    {Array.from({ length: slideCount }, (_, idx) => (
+                      <option key={idx} value={idx}>
+                        Página {idx + 1} de {slideCount}
+                      </option>
+                    ))}
+                  </select>
+                  <span className={styles.hint} style={{ fontSize: 12 }}>
+                    Cada Story é publicado separadamente (1 página por agendamento). Escolha qual página enviar agora.
+                  </span>
+                </label>
+              ) : null}
 
               <label className={styles.field}>
                 <span className={styles.label}>Conta do Instagram</span>
@@ -425,45 +465,66 @@ export default function ZernioScheduleDialog({
                 </label>
               ) : null}
 
-              <label className={styles.field}>
-                <span className={styles.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                  <span>Legenda</span>
-                  <span style={{ fontWeight: captionTooLong ? 700 : 500, color: captionTooLong ? "var(--bad)" : "var(--muted)" }}>
-                    {captionChars.toLocaleString("pt-BR")}/{MAX_CAPTION_LENGTH.toLocaleString("pt-BR")}
-                  </span>
-                </span>
-                <textarea
-                  className={styles.textarea}
-                  rows={5}
-                  value={caption}
-                  disabled={submitting}
-                  aria-invalid={captionTooLong || undefined}
-                  onChange={e => {
-                    setCaption(e.target.value);
-                    if (error) setError("");
+              {isStory ? (
+                <div
+                  role="note"
+                  style={{
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    border: "1px solid var(--line)",
+                    background: "var(--panel-hover)",
+                    fontSize: 12.5,
+                    lineHeight: 1.45,
+                    color: "var(--muted)",
+                    display: "grid",
+                    gap: 4,
                   }}
-                  placeholder="Escreva a legenda do post…"
-                />
-                {captionTooLong ? (
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
-                    <span className={styles.error} style={{ margin: 0, fontSize: 12.5 }}>
-                      Passou {captionExcess.toLocaleString("pt-BR")} {captionExcess === 1 ? "caractere" : "caracteres"} do limite do Instagram.
+                >
+                  <strong style={{ color: "var(--ink)", fontSize: 12.5 }}>Sobre Stories no Instagram</strong>
+                  <span>Stories não têm legenda — escreva o texto na própria arte.</span>
+                  <span>Figurinhas de link, enquete e localização só podem ser adicionadas pelo aplicativo do Instagram. Precisa delas? Planeje aqui e poste por lá.</span>
+                </div>
+              ) : (
+                <label className={styles.field}>
+                  <span className={styles.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <span>Legenda</span>
+                    <span style={{ fontWeight: captionTooLong ? 700 : 500, color: captionTooLong ? "var(--bad)" : "var(--muted)" }}>
+                      {captionChars.toLocaleString("pt-BR")}/{MAX_CAPTION_LENGTH.toLocaleString("pt-BR")}
                     </span>
-                    <button
-                      type="button"
-                      className={`${styles.button} ${styles.small}`}
-                      style={{ minHeight: 44 }}
-                      disabled={submitting}
-                      onClick={() => {
-                        setCaption(prev => truncateCaption(prev));
-                        setError("");
-                      }}
-                    >
-                      Cortar para 2.200
-                    </button>
-                  </div>
-                ) : null}
-              </label>
+                  </span>
+                  <textarea
+                    className={styles.textarea}
+                    rows={5}
+                    value={caption}
+                    disabled={submitting}
+                    aria-invalid={captionTooLong || undefined}
+                    onChange={e => {
+                      setCaption(e.target.value);
+                      if (error) setError("");
+                    }}
+                    placeholder="Escreva a legenda do post…"
+                  />
+                  {captionTooLong ? (
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
+                      <span className={styles.error} style={{ margin: 0, fontSize: 12.5 }}>
+                        Passou {captionExcess.toLocaleString("pt-BR")} {captionExcess === 1 ? "caractere" : "caracteres"} do limite do Instagram.
+                      </span>
+                      <button
+                        type="button"
+                        className={`${styles.button} ${styles.small}`}
+                        style={{ minHeight: 44 }}
+                        disabled={submitting}
+                        onClick={() => {
+                          setCaption(prev => truncateCaption(prev));
+                          setError("");
+                        }}
+                      >
+                        Cortar para 2.200
+                      </button>
+                    </div>
+                  ) : null}
+                </label>
+              )}
 
               {error ? <p className={styles.error} role="alert" style={{ margin: 0 }}>{error}</p> : null}
 
@@ -475,7 +536,9 @@ export default function ZernioScheduleDialog({
                   <SparkIcon />
                   {submitting
                     ? (mode === "now" ? "Exportando e publicando…" : "Exportando e agendando…")
-                    : (mode === "now" ? "Publicar agora" : "Confirmar agendamento")}
+                    : isStory
+                      ? (mode === "now" ? "Publicar Story agora" : "Agendar Story")
+                      : (mode === "now" ? "Publicar agora" : "Confirmar agendamento")}
                 </button>
               </div>
             </form>

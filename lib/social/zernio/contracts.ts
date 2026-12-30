@@ -14,6 +14,13 @@ export function truncateCaption(caption: string, max = MAX_CAPTION_LENGTH): stri
   if (chars.length <= max) return caption;
   return chars.slice(0, max).join("").trimEnd();
 }
+export const CONTENT_TYPES = ["feed", "story"] as const;
+export type ContentType = (typeof CONTENT_TYPES)[number];
+
+export function isContentType(value: unknown): value is ContentType {
+  return CONTENT_TYPES.some(item => item === value);
+}
+
 export const POST_STATUSES = [
   "draft", "pending_approval", "scheduled", "publishing", "published", "partial", "failed", "cancelled",
 ] as const;
@@ -34,6 +41,7 @@ export type ScheduleInput = {
   accountId: string;
   scheduledFor: string;
   publishNow?: boolean;
+  contentType?: ContentType;
   caption: string;
   images: File[];
 };
@@ -101,10 +109,13 @@ export function parseReschedule(body: unknown): { scheduledFor: string } {
 }
 
 export function parseSchedule(form: FormData, now = Date.now()): ScheduleInput {
-  const [id, studioPostId, accountId, date, caption, confirmation] = [
-    "id", "studioPostId", "accountId", "scheduledFor", "caption", "confirm",
+  const [id, studioPostId, accountId, date, caption, confirmation, rawContentType] = [
+    "id", "studioPostId", "accountId", "scheduledFor", "caption", "confirm", "contentType",
   ].map(field => form.get(field));
   const publishNow = confirmation === "publish_now";
+  const contentType: ContentType = rawContentType === null || rawContentType === ""
+    ? "feed"
+    : (isContentType(rawContentType) ? rawContentType : (() => { throw new IntegrationError("invalid_schedule"); })());
   if (
     typeof id !== "string" || !OPERATION_ID.test(id) ||
     typeof studioPostId !== "string" || !/^[\w-]{1,128}$/.test(studioPostId) ||
@@ -114,7 +125,8 @@ export function parseSchedule(form: FormData, now = Date.now()): ScheduleInput {
   ) {
     throw new IntegrationError("invalid_schedule");
   }
-  if (captionLength(caption) > MAX_CAPTION_LENGTH) {
+  const normalizedCaption = contentType === "story" ? "" : caption;
+  if (contentType === "feed" && captionLength(normalizedCaption) > MAX_CAPTION_LENGTH) {
     throw new IntegrationError("caption_too_long");
   }
   const scheduledFor = publishNow && (date === null || date === "")
@@ -124,7 +136,8 @@ export function parseSchedule(form: FormData, now = Date.now()): ScheduleInput {
     throw new IntegrationError("invalid_schedule");
   }
   const images = form.getAll("images");
-  if (images.length < 1 || images.length > 20 ||
+  const maxImages = contentType === "story" ? 1 : 20;
+  if (images.length < 1 || images.length > maxImages ||
     !images.every((file): file is File =>
       typeof file !== "string" && file.size > 0 && ["image/jpeg", "image/png"].includes(file.type))) {
     throw new IntegrationError("invalid_images");
@@ -138,7 +151,8 @@ export function parseSchedule(form: FormData, now = Date.now()): ScheduleInput {
     accountId,
     scheduledFor,
     ...(publishNow ? { publishNow: true } : {}),
-    caption,
+    contentType,
+    caption: normalizedCaption,
     images,
   };
 }

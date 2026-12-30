@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { assertLeadTime, IntegrationError, RETRY_WINDOW_MS, type ImageUpload, type PublishingProvider, type ScheduleInput } from "./contracts";
+import { assertLeadTime, IntegrationError, RETRY_WINDOW_MS, type ContentType, type ImageUpload, type PublishingProvider, type ScheduleInput } from "./contracts";
 import type { ScheduleStore } from "./store";
 
 const SERVER_JPEG_QUALITY = 84;
 
-export async function prepareImage(file: File): Promise<ImageUpload> {
+export async function prepareImage(file: File, contentType: ContentType = "feed"): Promise<ImageUpload> {
   try {
     const raw = Buffer.from(await file.arrayBuffer());
     const image = sharp(raw, { limitInputPixels: 12_000_000 });
@@ -25,8 +25,11 @@ export async function prepareImage(file: File): Promise<ImageUpload> {
       : oriented.png()
     ).toBuffer({ resolveWithObject: true });
     const ratio = info.width / info.height;
-    // O feed do Instagram aceita, pela API, de 4:5 a 1.91:1 (com folga para arredondamento).
-    if (data.length > 8_000_000 || ratio < 0.795 || ratio > 1.92) throw new IntegrationError("invalid_images");
+    // Feed aceita de 4:5 a 1.91:1; Stories 9:16 (0.5625) aceita vertical com folga de arredondamento.
+    const ratioOk = contentType === "story"
+      ? ratio >= 0.5 && ratio <= 0.65
+      : ratio >= 0.795 && ratio <= 1.92;
+    if (data.length > 8_000_000 || !ratioOk) throw new IntegrationError("invalid_images");
     return { bytes: data, contentType: outputFormat === "jpeg" ? "image/jpeg" : "image/png" };
   } catch {
     throw new IntegrationError("invalid_images");
@@ -47,14 +50,20 @@ export async function schedulePost(
 ) {
   if (input.accountId !== targetId) throw new IntegrationError("account_not_enabled", 403);
   if (!input.publishNow) assertLeadTime(input.scheduledFor);
+  const contentType: ContentType = input.contentType === "story" ? "story" : "feed";
   const hashes: string[] = [];
   const images: ImageUpload[] = [];
   for (const file of input.images) {
     hashes.push(createHash("sha256").update(Buffer.from(await file.arrayBuffer())).digest("hex"));
-    images.push(await prepareImage(file));
+    images.push(await prepareImage(file, contentType));
   }
   const hash = createHash("sha256").update(JSON.stringify([
-    input.studioPostId, input.accountId, input.publishNow ? "publish_now" : input.scheduledFor, input.caption, hashes,
+    input.studioPostId,
+    input.accountId,
+    contentType,
+    input.publishNow ? "publish_now" : input.scheduledFor,
+    contentType === "story" ? "" : input.caption,
+    hashes,
   ])).digest("hex");
 
   const accounts = await provider.listAccounts();

@@ -4028,14 +4028,20 @@ function StudioInner({
         postId={post.id}
         initialCaption={post.caption || ""}
         slideCount={slides.length}
+        currentSlideIndex={safeIdx}
         aspect={aspect}
         onExportBlobs={exportSlideBlobs}
         onScheduled={(plannedDate, result) => {
+          const isStoryResult = result?.contentType === "story";
           const baseMessage = result?.mode === "now"
             ? (result.status === "published"
-                ? "Post publicado no Instagram!"
-                : "Publicação enviada! O Instagram está concluindo o post em instantes.")
-            : `Post agendado no Instagram para ${plannedDate}!`;
+                ? (isStoryResult ? "Story publicado no Instagram!" : "Post publicado no Instagram!")
+                : (isStoryResult
+                    ? "Story enviado! O Instagram está concluindo a publicação em instantes."
+                    : "Publicação enviada! O Instagram está concluindo o post em instantes."))
+            : (isStoryResult
+                ? `Story agendado no Instagram para ${plannedDate}!`
+                : `Post agendado no Instagram para ${plannedDate}!`);
 
           if (result?.googleSync?.status === "error") {
             show(`${baseMessage} Porém, não sincronizou no Google Calendar: ${result.googleSync.message}`, "bad");
