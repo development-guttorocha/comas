@@ -1,3 +1,4 @@
+import { horizonOf, shiftElement } from "./perspective";
 import { relinkTraces } from "./pathPoints";
 import { CANVAS_SIZE, uid, type CanvasElement } from "./canvas";
 import { multiSelectable } from "./multiSelection";
@@ -105,7 +106,8 @@ export function nudgeSelectedElements(
   const mx = Math.round(Math.min(Math.max(dx, -bounds.x), Math.max(-bounds.x, width - bounds.x - bounds.w)));
   const my = Math.round(Math.min(Math.max(dy, -bounds.y), Math.max(-bounds.y, height - bounds.y - bounds.h)));
   if (!mx && !my) return all;
-  return all.map(el => chosen.has(el.id) && movable(el) ? { ...el, x: el.x + mx, y: el.y + my } : el);
+  const crowd = targets.every(el => horizonOf(el) !== undefined);
+  return all.map(el => chosen.has(el.id) && movable(el) ? shiftElement(el, mx, my, crowd) : el);
 }
 
 /** Trava todos; se todos já estão travados, destrava. */

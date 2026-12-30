@@ -888,18 +888,23 @@ test("multi-tenant store lifecycle: isolation, draft/published, 409, rollback, h
   }
 });
 
-test("starter page that was never saved keeps its revision between reads, so the first save is not a conflict", async () => {
+test("new space starts empty and an explicitly created page keeps its revision between reads", async () => {
   const tmpDir = await mkdtemp(path.join(os.tmpdir(), "izibizi-site-starter-"));
   const prevEnv = process.env.COMAS_SITE_STORE_PATH;
   const prevSbUrl = process.env.SUPABASE_URL;
   process.env.COMAS_SITE_STORE_PATH = path.join(tmpDir, "site-pages.json");
   delete process.env.SUPABASE_URL;
   try {
-    const opened = await getSitePageRecord("default", "home");
+    // IZI-18: espaço novo não tem seed nem home sintética.
+    assert.deepEqual(await listSitePageRecords("default"), []);
+    assert.equal(await getSitePageRecord("default", "home"), null);
+    const created = await createSitePageRecord("default", { name: "Minha página", slug: "minha-pagina", template: "landing" });
+    const opened = await getSitePageRecord("default", created.slug);
     assert.ok(opened);
+    assert.equal(opened.draftRevision, created.draftRevision);
     await new Promise(resolve => setTimeout(resolve, 5));
     const saved = await saveSitePageDraft("default", {
-      slug: "home",
+      slug: created.slug,
       doc: { ...opened.draftDoc, name: "Primeira edição" },
       baseRevision: opened.draftRevision,
     });
@@ -1080,7 +1085,8 @@ test("Supabase multi-tenant queries, missing-column fallback, published list wit
     assert.equal(patchCalls[1]?.body.niche, "education");
     assert.equal(patchCalls[1]?.body.template_id, "links");
 
-    // 4. Bootstrap uses on_conflict=workspace_id,slug and includes workspace_id in body
+    // 4. IZI-18: novo espaço vazio — sem linhas em comas_site_pages nem em
+    // social_settings, nenhum seed é gravado e a lista volta vazia.
     const postCalls: Array<{ url: string; body: unknown }> = [];
     globalThis.fetch = (async (input, init) => {
       const url = requestUrl(input);
@@ -1095,9 +1101,35 @@ test("Supabase multi-tenant queries, missing-column fallback, published list wit
       return new Response("[]", { status: 200 });
     }) as typeof fetch;
 
-    await listSitePageRecords("cliente-b");
-    assert.ok(postCalls[0]?.url.includes("on_conflict=workspace_id,slug"));
-    assert.equal((postCalls[0]?.body as Array<{ workspace_id: string }>)[0]?.workspace_id, "cliente-b");
+    assert.deepEqual(await listSitePageRecords("cliente-b"), []);
+    assert.equal(postCalls.length, 0);
+
+    // 4b. Espaço legado com páginas em social_settings: migra para a tabela
+    // dedicada com on_conflict=workspace_id,slug, preservando slugs e conteúdo.
+    const legacyLinks = createStarterSitePage("links", "links");
+    legacyLinks.hero.title = "Links preservados";
+    globalThis.fetch = (async (input, init) => {
+      const url = requestUrl(input);
+      const method = init?.method ?? "GET";
+      if (url.includes("/rest/v1/comas_site_pages") && method === "GET") {
+        return new Response("[]", { status: 200 });
+      }
+      if (url.includes("/rest/v1/comas_site_pages") && method === "POST") {
+        postCalls.push({ url, body: JSON.parse(String(init?.body ?? "[]")) });
+        return new Response("", { status: 201 });
+      }
+      if (url.includes("/rest/v1/social_settings?id=eq.cliente-c%3Asite_pages")) {
+        return new Response(JSON.stringify([{ theme: { pages: [legacyLinks] } }]), { status: 200 });
+      }
+      return new Response("[]", { status: 200 });
+    }) as typeof fetch;
+
+    const migrated = await listSitePageRecords("cliente-c");
+    assert.equal(migrated.length, 1);
+    assert.equal(migrated[0]?.slug, "links");
+    const lastPost = postCalls[postCalls.length - 1];
+    assert.ok(lastPost?.url.includes("on_conflict=workspace_id,slug"));
+    assert.equal((lastPost?.body as Array<{ workspace_id: string }>)[0]?.workspace_id, "cliente-c");
   } finally {
     globalThis.fetch = prevFetch;
     if (prevSbUrl === undefined) delete process.env.SUPABASE_URL;

@@ -4,6 +4,13 @@ export type CalendarPost = Pick<SocialPost, "id" | "title" | "format"> & {
   plannedDate: string | null;
 };
 
+export const CALENDAR_FORMAT_LABELS: Record<CalendarPost["format"], string> = {
+  studio_doc: "Estúdio",
+  reel: "Vídeo",
+  carousel: "Carrossel",
+  single_card: "Imagem",
+};
+
 const brazilDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Sao_Paulo",
   year: "numeric",

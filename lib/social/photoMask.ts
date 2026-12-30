@@ -18,6 +18,7 @@ export const PHOTO_MASKS: Array<{ id: PhotoMask; label: string }> = [
   { id: "heart", label: "Coração" },
   { id: "head", label: "Cabeça de perfil" },
   { id: "phone", label: "Celular" },
+  { id: "browser", label: "Janela de navegador" },
 ];
 
 const MASK_IDS = new Set<string>(PHOTO_MASKS.map(m => m.id));
@@ -178,11 +179,29 @@ export function photoMaskPath(mask: PhotoMask, w: number, h: number, borderWidth
       return scaled(HEAD, W, H);
     case "heart":
       return scaled(HEART, W, H);
+    case "browser": {
+      const g = browserGeometry(W, H, borderWidth);
+      return roundRect(g.screen.left, g.screen.top, g.screen.width, g.screen.height, g.screenRadius);
+    }
     case "phone": {
       const g = phoneGeometry(W, H, borderWidth);
       return roundRect(g.screen.left, g.screen.top, g.screen.width, g.screen.height, g.screenRadius);
     }
   }
+}
+
+/** Janela de navegador: barra com três bolinhas e endereço em cima, a foto embaixo, tudo em px da moldura. */
+export function browserGeometry(w: number, h: number, borderWidth?: number) {
+  const bar = Math.round(Math.min(Math.max(24, w * 0.068), h * 0.3));
+  const edge = Math.max(0, Math.min(borderWidth ?? 0, Math.min(w, h) / 8));
+  const dot = Math.round(bar * 0.3), gap = Math.round(bar * 0.2), left = Math.round(edge + bar * 0.46);
+  const field = { left: left + 3 * dot + 2 * gap + Math.round(bar * 0.5), top: Math.round(edge + bar * 0.18), height: Math.round(bar * 0.64) };
+  return {
+    bar, edge, dot, gap, left,
+    radius: Math.round(bar * 0.42), screenRadius: edge ? Math.round(bar * 0.26) : 0,
+    address: { ...field, width: Math.max(1, Math.round(w - field.left - edge - bar * 0.46)), size: Math.round(bar * 0.36) },
+    screen: { left: edge, top: edge + bar, width: Math.max(1, w - edge * 2), height: Math.max(1, h - bar - edge * 2) },
+  };
 }
 
 /** SVG solto (para `mask-image` ou miniatura) com a forma preenchida. */
@@ -205,6 +224,10 @@ export function photoArea(el: { w: number; h: number; borderWidth?: number; mask
   const mask = readPhotoMask(el.mask);
   if (mask === "phone") {
     const g = phoneGeometry(el.w, el.h, el.borderWidth);
+    return { w: g.screen.width, h: g.screen.height };
+  }
+  if (mask === "browser") {
+    const g = browserGeometry(el.w, el.h, el.borderWidth);
     return { w: g.screen.width, h: g.screen.height };
   }
   if (mask) return { w: Math.max(1, el.w), h: Math.max(1, el.h) };

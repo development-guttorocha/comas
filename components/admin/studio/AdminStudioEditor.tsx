@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { companion } from "@/lib/social/visitors";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { domToJpeg, domToPng } from "modern-screenshot";
@@ -94,6 +95,8 @@ import CanvasSlideView, { type TextSelectionRange } from "@/components/social/Ca
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
+import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
+import { googleSyncTrashWarning } from "./googleSyncFeedback";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
 import { TextStyleInspector } from "./inspector/TextStyleInspector";
@@ -105,6 +108,7 @@ import { SlicedHeadlineField } from "./SlicedHeadlineField";
 import { ColorField } from "./inspector/ColorField";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
 import { PostFonts, PostObjects, typeSetLabel } from "./LookPanel";
+import { PhotoColors } from "./PhotoColors";
 import { themeFonts } from "@/lib/social/brandLook";
 import { brandTypeSetId } from "@/lib/social/typeSets";
 import { EchoField } from "./inspector/EchoField";
@@ -142,6 +146,7 @@ import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
 import AddPanel, { ADD_SEARCH_ID, AddSections, type AddView } from "./AddPanel";
+import { hugBoxes, photosTogether } from "@/lib/social/hug";
 import { followPhoto, swapPhoto, traceOver } from "@/lib/social/photoTrace";
 import { pathStrokes, strokesD } from "@/lib/social/pathPoints";
 import { moveSketchEdits } from "@/lib/social/sketch";
@@ -1208,6 +1213,19 @@ function StudioInner({
     }
   }
 
+  /** Um risco só em volta da foto e das que encostam nela, por cima de todas. */
+  function hugPhotos(img: Extract<CanvasElement, { type: "image" }>) {
+    const slide = slides[safeIdx];
+    if (!slide) return;
+    const group = photosTogether(slide.elements, img.id), made: CanvasElement = { ...hugBoxes(group, "accent"), role: "free" };
+    updateSlideAt(safeIdx, s => {
+      const at = Math.max(...group.map(g => s.elements.findIndex(el => el.id === g.id)));
+      return { ...s, elements: [...s.elements.slice(0, at + 1), made, ...s.elements.slice(at + 1)] };
+    });
+    setSelectedElementIds([made.id]);
+    show(group.length > 1 ? `Um traço em volta das ${group.length} fotos. Troque a cor, a ponta ou edite os pontos.` : "Traço criado em volta da foto. Encoste outra foto nela e use de novo para abraçar as duas.", "good");
+  }
+
   /** A linha vira texto que segue o mesmo caminho, no mesmo lugar da pilha. */
   function writeOnPath(line: Extract<CanvasElement, { type: "path" }>) {
     const { x, y, w, h, rotation } = line, id = `w_${Date.now().toString(36)}`;
@@ -1900,8 +1918,9 @@ function StudioInner({
       if (dirty && !(await save(undefined, true))) {
         throw new Error("Não foi possível salvar suas alterações antes de mover o post para a lixeira.");
       }
-      await api(`/api/social/posts?id=${encodeURIComponent(post.id)}`, { method: "DELETE" });
-      router.replace("/admin/estudio/lixeira");
+      const data = await api<{ googleSync?: GoogleCalendarSyncResult }>(`/api/social/posts?id=${encodeURIComponent(post.id)}`, { method: "DELETE" });
+      const warning = googleSyncTrashWarning(data.googleSync, "trash");
+      router.replace(warning ? "/admin/estudio/lixeira?googleSync=error" : "/admin/estudio/lixeira");
     } catch (err) {
       show(err);
       setBusyLabel("");
@@ -2509,12 +2528,17 @@ function StudioInner({
               <span className={st.sectionLabel}>Rabiscar por cima</span>
               <div className={st.pillGrid}>
                 <button type="button" className={st.softChip} disabled={Boolean(busyLabel)} onClick={() => void outlinePhoto(selectedElement)}>Riscar em volta</button>
+                <button type="button" className={st.softChip} onClick={() => hugPhotos(selectedElement)}>Abraçar com traço</button>
               </div>
-              <p style={{ fontSize: 11.5, opacity: 0.7, margin: "6px 0 0" }}>Acha a borda da roupa, da pessoa ou do objeto e desenha por cima. Cada traço fica editável.</p>
+              <p style={{ fontSize: 11.5, opacity: 0.7, margin: "6px 0 0" }}>Acha a borda da roupa, da pessoa ou do objeto e desenha por cima. Abraçar passa um risco só em volta desta foto e das que encostam nela. Cada traço fica editável.</p>
             </div>
           ) : null}
           {selectedElement.type === "image" ? (
-            <ImageStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
+            <ImageStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} onCompany={() => {
+              const made = companion(selectedElement, activeSlide.elements, CANVAS_SIZE[aspect]);
+              updateSlideAt(safeIdx, s => { const at = s.elements.findIndex(el => el.id === selectedElement.id); return { ...s, elements: [...s.elements.slice(0, at + 1), made, ...s.elements.slice(at + 1)] }; });
+              setSelectedElementId(made.id);
+            }} />
           ) : null}
           {selectedElement.type === "shape" ? (
             <ShapeStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
@@ -3236,6 +3260,8 @@ function StudioInner({
                       <button type="button" aria-pressed={colorScope === "page"} onClick={() => setColorScope("page")}>Só a página {safeIdx + 1}</button>
                     </div>
                     {colorScope === "post" ? (
+                    <>
+                    <PhotoColors slide={activeSlide} paletteId={canvas.paletteId} onPick={paletteId => commitCanvas({ ...canvas, paletteId }, { syncBlocks: false })} />
                     <div>
                       <span className={st.sectionLabel}>Combinação de cores</span>
                       <div className={st.paletteList}>
@@ -3270,6 +3296,7 @@ function StudioInner({
                         ))}
                       </div>
                     </div>
+                    </>
                     ) : (
                     <>
                     <div>
@@ -3966,15 +3993,18 @@ function StudioInner({
         aspect={aspect}
         onExportBlobs={exportSlideBlobs}
         onScheduled={(plannedDate, result) => {
-          if (result?.mode === "now") {
-            show(
-              result.status === "published"
+          const baseMessage = result?.mode === "now"
+            ? (result.status === "published"
                 ? "Post publicado no Instagram!"
-                : "Publicação enviada! O Instagram está concluindo o post em instantes.",
-              "good",
-            );
+                : "Publicação enviada! O Instagram está concluindo o post em instantes.")
+            : `Post agendado no Instagram para ${plannedDate}!`;
+
+          if (result?.googleSync?.status === "error") {
+            show(`${baseMessage} Porém, não sincronizou no Google Calendar: ${result.googleSync.message}`, "bad");
+          } else if (result?.googleSync?.status === "synced") {
+            show(`${baseMessage.replace(/!$/, "")} e espelhado no Google Calendar!`, "good");
           } else {
-            show(`Post agendado no Instagram para ${plannedDate}!`, "good");
+            show(baseMessage, "good");
           }
         }}
         onClose={() => setZernioOpen(false)}

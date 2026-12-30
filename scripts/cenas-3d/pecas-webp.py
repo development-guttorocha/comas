@@ -6,7 +6,7 @@ from PIL import Image
 src = sys.argv[1]; only = sys.argv[2:]
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/studio-resources')
 PASTA = os.environ.get('PASTA', 'cenarios'); os.makedirs(f'{root}/{PASTA}', exist_ok=True)
-SIDE = {'campo': 1920, 'relva': 1080, 'fita-longa': 4320, 'caderno': 1200, 'moldura-ouro': 1200}
+SIDE = {'campo': 1920, 'relva': 1080, 'fita-longa': 4320, 'caderno': 1200, 'moldura-ouro': 1200, 'mesa-veludo': 1920, 'moldura-oval': 1300, 'cordao': 1400, **{f'pessoa-{i}': 460 for i in range(1, 11)}}
 for f in sorted(glob.glob(src + '/*.png')):
     n = os.path.basename(f)[:-4]
     if only and n not in only: continue

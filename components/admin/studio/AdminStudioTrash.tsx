@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { SocialTrashItem } from "@/lib/social/types";
+import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
 import AdminShell from "../AdminShell";
 import { api, Toast, useToast } from "../client";
+import { GOOGLE_CALENDAR_SETTINGS_HREF, googleSyncTrashWarning } from "./googleSyncFeedback";
 import styles from "../admin.module.css";
 import st from "./studioTrash.module.css";
 
@@ -21,6 +25,9 @@ export default function AdminStudioTrash() {
   const [loadError, setLoadError] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const { toast, show, clear } = useToast();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const arrivedWithSyncError = searchParams.get("googleSync") === "error";
 
   useEffect(() => {
     let active = true;
@@ -33,9 +40,20 @@ export default function AdminStudioTrash() {
   async function restore(item: SocialTrashItem) {
     setRestoring(item.id);
     try {
-      await api(endpoint, { method: "POST", body: { action: "restore_post", id: item.id } });
+      const data = await api<{ googleSync?: GoogleCalendarSyncResult }>(endpoint, { method: "POST", body: { action: "restore_post", id: item.id } });
       setItems(list => list?.filter(post => post.id !== item.id) ?? []);
-      show("Post restaurado.");
+      const warning = googleSyncTrashWarning(data.googleSync, "restore");
+      if (warning) {
+        show(
+          warning.text,
+          "bad",
+          warning.needsReconnect
+            ? { action: { label: "Reconectar Google", onClick: () => router.push(GOOGLE_CALENDAR_SETTINGS_HREF) } }
+            : undefined,
+        );
+      } else {
+        show("Post restaurado.");
+      }
     } catch (err) {
       if ((err as { status?: number }).status === 404) {
         setItems(list => list?.filter(post => post.id !== item.id) ?? []);
@@ -52,6 +70,16 @@ export default function AdminStudioTrash() {
         <div className={styles.page}>
           <h1 className={styles.title}>Lixeira</h1>
           <p className={styles.subtitle}>Você pode restaurar posts e vídeos por 30 dias. Depois desse prazo, eles são excluídos definitivamente.</p>
+          {arrivedWithSyncError ? (
+            <div className={styles.panel} role="alert" style={{ padding: "10px 14px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, background: "#fdf6ea", borderColor: "#f0d7ad" }}>
+              <span style={{ fontSize: 13 }}>
+                Post movido para a lixeira no izibizi, mas pode não ter atualizado o Google Calendar. Confira sua agenda ou reconecte.
+              </span>
+              <Link href={GOOGLE_CALENDAR_SETTINGS_HREF} className={`${styles.button} ${styles.small} ${styles.primary}`}>
+                Reconectar Google →
+              </Link>
+            </div>
+          ) : null}
 
           {loadError ? <p role="alert">Não foi possível carregar a lixeira. Recarregue a página para tentar novamente.</p>
             : items === null ? <p role="status">Carregando lixeira…</p>

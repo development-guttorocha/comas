@@ -1190,6 +1190,7 @@
 
 .inspectorField { display: grid; gap: 4px; min-width: 0; font-weight: 600; }
 .inspectorField textarea { font-weight: 400; }
+.inspectorInput { width: 100%; min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid currentColor; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 400; }
 
 /* Com o roteiro ou a legenda abertos sobra menos altura: as ferramentas se apertam para caber. */
 .veedBody[data-drawer] .toolDock { gap: 4px; }

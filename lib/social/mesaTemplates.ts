@@ -450,12 +450,162 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
       aspect: format === "story" ? "story" : "carousel",
       paletteId: "",
       layouts: pages.map(([, layout]) => layout),
-      // Dia Bom numera os passos: a palavra do fundo começa no 1 e termina no 2.
-      blocks: pages.map(([kind], i) => page(kind, family === "dia" && kind === "step" ? pages.slice(0, i + 1).filter(p => p[0] === "step").length : 0)),
+      // Dia Bom, Achados, Exposição e Meia Voz numeram os passos a partir do 1.
+      blocks: pages.map(([kind], i) => page(kind, (family === "dia" || family === "achado" || family === "museu" || family === "meia") && kind === "step" ? pages.slice(0, i + 1).filter(p => p[0] === "step").length : 0)),
       idea: { id: idea, scenes: pages.map(([, , scene]) => scene), ...(["ide-virada", "dnt-metade", "mao-antes"].includes(pages[0]![1]) ? { turn: ["escada", "boneca", "vitrine"].includes(idea) ? 5 : 4 } : {}), ...(phrase ? { phrase } : {}) },
     },
     nicheById(niche)!,
   );
+
+/** Meia Voz: minimalista, um tom de cor por post e uma palavra enorme embaixo de uma linha fina. */
+const MEIA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["mei-sussurro-serie", "Fale mais baixo", "Uma pessoa, um tom de cor e uma palavra enorme.", "creator", "correcao", "sussurro", [["cover", "mei-cabeca", 1], ["step", "mei-foto", 2], ["step", "mei-cena", 3], ["compare", "mei-par", 1], ["step", "mei-foto", 4], ["cta", "mei-quieta", 5]]],
+    ["mei-folga-serie", "O espaço vazio", "A frase no céu de um pátio visto do chão.", "psicologia", "metodo", "folga", [["cover", "mei-vao", 1], ["step", "mei-foto", 2], ["step", "mei-cena", 3], ["quote", "mei-quieta", 2], ["step", "mei-foto", 4], ["cta", "mei-vao", 5]]],
+    ["mei-basta-serie", "O suficiente", "Uma foto inteira no tom do post e uma lista com fios.", "advocacia", "metodo", "basta", [["cover", "mei-cena", 1], ["step", "mei-foto", 2], ["list", "mei-lista", 1], ["step", "mei-cena", 3], ["step", "mei-foto", 4], ["cta", "mei-quieta", 5]]],
+    ["mei-angulo-serie", "Vire a foto", "A foto deitada para olhar o assunto de outro lado.", "fitness", "repertorio", "angulo", [["cover", "mei-foto", 1], ["step", "mei-foto", 2], ["step", "mei-foto", 3], ["compare", "mei-par", 1], ["step", "mei-cena", 4], ["cta", "mei-cabeca", 5]]],
+    ["mei-alicerce-serie", "O que sustenta", "Uma passagem em arco e um objeto no fim dela.", "arquitetura", "repertorio", "alicerce", [["cover", "mei-vao", 1], ["step", "mei-foto", 2], ["step", "mei-cena", 3], ["list", "mei-lista", 1], ["step", "mei-foto", 4], ["cta", "mei-vao", 5]]],
+    ["mei-umso-serie", "Uma coisa só", "Um objeto, uma linha e o resto em silêncio.", "moda", "repertorio", "umso", [["cover", "mei-quieta", 1], ["step", "mei-cena", 2], ["step", "mei-foto", 3], ["quote", "mei-vao", 2], ["step", "mei-cena", 4], ["cta", "mei-quieta", 5]]],
+    ["mei-demora-serie", "Sem pressa", "Um sofá na relva e tempo de sobra na página.", "nutricao", "metodo", "demora", [["cover", "mei-quieta", 1], ["step", "mei-foto", 2], ["step", "mei-cena", 3], ["compare", "mei-par", 1], ["step", "mei-foto", 4], ["cta", "mei-quieta", 5]]],
+    ["mei-limpo-serie", "Tire o excesso", "Do cheio ao limpo, uma página de cada vez.", "estetica", "correcao", "limpo", [["cover", "mei-cabeca", 1], ["compare", "mei-par", 1], ["step", "mei-foto", 2], ["step", "mei-cena", 3], ["list", "mei-lista", 1], ["cta", "mei-cabeca", 5]]],
+  ],
+  single: [
+    ["mei-pessoa", "Pessoa na palavra", "A cabeça cobre o pé da palavra.", "moda", "engajamento", "umso", [["cover", "mei-cabeca", 1]]],
+    ["mei-patio", "Texto no céu", "A frase no vazio de um pátio.", "arquitetura", "engajamento", "folga", [["quote", "mei-vao", 1]]],
+    ["mei-deitada", "Foto deitada", "Uma dica com a foto virada de lado.", "cursos", "metodo", "angulo", [["step", "mei-foto", 3]]],
+    ["mei-par", "Dois arcos", "A mesma foto apagada e inteira.", "contabilidade", "correcao", "limpo", [["compare", "mei-par", 1]]],
+    ["mei-lista", "Lista com fios", "Cinco linhas finas e muito espaço.", "enem", "metodo", "basta", [["list", "mei-lista", 1]]],
+    ["mei-coisa", "Uma coisa só", "Um objeto no pé da página.", "confeitaria", "engajamento", "sussurro", [["cover", "mei-quieta", 1]]],
+  ],
+  story: [
+    ["story-mei-pessoa", "Story pessoa na palavra", "A cabeça cobre o pé da palavra.", "estetica", "engajamento", "sussurro", [["cover", "mei-cabeca", 1]]],
+    ["story-mei-arco", "Story passagem", "A frase no fundo de um arco.", "advocacia", "engajamento", "alicerce", [["quote", "mei-vao", 1]]],
+    ["story-mei-cena", "Story foto inteira", "Uma dica sobre a foto no tom do post.", "pet", "metodo", "folga", [["step", "mei-cena", 2]]],
+    ["story-mei-sofa", "Story sem pressa", "Um sofá na relva e uma frase.", "psicologia", "engajamento", "demora", [["quote", "mei-quieta", 1]]],
+    ["story-mei-lista", "Story lista com fios", "Cinco linhas finas e muito espaço.", "nutricao", "metodo", "limpo", [["list", "mei-lista", 1]]],
+    ["story-mei-escada", "Story escada", "Convite no vazio de uma escada.", "idiomas", "engajamento", "umso", [["cta", "mei-vao", 5]]],
+  ],
+};
+
+/** Exposição: uma coisa comum em tamanho de estátua, e o post é a visita. */
+const MUSEU: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["mus-acervo-serie", "O que você repete", "Um objeto comum do nicho, em tamanho de estátua.", "creator", "repertorio", "acervo", [["cover", "mus-sala", 1], ["step", "mus-parede", 2], ["step", "mus-catalogo", 3], ["step", "mus-parede", 4], ["compare", "mus-duas", 1], ["cta", "mus-ingresso", 5]]],
+    ["mus-redoma-serie", "Tire do vidro", "Uma ideia protegida demais, embaixo da redoma.", "nutricao", "correcao", "redoma", [["cover", "mus-sala", 1], ["step", "mus-catalogo", 2], ["step", "mus-parede", 3], ["quote", "mus-frase", 1], ["step", "mus-catalogo", 4], ["cta", "mus-ingresso", 5]]],
+    ["mus-emenda-serie", "Consertado com ouro", "Um vaso colado à vista e o que fazer depois do erro.", "advocacia", "correcao", "emenda", [["cover", "mus-sala", 1], ["step", "mus-parede", 2], ["step", "mus-catalogo", 3], ["step", "mus-parede", 4], ["compare", "mus-duas", 1], ["cta", "mus-ingresso", 5]]],
+    ["mus-vago-serie", "Pedestal vazio", "Todo mundo olha para um lugar que ainda é seu.", "arquitetura", "engajamento", "vago", [["cover", "mus-sala", 1], ["quote", "mus-frase", 2], ["step", "mus-parede", 2], ["step", "mus-catalogo", 3], ["step", "mus-parede", 4], ["cta", "mus-ingresso", 5]]],
+    ["mus-visita-serie", "Audioguia", "Como explicar para quem chega pela primeira vez.", "idiomas", "metodo", "visita", [["cover", "mus-sala", 1], ["step", "mus-catalogo", 2], ["step", "mus-parede", 3], ["step", "mus-parede", 4], ["list", "mus-salas", 1], ["cta", "mus-ingresso", 5]]],
+    ["mus-rascunho-serie", "Estudo número um", "A folha amassada que virou peça principal.", "contabilidade", "metodo", "rascunho", [["cover", "mus-sala", 1], ["step", "mus-parede", 2], ["step", "mus-catalogo", 3], ["step", "mus-parede", 4], ["compare", "mus-duas", 1], ["cta", "mus-ingresso", 5]]],
+    ["mus-detalhe-serie", "Miudeza gigante", "Um clipe do tamanho de uma estátua.", "estetica", "repertorio", "detalhe", [["cover", "mus-sala", 1], ["step", "mus-catalogo", 2], ["step", "mus-parede", 3], ["quote", "mus-frase", 1], ["step", "mus-parede", 4], ["cta", "mus-ingresso", 5]]],
+    ["mus-calma-serie", "O banco da sala", "Uma visita sem pressa.", "psicologia", "metodo", "calma", [["cover", "mus-sala", 1], ["step", "mus-parede", 2], ["step", "mus-catalogo", 3], ["list", "mus-salas", 1], ["step", "mus-parede", 4], ["cta", "mus-ingresso", 5]]],
+  ],
+  single: [
+    ["mus-peca", "Peça da semana", "O objeto do nicho em cima do pedestal.", "fitness", "engajamento", "acervo", [["cover", "mus-sala", 1]]],
+    ["mus-vazio", "Lugar reservado", "Um pedestal vazio e uma provocação.", "moda", "engajamento", "vago", [["quote", "mus-sala", 1]]],
+    ["mus-parede", "Texto de parede", "Uma frase do tamanho da sala.", "exatas", "engajamento", "rascunho", [["quote", "mus-frase", 1]]],
+    ["mus-ficha", "Ficha de catálogo", "Uma dica com a peça em destaque.", "confeitaria", "metodo", "detalhe", [["step", "mus-catalogo", 3]]],
+    ["mus-par", "Duas peças", "O que cansa e o que resolve, lado a lado.", "cursos", "correcao", "redoma", [["compare", "mus-duas", 1]]],
+    ["mus-mapa", "Planta das salas", "Uma lista em placa de museu.", "enem", "metodo", "visita", [["list", "mus-salas", 1]]],
+  ],
+  story: [
+    ["story-mus-sala", "Story sala do museu", "Peça gigante e público pequeno.", "pet", "repertorio", "acervo", [["cover", "mus-sala", 1]]],
+    ["story-mus-vaso", "Story emenda de ouro", "Um vaso colado e uma frase.", "manifesto", "engajamento", "emenda", [["quote", "mus-sala", 1]]],
+    ["story-mus-frase", "Story texto de parede", "Uma frase para uma pessoa só ler.", "concursos", "engajamento", "calma", [["quote", "mus-frase", 1]]],
+    ["story-mus-ficha", "Story ficha de catálogo", "Uma dica com a peça em destaque.", "reforco", "metodo", "visita", [["step", "mus-catalogo", 2]]],
+    ["story-mus-mapa", "Story planta das salas", "Uma lista em placa de museu.", "creator", "metodo", "detalhe", [["list", "mus-salas", 1]]],
+    ["story-mus-ingresso", "Story ingresso", "Convite com ingresso para destacar.", "arquitetura", "engajamento", "vago", [["cta", "mus-ingresso", 5]]],
+  ],
+};
+
+/** Achados: posts de indicação, com objeto no campo por fora e janelas abraçadas por dentro. */
+const ACHADO: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["ach-sites-serie", "Três sites", "Indicações de verdade para cada nicho.", "creator", "repertorio", "sites", [["cover", "ach-campo", 1], ["step", "ach-janela", 2], ["step", "ach-janela", 3], ["step", "ach-janela", 4], ["cta", "ach-salve", 5]]],
+    ["ach-salvos-serie", "Você salvou e nunca abriu", "Uma faxina na pasta de salvos.", "geral", "metodo", "salvos", [["cover", "ach-campo", 1], ["step", "ach-vitrine", 2], ["step", "ach-janela", 3], ["step", "ach-janela", 4], ["compare", "ach-duas", 1], ["cta", "ach-salve", 5]]],
+    ["ach-indico-serie", "Eu indico", "Como indicar alguém do jeito certo.", "pet", "engajamento", "indico", [["cover", "ach-campo", 1], ["step", "ach-janela", 2], ["step", "ach-vitrine", 3], ["compare", "ach-duas", 1], ["step", "ach-janela", 4], ["cta", "ach-salve", 5]]],
+    ["ach-menos-serie", "Faça menos", "Um sofá no campo e três coisas para cortar.", "psicologia", "repertorio", "menos", [["cover", "ach-campo", 1], ["step", "ach-janela", 2], ["step", "ach-janela", 3], ["quote", "ach-foto", 1], ["step", "ach-vitrine", 4], ["cta", "ach-salve", 5]]],
+    ["ach-ferramenta-serie", "A ferramenta que se usa", "Escolher pouco e usar bem.", "exatas", "metodo", "ferramenta", [["cover", "ach-campo", 1], ["step", "ach-vitrine", 2], ["step", "ach-janela", 3], ["list", "ach-lista", 1], ["step", "ach-janela", 4], ["cta", "ach-salve", 5]]],
+    ["ach-antes-serie", "Antes de dizer sim", "Três perguntas na porta de entrada.", "advocacia", "correcao", "antes", [["cover", "ach-campo", 1], ["step", "ach-janela", 2], ["step", "ach-vitrine", 3], ["step", "ach-janela", 4], ["compare", "ach-duas", 1], ["cta", "ach-salve", 5]]],
+    ["ach-degraca-serie", "Não custa nada", "O que muda a semana sem gastar.", "enem", "metodo", "degraca", [["cover", "ach-campo", 1], ["step", "ach-janela", 2], ["step", "ach-vitrine", 3], ["step", "ach-janela", 4], ["list", "ach-lista", 1], ["cta", "ach-salve", 5]]],
+    ["ach-costume-serie", "Vira costume", "Regar todo dia, um pouco.", "nutricao", "metodo", "costume", [["cover", "ach-campo", 1], ["step", "ach-vitrine", 2], ["step", "ach-janela", 3], ["step", "ach-janela", 4], ["compare", "ach-duas", 1], ["cta", "ach-salve", 5]]],
+  ],
+  single: [
+    ["ach-achado", "Achado da semana", "Uma indicação em uma janela.", "arquitetura", "repertorio", "sites", [["step", "ach-janela", 2]]],
+    ["ach-porta", "Porta no campo", "Título aberto e uma porta no meio do nada.", "contabilidade", "correcao", "antes", [["cover", "ach-campo", 1]]],
+    ["ach-orelhao", "Orelhão no campo", "Uma indicação que chama atenção.", "confeitaria", "engajamento", "indico", [["cover", "ach-campo", 1]]],
+    ["ach-pausa", "Hoje é sofá", "Uma frase de descanso com o sofá na relva.", "estetica", "engajamento", "menos", [["quote", "ach-campo", 1]]],
+    ["ach-pontos", "Foto em pontos", "A foto do nicho se desfaz em retícula.", "moda", "engajamento", "costume", [["quote", "ach-foto", 1]]],
+    ["ach-troca", "Duas janelas", "O que cansa e o que resolve.", "cursos", "correcao", "ferramenta", [["compare", "ach-duas", 1]]],
+  ],
+  story: [
+    ["story-ach-sites", "Story três sites", "Capa de indicação com o computador no campo.", "concursos", "repertorio", "sites", [["cover", "ach-campo", 1]]],
+    ["story-ach-janela", "Story achado", "Uma indicação em uma janela.", "idiomas", "repertorio", "sites", [["step", "ach-janela", 2]]],
+    ["story-ach-foto", "Story foto em pontos", "Foto inteira e frase larga.", "fitness", "engajamento", "costume", [["quote", "ach-foto", 2]]],
+    ["story-ach-lista", "Story lista riscada", "Números com volta de pincel.", "reforco", "metodo", "degraca", [["list", "ach-lista", 1]]],
+    ["story-ach-objeto", "Story objeto no céu", "O objeto da história em um cartão.", "manifesto", "metodo", "ferramenta", [["step", "ach-vitrine", 3]]],
+    ["story-ach-salve", "Story salve este", "Marcador de página e convite.", "creator", "engajamento", "salvos", [["cta", "ach-salve", 5]]],
+  ],
+};
+
+/** Mesma Tecla: a palavra e o personagem se repetem para falar de repetição. */
+const TECLA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["tec-repete-serie", "Repete, repete, repete", "A mesma ideia dita até virar marca.", "creator", "repertorio", "repete", [["cover", "tec-moldura", 1], ["step", "tec-grade", 2], ["step", "tec-biscoito", 3], ["step", "tec-fila", 4], ["compare", "tec-dois", 1], ["cta", "tec-volta", 5]]],
+    ["tec-igual-serie", "Todo mundo igual", "Um diferente no meio da fila.", "contabilidade", "correcao", "igual", [["cover", "tec-fila", 1], ["step", "tec-biscoito", 2], ["step", "tec-grade", 3], ["compare", "tec-dois", 1], ["step", "tec-eco", 4], ["cta", "tec-volta", 5]]],
+    ["tec-maisuma-serie", "Mais uma vez", "Como o difícil vira costume.", "pet", "metodo", "maisuma", [["cover", "tec-moldura", 1], ["step", "tec-biscoito", 2], ["step", "tec-grade", 3], ["list", "tec-lista", 1], ["step", "tec-fila", 4], ["cta", "tec-volta", 5]]],
+    ["tec-amanha-serie", "Amanhã eu faço", "A desculpa que tem agenda própria.", "idiomas", "correcao", "amanha", [["cover", "tec-dupla", 1], ["step", "tec-grade", 2], ["step", "tec-biscoito", 3], ["step", "tec-eco", 4], ["compare", "tec-dois", 1], ["cta", "tec-volta", 5]]],
+    ["tec-porque-serie", "A pergunta de sempre", "Dúvida repetida vira conteúdo.", "psicologia", "engajamento", "porque", [["cover", "tec-dupla", 1], ["step", "tec-eco", 2], ["step", "tec-grade", 3], ["step", "tec-biscoito", 4], ["list", "tec-lista", 1], ["cta", "tec-volta", 5]]],
+    ["tec-tododia-serie", "Um pouco por dia", "Rotina pequena que aguenta quarta-feira.", "nutricao", "metodo", "tododia", [["cover", "tec-moldura", 1], ["step", "tec-grade", 2], ["step", "tec-fila", 3], ["list", "tec-lista", 1], ["step", "tec-biscoito", 4], ["cta", "tec-volta", 5]]],
+    ["tec-denovo-serie", "De novo, não", "O mesmo erro no mesmo lugar.", "concursos", "correcao", "denovo", [["cover", "tec-dupla", 1], ["step", "tec-fila", 2], ["step", "tec-grade", 3], ["compare", "tec-dois", 1], ["step", "tec-biscoito", 4], ["cta", "tec-volta", 5]]],
+    ["tec-voltei-serie", "Cliente que volta", "O motivo da segunda visita.", "confeitaria", "bastidores", "voltei", [["cover", "tec-moldura", 1], ["step", "tec-eco", 2], ["step", "tec-grade", 3], ["step", "tec-biscoito", 4], ["compare", "tec-dois", 1], ["cta", "tec-volta", 5]]],
+  ],
+  single: [
+    ["tec-quadro", "Quadro na parede", "Moldura dourada com a palavra em três adesivos.", "moda", "engajamento", "voltei", [["cover", "tec-moldura", 1]]],
+    ["tec-medo", "Sem medo de repetir", "Título em adesivo e personagem em par.", "geral", "engajamento", "repete", [["quote", "tec-dupla", 1]]],
+    ["tec-diferente", "O diferente da fila", "Uma fila igual e um fora do padrão.", "arquitetura", "correcao", "igual", [["quote", "tec-fila", 1]]],
+    ["tec-agenda", "Amanhã ou terça", "Duas agendas para a mesma tarefa.", "enem", "correcao", "amanha", [["compare", "tec-dois", 1]]],
+    ["tec-eco", "Palavra em eco", "A palavra enche a página atrás do bicho.", "fitness", "engajamento", "maisuma", [["quote", "tec-eco", 1]]],
+    ["tec-recado", "Recado no guardanapo", "Cartão ondulado com tarjas tracejadas.", "reforco", "repertorio", "tododia", [["step", "tec-biscoito", 3]]],
+  ],
+  story: [
+    ["story-tec-quadro", "Story quadro", "Moldura dourada e três adesivos.", "estetica", "engajamento", "tododia", [["cover", "tec-moldura", 1]]],
+    ["story-tec-par", "Story em par", "Título em adesivo e personagem em dobro.", "advocacia", "correcao", "denovo", [["quote", "tec-dupla", 1]]],
+    ["story-tec-fila", "Story fila", "Muitos iguais e um diferente.", "creator", "engajamento", "igual", [["quote", "tec-fila", 1]]],
+    ["story-tec-recado", "Story recado", "Cartão ondulado sobre papel amassado.", "exatas", "metodo", "porque", [["step", "tec-biscoito", 3]]],
+    ["story-tec-lista", "Story lista", "Itens numerados em selos ondulados.", "cursos", "metodo", "maisuma", [["list", "tec-lista", 1]]],
+    ["story-tec-volta", "Story volte sempre", "Personagem grande e um convite.", "confeitaria", "engajamento", "voltei", [["cta", "tec-volta", 5]]],
+  ],
+};
+
+/** Natureza-morta: um objeto numa mesa de estúdio conta a história e volta em cada página com outro tratamento. */
+const NATUREZA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["nat-pavio-serie", "Queimando pelas pontas", "A vela que acaba antes da semana.", "psicologia", "correcao", "pavio", [["cover", "nat-mesa", 1], ["step", "nat-perto", 2], ["step", "nat-folhas", 3], ["step", "nat-tinta", 4], ["compare", "nat-dois", 1], ["cta", "nat-restos", 5]]],
+    ["nat-ratoeira-serie", "Bom demais", "A oferta com mola e as perguntas certas.", "advocacia", "correcao", "ratoeira", [["cover", "nat-mesa", 1], ["step", "nat-perto", 2], ["step", "nat-folhas", 3], ["compare", "nat-dois", 1], ["step", "nat-tinta", 4], ["cta", "nat-restos", 5]]],
+    ["nat-castelo-serie", "Castelo de cartas", "O que está alto e sem base.", "contabilidade", "metodo", "castelo", [["cover", "nat-mesa", 1], ["step", "nat-tinta", 2], ["step", "nat-folhas", 3], ["list", "nat-lista", 1], ["step", "nat-perto", 4], ["cta", "nat-restos", 5]]],
+    ["nat-gelo-serie", "Depois eu vejo", "O preço de adiar, em gotas.", "idiomas", "engajamento", "gelo", [["cover", "nat-mesa", 1], ["step", "nat-perto", 2], ["step", "nat-folhas", 3], ["step", "nat-tinta", 4], ["compare", "nat-dois", 1], ["cta", "nat-restos", 5]]],
+    ["nat-doce-serie", "Doce e rápido", "Recompensa curta e o que fica no palito.", "creator", "repertorio", "pirulito", [["cover", "nat-mesa", 1], ["step", "nat-tinta", 2], ["step", "nat-folhas", 3], ["compare", "nat-dois", 1], ["step", "nat-perto", 4], ["cta", "nat-restos", 5]]],
+    ["nat-lapis-serie", "Quase pronto", "Tanto ajuste que o lápis acabou.", "arquitetura", "correcao", "toco", [["cover", "nat-mesa", 1], ["step", "nat-perto", 2], ["step", "nat-folhas", 3], ["list", "nat-lista", 1], ["step", "nat-tinta", 4], ["cta", "nat-restos", 5]]],
+    ["nat-ovo-serie", "Vai com calma", "O que é novo e pede cuidado.", "geral", "metodo", "ovo", [["cover", "nat-mesa", 1], ["step", "nat-tinta", 2], ["step", "nat-folhas", 3], ["compare", "nat-dois", 1], ["step", "nat-perto", 4], ["cta", "nat-restos", 5]]],
+    ["nat-telefone-serie", "Ninguém atende", "O silêncio que responde por você.", "moda", "engajamento", "telefone", [["cover", "nat-mesa", 1], ["step", "nat-perto", 2], ["step", "nat-folhas", 3], ["compare", "nat-dois", 1], ["list", "nat-lista", 1], ["cta", "nat-restos", 5]]],
+  ],
+  single: [
+    ["nat-vela", "Vela na mesa", "Cena de estúdio com título em massinha.", "psicologia", "engajamento", "pavio", [["cover", "nat-mesa", 1]]],
+    ["nat-isca", "Isca em uma cor", "Ratoeira em duas tintas e frase com fio.", "contabilidade", "correcao", "ratoeira", [["quote", "nat-tinta", 1]]],
+    ["nat-cartas", "Dois tempos do castelo", "O castelo caído e o castelo de pé.", "arquitetura", "correcao", "castelo", [["compare", "nat-dois", 1]]],
+    ["nat-palito", "Palito de perto", "Doce enorme no escuro e frase solta.", "nutricao", "engajamento", "pirulito", [["quote", "nat-perto", 1]]],
+    ["nat-toco", "Folhas e lápis", "Um texto em folhas empilhadas.", "enem", "repertorio", "toco", [["step", "nat-folhas", 3]]],
+    ["nat-gancho", "Telefone na mesa", "O telefone que toca sozinho.", "creator", "engajamento", "telefone", [["cover", "nat-mesa", 1]]],
+  ],
+  story: [
+    ["story-nat-vela", "Story vela", "Mesa, vela e um recado.", "psicologia", "engajamento", "pavio", [["cover", "nat-mesa", 1]]],
+    ["story-nat-gelo", "Story gelo", "Frase com fio e gelo em uma cor.", "fitness", "engajamento", "gelo", [["quote", "nat-tinta", 1]]],
+    ["story-nat-ovo", "Story ovo", "Folhas empilhadas com um cuidado.", "pet", "metodo", "ovo", [["step", "nat-folhas", 3]]],
+    ["story-nat-isca", "Story isca", "Ratoeira de perto e frase solta.", "advocacia", "correcao", "ratoeira", [["quote", "nat-perto", 1]]],
+    ["story-nat-lapis", "Story lápis", "Apontando e escrevendo, lado a lado.", "concursos", "correcao", "toco", [["compare", "nat-dois", 1]]],
+    ["story-nat-convite", "Story convite", "O que sobrou do doce e uma chamada.", "confeitaria", "engajamento", "pirulito", [["cta", "nat-restos", 5]]],
+  ],
+};
 
 /** Muito Prazer: apresentação pessoal, com personagem montável que atravessa as páginas. */
 const PRAZER: Record<TemplateFormatKind, IdeaSpec[]> = {
@@ -782,6 +932,11 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => MEIA[format].map(buildIdea(format, "meia"))),
+    ...(["carousel", "single", "story"] as const).flatMap(format => MUSEU[format].map(buildIdea(format, "museu"))),
+    ...(["carousel", "single", "story"] as const).flatMap(format => ACHADO[format].map(buildIdea(format, "achado"))),
+    ...(["carousel", "single", "story"] as const).flatMap(format => TECLA[format].map(buildIdea(format, "tecla"))),
+    ...(["carousel", "single", "story"] as const).flatMap(format => NATUREZA[format].map(buildIdea(format, "natureza"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => PRAZER[format].map(buildIdea(format, "prazer"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => PRECO[format].map(buildIdea(format, "preco"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => DIA[format].map(buildIdea(format, "dia"))),

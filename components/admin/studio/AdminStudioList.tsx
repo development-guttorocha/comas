@@ -35,6 +35,8 @@ import { useNiche } from "./useNiche";
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
+import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
+import { GOOGLE_CALENDAR_SETTINGS_HREF, googleSyncTrashWarning } from "./googleSyncFeedback";
 import { CloseIcon, CopyIcon, ImageIcon, LinkIcon, MicIcon, PlusIcon, SearchIcon, SparkIcon, TrashIcon } from "../icons";
 import Skeleton from "../Skeleton";
 import styles from "../admin.module.css";
@@ -551,12 +553,23 @@ export default function AdminStudioList() {
     if (!confirm(`Mover o post inteiro "${doc.title}" para a lixeira? Ele pode ser restaurado por 30 dias.`)) return;
     try {
       const res = await fetch(`/api/social/posts?id=${encodeURIComponent(doc.id)}`, { method: "DELETE" });
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        const data = await res.json().catch(() => null);
         throw new Error((data as { error?: string } | null)?.error || "Não foi possível excluir o post.");
       }
       setDocs(list => (list ?? []).filter(item => item.id !== doc.id));
-      show("Post movido para a lixeira.");
+      const warning = googleSyncTrashWarning((data as { googleSync?: GoogleCalendarSyncResult } | null)?.googleSync, "trash");
+      if (warning) {
+        show(
+          warning.text,
+          "bad",
+          warning.needsReconnect
+            ? { action: { label: "Reconectar Google", onClick: () => router.push(GOOGLE_CALENDAR_SETTINGS_HREF) } }
+            : undefined,
+        );
+      } else {
+        show("Post movido para a lixeira.");
+      }
     } catch (err) {
       show(err);
     }

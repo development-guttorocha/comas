@@ -1,3 +1,4 @@
+import { horizonOf, shiftElement } from "./perspective";
 import { CANVAS_SIZE, type CanvasElement } from "./canvas";
 import type { StudioAspect } from "./studioTypes";
 
@@ -35,8 +36,9 @@ export function moveSelectedElements(
   // Clamp the whole group, not individual elements, so they never drift apart.
   const mx = Math.round(Math.min(Math.max(dx, -bounds.x), Math.max(-bounds.x, width - bounds.x - bounds.w)));
   const my = Math.round(Math.min(Math.max(dy, -bounds.y), Math.max(-bounds.y, height - bounds.y - bounds.h)));
-  const chosen = new Set(ids);
-  return all.map(el => chosen.has(el.id) && multiSelectable(el) && !el.locked ? { ...el, x: el.x + mx, y: el.y + my } : el);
+  const chosen = new Set(ids), goes = (el: CanvasElement) => chosen.has(el.id) && multiSelectable(el) && !el.locked;
+  const crowd = all.filter(goes).every(el => horizonOf(el) !== undefined);
+  return all.map(el => goes(el) ? shiftElement(el, mx, my, crowd) : el);
 }
 
 /**

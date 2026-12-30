@@ -7,6 +7,7 @@ import type { SocialPalette } from "@/lib/social/types";
 import { PRINTS } from "@/components/social/CartazShapes";
 import st from "../studioEditor.module.css";
 import { ColorField } from "./ColorField";
+import { DashChips } from "./DashChips";
 import { ObjectChoice } from "../LookPanel";
 
 export type ShapeInspectorProps = {
@@ -50,6 +51,7 @@ const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
 export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps) {
   const kind = shapeStrokeKind(el.shape);
   const opacity = el.opacity ?? DEFAULT_OPACITY[el.shape] ?? 1;
+  const isBox = el.shape === "rect" || el.shape === "circle";
   const hasRadius = el.shape === "rect" || el.shape === "frame" || el.shape === "phone";
   const strokeDefault = SHAPE_STROKE_WIDTH[el.shape] ?? 0;
   const strokeMax = Math.max(24, Math.ceil(strokeDefault), Math.ceil(kind === "stroke" ? shapeStrokeWidth(el) : 0));
@@ -183,7 +185,25 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
             unit="px"
             onChange={v => patch({ borderWidth: v })}
           />
+          {isBox && el.borderWidth ? <DashChips value={el.dash} onChange={dash => patch({ dash })} /> : null}
         </>
+      ) : null}
+
+      {isBox ? (
+        <Slider label="Borda ondulada" value={el.wave ?? 0} min={0} max={160} step={2} unit="px" onChange={v => patch({ wave: v || undefined })} />
+      ) : null}
+      {el.shape === "circle" && !el.wave && Math.abs(el.w - el.h) > 4 ? (
+        <div className={st.pillGrid}>
+          <button type="button" className={st.softChip} aria-pressed={!el.oval} onClick={() => patch({ oval: undefined })}>Pílula</button>
+          <button type="button" className={st.softChip} aria-pressed={Boolean(el.oval)} onClick={() => patch({ oval: true })}>Oval</button>
+        </div>
+      ) : null}
+
+      {(el.shape === "rect" && !el.wave) || el.shape === "frame" ? (
+        <div className={st.pillGrid}>
+          <button type="button" className={st.softChip} aria-pressed={Boolean(el.arch)} onClick={() => patch({ arch: el.arch ? undefined : true })}>Alto em arco</button>
+          {el.shape === "frame" ? <button type="button" className={st.softChip} aria-pressed={Boolean(el.single)} onClick={() => patch({ single: el.single ? undefined : true })}>Um fio só</button> : null}
+        </div>
       ) : null}
 
       <Slider
@@ -196,7 +216,7 @@ export function ShapeStyleInspector({ el, palette, patch }: ShapeInspectorProps)
         onChange={v => patch({ opacity: v / 100 })}
       />
 
-      {hasRadius ? (
+      {hasRadius && !el.wave ? (
         <Slider
           label="Cantos arredondados"
           value={el.radius ?? (el.shape === "frame" ? 22 : el.shape === "phone" ? 68 : 24)}

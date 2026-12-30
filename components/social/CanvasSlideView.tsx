@@ -1,5 +1,6 @@
 "use client";
 
+import { edgeCss, wavyBox, wavyOval } from "@/lib/social/edges";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import {
   CANVAS_MARGIN,
@@ -29,6 +30,7 @@ import { nicheObjectById, type NicheObject } from "@/lib/social/nicheObjects";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
 import { hasObjectPhoto, ObjectCutout, studioWall } from "./EnsaioShapes";
 import { hasExactWidths, lineMetrics, measuredWidth } from "@/lib/social/fontMetrics";
+import { staggerEm } from "@/lib/social/looseLines";
 import { altVoice, mixedWidth, mixRuns, SWASH_TUCK, wordsIn, type TextMix } from "@/lib/social/textMix";
 import { logoTone, signatureOf } from "@/lib/social/brandLook";
 import { InkPhoto } from "./InkShapes";
@@ -37,7 +39,7 @@ import { textureCss } from "@/lib/social/textureCss";
 import { copyMaskUrl, wornMaskUrl } from "@/lib/social/grainPng";
 import { beadSrc } from "@/lib/social/letterBeads";
 import { nearestWeight, webFontStack, webFontWeights } from "@/lib/social/webFonts";
-import { warpPlate, warpText } from "@/lib/social/warp";
+import { warpPlate, warpText, type WarpPath } from "@/lib/social/warp";
 import { PRICE_GAP, PRICE_SCALE, priceEm, priceLift, splitPrice, type PriceParts } from "@/lib/social/price";
 import { LetterOverlay, PointOverlay, type FineEdit } from "./FineEdit";
 import { SketchText } from "./SketchArt";
@@ -46,6 +48,7 @@ import { useWebFonts } from "./webFontLoader";
 import { DrawOverlay, PathArtwork, type PenMode } from "./FreehandLayer";
 import type { StudioAspect } from "@/lib/social/studioTypes";
 import { isFrontCutout } from "@/lib/social/photoTrace";
+import { horizonOf, walk } from "@/lib/social/perspective";
 import { isPassiveDecor as isPassiveDecorEl, moveSelectedElements, scaleSelectedElements, selectedBounds, type SelectionBounds } from "@/lib/social/multiSelection";
 import { SNAP_SCREEN_PX, snapGuides, snapMove, snapResize, snapTargets, STORY_SAFE, type SnapGuide, type SnapTargets } from "@/lib/social/snapping";
 import type { SocialPalette, SocialTheme } from "@/lib/social/types";
@@ -84,6 +87,46 @@ function liveWidth(el: CanvasTextEl, text: string): number | null {
   return ruler.measureText(text).width / 100 + text.length * (el.letterSpacing ?? 0);
 }
 
+/** Linhas soltas: cada uma com o seu recuo e, se quiser, um fio embaixo. */
+function LooseLines({ el, text, draw }: { el: CanvasTextEl; text: string; draw: (line: string) => ReactNode }) {
+  const side = el.align === "right" ? "marginRight" : "marginLeft";
+  return (
+    <span style={{ display: "flex", flexDirection: "column", alignItems: el.align === "center" ? "center" : el.align === "right" ? "flex-end" : "flex-start", width: "100%" }}>
+      {text.split("\n").filter(l => l.trim()).map((l, i) => (
+        <span key={i} style={{ position: "relative", whiteSpace: "nowrap", [side]: el.stagger ? `${(el.align === "center" ? staggerEm(el.stagger, i) - 0.5 * (el.stagger / 100) : staggerEm(el.stagger, i)).toFixed(3)}em` : undefined }}>
+          {draw(l.trim())}
+          {el.lineRule ? <span aria-hidden style={{ position: "absolute", left: "-0.04em", right: "-0.04em", bottom: "0.02em", height: `${(el.lineRule / 100).toFixed(3)}em`, background: "currentColor" }} /> : null}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Maior corpo em que o texto, quebrado pela largura real das palavras, cabe na caixa. */
+function wrappedSize(el: CanvasTextEl, plain: string): number {
+  const em = (t: string) => measuredWidth(el.webFont, el.weight, Boolean(el.italic), t, el.letterSpacing ?? 0) ?? liveWidth(el, t) ?? t.length * 0.6;
+  const words = (el.upper ? plain.toUpperCase() : plain).split(/\s+/).filter(Boolean).map(em), gap = em(" "), lh = el.lineHeight ?? 1.2;
+  for (let size = el.size; size > 12; size -= 1) {
+    const room = (el.w * 0.99) / size;
+    if (words.some(w => w > room)) continue;
+    let lines = 1, cur = 0;
+    for (const w of words) {
+      const next = cur ? cur + gap + w : w;
+      if (next > room) { lines++; cur = w; } else cur = next;
+    }
+    if (lines * size * lh <= el.h * 1.02) return size;
+  }
+  return 12;
+}
+
+/** Largura, em corpos, da linha mais comprida que a pessoa escreveu. */
+function widestRow(el: CanvasTextEl, plain: string): number {
+  const rows = (el.upper ? plain.toUpperCase() : plain).split("\n").map(r => measuredWidth(el.webFont, el.weight, Boolean(el.italic), r, el.letterSpacing ?? 0) ?? liveWidth(el, r));
+  return Math.max(...rows.map((r, i) => (r ?? 0) + staggerEm(el.stagger, i)));
+}
+/** O corpo escolhido só cabe se a linha quebrar (ver `wrappedSize`). */
+const mustWrap = (el: CanvasTextEl, rawText: string, size: number) => el.measured === "lines" && widestRow(el, stripMarks(rawText).trim()) * size > el.w * 1.04;
+
 /** Gently shrinks font size when text grows longer than its box, avoiding clipping or overlap. */
 function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
@@ -96,9 +139,10 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   }
   // Linha medida na fonte real: só encolhe quando o texto passa da caixa, e nunca por estimativa.
   if (el.measured === "lines") {
-    const rows = (el.upper ? plain.toUpperCase() : plain).split("\n").map(r => measuredWidth(el.webFont, el.weight, Boolean(el.italic), r, el.letterSpacing ?? 0) ?? liveWidth(el, r));
-    const em = Math.max(...rows.map(r => r ?? 0));
-    return em > 0 ? Math.max(12, Math.min(el.size, Math.floor((el.w * 1.02) / em))) : el.size;
+    const em = widestRow(el, plain);
+    const whole = em > 0 ? Math.max(12, Math.min(el.size, Math.floor((el.w * 1.02) / em))) : el.size;
+    // Texto novo, bem mais comprido que o do modelo: quebra em mais linhas em vez de virar uma linha miúda.
+    return whole < el.size * 0.8 && !el.stagger && !el.lineRule ? Math.max(whole, wrappedSize(el, plain)) : whole;
   }
   if (el.measured) {
     const shown = el.upper ? plain.toUpperCase() : plain;
@@ -112,9 +156,11 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const baseFactor =
     el.font === "display" ? 0.68 : el.font === "hand" ? 0.48 : el.font === "serif" ? 0.56 : el.font === "condensed" ? 0.44 : el.font === "mono" ? 0.64 : 0.55;
   const charFactor = variantCharFactor(el.variant, Math.max(0.2, (el.upper ? baseFactor + 0.06 : baseFactor) + (el.letterSpacing ?? 0)));
+  // Folga escolhida pela pessoa, no lugar da padrão da caixa.
+  const own = el.variant === "card" && el.boxPad !== undefined ? 2 * el.boxPad + 8 : undefined;
   const listIndent = el.list ? el.size * 1.15 : 0;
-  const availW = Math.max(100, el.w - padX - listIndent);
-  const availH = Math.max(32, el.h - padY);
+  const availW = Math.max(100, el.w - (own ?? padX) - listIndent);
+  const availH = Math.max(32, el.h - (own ?? padY));
   const lh = el.lineHeight ?? 1.2;
 
   let size = el.size;
@@ -306,7 +352,7 @@ function PieceText({ text, el, palette, parentBg, fontSize }: { text: string; el
           const own = el.color && el.color !== "contrast" ? resolveColor(el.color, palette, bg) : undefined;
           const step = lines.length > 1 && el.align !== "center" ? `${i % 2 ? 0.34 : 0}em` : undefined;
           return (
-            <span key={i} style={{ position: "relative", zIndex: lines.length - i, whiteSpace: "nowrap", lineHeight: 1, background: bg, color: own && contrastRatio(own, bg) >= 3 ? own : resolveColor("contrast", palette, bg), padding: "0.13em 0.22em 0.15em", marginTop: i ? "-0.03em" : 0, marginLeft: el.align === "right" ? undefined : step, marginRight: el.align === "right" ? step : undefined, transform: `rotate(${(i % 2 ? 0.9 : -1.4).toFixed(1)}deg)`, boxShadow: shadowCss(el.shadow) }}>
+            <span key={i} style={{ position: "relative", zIndex: lines.length - i, whiteSpace: "nowrap", lineHeight: 1, background: bg, color: own && contrastRatio(own, bg) >= 3 ? own : resolveColor("contrast", palette, bg), padding: "0.13em 0.22em 0.15em", marginTop: i ? "-0.03em" : 0, marginLeft: el.align === "right" ? undefined : step, marginRight: el.align === "right" ? step : undefined, transform: `rotate(${(i % 2 ? 0.9 : -1.4).toFixed(1)}deg)`, boxShadow: shadowCss(el.shadow), borderRadius: el.corner, ...edgeCss(el.borderWidth, el.borderWidth ? resolveColor(el.borderColor ?? "contrast", palette, bg) : undefined, el.dash) }}>
               {el.upper ? line.trim().toUpperCase() : line.trim()}
             </span>
           );
@@ -408,6 +454,27 @@ function contourShadow(fontSize: number, color: string, outer = 0, outerColor = 
   return [...ring, ...(flat ? [] : [`0 ${Math.round(r * 1.9)}px ${Math.round(r * 1.4)}px rgba(20,12,18,0.38)`])].join(", ");
 }
 
+/** Altura aproximada de uma linha: o relevo acompanha o tamanho da letra. */
+const claySize = (text: string, w: number, h: number) => Math.min(h / Math.max(1, stripMarks(text).split("\n").length), w / 3);
+/**
+ * Massinha: a letra ganha corpo com um traço da própria cor, e dois traços desfocados, presos dentro dela,
+ * fazem a luz de cima e a sombra de baixo. Só CSS e `clip-path` dentro do SVG, que saem iguais no PNG.
+ */
+function Clay({ id, paths, depth, size, fill }: { id: string; paths: WarpPath[]; depth: number; size: number; fill: (p: WarpPath) => string }) {
+  const u = Math.max(2, (size * (0.25 + depth / 100)) / 30), clip = `clay-${id}`;
+  const all = paths.map(p => p.d).join("");
+  return (
+    <g style={{ filter: `drop-shadow(${(u * 0.9).toFixed(1)}px ${(u * 1.7).toFixed(1)}px ${(u * 1.1).toFixed(1)}px rgba(10,6,14,0.42))` }}>
+      <defs><clipPath id={clip}><path d={all} /></clipPath></defs>
+      {paths.map((p, i) => <path key={i} d={p.d} fill={fill(p)} />)}
+      <g clipPath={`url(#${clip})`} fill="none" strokeLinejoin="round">
+        <path d={all} stroke="rgba(20,4,16,0.4)" strokeWidth={u * 1.9} transform={`translate(${-u * 0.7} ${-u * 0.95})`} style={{ filter: `blur(${(u * 0.55).toFixed(1)}px)` }} />
+        <path d={all} stroke="rgba(255,255,255,0.72)" strokeWidth={u * 1.3} transform={`translate(${u * 0.62} ${u * 0.8})`} style={{ filter: `blur(${(u * 0.38).toFixed(1)}px)` }} />
+      </g>
+    </g>
+  );
+}
+
 /** Texto deformado, desenhado pelos contornos da fonte: cada linha enche a largura e o bloco enche a caixa. */
 /** Espessura do contorno que passa na frente da foto. */
 const FRONT_LINE = 3;
@@ -430,7 +497,7 @@ export function WarpText({ el, text, color, runColor, line, plateHex }: { el: Ca
   return (
     <svg role="img" aria-label={stripMarks(text)} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: "block", width: "100%", height: "100%", overflow: "visible" }}>
       {plateHex && warp && !line ? <path d={warpPlate(w, h, warp, warpAmount)} fill={plateHex} stroke={plateHex} strokeWidth={(el.platePad ?? 34) * 2} strokeLinejoin="round" /> : null}
-      {paths.map((p, i) => <path key={i} d={p.d} {...(line ? { fill: "none", stroke: color, strokeWidth: line, strokeLinejoin: "round" as const } : { fill: p.color ? runColor(p.color as CanvasColor) : color })} />)}
+      {!line && el.clay && paths.length ? <Clay id={el.id} paths={paths} depth={el.clay} size={claySize(text, w, h)} fill={p => (p.color ? runColor(p.color as CanvasColor) : color)} /> : paths.map((p, i) => <path key={i} d={p.d} {...(line ? { fill: "none", stroke: color, strokeWidth: line, strokeLinejoin: "round" as const } : { fill: p.color ? runColor(p.color as CanvasColor) : color })} />)}
     </svg>
   );
 }
@@ -534,7 +601,7 @@ function echoes(echo: CanvasEcho | undefined, draw: () => ReactNode): ReactNode 
   return Array.from({ length: echo.n }, (_, k) => {
     const i = echo.n - k;
     return (
-      <div key={i} aria-hidden style={{ position: "absolute", inset: 0, transform: `translate(${echo.dx * i}px, ${echo.dy * i}px)`, opacity: echo.fade ? 1 - (i / (echo.n + 1)) * 0.9 : undefined, pointerEvents: "none" }}>
+      <div key={i} aria-hidden style={{ position: "absolute", inset: 0, transform: `translate(${echo.dx * i}px, ${echo.dy * i}px)${echo.turn ? ` rotate(${echo.turn * Math.ceil(i / 2) * (i % 2 ? 1 : -1)}deg)` : ""}`, opacity: echo.fade ? 1 - (i / (echo.n + 1)) * 0.9 : undefined, pointerEvents: "none" }}>
         {draw()}
       </div>
     );
@@ -775,6 +842,23 @@ function ShapeArtwork(props: { el: CanvasShapeEl; palette: SocialPalette; slideB
     </div>
   );
 }
+
+/** Fundo de borda ondulada, com contorno liso ou tracejado. A sombra acompanha as ondas. */
+function WavyBack({ el, fill, border, oval }: { el: Pick<CanvasShapeEl, "w" | "h" | "wave" | "dash" | "borderWidth" | "shadow">; fill: string; border?: string; oval?: boolean }) {
+  const draw = oval ? wavyOval : wavyBox, wave = el.wave ?? 40, bw = border && el.borderWidth ? el.borderWidth : 0;
+  // Por dentro: a mesma onda numa caixa menor, para o traço correr paralelo à beira.
+  const gap = wave * 0.34 + bw, inside = bw > 0 && el.dash === "inside";
+  const strokeProps = { stroke: border, strokeWidth: bw, strokeLinejoin: "round" as const, strokeDasharray: el.dash ? `${bw * 3} ${bw * 2.2}` : undefined };
+  return (
+    <svg aria-hidden viewBox={`0 0 ${el.w} ${el.h}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, overflow: "visible", filter: shapeDropShadow(el.shadow) }}>
+      <path d={draw(el.w, el.h, wave)} fill={fill} {...(bw && !inside ? strokeProps : {})} />
+      {inside ? <path transform={`translate(${gap} ${gap})`} d={draw(el.w - 2 * gap, el.h - 2 * gap, (wave * (el.w - 2 * gap)) / el.w)} fill="none" {...strokeProps} /> : null}
+    </svg>
+  );
+}
+
+/** Alto em meio círculo; embaixo, o canto comum. */
+const archRadius = (w: number, r: number) => `${Math.max(0, w / 2)}px ${Math.max(0, w / 2)}px ${r}px ${r}px`;
 
 function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
   const color = resolveColor(el.fill, palette, slideBg);
@@ -1066,19 +1150,19 @@ function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palett
           position: "relative",
           boxSizing: "border-box",
           border: `${fw}px solid ${color}`,
-          borderRadius: `${r}px`,
+          borderRadius: el.arch ? archRadius(el.w, r) : `${r}px`,
           opacity: el.opacity ?? 0.16,
           pointerEvents: "none",
         }}
       >
-        <div
+        {el.single ? null : <div
           style={{
             position: "absolute",
             inset: 8 + fw,
             border: `${Math.max(1, fw / 2)}px solid ${color}`,
-            borderRadius: `${Math.max(8, r - 8)}px`,
+            borderRadius: el.arch ? archRadius(el.w - 16 - 4 * fw, Math.max(8, r - 8)) : `${Math.max(8, r - 8)}px`,
           }}
-        />
+        />}
       </div>
     );
   }
@@ -1141,6 +1225,9 @@ function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palett
       />
     );
   }
+  if (el.wave && (el.shape === "rect" || el.shape === "circle")) {
+    return <div style={{ width: "100%", height: "100%", position: "relative", opacity }}><WavyBack el={el} fill={color} border={borderHex} oval={el.shape === "circle"} /></div>;
+  }
   return (
     <div
       style={{
@@ -1149,8 +1236,8 @@ function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palett
         boxSizing: "border-box",
         background: color,
         opacity: el.opacity ?? 1,
-        borderRadius: el.shape === "circle" ? "9999px" : `${el.radius ?? 24}px`,
-        border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+        borderRadius: el.shape === "circle" ? (el.oval ? "50%" : "9999px") : el.arch ? archRadius(el.w, el.radius ?? 0) : `${el.radius ?? 24}px`,
+        ...edgeCss(el.borderWidth, borderHex, el.dash),
         boxShadow: shadowCss(el.shadow),
       }}
     />
@@ -1433,6 +1520,13 @@ export default function CanvasSlideView({
 
     if (d.kind === "move") {
       if (d.fullBleed) return;
+      const mover = slide.elements.find(x => x.id === d.id), horizon = mover && horizonOf(mover);
+      if (horizon !== undefined) {
+        // Quem anda pela sala encolhe ao subir e cresce ao descer, com os pés onde a pessoa soltou.
+        setGuides([]);
+        onChangeElement(d.id, clampToMargin(walk(s, horizon, dx, dy), aspect), recordHistory);
+        return;
+      }
       const free = { x: s.x + dx, y: s.y + dy, w: s.w, h: s.h };
       const rotated = Boolean(s.rotation);
       const clamped = clampToMargin(snapping ? snapMove(free, d.snap, threshold, rotated) : free, aspect);
@@ -1599,13 +1693,14 @@ export default function CanvasSlideView({
 
     const hugActive = Boolean(el.hug && (el.variant === "pill" || el.variant === "tarja" || el.variant === "label") && !isEditing);
 
+    const wavy = Boolean(el.wave) && el.variant === "card" && !isEditing;
     const surfaceDecoration: CSSProperties =
       el.variant === "pill"
         ? {
             background: fillHex,
             borderRadius: 999,
             padding: "11px 26px",
-            border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+            ...edgeCss(el.borderWidth, borderHex, el.dash),
             boxShadow: slabCss ?? shadowCss(el.shadow),
           }
         : el.variant === "tarja"
@@ -1613,7 +1708,7 @@ export default function CanvasSlideView({
               background: fillHex,
               borderRadius: 14,
               padding: "16px 28px",
-              border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+              ...edgeCss(el.borderWidth, borderHex, el.dash),
               boxShadow: slabCss ?? shadowCss(el.shadow, "0 10px 26px rgba(18,14,26,0.14)"),
             }
           : el.variant === "note"
@@ -1622,16 +1717,16 @@ export default function CanvasSlideView({
                 background: fillHex || "#F8E07A",
                 borderRadius: "6px 6px 28px 6px",
                 padding: "38px 40px",
-                border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+                ...edgeCss(el.borderWidth, borderHex, el.dash),
                 boxShadow: shadowCss(el.shadow, "0 20px 38px rgba(18,14,26,0.22)"),
               }
             : el.variant === "card"
               ? {
-                  background: fillHex,
-                  borderRadius: 24,
-                  padding: "26px 32px",
-                  border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
-                  boxShadow: slabCss ?? shadowCss(el.shadow),
+                  background: wavy ? undefined : fillHex,
+                  borderRadius: wavy ? undefined : el.oval ? "50%" : el.corner ?? 24,
+                  padding: el.boxPad !== undefined ? el.boxPad : "26px 32px",
+                  ...(wavy ? {} : edgeCss(el.borderWidth, borderHex, el.dash)),
+                  boxShadow: wavy ? undefined : slabCss ?? shadowCss(el.shadow),
                 }
               : el.variant === "bubble"
                 ? {
@@ -1656,7 +1751,7 @@ export default function CanvasSlideView({
                       background: fillHex,
                       borderRadius: 0,
                       padding: "10px 20px",
-                      border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+                      ...edgeCss(el.borderWidth, borderHex, el.dash),
                       boxShadow: slabCss ?? shadowCss(el.shadow),
                     }
                   : {};
@@ -1672,10 +1767,11 @@ export default function CanvasSlideView({
       color: lineOnly ? "transparent" : textHex,
       WebkitTextFillColor: lineOnly ? "transparent" : undefined,
       WebkitTextStroke: lineOnly ? `${FRONT_LINE}px ${textHex}` : undefined,
-      textAlign: el.align,
+      textAlign: el.justify ? "justify" : el.align,
+      textAlignLast: el.justify === "spread" ? "justify" : undefined,
       wordBreak: "break-word",
       whiteSpace: "pre-wrap",
-      textWrap: el.measured && !isEditing ? "nowrap" : fontSize >= 48 && !el.list ? "balance" : undefined,
+      textWrap: el.measured && !isEditing && !mustWrap(el, resolved || el.text, fontSize) ? "nowrap" : fontSize >= 48 && !el.justify && !el.list ? "balance" : undefined,
       fontVariantNumeric: el.role === "chrome" || el.role === "step" ? "tabular-nums" : undefined,
     };
 
@@ -1755,7 +1851,12 @@ export default function CanvasSlideView({
 
     // Balão de mensagem: o desenho fica atrás da caixa de texto, fora do `overflow: hidden` (a sombra não é cortada).
     const withBubble = (content: ReactNode) =>
-      el.variant === "bubble" ? (
+      wavy ? (
+        <div style={{ position: "relative", width: "100%", height: "100%" }}>
+          <WavyBack el={el} fill={fillHex} border={borderHex} oval={el.oval} />
+          <div style={{ position: "absolute", inset: 0 }}>{content}</div>
+        </div>
+      ) : el.variant === "bubble" ? (
         <div style={{ position: "relative", width: "100%", height: "100%" }}>
           <BubbleBack el={el} fill={fillHex} border={borderHex} />
           <div style={{ position: "absolute", inset: 0 }}>{content}</div>
@@ -1900,9 +2001,10 @@ export default function CanvasSlideView({
         fontWeight: alt.weight, fontStyle: alt.italic ? "italic" : "normal",
       } as CSSProperties,
     } : undefined;
+    const loose = Boolean(el.stagger || el.lineRule) && el.variant === "plain" && !el.list && !cap;
     const body = (
       <div style={boxStyle}>
-        <span style={cols > 1 ? { display: "block", width: "100%", columnCount: cols, columnGap: "6%" } : undefined}>
+        <span style={loose ? { display: "block", width: "100%" } : cols > 1 ? { display: "block", width: "100%", columnCount: cols, columnGap: "6%" } : undefined}>
           {cap && el.swash ? (
             <span style={{ fontFamily: webFontStack(el.swash.family, FONT_STACK.script), fontWeight: 400, fontStyle: "normal", fontSize: `${el.swash.scale ?? 1.4}em`, lineHeight: 0, letterSpacing: 0, marginRight: `${-SWASH_TUCK / (el.swash.scale ?? 1.4)}em` }}>
               {el.upper ? cap.toUpperCase() : cap}
@@ -1910,7 +2012,7 @@ export default function CanvasSlideView({
           ) : cap ? <DropCap el={el} letter={cap} fontSize={fontSize} fontFamily={typographyStyle.fontFamily as string} color={runColor("pop")} /> : null}
           {logoMark}
           {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
-          {el.struck ? <Struck color={textHex} size={fontSize}><RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} /></Struck> : <RichRuns mix={mix} text={cap ? (el.swash ? resolved.slice(cap.length) : resolved.slice(cap.length).trimStart()) : resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />}
+          {loose ? <LooseLines el={el} text={resolved} draw={l => <RichRuns mix={mix} text={l} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />} /> : el.struck ? <Struck color={textHex} size={fontSize}><RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} /></Struck> : <RichRuns mix={mix} text={cap ? (el.swash ? resolved.slice(cap.length) : resolved.slice(cap.length).trimStart()) : resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />}
         </span>
         {el.variant === "note" ? (
           <span
