@@ -1571,6 +1571,16 @@
       "sourceUrl": "https://izibizi.app"
     },
     {
+      "id": "cenario-parede-estudio",
+      "label": "Canto de parede de estúdio",
+      "keywords": "fundo parede canto estúdio liso cinza natureza-morta",
+      "category": "photos",
+      "width": 1080,
+      "height": 1920,
+      "author": "izibizi, cena 3D própria",
+      "sourceUrl": "https://izibizi.app"
+    },
+    {
       "id": "cenario-parede",
       "label": "Luz de janela na parede",
       "keywords": "fundo sombra parede sol",

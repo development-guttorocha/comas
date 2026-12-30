@@ -29,6 +29,7 @@ import { nicheObjectById, type NicheObject } from "@/lib/social/nicheObjects";
 import { CanvasImageArt, MaskedPhotoPlaceholder } from "./CanvasImageArt";
 import { hasObjectPhoto, ObjectCutout, studioWall } from "./EnsaioShapes";
 import { hasExactWidths, lineMetrics, measuredWidth } from "@/lib/social/fontMetrics";
+import { staggerEm } from "@/lib/social/looseLines";
 import { altVoice, mixedWidth, mixRuns, SWASH_TUCK, wordsIn, type TextMix } from "@/lib/social/textMix";
 import { logoTone, signatureOf } from "@/lib/social/brandLook";
 import { InkPhoto } from "./InkShapes";
@@ -37,7 +38,7 @@ import { textureCss } from "@/lib/social/textureCss";
 import { copyMaskUrl, wornMaskUrl } from "@/lib/social/grainPng";
 import { beadSrc } from "@/lib/social/letterBeads";
 import { nearestWeight, webFontStack, webFontWeights } from "@/lib/social/webFonts";
-import { warpPlate, warpText } from "@/lib/social/warp";
+import { warpPlate, warpText, type WarpPath } from "@/lib/social/warp";
 import { PRICE_GAP, PRICE_SCALE, priceEm, priceLift, splitPrice, type PriceParts } from "@/lib/social/price";
 import { LetterOverlay, PointOverlay, type FineEdit } from "./FineEdit";
 import { SketchText } from "./SketchArt";
@@ -84,6 +85,21 @@ function liveWidth(el: CanvasTextEl, text: string): number | null {
   return ruler.measureText(text).width / 100 + text.length * (el.letterSpacing ?? 0);
 }
 
+/** Linhas soltas: cada uma com o seu recuo e, se quiser, um fio embaixo. */
+function LooseLines({ el, text, draw }: { el: CanvasTextEl; text: string; draw: (line: string) => ReactNode }) {
+  const side = el.align === "right" ? "marginRight" : "marginLeft";
+  return (
+    <span style={{ display: "flex", flexDirection: "column", alignItems: el.align === "center" ? "center" : el.align === "right" ? "flex-end" : "flex-start", width: "100%" }}>
+      {text.split("\n").filter(l => l.trim()).map((l, i) => (
+        <span key={i} style={{ position: "relative", whiteSpace: "nowrap", [side]: el.stagger ? `${(el.align === "center" ? staggerEm(el.stagger, i) - 0.5 * (el.stagger / 100) : staggerEm(el.stagger, i)).toFixed(3)}em` : undefined }}>
+          {draw(l.trim())}
+          {el.lineRule ? <span aria-hidden style={{ position: "absolute", left: "-0.04em", right: "-0.04em", bottom: "0.02em", height: `${(el.lineRule / 100).toFixed(3)}em`, background: "currentColor" }} /> : null}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** Gently shrinks font size when text grows longer than its box, avoiding clipping or overlap. */
 function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const plain = stripMarks(rawText).trim();
@@ -97,7 +113,7 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   // Linha medida na fonte real: só encolhe quando o texto passa da caixa, e nunca por estimativa.
   if (el.measured === "lines") {
     const rows = (el.upper ? plain.toUpperCase() : plain).split("\n").map(r => measuredWidth(el.webFont, el.weight, Boolean(el.italic), r, el.letterSpacing ?? 0) ?? liveWidth(el, r));
-    const em = Math.max(...rows.map(r => r ?? 0));
+    const em = Math.max(...rows.map((r, i) => (r ?? 0) + staggerEm(el.stagger, i)));
     return em > 0 ? Math.max(12, Math.min(el.size, Math.floor((el.w * 1.02) / em))) : el.size;
   }
   if (el.measured) {
@@ -112,9 +128,11 @@ function autoFitFontSize(el: CanvasTextEl, rawText: string): number {
   const baseFactor =
     el.font === "display" ? 0.68 : el.font === "hand" ? 0.48 : el.font === "serif" ? 0.56 : el.font === "condensed" ? 0.44 : el.font === "mono" ? 0.64 : 0.55;
   const charFactor = variantCharFactor(el.variant, Math.max(0.2, (el.upper ? baseFactor + 0.06 : baseFactor) + (el.letterSpacing ?? 0)));
+  // Folga escolhida pela pessoa, no lugar da padrão da caixa.
+  const own = el.variant === "card" && el.boxPad !== undefined ? 2 * el.boxPad + 8 : undefined;
   const listIndent = el.list ? el.size * 1.15 : 0;
-  const availW = Math.max(100, el.w - padX - listIndent);
-  const availH = Math.max(32, el.h - padY);
+  const availW = Math.max(100, el.w - (own ?? padX) - listIndent);
+  const availH = Math.max(32, el.h - (own ?? padY));
   const lh = el.lineHeight ?? 1.2;
 
   let size = el.size;
@@ -408,6 +426,27 @@ function contourShadow(fontSize: number, color: string, outer = 0, outerColor = 
   return [...ring, ...(flat ? [] : [`0 ${Math.round(r * 1.9)}px ${Math.round(r * 1.4)}px rgba(20,12,18,0.38)`])].join(", ");
 }
 
+/** Altura aproximada de uma linha: o relevo acompanha o tamanho da letra. */
+const claySize = (text: string, w: number, h: number) => Math.min(h / Math.max(1, stripMarks(text).split("\n").length), w / 3);
+/**
+ * Massinha: a letra ganha corpo com um traço da própria cor, e dois traços desfocados, presos dentro dela,
+ * fazem a luz de cima e a sombra de baixo. Só CSS e `clip-path` dentro do SVG, que saem iguais no PNG.
+ */
+function Clay({ id, paths, depth, size, fill }: { id: string; paths: WarpPath[]; depth: number; size: number; fill: (p: WarpPath) => string }) {
+  const u = Math.max(2, (size * (0.25 + depth / 100)) / 30), clip = `clay-${id}`;
+  const all = paths.map(p => p.d).join("");
+  return (
+    <g style={{ filter: `drop-shadow(${(u * 0.9).toFixed(1)}px ${(u * 1.7).toFixed(1)}px ${(u * 1.1).toFixed(1)}px rgba(10,6,14,0.42))` }}>
+      <defs><clipPath id={clip}><path d={all} /></clipPath></defs>
+      {paths.map((p, i) => <path key={i} d={p.d} fill={fill(p)} />)}
+      <g clipPath={`url(#${clip})`} fill="none" strokeLinejoin="round">
+        <path d={all} stroke="rgba(20,4,16,0.4)" strokeWidth={u * 1.9} transform={`translate(${-u * 0.7} ${-u * 0.95})`} style={{ filter: `blur(${(u * 0.55).toFixed(1)}px)` }} />
+        <path d={all} stroke="rgba(255,255,255,0.72)" strokeWidth={u * 1.3} transform={`translate(${u * 0.62} ${u * 0.8})`} style={{ filter: `blur(${(u * 0.38).toFixed(1)}px)` }} />
+      </g>
+    </g>
+  );
+}
+
 /** Texto deformado, desenhado pelos contornos da fonte: cada linha enche a largura e o bloco enche a caixa. */
 /** Espessura do contorno que passa na frente da foto. */
 const FRONT_LINE = 3;
@@ -430,7 +469,7 @@ export function WarpText({ el, text, color, runColor, line, plateHex }: { el: Ca
   return (
     <svg role="img" aria-label={stripMarks(text)} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: "block", width: "100%", height: "100%", overflow: "visible" }}>
       {plateHex && warp && !line ? <path d={warpPlate(w, h, warp, warpAmount)} fill={plateHex} stroke={plateHex} strokeWidth={(el.platePad ?? 34) * 2} strokeLinejoin="round" /> : null}
-      {paths.map((p, i) => <path key={i} d={p.d} {...(line ? { fill: "none", stroke: color, strokeWidth: line, strokeLinejoin: "round" as const } : { fill: p.color ? runColor(p.color as CanvasColor) : color })} />)}
+      {!line && el.clay && paths.length ? <Clay id={el.id} paths={paths} depth={el.clay} size={claySize(text, w, h)} fill={p => (p.color ? runColor(p.color as CanvasColor) : color)} /> : paths.map((p, i) => <path key={i} d={p.d} {...(line ? { fill: "none", stroke: color, strokeWidth: line, strokeLinejoin: "round" as const } : { fill: p.color ? runColor(p.color as CanvasColor) : color })} />)}
     </svg>
   );
 }
@@ -534,7 +573,7 @@ function echoes(echo: CanvasEcho | undefined, draw: () => ReactNode): ReactNode 
   return Array.from({ length: echo.n }, (_, k) => {
     const i = echo.n - k;
     return (
-      <div key={i} aria-hidden style={{ position: "absolute", inset: 0, transform: `translate(${echo.dx * i}px, ${echo.dy * i}px)`, opacity: echo.fade ? 1 - (i / (echo.n + 1)) * 0.9 : undefined, pointerEvents: "none" }}>
+      <div key={i} aria-hidden style={{ position: "absolute", inset: 0, transform: `translate(${echo.dx * i}px, ${echo.dy * i}px)${echo.turn ? ` rotate(${echo.turn * Math.ceil(i / 2) * (i % 2 ? 1 : -1)}deg)` : ""}`, opacity: echo.fade ? 1 - (i / (echo.n + 1)) * 0.9 : undefined, pointerEvents: "none" }}>
         {draw()}
       </div>
     );
@@ -1628,8 +1667,8 @@ export default function CanvasSlideView({
             : el.variant === "card"
               ? {
                   background: fillHex,
-                  borderRadius: 24,
-                  padding: "26px 32px",
+                  borderRadius: el.corner ?? 24,
+                  padding: el.boxPad !== undefined ? el.boxPad : "26px 32px",
                   border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
                   boxShadow: slabCss ?? shadowCss(el.shadow),
                 }
@@ -1900,9 +1939,10 @@ export default function CanvasSlideView({
         fontWeight: alt.weight, fontStyle: alt.italic ? "italic" : "normal",
       } as CSSProperties,
     } : undefined;
+    const loose = Boolean(el.stagger || el.lineRule) && el.variant === "plain" && !el.list && !cap;
     const body = (
       <div style={boxStyle}>
-        <span style={cols > 1 ? { display: "block", width: "100%", columnCount: cols, columnGap: "6%" } : undefined}>
+        <span style={loose ? { display: "block", width: "100%" } : cols > 1 ? { display: "block", width: "100%", columnCount: cols, columnGap: "6%" } : undefined}>
           {cap && el.swash ? (
             <span style={{ fontFamily: webFontStack(el.swash.family, FONT_STACK.script), fontWeight: 400, fontStyle: "normal", fontSize: `${el.swash.scale ?? 1.4}em`, lineHeight: 0, letterSpacing: 0, marginRight: `${-SWASH_TUCK / (el.swash.scale ?? 1.4)}em` }}>
               {el.upper ? cap.toUpperCase() : cap}
@@ -1910,7 +1950,7 @@ export default function CanvasSlideView({
           ) : cap ? <DropCap el={el} letter={cap} fontSize={fontSize} fontFamily={typographyStyle.fontFamily as string} color={runColor("pop")} /> : null}
           {logoMark}
           {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
-          {el.struck ? <Struck color={textHex} size={fontSize}><RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} /></Struck> : <RichRuns mix={mix} text={cap ? (el.swash ? resolved.slice(cap.length) : resolved.slice(cap.length).trimStart()) : resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />}
+          {loose ? <LooseLines el={el} text={resolved} draw={l => <RichRuns mix={mix} text={l} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />} /> : el.struck ? <Struck color={textHex} size={fontSize}><RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} /></Struck> : <RichRuns mix={mix} text={cap ? (el.swash ? resolved.slice(cap.length) : resolved.slice(cap.length).trimStart()) : resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />}
         </span>
         {el.variant === "note" ? (
           <span

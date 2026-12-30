@@ -457,6 +457,36 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
     nicheById(niche)!,
   );
 
+/** Natureza-morta: um objeto numa mesa de estúdio conta a história e volta em cada página com outro tratamento. */
+const NATUREZA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["nat-pavio-serie", "Queimando pelas pontas", "A vela que acaba antes da semana.", "psicologia", "correcao", "pavio", [["cover", "nat-mesa", 1], ["step", "nat-perto", 2], ["step", "nat-folhas", 3], ["step", "nat-tinta", 4], ["compare", "nat-dois", 1], ["cta", "nat-restos", 5]]],
+    ["nat-ratoeira-serie", "Bom demais", "A oferta com mola e as perguntas certas.", "advocacia", "correcao", "ratoeira", [["cover", "nat-mesa", 1], ["step", "nat-perto", 2], ["step", "nat-folhas", 3], ["compare", "nat-dois", 1], ["step", "nat-tinta", 4], ["cta", "nat-restos", 5]]],
+    ["nat-castelo-serie", "Castelo de cartas", "O que está alto e sem base.", "contabilidade", "metodo", "castelo", [["cover", "nat-mesa", 1], ["step", "nat-tinta", 2], ["step", "nat-folhas", 3], ["list", "nat-lista", 1], ["step", "nat-perto", 4], ["cta", "nat-restos", 5]]],
+    ["nat-gelo-serie", "Depois eu vejo", "O preço de adiar, em gotas.", "idiomas", "engajamento", "gelo", [["cover", "nat-mesa", 1], ["step", "nat-perto", 2], ["step", "nat-folhas", 3], ["step", "nat-tinta", 4], ["compare", "nat-dois", 1], ["cta", "nat-restos", 5]]],
+    ["nat-doce-serie", "Doce e rápido", "Recompensa curta e o que fica no palito.", "creator", "repertorio", "pirulito", [["cover", "nat-mesa", 1], ["step", "nat-tinta", 2], ["step", "nat-folhas", 3], ["compare", "nat-dois", 1], ["step", "nat-perto", 4], ["cta", "nat-restos", 5]]],
+    ["nat-lapis-serie", "Quase pronto", "Tanto ajuste que o lápis acabou.", "arquitetura", "correcao", "toco", [["cover", "nat-mesa", 1], ["step", "nat-perto", 2], ["step", "nat-folhas", 3], ["list", "nat-lista", 1], ["step", "nat-tinta", 4], ["cta", "nat-restos", 5]]],
+    ["nat-ovo-serie", "Vai com calma", "O que é novo e pede cuidado.", "geral", "metodo", "ovo", [["cover", "nat-mesa", 1], ["step", "nat-tinta", 2], ["step", "nat-folhas", 3], ["compare", "nat-dois", 1], ["step", "nat-perto", 4], ["cta", "nat-restos", 5]]],
+    ["nat-telefone-serie", "Ninguém atende", "O silêncio que responde por você.", "moda", "engajamento", "telefone", [["cover", "nat-mesa", 1], ["step", "nat-perto", 2], ["step", "nat-folhas", 3], ["compare", "nat-dois", 1], ["list", "nat-lista", 1], ["cta", "nat-restos", 5]]],
+  ],
+  single: [
+    ["nat-vela", "Vela na mesa", "Cena de estúdio com título em massinha.", "psicologia", "engajamento", "pavio", [["cover", "nat-mesa", 1]]],
+    ["nat-isca", "Isca em uma cor", "Ratoeira em duas tintas e frase com fio.", "contabilidade", "correcao", "ratoeira", [["quote", "nat-tinta", 1]]],
+    ["nat-cartas", "Dois tempos do castelo", "O castelo caído e o castelo de pé.", "arquitetura", "correcao", "castelo", [["compare", "nat-dois", 1]]],
+    ["nat-palito", "Palito de perto", "Doce enorme no escuro e frase solta.", "nutricao", "engajamento", "pirulito", [["quote", "nat-perto", 1]]],
+    ["nat-toco", "Folhas e lápis", "Um texto em folhas empilhadas.", "enem", "repertorio", "toco", [["step", "nat-folhas", 3]]],
+    ["nat-gancho", "Telefone na mesa", "O telefone que toca sozinho.", "creator", "engajamento", "telefone", [["cover", "nat-mesa", 1]]],
+  ],
+  story: [
+    ["story-nat-vela", "Story vela", "Mesa, vela e um recado.", "psicologia", "engajamento", "pavio", [["cover", "nat-mesa", 1]]],
+    ["story-nat-gelo", "Story gelo", "Frase com fio e gelo em uma cor.", "fitness", "engajamento", "gelo", [["quote", "nat-tinta", 1]]],
+    ["story-nat-ovo", "Story ovo", "Folhas empilhadas com um cuidado.", "pet", "metodo", "ovo", [["step", "nat-folhas", 3]]],
+    ["story-nat-isca", "Story isca", "Ratoeira de perto e frase solta.", "advocacia", "correcao", "ratoeira", [["quote", "nat-perto", 1]]],
+    ["story-nat-lapis", "Story lápis", "Apontando e escrevendo, lado a lado.", "concursos", "correcao", "toco", [["compare", "nat-dois", 1]]],
+    ["story-nat-convite", "Story convite", "O que sobrou do doce e uma chamada.", "confeitaria", "engajamento", "pirulito", [["cta", "nat-restos", 5]]],
+  ],
+};
+
 /** Muito Prazer: apresentação pessoal, com personagem montável que atravessa as páginas. */
 const PRAZER: Record<TemplateFormatKind, IdeaSpec[]> = {
   carousel: [
@@ -782,6 +812,7 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => NATUREZA[format].map(buildIdea(format, "natureza"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => PRAZER[format].map(buildIdea(format, "prazer"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => PRECO[format].map(buildIdea(format, "preco"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => DIA[format].map(buildIdea(format, "dia"))),

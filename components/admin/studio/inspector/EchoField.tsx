@@ -22,6 +22,7 @@ export function EchoField({ echo, onChange }: { echo: CanvasEcho | undefined; on
           <Slider label="Cópias" value={on.n} min={1} max={ECHO_MAX} step={1} unit="" onChange={n => onChange({ ...on, n })} />
           <Slider label="Passo para o lado" value={on.dx} min={-160} max={160} step={2} unit="px" onChange={dx => onChange({ ...on, dx: dx || (on.dy ? 0 : 2) })} />
           <Slider label="Passo para baixo" value={on.dy} min={-160} max={160} step={2} unit="px" onChange={dy => onChange({ ...on, dy: dy || (on.dx ? 0 : 2) })} />
+          <Slider label="Giro das folhas" value={on.turn ?? 0} min={-20} max={20} step={1} unit="°" onChange={turn => onChange({ ...on, turn: turn || undefined })} />
         </>
       ) : null}
     </div>
