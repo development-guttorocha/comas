@@ -24,7 +24,8 @@ import {
 import { studioViewOfLegacyPost } from "@/lib/social/legacyToStudio";
 import { summarizePosts } from "@/lib/social/postSummary";
 import { getSupabaseConfig } from "@/lib/supabase";
-import { cancelActiveSchedulesForPost } from "@/lib/social/zernio/schedule";
+import { describeScheduleList } from "@/lib/social/zernio/calendarSchedules";
+import { cancelActiveSchedulesForPost, PartialCancelError } from "@/lib/social/zernio/schedule";
 import { createProvider, createStore, loadZernioConfig } from "@/lib/social/zernio/server";
 import { validateWhatsAppNumber } from "@/lib/site/whatsapp";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
@@ -303,11 +304,15 @@ export async function DELETE(request: NextRequest) {
           try {
             const cancelled = await cancelActiveSchedulesForPost(id, createProvider(zernioConfig), zernioStore);
             cancelledInstagramSchedules = cancelled.length;
-          } catch {
+          } catch (cancelError) {
+            const failedDetail = cancelError instanceof PartialCancelError && cancelError.failed.length > 0
+              ? ` (${describeScheduleList(cancelError.failed)})`
+              : "";
             return NextResponse.json(
               {
-                error: "Não foi possível cancelar o agendamento no Instagram. O post permanece fora da lixeira.",
+                error: `Não foi possível cancelar o agendamento no Instagram${failedDetail}. O post permanece fora da lixeira.`,
                 code: "instagram_cancel_failed",
+                ...(cancelError instanceof PartialCancelError ? { failedSchedules: cancelError.failed } : {}),
               },
               { status: 502, headers: NO_STORE },
             );

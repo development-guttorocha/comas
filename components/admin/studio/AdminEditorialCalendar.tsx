@@ -8,6 +8,22 @@ import { blankSlide, DEFAULT_PALETTE_ID } from "@/lib/social/canvas";
 import type { GoogleCalendarEvent } from "@/lib/social/googleCalendar/client";
 import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
 import type { SocialPost } from "@/lib/social/types";
+import {
+  buildCancelConfirmMessage,
+  buildRemoveDateConfirmMessage,
+  buildRescheduleConfirmMessage,
+  cancelAllZernioSchedules,
+  formatZernioTime,
+  groupSchedulesByPostId,
+  isActiveZernioSchedule,
+  rescheduleAllZernioSchedules,
+  selectDisplaySchedules,
+  shiftIsoToLocalDate,
+  zernioBadgeText,
+  zernioContentLabel,
+  zernioStatusLabel,
+  type ZernioCalendarSchedule,
+} from "@/lib/social/zernio/calendarSchedules";
 import AdminShell from "../AdminShell";
 import { api, Toast, useToast } from "../client";
 import styles from "../admin.module.css";
@@ -30,59 +46,7 @@ const postFormats = {
   single_card: { label: CALENDAR_FORMAT_LABELS.single_card, path: "/admin/estudio" },
 } satisfies Record<CalendarPost["format"], { label: string; path: string }>;
 
-const ZERNIO_STATUS_LABELS: Record<string, string> = {
-  scheduled: "IG Agendado",
-  publishing: "IG Publicando",
-  published: "IG Publicado",
-  failed: "IG Falhou",
-  cancelled: "IG Cancelado",
-  partial: "IG Parcial",
-  pending_approval: "IG Pendente",
-  draft: "IG Rascunho",
-};
-
-type ZernioScheduleItem = {
-  id: string;
-  studioPostId?: string;
-  scheduledFor: string;
-  contentType?: "feed" | "story";
-  status: string;
-  errorMessage?: string;
-};
-
-const ACTIVE_ZERNIO_STATUSES = new Set(["scheduled", "pending_approval", "draft"]);
-
-function isActiveZernioSchedule(schedule?: ZernioScheduleItem): schedule is ZernioScheduleItem {
-  return Boolean(schedule && ACTIVE_ZERNIO_STATUSES.has(schedule.status));
-}
-
-function formatZernioTime(iso: string): string {
-  const date = new Date(iso);
-  if (!Number.isFinite(date.getTime())) return "";
-  return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-}
-
-function formatZernioDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (!Number.isFinite(date.getTime())) return iso;
-  const day = date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-  return `${day} às ${formatZernioTime(iso)}`;
-}
-
-function shiftIsoToLocalDate(iso: string, yyyyMmDd: string): string {
-  const prev = new Date(iso);
-  const [year, month, day] = yyyyMmDd.split("-").map(Number);
-  const next = new Date(
-    year || prev.getFullYear(),
-    (month || 1) - 1,
-    day || 1,
-    Number.isFinite(prev.getTime()) ? prev.getHours() : 18,
-    Number.isFinite(prev.getTime()) ? prev.getMinutes() : 0,
-    0,
-    0,
-  );
-  return next.toISOString();
-}
+type ZernioScheduleItem = ZernioCalendarSchedule;
 
 type CalendarState = { posts: CalendarPost[]; today: string };
 type CalendarLoad = CalendarState | "error" | null;
@@ -140,8 +104,8 @@ function CalendarChip({
   post,
   pending,
   syncedGoogle,
-  zernioSchedule,
-  zernioError,
+  zernioSchedules,
+  zernioErrors,
   onSave,
   onRefreshZernio,
   onCancelZernio,
@@ -149,41 +113,42 @@ function CalendarChip({
   post: CalendarPost;
   pending: boolean;
   syncedGoogle: boolean;
-  zernioSchedule?: ZernioScheduleItem;
-  zernioError?: string;
+  zernioSchedules: ZernioScheduleItem[];
+  zernioErrors: Record<string, string>;
   onSave: (id: string, date: string | null) => void;
-  onRefreshZernio: (scheduleId: string) => void;
-  onCancelZernio: (schedule: ZernioScheduleItem) => void;
+  onRefreshZernio: (schedules: ZernioScheduleItem[]) => void;
+  onCancelZernio: (schedules: ZernioScheduleItem[]) => void;
 }) {
   const title = post.title || "Post sem título";
   const format = postFormats[post.format];
   const detailsRef = useRef<HTMLDetailsElement>(null);
-  const igBaseLabel = zernioSchedule ? (ZERNIO_STATUS_LABELS[zernioSchedule.status] ?? zernioSchedule.status) : null;
-  const igLabel = igBaseLabel && zernioSchedule?.contentType === "story"
-    ? igBaseLabel.replace(/^IG\b/, "IG Story")
-    : igBaseLabel;
-  const igTime = zernioSchedule ? formatZernioTime(zernioSchedule.scheduledFor) : "";
-  const canCancelIg = isActiveZernioSchedule(zernioSchedule);
+  const displaySchedules = selectDisplaySchedules(zernioSchedules);
+  const activeSchedules = zernioSchedules.filter(isActiveZernioSchedule);
+  const scheduleMeta = displaySchedules.map(sch => ({
+    schedule: sch,
+    label: zernioStatusLabel(sch),
+    badge: zernioBadgeText(sch),
+    time: formatZernioTime(sch.scheduledFor),
+    error: zernioErrors[sch.id] ?? sch.errorMessage,
+  }));
 
   return (
     <li className={calendar.chip}>
       <Link href={`${format.path}/${encodeURIComponent(post.id)}`} title={`${title} · ${format.label}${syncedGoogle ? " · Sincronizado no Google" : ""}`}>
         {syncedGoogle ? "✓ " : ""}{title}
       </Link>
-      {igLabel ? (
-        <span
-          style={{
-            fontSize: 9.5,
-            fontWeight: 700,
-            padding: "1px 5px",
-            borderRadius: 999,
-            background: zernioSchedule?.status === "failed" || zernioSchedule?.status === "partial" ? "var(--bad)" : "#190701",
-            color: "#fff",
-            flex: "none",
-          }}
-          title={`${igLabel}${igTime ? ` · ${igTime}` : ""}${zernioError ? ` — ${zernioError}` : ""}`}
-        >
-          {zernioSchedule?.contentType === "story" ? "Story" : "IG"}
+      {scheduleMeta.length > 0 ? (
+        <span className={calendar.chipBadges}>
+          {scheduleMeta.map(({ schedule, label, badge, time, error }) => (
+            <span
+              key={schedule.id}
+              className={calendar.igBadge}
+              data-error={schedule.status === "failed" || schedule.status === "partial" || undefined}
+              title={`${label}${time ? ` · ${time}` : ""}${error ? ` — ${error}` : ""}`}
+            >
+              {badge}
+            </span>
+          ))}
         </span>
       ) : null}
       <details ref={detailsRef} className={calendar.chipMenu}>
@@ -192,13 +157,24 @@ function CalendarChip({
           <span>
             {format.label}
             {syncedGoogle ? " · Google ✓" : ""}
-            {igLabel ? ` · ${igLabel}${igTime ? ` (${igTime})` : ""}` : ""}
+            {scheduleMeta.length === 1
+              ? ` · ${scheduleMeta[0]!.label}${scheduleMeta[0]!.time ? ` (${scheduleMeta[0]!.time})` : ""}`
+              : ""}
           </span>
-          {zernioError ? (
-            <span style={{ color: "var(--bad)", fontSize: 11.5, lineHeight: 1.35 }}>
-              Motivo: {zernioError}
-            </span>
+          {scheduleMeta.length > 1 ? (
+            <ul className={calendar.chipStatusList}>
+              {scheduleMeta.map(({ schedule, label, time }) => (
+                <li key={schedule.id}>
+                  {label}{time ? ` (${time})` : ""}
+                </li>
+              ))}
+            </ul>
           ) : null}
+          {scheduleMeta.filter(item => item.error).map(({ schedule, error }) => (
+            <span key={`err-${schedule.id}`} style={{ color: "var(--bad)", fontSize: 11.5, lineHeight: 1.35 }}>
+              Motivo{scheduleMeta.length > 1 ? ` (${zernioContentLabel(schedule)})` : ""}: {error}
+            </span>
+          ))}
           <form onSubmit={event => {
             event.preventDefault();
             const date = new FormData(event.currentTarget).get("plannedDate");
@@ -216,17 +192,21 @@ function CalendarChip({
               if (detailsRef.current) detailsRef.current.open = false;
               onSave(post.id, null);
             }}>Remover data</button>
-            {zernioSchedule ? (
+            {displaySchedules.length > 0 ? (
               <button type="button" disabled={pending} onClick={() => {
                 if (detailsRef.current) detailsRef.current.open = false;
-                onRefreshZernio(zernioSchedule.id);
+                onRefreshZernio(displaySchedules);
               }}>Atualizar status Instagram</button>
             ) : null}
-            {canCancelIg && zernioSchedule ? (
+            {activeSchedules.length > 0 ? (
               <button type="button" disabled={pending} style={{ color: "var(--bad)" }} onClick={() => {
                 if (detailsRef.current) detailsRef.current.open = false;
-                onCancelZernio(zernioSchedule);
-              }}>Cancelar envio no Instagram</button>
+                onCancelZernio(activeSchedules);
+              }}>
+                {activeSchedules.length > 1
+                  ? `Cancelar envios no Instagram (${activeSchedules.length})`
+                  : "Cancelar envio no Instagram"}
+              </button>
             ) : null}
           </form>
         </div>
@@ -424,24 +404,22 @@ export default function AdminEditorialCalendar() {
   }
 
   async function saveDate(id: string, plannedDate: string | null) {
-    const activeIg = scheduleByPostId.get(id);
-    const hasActiveIg = isActiveZernioSchedule(activeIg);
+    const activeIg = (scheduleByPostId.get(id) ?? []).filter(isActiveZernioSchedule);
+    const hasActiveIg = activeIg.length > 0;
 
     if (hasActiveIg) {
       if (plannedDate === null) {
-        const ok = window.confirm(
-          `Este post está agendado no Instagram para ${formatZernioDateTime(activeIg.scheduledFor)}. Remover a data vai cancelar o envio no Instagram (o post continua salvo). Deseja cancelar o envio?`,
-        );
+        const ok = window.confirm(buildRemoveDateConfirmMessage(activeIg));
         if (!ok) return;
       } else {
-        const nextIso = shiftIsoToLocalDate(activeIg.scheduledFor, plannedDate);
-        if (Date.parse(nextIso) < Date.now() + 10 * 60_000) {
+        const hasInsufficientLead = activeIg.some(
+          sch => Date.parse(shiftIsoToLocalDate(sch.scheduledFor, plannedDate)) < Date.now() + 10 * 60_000,
+        );
+        if (hasInsufficientLead) {
           show("Para reagendar no Instagram, escolha uma data com pelo menos 10 minutos de antecedência.", "bad");
           return;
         }
-        const ok = window.confirm(
-          `Agendado no Instagram para ${formatZernioDateTime(activeIg.scheduledFor)}. Reagendar também no Instagram para ${formatZernioDateTime(nextIso)}?`,
-        );
+        const ok = window.confirm(buildRescheduleConfirmMessage(activeIg, plannedDate));
         if (!ok) return;
       }
     }
@@ -451,24 +429,38 @@ export default function AdminEditorialCalendar() {
     try {
       if (hasActiveIg) {
         if (plannedDate === null) {
-          const cancelRes = await fetch(`/api/social/zernio/schedules/${encodeURIComponent(activeIg.id)}`, {
-            method: "DELETE",
-          });
-          if (!cancelRes.ok) {
-            throw new Error("Não foi possível cancelar o envio no Instagram. O agendamento anterior continua valendo.");
+          const cancelResult = await cancelAllZernioSchedules(
+            activeIg,
+            async scheduleId => {
+              const res = await fetch(`/api/social/zernio/schedules/${encodeURIComponent(scheduleId)}`, {
+                method: "DELETE",
+              });
+              return res.ok;
+            },
+            "remove_date",
+          );
+          loadExternalCalendars();
+          if (!cancelResult.ok) {
+            throw new Error(cancelResult.message);
           }
         } else {
-          const nextIso = shiftIsoToLocalDate(activeIg.scheduledFor, plannedDate);
-          const rescheduleRes = await fetch(`/api/social/zernio/schedules/${encodeURIComponent(activeIg.id)}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ scheduledFor: nextIso }),
-          });
-          if (!rescheduleRes.ok) {
-            throw new Error("Não foi possível reagendar no Instagram. O horário anterior continua valendo.");
+          const rescheduleResult = await rescheduleAllZernioSchedules(
+            activeIg,
+            plannedDate,
+            async (scheduleId, scheduledFor) => {
+              const res = await fetch(`/api/social/zernio/schedules/${encodeURIComponent(scheduleId)}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ scheduledFor }),
+              });
+              return res.ok;
+            },
+          );
+          loadExternalCalendars();
+          if (!rescheduleResult.ok) {
+            throw new Error(rescheduleResult.message);
           }
         }
-        loadExternalCalendars();
       }
 
       const { post, googleSync } = await api<{ post: CalendarPost; googleSync?: GoogleCalendarSyncResult }>(endpoint, {
@@ -551,27 +543,45 @@ export default function AdminEditorialCalendar() {
     }
   }
 
-  async function refreshZernioSchedule(scheduleId: string) {
+  async function refreshZernioSchedules(schedules: ZernioScheduleItem[]) {
+    if (!schedules.length) return;
     setPending(true);
     try {
-      const res = await fetch(`/api/social/zernio/schedules/${encodeURIComponent(scheduleId)}/refresh`, {
-        method: "POST",
-      });
-      const payload = (await res.json().catch(() => null)) as (ZernioScheduleItem & { error?: string }) | null;
-      if (!res.ok) throw new Error("Não foi possível atualizar o status no Instagram.");
-      if (payload?.errorMessage) {
-        setZernioErrors(prev => ({ ...prev, [scheduleId]: payload.errorMessage! }));
-        show(`Instagram informou erro: ${payload.errorMessage}`, "bad");
-      } else {
-        setZernioErrors(prev => {
-          if (!(scheduleId in prev)) return prev;
-          const next = { ...prev };
-          delete next[scheduleId];
-          return next;
+      const errorMessages: string[] = [];
+      const failedLabels: string[] = [];
+      for (const schedule of schedules) {
+        const res = await fetch(`/api/social/zernio/schedules/${encodeURIComponent(schedule.id)}/refresh`, {
+          method: "POST",
         });
-        show("Status do Instagram atualizado!", "good");
+        const payload = (await res.json().catch(() => null)) as (ZernioScheduleItem & { error?: string }) | null;
+        if (!res.ok) {
+          failedLabels.push(zernioContentLabel(schedule));
+          continue;
+        }
+        if (payload?.errorMessage) {
+          setZernioErrors(prev => ({ ...prev, [schedule.id]: payload.errorMessage! }));
+          errorMessages.push(
+            schedules.length > 1
+              ? `${zernioContentLabel(schedule)}: ${payload.errorMessage}`
+              : payload.errorMessage,
+          );
+        } else {
+          setZernioErrors(prev => {
+            if (!(schedule.id in prev)) return prev;
+            const next = { ...prev };
+            delete next[schedule.id];
+            return next;
+          });
+        }
       }
       loadExternalCalendars();
+      if (failedLabels.length > 0) {
+        show(`Não foi possível atualizar o status no Instagram (${failedLabels.join(", ")}).`, "bad");
+      } else if (errorMessages.length > 0) {
+        show(`Instagram informou erro: ${errorMessages.join(" · ")}`, "bad");
+      } else {
+        show("Status do Instagram atualizado!", "good");
+      }
     } catch (err) {
       show(err);
     } finally {
@@ -579,20 +589,35 @@ export default function AdminEditorialCalendar() {
     }
   }
 
-  async function cancelZernioSchedule(schedule: ZernioScheduleItem) {
-    const ok = window.confirm(
-      `Cancelar o envio no Instagram marcado para ${formatZernioDateTime(schedule.scheduledFor)}? O post continua salvo no Izibizi.`,
-    );
+  async function cancelZernioSchedules(schedules: ZernioScheduleItem[]) {
+    const active = schedules.filter(isActiveZernioSchedule);
+    if (!active.length) return;
+    const ok = window.confirm(buildCancelConfirmMessage(active));
     if (!ok) return;
     setPending(true);
     clear();
     try {
-      const res = await fetch(`/api/social/zernio/schedules/${encodeURIComponent(schedule.id)}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) throw new Error("Não foi possível cancelar o envio no Instagram. Ele continua agendado.");
+      const result = await cancelAllZernioSchedules(
+        active,
+        async scheduleId => {
+          const res = await fetch(`/api/social/zernio/schedules/${encodeURIComponent(scheduleId)}`, {
+            method: "DELETE",
+          });
+          return res.ok;
+        },
+        "cancel_only",
+      );
       loadExternalCalendars();
-      show("Envio no Instagram cancelado. O post continua salvo.", "good");
+      if (!result.ok) {
+        show(result.message, "bad");
+        return;
+      }
+      show(
+        active.length > 1
+          ? "Envios no Instagram cancelados. O post continua salvo."
+          : "Envio no Instagram cancelado. O post continua salvo.",
+        "good",
+      );
     } catch (err) {
       show(err);
     } finally {
@@ -618,13 +643,10 @@ export default function AdminEditorialCalendar() {
       : weekLabel.formatRange(new Date(days[0]), new Date(days[6]))
     : "";
 
-  const scheduleByPostId = useMemo(() => {
-    const map = new Map<string, ZernioScheduleItem>();
-    for (const sch of zernioSchedules) {
-      if (sch.studioPostId) map.set(sch.studioPostId, sch);
-    }
-    return map;
-  }, [zernioSchedules]);
+  const scheduleByPostId = useMemo(
+    () => groupSchedulesByPostId(zernioSchedules),
+    [zernioSchedules],
+  );
 
   function openDay(day: string) {
     setAnchor(day);
@@ -732,22 +754,19 @@ export default function AdminEditorialCalendar() {
                           </button>
                           {(items.length > 0 || extEvents.length > 0) ? (
                             <ul className={calendar.chips}>
-                              {items.map(post => {
-                                const zernio = scheduleByPostId.get(post.id);
-                                return (
-                                  <CalendarChip
-                                    key={post.id}
-                                    post={post}
-                                    pending={pending}
-                                    syncedGoogle={syncedPostIds.has(post.id)}
-                                    zernioSchedule={zernio}
-                                    zernioError={zernio ? zernioErrors[zernio.id] : undefined}
-                                    onSave={saveDate}
-                                    onRefreshZernio={refreshZernioSchedule}
-                                    onCancelZernio={cancelZernioSchedule}
-                                  />
-                                );
-                              })}
+                              {items.map(post => (
+                                <CalendarChip
+                                  key={post.id}
+                                  post={post}
+                                  pending={pending}
+                                  syncedGoogle={syncedPostIds.has(post.id)}
+                                  zernioSchedules={scheduleByPostId.get(post.id) ?? []}
+                                  zernioErrors={zernioErrors}
+                                  onSave={saveDate}
+                                  onRefreshZernio={refreshZernioSchedules}
+                                  onCancelZernio={cancelZernioSchedules}
+                                />
+                              ))}
                               {extEvents.map(ev => <ExternalGoogleChip key={ev.id} event={ev} />)}
                             </ul>
                           ) : null}
@@ -822,22 +841,19 @@ export default function AdminEditorialCalendar() {
                           <button type="button" onClick={() => openDay(day)}>{capitalizeFirst(dayLabel.format(new Date(day)))} <span>＋</span></button>
                           {(dayItems.length > 0 || dayGoogle.length > 0) ? (
                             <ul className={calendar.chips}>
-                              {dayItems.map(post => {
-                                const zernio = scheduleByPostId.get(post.id);
-                                return (
-                                  <CalendarChip
-                                    key={post.id}
-                                    post={post}
-                                    pending={pending}
-                                    syncedGoogle={syncedPostIds.has(post.id)}
-                                    zernioSchedule={zernio}
-                                    zernioError={zernio ? zernioErrors[zernio.id] : undefined}
-                                    onSave={saveDate}
-                                    onRefreshZernio={refreshZernioSchedule}
-                                    onCancelZernio={cancelZernioSchedule}
-                                  />
-                                );
-                              })}
+                              {dayItems.map(post => (
+                                <CalendarChip
+                                  key={post.id}
+                                  post={post}
+                                  pending={pending}
+                                  syncedGoogle={syncedPostIds.has(post.id)}
+                                  zernioSchedules={scheduleByPostId.get(post.id) ?? []}
+                                  zernioErrors={zernioErrors}
+                                  onSave={saveDate}
+                                  onRefreshZernio={refreshZernioSchedules}
+                                  onCancelZernio={cancelZernioSchedules}
+                                />
+                              ))}
                               {dayGoogle.map(ev => <ExternalGoogleChip key={ev.id} event={ev} />)}
                             </ul>
                           ) : null}

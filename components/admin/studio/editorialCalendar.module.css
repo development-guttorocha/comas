@@ -159,6 +159,27 @@
 }
 .chip > a { flex: 1; min-width: 0; overflow: hidden; color: inherit; font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .chip > a:hover { text-decoration: underline; }
+.chipBadges { display: inline-flex; align-items: center; gap: 3px; flex: none; }
+.igBadge {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #190701;
+  color: #fff;
+  line-height: 1.35;
+  flex: none;
+}
+.igBadge[data-error="true"] { background: var(--bad); }
+.chipStatusList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
 .chipMenu { position: relative; flex: none; }
 .chipMenu > summary { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; cursor: pointer; list-style: none; font-size: 18px; line-height: 1; }
 .chipMenu > summary::-webkit-details-marker { display: none; }

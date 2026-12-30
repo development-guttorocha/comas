@@ -95,6 +95,7 @@ import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
 import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
+import { buildTrashConfirmMessage } from "@/lib/social/zernio/calendarSchedules";
 import { googleSyncTrashWarning } from "./googleSyncFeedback";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
@@ -1906,20 +1907,21 @@ function StudioInner({
       let data = (await res.json().catch(() => null)) as {
         error?: string;
         code?: string;
-        schedules?: Array<{ scheduledFor: string }>;
+        schedules?: Array<{ scheduledFor: string; contentType?: "feed" | "story" }>;
         googleSync?: GoogleCalendarSyncResult;
       } | null;
 
       if (res.status === 409 && data?.code === "active_instagram_schedule") {
         setBusyLabel("");
-        const firstIso = data.schedules?.[0]?.scheduledFor;
-        const when = firstIso
-          ? new Date(firstIso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
-          : "em breve";
-        if (!confirm(`Este post ainda está agendado no Instagram (${when}). Deseja cancelar o envio no Instagram e mover o post para a lixeira?`)) {
+        const activeSchedules = data.schedules ?? [];
+        if (!confirm(buildTrashConfirmMessage(activeSchedules))) {
           return;
         }
-        setBusyLabel("Cancelando agendamento no Instagram…");
+        setBusyLabel(
+          activeSchedules.length > 1
+            ? "Cancelando agendamentos no Instagram…"
+            : "Cancelando agendamento no Instagram…",
+        );
         res = await fetch(`${baseUrl}&cancelSchedules=1`, { method: "DELETE" });
         data = (await res.json().catch(() => null)) as typeof data;
       }
