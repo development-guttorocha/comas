@@ -9,6 +9,7 @@ import {
   resolvePilotBrand,
   resolvePilotContact,
 } from "@/lib/site/publishReadiness";
+import { isContactOptedOut, withoutContactLinks } from "@/lib/site/contactOptOut";
 import type { SiteBlock, SiteBlockType, SiteDocumentV2 } from "@/lib/site/schema";
 import type { SitePostPreview } from "@/lib/site/studioFeed";
 import { resolveSiteThemeTokens } from "@/lib/site/theme";
@@ -156,14 +157,16 @@ export default function SitePageView({
   renderBlockOverlay,
   renderInsertTrigger,
 }: Props) {
-  const activeDoc = doc ?? migrateV1PageToV2(page);
+  const sourceDoc = doc ?? migrateV1PageToV2(page);
+  const contactHidden = isContactOptedOut(sourceDoc);
+  const activeDoc = contactHidden ? withoutContactLinks(sourceDoc) : sourceDoc;
   const activeTheme = theme ?? DEFAULT_SOCIAL_THEME;
   const resolvedTheme = resolveSiteThemeTokens(activeDoc.theme, activeTheme);
   const isPilot = isPorDentroPilotDocument(activeDoc);
   const pilotContact = isPilot ? resolvePilotContact(activeDoc, theme?.whatsappNumber) : null;
   const pilotBrand = isPilot ? resolvePilotBrand(activeDoc, theme?.brandName) : null;
   const pilotReadiness = isPilot && previewBanner && !thumbnail
-    ? auditSitePublishReadiness(activeDoc, {
+    ? auditSitePublishReadiness(sourceDoc, {
         brandName: theme?.brandName,
         brandWhatsApp: theme?.whatsappNumber,
       })
@@ -234,11 +237,8 @@ export default function SitePageView({
       : null;
 
   const previewHiddenWhatsAppCount =
-    previewBanner &&
-    !thumbnail &&
-    (!effectiveWhatsApp || activeDoc.publishWithoutContact) &&
-    !pilotFallbackEmail
-      ? auditSiteDocumentWhatsApp(activeDoc, "").unconfiguredLocations.length
+    previewBanner && !thumbnail && !effectiveWhatsApp && !pilotFallbackEmail
+      ? auditSiteDocumentWhatsApp(sourceDoc, "").unconfiguredLocations.length
       : 0;
 
   const banner = previewBanner && !thumbnail ? (
@@ -254,7 +254,7 @@ export default function SitePageView({
             Exemplo fictício
           </span>
         ) : null}
-        {pilotContact?.channel === "none" ? (
+        {pilotContact?.channel === "none" && !contactHidden ? (
           <span className="rounded-full border border-rose-300/60 bg-rose-300/20 px-2 py-0.5 text-[11px] font-semibold text-rose-100">
             Contato pendente
           </span>
@@ -523,12 +523,13 @@ export default function SitePageView({
           <span>
             Prévia fiel: {previewHiddenWhatsAppCount}{" "}
             {previewHiddenWhatsAppCount === 1 ? "botão de WhatsApp oculto" : "botões de WhatsApp ocultos"}
+            {contactHidden ? " por sua escolha" : ""}
           </span>
           <Link
             href={`/admin/site/${encodeURIComponent(activeDoc.slug)}`}
             className="font-semibold underline underline-offset-2"
           >
-            Adicionar WhatsApp
+            {contactHidden ? "Alterar escolha" : "Adicionar WhatsApp"}
           </Link>
         </div>
       ) : null}

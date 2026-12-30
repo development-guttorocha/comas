@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { migrateV1PageToV2 } from "@/lib/site/migrate";
 import { plainSiteText, publicPathForPage, type SitePage, type SitePageTemplate } from "@/lib/site/model";
 import { isPorDentroPilotDocument, resolvePilotContact } from "@/lib/site/publishReadiness";
+import { isContactOptedOut } from "@/lib/site/contactOptOut";
 import type { SiteDocumentV2, SitePageRecord, SitePilotStartMode } from "@/lib/site/schema";
 import { applySiteTemplateToDocument, groupSitePagesByTemplate } from "@/lib/site/switchTemplate";
 import { findSiteTemplate, SITE_ARCHETYPE_TEMPLATES, SITE_TEMPLATES, type SiteTemplate } from "@/lib/site/templates";
@@ -86,7 +87,8 @@ function SiteRow({
   const isPilot = isPorDentroPilotDocument(draftDoc);
   const pilotContact = isPilot ? resolvePilotContact(draftDoc, theme?.whatsappNumber) : null;
   const waAudit = auditSitePageWhatsApp(page, theme?.whatsappNumber);
-  const hasContactBadgeIssue = isPilot ? pilotContact?.channel === "none" : waAudit.hasIssues;
+  const hasContactBadgeIssue =
+    !isContactOptedOut(draftDoc) && (isPilot ? pilotContact?.channel === "none" : waAudit.hasIssues);
   const template = findSiteTemplate(item.templateId);
   const templateLabel = template?.label ?? LEGACY_TEMPLATE_LABELS[page.template];
   const heroTitle = plainSiteText(page.hero.title);
@@ -515,6 +517,7 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
         pages.some(p => {
           const rec = recordsBySlug.get(p.slug);
           const draft = rec?.draftDoc;
+          if (draft && isContactOptedOut(draft)) return false;
           if (draft && isPorDentroPilotDocument(draft)) {
             return resolvePilotContact(draft, theme?.whatsappNumber).channel === "none";
           }
