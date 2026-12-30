@@ -65,7 +65,7 @@ function SocialCoverView({
           className={st.inlineSmall}
           value={props.eyebrow}
           onChange={e => set({ eyebrow: e.target.value })}
-          placeholder="Etiqueta superior (ex: MÉTODO DE ESCRITA)"
+          placeholder="Etiqueta superior (ex: TEMA CENTRAL)"
         />
         <textarea
           className={st.inlineTitle}
@@ -111,7 +111,7 @@ function SocialCoverView({
       <MuapiGeneratorDialog
         open={muapiOpen}
         kindFilter="image"
-        defaultPrompt={`Fotografia editorial minimalista sobre escrita, caderno de papel creme e luz natural, sem texto, inspirado em: ${props.title}`}
+        defaultPrompt={`Fotografia editorial minimalista com luz natural, sem texto, inspirada em: ${props.title}`}
         onResult={url => set({ imageUrl: url })}
         onClose={() => setMuapiOpen(false)}
       />
@@ -123,7 +123,7 @@ export const SocialCoverBlock = createReactBlockSpec(
   {
     type: "socialCover",
     propSchema: {
-      eyebrow: { default: "TEXTO EM CICLO" },
+      eyebrow: { default: "TEMA CENTRAL" },
       title: { default: "Título forte que prende a atenção" },
       subtitle: { default: "Uma linha curta explicando o que o leitor vai aprender." },
       cta: { default: "Arraste para ver →" },
@@ -349,9 +349,9 @@ export const SocialQuoteBlock = createReactBlockSpec(
   {
     type: "socialQuote",
     propSchema: {
-      eyebrow: { default: "NOTA DE CADERNO" },
-      quote: { default: "Escrever bem não é usar palavras difíceis; é fazer o leitor entender na primeira leitura." },
-      author: { default: "Renata · Texto em Ciclo" },
+      eyebrow: { default: "DESTAQUE" },
+      quote: { default: "Uma ideia clara não precisa de palavras difíceis; precisa fazer sentido na primeira leitura." },
+      author: { default: "" },
     },
     content: "none",
   },
@@ -375,7 +375,7 @@ export const SocialQuoteBlock = createReactBlockSpec(
               className={st.inlineSmall}
               value={block.props.author}
               onChange={e => set({ author: e.target.value })}
-              placeholder="Assinatura (ex: Renata · Texto em Ciclo)"
+              placeholder="Assinatura (ex: Nome · @perfil)"
             />
           </div>
         </div>

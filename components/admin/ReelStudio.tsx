@@ -319,7 +319,7 @@ function GenerateDialog({ tracks, current, replacing, socialMode, onUpload, onLi
               onChange={(e) => set("notes", e.target.value)}
               placeholder={
                 socialMode
-                  ? "Ex.: 3 erros que derrubam a nota na introdução do ENEM; tom acolhedor e prático."
+                  ? "Ex.: 3 erros comuns que atrapalham o resultado no dia a dia; tom acolhedor e prático."
                   : "Ex.: abrir com o resultado; não usar a foto da equipe; destacar a pesquisa com os creators."
               }
             />
@@ -642,7 +642,7 @@ export default function ReelStudio({
           <button
             type="button"
             className={styles.button}
-            onClick={() => onChange({ ...newReel(accent, socialMode ? `Reel · ${company}` : `${company} em 1 minuto`, tracks[0]?.id ?? ""), aspect: socialMode ? "9:16" : "16:9" })}
+            onClick={() => onChange({ ...newReel(accent, socialMode ? `Reel · ${company}` : `${company} em 1 minuto`, tracks[0]?.id ?? "", company), aspect: socialMode ? "9:16" : "16:9" })}
           >
             Começar do zero
           </button>
@@ -850,7 +850,9 @@ function Studio({ reel, tracks, socialMode, fullScreen, onChange, onGenerate, on
   };
 
   const togglePlayRef = useRef(togglePlay);
-  togglePlayRef.current = togglePlay;
+  useEffect(() => {
+    togglePlayRef.current = togglePlay;
+  });
 
   // keyboard: space plays (outside text fields); stable listener avoids 60fps re-registration
   useEffect(() => {

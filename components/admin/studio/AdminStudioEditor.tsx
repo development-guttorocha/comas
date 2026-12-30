@@ -1728,6 +1728,7 @@ function StudioInner({
         title: post.title,
         accent: palette.accent,
         handle: theme.handle,
+        brandName: theme.brandName,
       });
       const now = new Date().toISOString();
       const reelPost: SocialPost = {

@@ -157,39 +157,39 @@ export function createEmptySlide(kind: SlideKind, index = 1): SocialSlide {
       return {
         id: makeSlideId(),
         kind: "cover",
-        eyebrow: "REPERTÓRIO DE REDAÇÃO",
-        title: "Como transformar esse tema em argumento",
-        body: "Da leitura da coletânea ao projeto de texto sem modelos engessados.",
+        eyebrow: "TEMA CENTRAL",
+        title: "Como transformar essa ideia em resultado prático",
+        body: "Um caminho direto, sem fórmulas engessadas, para aplicar no dia a dia.",
         highlight: "deslize →",
       };
     case "comparison":
       return {
         id: makeSlideId(),
         kind: "comparison",
-        eyebrow: "NORMA-PADRÃO NA REDAÇÃO",
-        title: "corroborar [verbo transitivo direto]",
-        wrongLabel: "Evite na redação",
-        wrongText: "“As ONGs corroboram com o governo na criação de políticas públicas.”",
-        rightLabel: "Na norma-padrão",
-        rightText: "“Os dados do IBGE corroboram a tese apresentada.”",
-        body: "Parece chique, mas não é sinônimo de “colaborar”: pede complemento sem preposição.",
+        eyebrow: "ANTES × DEPOIS",
+        title: "O ajuste que muda o resultado",
+        wrongLabel: "Evite na prática",
+        wrongText: "“Tentar resolver tudo ao mesmo tempo sem critério de prioridade.”",
+        rightLabel: "Prefira assim",
+        rightText: "“Definir o primeiro passo concreto e validar antes de avançar.”",
+        body: "Pequenas trocas de método evitam retrabalho ao longo da semana.",
       };
     case "quote":
       return {
         id: makeSlideId(),
         kind: "quote",
-        eyebrow: "ESCRITA É PROCESSO",
-        title: "Tanto faz o tema da redação se você domina a estrutura, a leitura de coletânea e os eixos temáticos.",
-        author: "Renata · @textoemciclo",
+        eyebrow: "DESTAQUE",
+        title: "Clareza de método vale mais do que tentar adivinhar atalhos na última hora.",
+        author: "",
       };
     case "cta":
       return {
         id: makeSlideId(),
         kind: "cta",
-        eyebrow: "@TEXTOEMCICLO",
-        title: "Salve para consultar antes de escrever :)",
-        body: "Envie este carrossel para quem está treinando redação com você neste semestre.",
-        highlight: "Vamos juntos? Me conta sua dúvida nos comentários ↓",
+        eyebrow: "SALVE ESSE POST",
+        title: "Salve para consultar quando precisar",
+        body: "Envie este carrossel para quem vai aproveitar essas dicas com você.",
+        highlight: "Ficou com alguma dúvida? Comente aqui embaixo ↓",
       };
     case "content":
     default:
@@ -197,10 +197,10 @@ export function createEmptySlide(kind: SlideKind, index = 1): SocialSlide {
         id: makeSlideId(),
         kind: "content",
         stepNumber,
-        eyebrow: "ARGUMENTO POSSÍVEL",
-        title: "Causa (quem tem responsabilidade?)",
-        body: "Articule o repertório diretamente ao problema do tema, mostrando por que o impasse persiste e quem é afetado.",
-        highlight: "Dica da Prô: o recorte específico do tema você amarra depois da coletânea.",
+        eyebrow: `PASSO ${stepNumber}`,
+        title: "Ponto de partida (o que observar primeiro?)",
+        body: "Conecte a ideia central a uma situação real da rotina, mostrando por que esse detalhe faz diferença.",
+        highlight: "Dica prática: valide um passo de cada vez antes de mudar o resto.",
       };
   }
 }

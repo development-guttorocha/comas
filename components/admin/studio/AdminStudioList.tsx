@@ -874,7 +874,7 @@ export default function AdminStudioList() {
               rows={4}
               value={idea}
               onChange={e => setIdea(e.target.value)}
-              placeholder="Ex.: Quero explicar como usar O Bem-Amado e o conceito de Homem Cordial na prova da UERJ…"
+              placeholder="Ex.: Quero mostrar um erro comum que quase todo cliente comete no começo e o ajuste simples que resolve na prática…"
               aria-label="Ideia para o post"
             />
 

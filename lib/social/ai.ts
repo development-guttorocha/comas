@@ -494,7 +494,7 @@ export async function generateStudioDocument(
   const style = pickStudioStyle(preset, 0, Math.floor(Math.random() * 1000));
   const styleFamily = input.styleFamily ?? style.family;
   const paletteId = input.paletteId ?? (input.styleFamily ? palettesForFamily(input.styleFamily)[0] : undefined) ?? style.paletteId;
-  const compiled = compileDocToSlides(blocks);
+  const compiled = compileDocToSlides(blocks, voice);
   const canvas = canvasFromCompiled(compiled, aspect, paletteId, input.seed ?? 0, styleFamily, undefined, input.look);
 
   const now = new Date().toISOString();
@@ -774,7 +774,7 @@ export async function extractSeedFromUrl(rawUrl: string): Promise<string> {
   let res: Response | null = null;
   for (let hop = 0; hop < 4; hop++) {
     res = await fetch(currentUrl, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; TextoEmCicloStudio/1.0)" },
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; IzibiziStudio/1.0)" },
       redirect: "manual",
       signal: AbortSignal.timeout(12_000),
     });

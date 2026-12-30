@@ -8,12 +8,16 @@ import {
   presetInstruction,
 } from "./ai";
 import { brandAuthor, brandVoiceFor, currentBrandVoice, NEUTRAL_BRAND_VOICE } from "./brandVoice";
+import { buildSlide, canvasFromCompiled, LAYOUTS } from "./canvas";
+import { compileDocToSlides, compileSlidesToReel } from "./compileDoc";
 import { DEFAULT_SOCIAL_THEME, defaultThemeFor } from "./presets";
-import { TEMPLATE_PRESET_OPTIONS } from "./types";
+import { STARTER_STUDIO_DOC } from "./studioTypes";
+import { createEmptySlide, TEMPLATE_PRESET_OPTIONS, type SlideKind } from "./types";
+import { newReel, newScene } from "@/lib/reel/sceneFields";
 import { buildSiteTextPrompt } from "@/lib/site/ai";
 import { normalizeSiteDocumentV2 } from "@/lib/site/schema";
 
-const LEGACY_LEAK = /Renata|textoemciclo|Texto em Ciclo|TEXTO EM CICLO|redaç[aã]o|vestibular|vestibuland|ENEM|FUVEST|VUNESP|UNICAMP|UERJ|coletânea|disserta[çc][aã]o|norma-padr[aã]o|Pr[ôo]\b|corroboram/i;
+const LEGACY_LEAK = /Renata|textoemciclo|Texto em Ciclo|TEXTO EM CICLO|redaç[aã]o|vestibular|vestibuland|ENEM|FUVEST|VUNESP|UNICAMP|UERJ|Homem Cordial|Bem-Amado|coletânea|disserta[çc][aã]o|norma-padr[aã]o|Pr[ôo]\b|corroboram/i;
 
 describe("brand voice & niche-neutral AI prompts (IZI-26)", () => {
   it("preserves Renata's voice in default workspace without regression before aiPersona migration", () => {
@@ -138,5 +142,70 @@ describe("brand voice & niche-neutral AI prompts (IZI-26)", () => {
     assert.equal(neutral.handle, "");
     assert.deepEqual(neutral.palette, DEFAULT_SOCIAL_THEME.palette);
     assert.equal(NEUTRAL_BRAND_VOICE.handle, "");
+  });
+
+  it("never renders TEXTO EM CICLO or legacy essay fallbacks when AI omits eyebrow or optional fields", () => {
+    const padariaVoice = brandVoiceFor("padaria-sol", {
+      brandName: "Padaria Sol",
+      handle: "@padariasol",
+      aiPersona: "",
+    });
+
+    const blocksWithoutEyebrow = [
+      { type: "socialCover", props: { title: "Pão fresco todo dia" } },
+      { type: "socialCta", props: { title: "Salve este guia" } },
+    ];
+
+    const compiledWithBrand = compileDocToSlides(blocksWithoutEyebrow, padariaVoice);
+    const ctaWithBrand = compiledWithBrand.find(s => s.kind === "cta");
+    assert.equal(ctaWithBrand?.eyebrow, "PADARIA SOL");
+    assert.doesNotMatch(JSON.stringify(compiledWithBrand), LEGACY_LEAK);
+
+    const compiledNeutral = compileDocToSlides(blocksWithoutEyebrow, NEUTRAL_BRAND_VOICE);
+    const ctaNeutral = compiledNeutral.find(s => s.kind === "cta");
+    assert.equal(ctaNeutral?.eyebrow, "SALVE ESSE POST");
+    assert.doesNotMatch(JSON.stringify(compiledNeutral), LEGACY_LEAK);
+
+    const canvas = canvasFromCompiled(compiledNeutral, "carousel");
+    assert.doesNotMatch(JSON.stringify(canvas), LEGACY_LEAK);
+
+    for (const layout of LAYOUTS) {
+      assert.doesNotMatch(layout.label, LEGACY_LEAK, `layout label "${layout.id}" leaked`);
+      assert.doesNotMatch(layout.hint, LEGACY_LEAK, `layout hint "${layout.id}" leaked`);
+      for (const kind of layout.kinds) {
+        const emptyContentSlide = buildSlide({ kind }, layout.id, "carousel");
+        for (const el of emptyContentSlide.elements) {
+          if (el.type === "text") {
+            assert.doesNotMatch(el.text, LEGACY_LEAK, `layout "${layout.id}" (${kind}) leaked legacy text: "${el.text}"`);
+          }
+        }
+      }
+    }
+
+    const reelWithBrand = compileSlidesToReel(compiledWithBrand, {
+      title: "Pão de fermentação natural",
+      accent: "#B85C38",
+      handle: "@padariasol",
+      brandName: "Padaria Sol",
+    });
+    assert.doesNotMatch(JSON.stringify(reelWithBrand), LEGACY_LEAK);
+    const firstScene = reelWithBrand.scenes[0];
+    assert.equal(firstScene?.kind === "title" ? firstScene.eyebrow : undefined, "PADARIA SOL");
+
+    const reelNeutral = compileSlidesToReel(compiledNeutral, {
+      title: "Guia rápido",
+      accent: "#222222",
+      handle: "",
+    });
+    assert.doesNotMatch(JSON.stringify(reelNeutral), LEGACY_LEAK);
+  });
+
+  it("keeps starter docs, empty slides and blank reels free of legacy identity", () => {
+    assert.doesNotMatch(JSON.stringify(STARTER_STUDIO_DOC), LEGACY_LEAK);
+    for (const kind of ["cover", "content", "comparison", "quote", "cta"] as SlideKind[]) {
+      assert.doesNotMatch(JSON.stringify(createEmptySlide(kind, 1)), LEGACY_LEAK, `createEmptySlide(${kind}) leaked`);
+    }
+    assert.doesNotMatch(JSON.stringify(newReel("#222222", "Novo vídeo", "bull")), LEGACY_LEAK);
+    assert.doesNotMatch(JSON.stringify(newScene("end", 32, "fim")), LEGACY_LEAK);
   });
 });
