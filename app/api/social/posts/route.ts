@@ -24,6 +24,8 @@ import {
 import { studioViewOfLegacyPost } from "@/lib/social/legacyToStudio";
 import { summarizePosts } from "@/lib/social/postSummary";
 import { getSupabaseConfig } from "@/lib/supabase";
+import { cancelActiveSchedulesForPost } from "@/lib/social/zernio/schedule";
+import { createProvider, createStore, loadZernioConfig } from "@/lib/social/zernio/server";
 import { validateWhatsAppNumber } from "@/lib/site/whatsapp";
 import type { SocialPost, SocialTheme } from "@/lib/social/types";
 
@@ -281,6 +283,39 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
+    let cancelledInstagramSchedules = 0;
+    if (getSupabaseConfig()) {
+      const zernioConfig = await loadZernioConfig(ws).catch(() => null);
+      if (zernioConfig) {
+        const zernioStore = createStore(zernioConfig);
+        const activeSchedules = await zernioStore.listActiveForPost(id).catch(() => []);
+        if (activeSchedules.length > 0) {
+          if (request.nextUrl.searchParams.get("cancelSchedules") !== "1") {
+            return NextResponse.json(
+              {
+                error: "Este post ainda está agendado no Instagram. Cancele o envio antes de mover para a lixeira.",
+                code: "active_instagram_schedule",
+                schedules: activeSchedules,
+              },
+              { status: 409, headers: NO_STORE },
+            );
+          }
+          try {
+            const cancelled = await cancelActiveSchedulesForPost(id, createProvider(zernioConfig), zernioStore);
+            cancelledInstagramSchedules = cancelled.length;
+          } catch {
+            return NextResponse.json(
+              {
+                error: "Não foi possível cancelar o agendamento no Instagram. O post permanece fora da lixeira.",
+                code: "instagram_cancel_failed",
+              },
+              { status: 502, headers: NO_STORE },
+            );
+          }
+        }
+      }
+    }
+
     await setSocialPostTrashed(ws, id, true);
     const session = await getSocialSession();
     const googleSync = session.authenticated && session.email
@@ -291,7 +326,10 @@ export async function DELETE(request: NextRequest) {
           plannedDate: null,
         })
       : undefined;
-    return NextResponse.json({ ok: true, ...(googleSync ? { googleSync } : {}) }, { headers: NO_STORE });
+    return NextResponse.json(
+      { ok: true, cancelledInstagramSchedules, ...(googleSync ? { googleSync } : {}) },
+      { headers: NO_STORE },
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro ao excluir.";
     return NextResponse.json({ error: message }, { status: 500, headers: NO_STORE });

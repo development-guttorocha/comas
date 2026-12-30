@@ -30,6 +30,9 @@ export interface ScheduleStore {
   reserve(input: ScheduleInput, hash: string): Promise<Intent>;
   find(id: string): Promise<Intent>;
   save(id: string, post: ProviderPost): Promise<void>;
+  reschedule?(id: string, scheduledFor: string, post: ProviderPost): Promise<void>;
+  markCancelled?(id: string, updatedAt: string): Promise<void>;
+  listActiveForPost?(studioPostId: string): Promise<ScheduleStatus[]>;
   status(id: string): Promise<ScheduleStatus>;
 }
 
@@ -66,7 +69,7 @@ export class SupabaseScheduleStore implements ScheduleStore {
       redirect: "error",
       signal: AbortSignal.timeout(3_000),
     }).catch(() => null);
-    if (response?.status === 409 && options.method === "POST" && table === "social_zernio_schedules") {
+    if (response?.status === 409 && (options.method === "POST" || options.method === "PATCH") && table === "social_zernio_schedules") {
       throw new IntegrationError("schedule_conflict", 409);
     }
     if (!response?.ok) throw new IntegrationError("schedule_storage_unavailable", 503);
@@ -118,6 +121,41 @@ export class SupabaseScheduleStore implements ScheduleStore {
       method: "PATCH",
       body: { remote_id: post.id, remote_status: post.status, remote_updated_at: post.updatedAt },
     });
+  }
+
+  async reschedule(id: string, scheduledFor: string, post: ProviderPost): Promise<void> {
+    await this.request("social_zernio_schedules", this.scope(id), {
+      method: "PATCH",
+      body: {
+        scheduled_for: scheduledFor,
+        remote_id: post.id,
+        remote_status: post.status,
+        remote_updated_at: post.updatedAt,
+      },
+    });
+  }
+
+  async markCancelled(id: string, updatedAt: string): Promise<void> {
+    await this.request("social_zernio_schedules", this.scope(id), {
+      method: "PATCH",
+      body: {
+        remote_status: "cancelled",
+        remote_updated_at: updatedAt,
+      },
+    });
+  }
+
+  async listActiveForPost(studioPostId: string): Promise<ScheduleStatus[]> {
+    const response = await this.request("social_zernio_calendar", {
+      ...this.scope(),
+      studio_post_id: `eq.${studioPostId}`,
+      status: "in.(scheduled,pending_confirmation,pending_approval,draft)",
+      select: CALENDAR_FIELDS,
+      order: "scheduled_for.asc,id.asc",
+      limit: "50",
+    });
+    const rows = await response.json() as CalendarRow[];
+    return rows.map(calendarStatus);
   }
 
   async status(id: string): Promise<ScheduleStatus> {

@@ -1901,8 +1901,33 @@ function StudioInner({
       if (dirty && !(await save(undefined, true))) {
         throw new Error("Não foi possível salvar suas alterações antes de mover o post para a lixeira.");
       }
-      const data = await api<{ googleSync?: GoogleCalendarSyncResult }>(`/api/social/posts?id=${encodeURIComponent(post.id)}`, { method: "DELETE" });
-      const warning = googleSyncTrashWarning(data.googleSync, "trash");
+      const baseUrl = `/api/social/posts?id=${encodeURIComponent(post.id)}`;
+      let res = await fetch(baseUrl, { method: "DELETE" });
+      let data = (await res.json().catch(() => null)) as {
+        error?: string;
+        code?: string;
+        schedules?: Array<{ scheduledFor: string }>;
+        googleSync?: GoogleCalendarSyncResult;
+      } | null;
+
+      if (res.status === 409 && data?.code === "active_instagram_schedule") {
+        setBusyLabel("");
+        const firstIso = data.schedules?.[0]?.scheduledFor;
+        const when = firstIso
+          ? new Date(firstIso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+          : "em breve";
+        if (!confirm(`Este post ainda está agendado no Instagram (${when}). Deseja cancelar o envio no Instagram e mover o post para a lixeira?`)) {
+          return;
+        }
+        setBusyLabel("Cancelando agendamento no Instagram…");
+        res = await fetch(`${baseUrl}&cancelSchedules=1`, { method: "DELETE" });
+        data = (await res.json().catch(() => null)) as typeof data;
+      }
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Não foi possível mover o post para a lixeira.");
+      }
+      const warning = googleSyncTrashWarning(data?.googleSync, "trash");
       router.replace(warning ? "/admin/estudio/lixeira?googleSync=error" : "/admin/estudio/lixeira");
     } catch (err) {
       show(err);
@@ -2676,7 +2701,7 @@ function StudioInner({
         />
         {captionOverLimit ? (
           <p className={styles.error} style={{ margin: "6px 0 0", fontSize: 12.5 }}>
-            Passou {(captionChars - MAX_CAPTION_LENGTH).toLocaleString("pt-BR")} caracteres do limite do Instagram ({MAX_CAPTION_LENGTH.toLocaleString("pt-BR")}).
+            Passou {(captionChars - MAX_CAPTION_LENGTH).toLocaleString("pt-BR")} {(captionChars - MAX_CAPTION_LENGTH) === 1 ? "caractere" : "caracteres"} do limite do Instagram ({MAX_CAPTION_LENGTH.toLocaleString("pt-BR")}).
           </p>
         ) : null}
       </div>

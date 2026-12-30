@@ -21,7 +21,13 @@ export const POST_STATUSES = [
 export type PostStatus = (typeof POST_STATUSES)[number];
 export type ConnectedAccount = { id: string; username: string };
 export type ImageUpload = { bytes: Buffer; contentType: "image/jpeg" | "image/png" };
-export type ProviderPost = { id: string; status: PostStatus; updatedAt: string; platformPostUrl?: string };
+export type ProviderPost = {
+  id: string;
+  status: PostStatus;
+  updatedAt: string;
+  platformPostUrl?: string;
+  errorMessage?: string;
+};
 export type ScheduleInput = {
   id: string;
   studioPostId: string;
@@ -38,6 +44,8 @@ export interface PublishingProvider {
   canPost(accountId: string): Promise<boolean>;
   upload(image: ImageUpload): Promise<string>;
   schedule(input: Omit<ScheduleInput, "images" | "studioPostId">, media: string[]): Promise<ProviderPost>;
+  reschedule(id: string, externalId: string, accountId: string, scheduledFor: string): Promise<ProviderPost>;
+  cancel(id: string): Promise<void>;
   getPost(id: string, externalId: string, accountId: string): Promise<ProviderPost>;
   findPost(externalId: string, accountId: string): Promise<ProviderPost | null>;
 }
@@ -80,6 +88,16 @@ function parseIsoInstant(date: FormDataEntryValue | null): string | null {
     return null;
   }
   return new Date(date).toISOString();
+}
+
+export function parseReschedule(body: unknown): { scheduledFor: string } {
+  const data = object(body);
+  const raw = typeof data.scheduledFor === "string" ? data.scheduledFor : null;
+  const scheduledFor = parseIsoInstant(raw);
+  if (!scheduledFor) {
+    throw new IntegrationError("invalid_schedule");
+  }
+  return { scheduledFor };
 }
 
 export function parseSchedule(form: FormData, now = Date.now()): ScheduleInput {

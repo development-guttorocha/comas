@@ -99,5 +99,75 @@ export async function refreshPost(id: string, provider: PublishingProvider, stor
     ? await provider.getPost(intent.remote_id, id, intent.account_id)
     : await provider.findPost(id, intent.account_id);
   if (remote) await store.save(id, remote);
+  const current = await store.status(id);
+  return {
+    ...current,
+    ...(remote?.platformPostUrl ? { platformPostUrl: remote.platformPostUrl } : {}),
+    ...(remote?.errorMessage ? { errorMessage: remote.errorMessage } : {}),
+  };
+}
+
+const IMMUTABLE_STATUSES = new Set(["published", "publishing", "cancelled"]);
+
+export async function reschedulePost(
+  id: string,
+  scheduledFor: string,
+  provider: PublishingProvider,
+  store: ScheduleStore,
+) {
+  assertLeadTime(scheduledFor);
+  const intent = await store.find(id);
+  const current = await store.status(id);
+  if (IMMUTABLE_STATUSES.has(current.status)) {
+    throw new IntegrationError("schedule_not_mutable", 409);
+  }
+  let remoteId = intent.remote_id;
+  if (!remoteId) {
+    const recovered = await provider.findPost(id, intent.account_id);
+    if (!recovered) throw new IntegrationError("schedule_requires_reconciliation", 409);
+    await store.save(id, recovered);
+    remoteId = recovered.id;
+  }
+  const remote = await provider.reschedule(remoteId, id, intent.account_id, scheduledFor);
+  if (!store.reschedule) throw new IntegrationError("schedule_storage_unavailable", 503);
+  await store.reschedule(id, scheduledFor, remote);
+  const updated = await store.status(id);
+  return remote.errorMessage ? { ...updated, errorMessage: remote.errorMessage } : updated;
+}
+
+export async function cancelPost(id: string, provider: PublishingProvider, store: ScheduleStore) {
+  const intent = await store.find(id);
+  const current = await store.status(id);
+  if (current.status === "cancelled") return current;
+  if (current.status === "published" || current.status === "publishing") {
+    throw new IntegrationError("schedule_not_mutable", 409);
+  }
+  let remoteId = intent.remote_id;
+  if (!remoteId) {
+    const recovered = await provider.findPost(id, intent.account_id);
+    if (recovered) {
+      await store.save(id, recovered);
+      remoteId = recovered.id;
+    }
+  }
+  if (remoteId) {
+    await provider.cancel(remoteId);
+  }
+  if (!store.markCancelled) throw new IntegrationError("schedule_storage_unavailable", 503);
+  await store.markCancelled(id, new Date().toISOString());
   return store.status(id);
+}
+
+export async function cancelActiveSchedulesForPost(
+  studioPostId: string,
+  provider: PublishingProvider,
+  store: ScheduleStore,
+) {
+  if (!store.listActiveForPost) return [];
+  const active = await store.listActiveForPost(studioPostId);
+  const cancelled = [];
+  for (const item of active) {
+    cancelled.push(await cancelPost(item.id, provider, store));
+  }
+  return cancelled;
 }
