@@ -652,7 +652,7 @@ export default function SitePageView({
       )}
 
       {/* Botão flutuante de WhatsApp */}
-      {!thumbnail && activeDoc.floatingWhatsApp.enabled ? (
+      {!thumbnail && !contactHidden && activeDoc.floatingWhatsApp.enabled ? (
         floatingWhatsAppHref ? (
           <a
             href={floatingWhatsAppHref}

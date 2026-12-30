@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import SitePageView from "@/components/site/SitePageView";
 import { NEUTRAL_SOCIAL_THEME } from "@/lib/social/presets";
@@ -23,14 +23,18 @@ const EMPTY_CONTACT_THEME: SocialTheme = {
 
 function renderPage(
   doc: SiteDocumentV2,
-  options: { previewBanner?: boolean; isEditorPreview?: boolean } = {},
+  options: {
+    previewBanner?: boolean;
+    isEditorPreview?: boolean;
+    recentPosts?: ComponentProps<typeof SitePageView>["recentPosts"];
+  } = {},
 ): string {
   return renderToStaticMarkup(
     createElement(SitePageView, {
       page: projectV2ToV1Page(doc, true),
       doc,
       theme: EMPTY_CONTACT_THEME,
-      recentPosts: [],
+      recentPosts: options.recentPosts ?? [],
       ...(options.previewBanner ? { previewBanner: true } : {}),
       ...(options.isEditorPreview ? { isEditorPreview: true } : {}),
     }),
@@ -322,4 +326,42 @@ test("opt-in no piloto não é pendência e o aviso de e-mail não fala em botõ
   const checklist = buildSitePublishChecklist(withEmail, { brandName: "Minha Marca" });
   assert.equal(checklist.hiddenContactButtonCount, 0);
   assert.match(checklist.warnings.find(item => item.id === "contact")?.label ?? "", /vão para o seu e-mail/);
+});
+
+test("opt-in sem contato: link do feed de posts e botão flutuante da prévia também somem", () => {
+  const base = classicDoc("estetica_portfolio");
+  for (const linkHref of ["https://wa.me/5511999998888", "mailto:oi@marealta.test", "tel:+5511999998888"]) {
+    const doc: SiteDocumentV2 = {
+      ...base,
+      publishWithoutContact: true,
+      floatingWhatsApp: { enabled: true },
+      contact: { ...base.contact, instagramHandle: "@marealta", whatsappNumber: "11999998888" },
+      blocks: [
+        ...base.blocks,
+        {
+          id: "feed",
+          type: "studio_feed",
+          variant: "cards",
+          surface: "default",
+          props: {
+            eyebrow: "",
+            title: "Posts",
+            mode: "auto",
+            pinnedPostIds: [],
+            limit: 3,
+            linkHref,
+            linkLabel: "Falar no WhatsApp",
+          },
+        },
+      ],
+    };
+    const posts = [{ id: "p1", title: "Post", caption: "", instagramPermalink: "" }] as unknown as ComponentProps<
+      typeof SitePageView
+    >["recentPosts"];
+    for (const options of [{}, { previewBanner: true }, { isEditorPreview: true }]) {
+      const html = renderPage(doc, { recentPosts: posts, ...options });
+      assert.doesNotMatch(html, /wa\.me|mailto:|href="tel:/, linkHref);
+      assert.doesNotMatch(html, /Falar no WhatsApp|WhatsApp pendente<|Botão flutuante/, linkHref);
+    }
+  }
 });
