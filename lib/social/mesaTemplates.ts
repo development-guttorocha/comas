@@ -450,11 +450,192 @@ const buildIdea = (format: TemplateFormatKind, family: StyleFamily = "ideia") =>
       aspect: format === "story" ? "story" : "carousel",
       paletteId: "",
       layouts: pages.map(([, layout]) => layout),
-      blocks: pages.map(([kind]) => page(kind, 0)),
+      // Dia Bom numera os passos: a palavra do fundo começa no 1 e termina no 2.
+      blocks: pages.map(([kind], i) => page(kind, family === "dia" && kind === "step" ? pages.slice(0, i + 1).filter(p => p[0] === "step").length : 0)),
       idea: { id: idea, scenes: pages.map(([, , scene]) => scene), ...(["ide-virada", "dnt-metade", "mao-antes"].includes(pages[0]![1]) ? { turn: ["escada", "boneca", "vitrine"].includes(idea) ? 5 : 4 } : {}), ...(phrase ? { phrase } : {}) },
     },
     nicheById(niche)!,
   );
+
+/** Muito Prazer: apresentação pessoal, com personagem montável que atravessa as páginas. */
+const PRAZER: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["prz-oi-serie", "Muito prazer", "Quem é você, em seis páginas que emendam.", "creator", "bastidores", "oi", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-foto", 3], ["step", "prz-bichos", 4], ["list", "prz-lista", 1], ["cta", "prz-tchau", 5]]],
+    ["prz-equipe-serie", "Conheça a equipe", "Os bichos da casa com cargo e crachá.", "pet", "bastidores", "equipe", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-bichos", 3], ["compare", "prz-dois", 1], ["step", "prz-contorno", 4], ["cta", "prz-tchau", 5]]],
+    ["prz-rotina-serie", "Um dia comigo", "Do primeiro café ao fim do expediente.", "arquitetura", "bastidores", "rotina", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-contorno", 3], ["compare", "prz-dois", 1], ["step", "prz-foto", 4], ["cta", "prz-tchau", 5]]],
+    ["prz-comeco-serie", "Como eu comecei", "Tropeço, virada e o que ficou.", "confeitaria", "bastidores", "comeco", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-lapis", 3], ["step", "prz-foto", 4], ["compare", "prz-dois", 1], ["cta", "prz-lapis", 5]]],
+    ["prz-achismo-serie", "O que acham que eu faço", "Três achismos desfeitos com humor.", "psicologia", "correcao", "achismo", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-lapis", 3], ["step", "prz-contorno", 4], ["compare", "prz-dois", 1], ["cta", "prz-tchau", 5]]],
+    ["prz-jogo-serie", "Duas verdades e uma mentira", "Jogo para a pessoa votar nos comentários.", "geral", "engajamento", "jogo", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-lapis", 3], ["step", "prz-contorno", 4], ["compare", "prz-dois", 1], ["cta", "prz-inteiro", 5]]],
+    ["prz-combinado-serie", "Trabalhar comigo", "O caminho do primeiro oi até a entrega.", "contabilidade", "metodo", "combinado", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-lapis", 3], ["list", "prz-lista", 1], ["step", "prz-foto", 4], ["cta", "prz-tchau", 5]]],
+    ["prz-motivo-serie", "Por que eu faço isso", "O que move o seu trabalho, dito de perto.", "reforco", "bastidores", "motivo", [["cover", "prz-oi", 1], ["step", "prz-outra", 2], ["step", "prz-contorno", 3], ["step", "prz-foto", 4], ["list", "prz-lista", 1], ["cta", "prz-inteiro", 5]]],
+  ],
+  single: [
+    ["prz-ola", "Prazer, sou eu", "O personagem acena e você se apresenta.", "creator", "bastidores", "oi", [["cover", "prz-inteiro", 1]]],
+    ["prz-cargos", "Cargos da equipe", "Cachorro e gato com seta e função.", "pet", "bastidores", "equipe", [["cover", "prz-bichos", 1]]],
+    ["prz-retrato", "Eu, sem filtro", "Foto sua em polaroide com clipe.", "psicologia", "bastidores", "comeco", [["quote", "prz-foto", 1]]],
+    ["prz-balao", "O que acham e o que é", "Dois balões e o personagem no meio.", "contabilidade", "correcao", "achismo", [["compare", "prz-dois", 1]]],
+    ["prz-riscado", "Recado riscado", "Mão gigante com lápis e uma frase.", "enem", "engajamento", "combinado", [["quote", "prz-lapis", 1]]],
+    ["prz-de-perto", "De perto", "Foto recortada com contorno e estrelas.", "moda", "bastidores", "motivo", [["cover", "prz-contorno", 1]]],
+  ],
+  story: [
+    ["story-prz-oi", "Story oi", "O personagem acenando na tela inteira.", "creator", "bastidores", "oi", [["quote", "prz-inteiro", 1]]],
+    ["story-prz-equipe", "Story equipe", "Os bichos e os cargos.", "pet", "bastidores", "equipe", [["quote", "prz-bichos", 1]]],
+    ["story-prz-dia", "Story do dia", "Polaroide e um recado curto.", "geral", "bastidores", "rotina", [["quote", "prz-foto", 1]]],
+    ["story-prz-jogo", "Story jogo", "Convite para votar.", "fitness", "engajamento", "jogo", [["quote", "prz-contorno", 1]]],
+    ["story-prz-achismo", "Story achismo", "Dois balões sobre o seu trabalho.", "estetica", "correcao", "achismo", [["compare", "prz-dois", 1]]],
+    ["story-prz-convite", "Story convite", "Chamada para conversar no direct.", "idiomas", "engajamento", "combinado", [["cta", "prz-tchau", 5]]],
+  ],
+};
+
+/** Preço Bom: promoção e varejo, com a manchete em placa e o preço em etiqueta. */
+const PRECO: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["pre-liquida-serie", "Queima de estoque", "Placa em fuga, produto por cima e preço em etiqueta.", "moda", "engajamento", "liquida", [["cover", "pre-campanha", 1], ["step", "pre-produto", 2], ["step", "pre-fala", 3], ["list", "pre-lista", 1], ["step", "pre-parede", 4], ["cta", "pre-loja", 5]]],
+    ["pre-chegada-serie", "Acabou de chegar", "Novidade na loja, da caixa para a prateleira.", "confeitaria", "engajamento", "chegada", [["cover", "pre-campanha", 1], ["step", "pre-produto", 2], ["step", "pre-parede", 3], ["compare", "pre-dois", 1], ["step", "pre-fala", 4], ["cta", "pre-loja", 5]]],
+    ["pre-combo-serie", "Leve três, pague duas", "Kit com a conta feita, para quem compra junto.", "pet", "engajamento", "combo", [["cover", "pre-campanha", 1], ["step", "pre-produto", 2], ["step", "pre-fala", 3], ["compare", "pre-dois", 1], ["step", "pre-cupom", 4], ["cta", "pre-parede", 5]]],
+    ["pre-entrega-serie", "Frete grátis", "Prazo, embalagem e entrega, sem letra miúda.", "geral", "metodo", "entrega", [["cover", "pre-parede", 1], ["step", "pre-cupom", 2], ["step", "pre-fala", 3], ["list", "pre-lista", 1], ["step", "pre-produto", 4], ["cta", "pre-loja", 5]]],
+    ["pre-ultimas-serie", "Últimas unidades", "Aviso honesto de estoque no fim.", "fitness", "engajamento", "ultimas", [["cover", "pre-campanha", 1], ["step", "pre-produto", 2], ["step", "pre-parede", 3], ["compare", "pre-dois", 1], ["step", "pre-fala", 4], ["cta", "pre-cupom", 5]]],
+    ["pre-cupom-serie", "Seu cupom chegou", "Cupom com picote e a regra na cara.", "cursos", "engajamento", "cupom", [["cover", "pre-cupom", 1], ["step", "pre-produto", 2], ["step", "pre-fala", 3], ["list", "pre-lista", 1], ["step", "pre-parede", 4], ["cta", "pre-campanha", 5]]],
+    ["pre-valor-serie", "O que tem no preço", "Explica o valor antes de falar de desconto.", "arquitetura", "metodo", "valor", [["cover", "pre-fala", 1], ["step", "pre-produto", 2], ["step", "pre-parede", 3], ["compare", "pre-dois", 1], ["step", "pre-cupom", 4], ["cta", "pre-loja", 5]]],
+    ["pre-volte-serie", "Cliente da casa", "Agradece, premia a volta e pede indicação.", "estetica", "engajamento", "volte", [["cover", "pre-campanha", 1], ["step", "pre-cupom", 2], ["step", "pre-parede", 3], ["list", "pre-lista", 1], ["step", "pre-fala", 4], ["cta", "pre-loja", 5]]],
+  ],
+  single: [
+    ["pre-oferta", "Oferta da semana", "Produto, preço antigo riscado e preço novo em etiqueta.", "moda", "engajamento", "liquida", [["step", "pre-produto", 2]]],
+    ["pre-novidade", "Novidade na loja", "Fachada com toldo e o produto no balcão.", "confeitaria", "engajamento", "chegada", [["cover", "pre-loja", 1]]],
+    ["pre-cupom-post", "Cupom de desconto", "Cupom grande com picote, pronto para trocar o código.", "geral", "engajamento", "cupom", [["cover", "pre-cupom", 1]]],
+    ["pre-aviso", "Aviso em placa", "Só letra, em fuga, enchendo a página.", "fitness", "engajamento", "ultimas", [["quote", "pre-parede", 1]]],
+    ["pre-pessoa", "Pessoa e placa", "Alguém embaixo da frase e o texto ao lado.", "creator", "engajamento", "valor", [["quote", "pre-fala", 1]]],
+    ["pre-dois-avisos", "Dois avisos", "O jeito vago e o jeito claro de anunciar.", "concursos", "correcao", "liquida", [["compare", "pre-dois", 1]]],
+  ],
+  story: [
+    ["story-pre-oferta", "Story oferta", "Produto e etiqueta de preço na tela inteira.", "moda", "engajamento", "liquida", [["step", "pre-produto", 2]]],
+    ["story-pre-chegou", "Story chegou", "Campanha com pessoa, placa e produto.", "creator", "engajamento", "chegada", [["quote", "pre-campanha", 1]]],
+    ["story-pre-cupom", "Story cupom", "Cupom com picote e condição.", "confeitaria", "engajamento", "cupom", [["quote", "pre-cupom", 1]]],
+    ["story-pre-entrega", "Story entrega", "Placa inteira com o prazo embaixo.", "pet", "bastidores", "entrega", [["quote", "pre-parede", 1]]],
+    ["story-pre-loja", "Story loja aberta", "Toldo, frase e produto no balcão.", "geral", "bastidores", "volte", [["quote", "pre-loja", 1]]],
+    ["story-pre-ultimas", "Story últimas", "Aviso de estoque com a pessoa embaixo da placa.", "fitness", "engajamento", "ultimas", [["quote", "pre-fala", 1]], 1],
+  ],
+};
+
+/** Dia Bom: lifestyle, com a palavra por trás de quem está na foto. */
+const DIA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["dia-cafezinho-serie", "Primeiro o café", "A palavra passa por trás da xícara e o dia começa devagar.", "contabilidade", "metodo", "cafezinho", [["cover", "dia-foto", 1], ["step", "dia-objeto", 2], ["step", "dia-tela", 3], ["list", "dia-lista", 1], ["step", "dia-texto", 4], ["cta", "dia-janela", 5]]],
+    ["dia-rua-serie", "Lá fora", "Parede de sol, palavra enorme e uma pessoa na frente dela.", "moda", "engajamento", "rua", [["cover", "dia-foto", 1], ["step", "dia-tela", 2], ["step", "dia-objeto", 3], ["compare", "dia-dois", 1], ["step", "dia-pilha", 4], ["cta", "dia-linha", 5]]],
+    ["dia-folego-serie", "Pausa para respirar", "Um minuto de calma, com a palavra no horizonte.", "psicologia", "metodo", "folego", [["cover", "dia-foto", 1], ["step", "dia-texto", 2], ["step", "dia-objeto", 3], ["list", "dia-lista", 1], ["step", "dia-tela", 4], ["cta", "dia-janela", 5]]],
+    ["dia-ceu-serie", "Vá com confiança", "Céu aberto e uma chegada tranquila.", "advocacia", "metodo", "ceu", [["cover", "dia-linha", 1], ["step", "dia-tela", 2], ["step", "dia-texto", 3], ["compare", "dia-dois", 1], ["step", "dia-objeto", 4], ["cta", "dia-foto", 5]]],
+    ["dia-domingo-serie", "Hoje é folga", "Cadeira na beira do mar e nenhuma notificação.", "fitness", "engajamento", "domingo", [["cover", "dia-foto", 1], ["step", "dia-tela", 2], ["step", "dia-texto", 3], ["list", "dia-lista", 1], ["step", "dia-janela", 4], ["cta", "dia-foto", 5]]],
+    ["dia-juntas-serie", "Melhor em dupla", "Duas pessoas, uma palavra e muita cor.", "creator", "engajamento", "juntas", [["cover", "dia-janela", 1], ["step", "dia-tela", 2], ["step", "dia-objeto", 3], ["compare", "dia-dois", 1], ["step", "dia-pilha", 4], ["cta", "dia-foto", 5]]],
+    ["dia-offline-serie", "Chega de barulho", "Jornal na cara e a palavra por trás.", "enem", "metodo", "offline", [["cover", "dia-foto", 1], ["step", "dia-objeto", 2], ["step", "dia-texto", 3], ["list", "dia-lista", 1], ["step", "dia-tela", 4], ["cta", "dia-linha", 5]]],
+    ["dia-espelho-serie", "Olhe com carinho", "Rotina curta de cuidado, na luz da janela.", "estetica", "metodo", "espelho", [["cover", "dia-janela", 1], ["step", "dia-texto", 2], ["step", "dia-objeto", 3], ["compare", "dia-dois", 1], ["step", "dia-tela", 4], ["cta", "dia-foto", 5]]],
+  ],
+  single: [
+    ["dia-rua-frase", "Palavra e sol", "A palavra atrás de quem senta no sol.", "moda", "engajamento", "rua", [["quote", "dia-foto", 1]]],
+    ["dia-folego-frase", "Um minuto", "Foto calma e uma frase curta.", "psicologia", "engajamento", "folego", [["quote", "dia-foto", 1]], 1],
+    ["dia-ceu-frase", "Contorno na frente", "A letra passa por trás e o contorno volta na frente.", "advocacia", "engajamento", "ceu", [["quote", "dia-linha", 1]]],
+    ["dia-juntas-frase", "Marque a sua dupla", "Foto em janela, com as pessoas saindo da moldura.", "creator", "engajamento", "juntas", [["quote", "dia-janela", 1]]],
+    ["dia-espelho-frase", "Frase empilhada", "Só letra: bloco, cursiva e emojis.", "estetica", "engajamento", "espelho", [["quote", "dia-pilha", 1]]],
+    ["dia-offline-antes", "Dois jeitos", "O mesmo dia, de um jeito e de outro.", "concursos", "correcao", "offline", [["compare", "dia-dois", 1]]],
+  ],
+  story: [
+    ["story-dia-cafe", "Story do café", "A palavra atrás da xícara.", "confeitaria", "engajamento", "cafezinho", [["quote", "dia-foto", 1]]],
+    ["story-dia-rua", "Story na rua", "Cor na parede e palavra enorme.", "moda", "bastidores", "rua", [["quote", "dia-linha", 1]], 1],
+    ["story-dia-domingo", "Story de folga", "Mar, cadeira e uma frase.", "fitness", "bastidores", "domingo", [["quote", "dia-foto", 1]]],
+    ["story-dia-juntas", "Story em dupla", "Janela com as duas saindo da moldura.", "creator", "engajamento", "juntas", [["quote", "dia-janela", 1]], 1],
+    ["story-dia-espelho", "Story com carinho", "Pessoa recortada na cor e palavra por trás.", "estetica", "engajamento", "espelho", [["quote", "dia-tela", 1]]],
+    ["story-dia-folego", "Story respiro", "Bloco e cursiva empilhados.", "psicologia", "engajamento", "folego", [["quote", "dia-pilha", 1]], 1],
+  ],
+};
+
+/** Voz Alta: a frase é a personagem e a pessoa é o palco. */
+const VOZ: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["voz-fala-serie", "Fale alto", "A frase em bloco cobre o rosto e vira a imagem.", "creator", "metodo", "fala", [["cover", "voz-rosto", 1], ["step", "voz-tela", 2], ["step", "voz-parede", 3], ["compare", "voz-dois", 1], ["step", "voz-desenho", 4], ["cta", "voz-rosto", 5]]],
+    ["voz-aceso-serie", "Ideia acesa", "Palavras em neon acendem sobre o corpo, no escuro.", "psicologia", "engajamento", "aceso", [["cover", "voz-neon", 1], ["step", "voz-parede", 2], ["step", "voz-desenho", 3], ["list", "voz-lista", 1], ["step", "voz-volta", 4], ["cta", "voz-neon", 5]]],
+    ["voz-colo-serie", "Letra que abraça", "Letra gorda em volta de uma risada.", "confeitaria", "engajamento", "colo", [["cover", "voz-abraco", 1], ["step", "voz-abraca", 2], ["step", "voz-desenho", 3], ["compare", "voz-dois", 1], ["step", "voz-tela", 4], ["cta", "voz-abraco", 5]]],
+    ["voz-tamanho-serie", "Palavra gigante", "Uma palavra enorme passa por cima do retrato.", "arquitetura", "metodo", "tamanho", [["cover", "voz-gigante", 1], ["step", "voz-tela", 2], ["step", "voz-desenho", 3], ["list", "voz-lista", 1], ["step", "voz-parede", 4], ["cta", "voz-gigante", 5]]],
+    ["voz-eco-serie", "Diga de novo", "Voz de estúdio e uma ideia repetida de vários jeitos.", "idiomas", "metodo", "eco", [["cover", "voz-rosto", 1], ["step", "voz-parede", 2], ["step", "voz-tela", 3], ["compare", "voz-dois", 1], ["step", "voz-desenho", 4], ["cta", "voz-rosto", 5]]],
+    ["voz-agora-serie", "A hora é agora", "A frase dá a volta na pessoa que olha o relógio.", "contabilidade", "metodo", "agora", [["cover", "voz-volta", 1], ["step", "voz-desenho", 2], ["step", "voz-parede", 3], ["list", "voz-lista", 1], ["step", "voz-abraca", 4], ["cta", "voz-volta", 5]]],
+    ["voz-ginga-serie", "Do seu jeito", "Texto que acompanha a silhueta, com pose de gala.", "moda", "engajamento", "ginga", [["cover", "voz-volta", 1], ["step", "voz-abraca", 2], ["step", "voz-tela", 3], ["compare", "voz-dois", 1], ["step", "voz-desenho", 4], ["cta", "voz-volta", 5]]],
+    ["voz-salto-serie", "Vai com medo", "Palavras acesas no corpo de quem se prepara para ir.", "fitness", "engajamento", "salto", [["cover", "voz-neon", 1], ["step", "voz-parede", 2], ["step", "voz-desenho", 3], ["list", "voz-lista", 1], ["step", "voz-tela", 4], ["cta", "voz-neon", 5]]],
+  ],
+  single: [
+    ["voz-fala-frase", "Rosto e frase", "Bloco pesado e linha à mão sobre o retrato.", "creator", "engajamento", "fala", [["quote", "voz-rosto", 1]]],
+    ["voz-aceso-frase", "Letreiro no escuro", "Palavras em neon sobre o corpo.", "moda", "engajamento", "aceso", [["quote", "voz-neon", 1]]],
+    ["voz-agora-frase", "Volta na silhueta", "O apoio anda pelo contorno da pessoa.", "concursos", "engajamento", "agora", [["quote", "voz-volta", 1]]],
+    ["voz-colo-frase", "Risada abraçada", "Letra gorda em volta do rosto.", "nutricao", "engajamento", "colo", [["quote", "voz-abraco", 1]]],
+    ["voz-tamanho-frase", "Uma palavra só", "A palavra enorme por cima do retrato, em cartão de cor.", "estetica", "engajamento", "tamanho", [["quote", "voz-gigante", 1]]],
+    ["voz-eco-antes", "Baixo e alto", "Um lado sussurra e o outro grita.", "advocacia", "correcao", "eco", [["compare", "voz-dois", 1]]],
+  ],
+  story: [
+    ["story-voz-fala", "Story em bloco", "A frase cobre o rosto.", "creator", "engajamento", "fala", [["quote", "voz-rosto", 1]], 1],
+    ["story-voz-aceso", "Story aceso", "Palavras em neon no escuro.", "psicologia", "engajamento", "aceso", [["quote", "voz-neon", 1]], 1],
+    ["story-voz-colo", "Story abraço", "Letra gorda em volta da risada.", "confeitaria", "engajamento", "colo", [["quote", "voz-abraco", 1]], 1],
+    ["story-voz-ginga", "Story silhueta", "O texto acompanha o contorno da pessoa.", "moda", "engajamento", "ginga", [["quote", "voz-volta", 1]]],
+    ["story-voz-tamanho", "Story gigante", "Uma palavra enorme num cartão de cor.", "arquitetura", "engajamento", "tamanho", [["quote", "voz-gigante", 1]], 1],
+    ["story-voz-salto", "Story desenho", "Frase em arco e um desenho grande.", "fitness", "engajamento", "salto", [["quote", "voz-desenho", 1]]],
+  ],
+};
+
+/** Figurinha: o gesto da pessoa é a piada e a frase vem colada por cima. */
+const FIGURA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["fig-esconde-serie", "Atrás do livro", "A pessoa se esconde atrás de um livro e a frase entrega.", "creator", "engajamento", "esconde", [["cover", "fig-capa", 1], ["step", "fig-recado", 2], ["step", "fig-feed", 3], ["compare", "fig-dois", 1], ["step", "fig-perto", 4], ["cta", "fig-capa", 5]]],
+    ["fig-deboche-serie", "Óculos e segue", "Deboche elegante para falar de crítica e opinião.", "moda", "engajamento", "deboche", [["cover", "fig-perto", 1], ["step", "fig-feed", 2], ["step", "fig-recado", 3], ["list", "fig-lista", 1], ["step", "fig-cartela", 4], ["cta", "fig-capa", 5]]],
+    ["fig-pedaco-serie", "Uma fatia por vez", "Um projeto grande cortado em pedaços, com melancia.", "nutricao", "metodo", "pedaco", [["cover", "fig-capa", 1], ["step", "fig-feed", 2], ["step", "fig-recado", 3], ["compare", "fig-dois", 1], ["step", "fig-cartela", 4], ["cta", "fig-capa", 5]]],
+    ["fig-segredo-serie", "Só entre nós", "Uma piscada e um segredo que é o básico bem feito.", "estetica", "metodo", "segredo", [["cover", "fig-perto", 1], ["step", "fig-recado", 2], ["step", "fig-feed", 3], ["list", "fig-lista", 1], ["step", "fig-cartela", 4], ["cta", "fig-capa", 5]]],
+    ["fig-susto-serie", "Respira", "Do susto à lista curta do que fazer hoje.", "concursos", "metodo", "susto", [["cover", "fig-capa", 1], ["step", "fig-recado", 2], ["step", "fig-feed", 3], ["list", "fig-lista", 1], ["step", "fig-perto", 4], ["cta", "fig-capa", 5]]],
+    ["fig-extra-serie", "Extra, extra", "A manchete e o que está no terceiro parágrafo.", "advocacia", "metodo", "extra", [["cover", "fig-capa", 1], ["step", "fig-recado", 2], ["step", "fig-feed", 3], ["compare", "fig-dois", 1], ["step", "fig-cartela", 4], ["cta", "fig-capa", 5]]],
+    ["fig-trono-serie", "Pausa no trono", "Descanso marcado na agenda, em pose de festa.", "psicologia", "engajamento", "trono", [["cover", "fig-capa", 1], ["step", "fig-feed", 2], ["step", "fig-recado", 3], ["compare", "fig-dois", 1], ["step", "fig-cartela", 4], ["cta", "fig-capa", 5]]],
+    ["fig-festa-serie", "Coma o bolo antes", "Comemorar as pequenas vitórias, com lista.", "confeitaria", "bastidores", "festa", [["cover", "fig-perto", 1], ["step", "fig-cartela", 2], ["step", "fig-feed", 3], ["list", "fig-lista", 1], ["step", "fig-recado", 4], ["cta", "fig-capa", 5]]],
+  ],
+  single: [
+    ["fig-susto-frase", "Surtar cansa", "Careta e frase em adesivos.", "enem", "engajamento", "susto", [["quote", "fig-capa", 1]]],
+    ["fig-deboche-frase", "Print e segue", "Rosto de perto e um recado colado.", "creator", "engajamento", "deboche", [["quote", "fig-perto", 1]]],
+    ["fig-segredo-frase", "Post no feed", "Ícones do feed, objeto do nicho em figurinha e recado.", "estetica", "engajamento", "segredo", [["quote", "fig-feed", 1]]],
+    ["fig-pedaco-frase", "Cartela de adesivos", "Folha de adesivos com os objetos do nicho.", "confeitaria", "engajamento", "pedaco", [["quote", "fig-cartela", 1]]],
+    ["fig-extra-antes", "Certo e errado", "Dois papéis inclinados, com xis e certo.", "advocacia", "correcao", "extra", [["compare", "fig-dois", 1]]],
+    ["fig-esconde-frase", "Desenho e recado", "Um desenho enorme e a frase em adesivos.", "creator", "engajamento", "esconde", [["quote", "fig-recado", 1]]],
+  ],
+  story: [
+    ["story-fig-trono", "Story pausa", "Pose de festa e uma pergunta.", "psicologia", "engajamento", "trono", [["quote", "fig-capa", 1]]],
+    ["story-fig-festa", "Story tem bolo", "Rosto de perto e uma vitória para contar.", "confeitaria", "engajamento", "festa", [["quote", "fig-perto", 1]], 1],
+    ["story-fig-esconde", "Story atrás do livro", "A pessoa escondida e a frase colada.", "creator", "engajamento", "esconde", [["quote", "fig-capa", 1]]],
+    ["story-fig-extra", "Story extra", "Ícones, objeto do nicho e recado inclinado.", "advocacia", "engajamento", "extra", [["quote", "fig-feed", 1]], 1],
+    ["story-fig-pedaco", "Story cartela", "Folha de adesivos na tela inteira.", "nutricao", "engajamento", "pedaco", [["quote", "fig-cartela", 1]], 1],
+    ["story-fig-susto", "Story megafone", "Um desenho enorme e um recado curto.", "concursos", "engajamento", "susto", [["quote", "fig-recado", 1]], 1],
+  ],
+};
+
+/** Metáfora: um objeto em preto e branco mostra o problema e muda de estado até resolver. */
+const METAFORA: Record<TemplateFormatKind, IdeaSpec[]> = {
+  carousel: [
+    ["mtf-outdoor-serie", "O outdoor que ninguém lê", "A frase no painel de um outdoor, da pressa ao recado claro.", "creator", "metodo", "outdoor", [["cover", "mtf-outdoor", 1], ["step", "mtf-passo-outdoor", 2], ["step", "mtf-fala", 3], ["compare", "mtf-outdoor-dois", 1], ["step", "mtf-passo-regador", 4], ["cta", "mtf-outdoor", 5]]],
+    ["mtf-cartola-serie", "O coelho não vem sozinho", "Uma cartola vazia, a rotina e o objeto do nicho saindo no fim.", "cursos", "bastidores", "cartola", [["cover", "mtf-cartola", 1], ["step", "mtf-passo-cartola", 2], ["step", "mtf-passo-regador", 3], ["list", "mtf-pastas", 1], ["step", "mtf-fala", 4], ["cta", "mtf-cartola", 5]]],
+    ["mtf-maquina-serie", "Escreva como quem fala", "A frase na folha da máquina de escrever, passo a passo.", "enem", "metodo", "maquina", [["cover", "mtf-maquina", 1], ["step", "mtf-passo-maquina", 2], ["step", "mtf-fala", 3], ["list", "mtf-pastas", 1], ["step", "mtf-passo-domino", 4], ["cta", "mtf-maquina", 5]]],
+    ["mtf-monitor-serie", "Quem procura acha você?", "A dúvida do cliente numa tela de tubo com busca.", "advocacia", "metodo", "monitor", [["cover", "mtf-monitor", 1], ["step", "mtf-passo-monitor", 2], ["step", "mtf-fala", 3], ["list", "mtf-pastas", 1], ["step", "mtf-passo-regador", 4], ["cta", "mtf-monitor", 5]]],
+    ["mtf-balde-serie", "Encher mais não conserta o furo", "Um balde que vaza e termina cheio.", "contabilidade", "correcao", "balde", [["cover", "mtf-balde", 1], ["step", "mtf-passo-balde", 2], ["step", "mtf-fala", 3], ["compare", "mtf-balde-dois", 1], ["step", "mtf-passo-domino", 4], ["cta", "mtf-balde", 5]]],
+    ["mtf-latas-serie", "Você fala. Alguém escuta?", "Telefone de lata com o barbante frouxo e depois esticado.", "psicologia", "engajamento", "latas", [["cover", "mtf-latas", 1], ["step", "mtf-passo-latas", 2], ["step", "mtf-fala", 3], ["compare", "mtf-latas-dois", 1], ["step", "mtf-passo-latas-firme", 4], ["cta", "mtf-latas", 5]]],
+    ["mtf-anzol-serie", "Anzol sem isca", "Um anzol vazio, a isca certa e o objeto do nicho preso no fim.", "confeitaria", "metodo", "anzol", [["cover", "mtf-anzol", 1], ["step", "mtf-fala", 2], ["step", "mtf-passo-anzol", 3], ["list", "mtf-pastas", 1], ["step", "mtf-passo-regador", 4], ["cta", "mtf-anzol", 5]]],
+    ["mtf-pedra-serie", "Ideia parada pesa", "Uma pedra enorme que vira pedaços que dá para carregar.", "fitness", "metodo", "pedra", [["cover", "mtf-pedra", 1], ["step", "mtf-passo-pedra", 2], ["step", "mtf-fala", 3], ["compare", "mtf-pedra-dois", 1], ["step", "mtf-passo-domino", 4], ["cta", "mtf-pedra", 5]]],
+  ],
+  single: [
+    ["mtf-outdoor-frase", "Recado no outdoor", "Uma frase no painel do outdoor.", "arquitetura", "engajamento", "outdoor", [["quote", "mtf-outdoor", 1]]],
+    ["mtf-balde-frase", "Mais água ou menos furo?", "O balde vazando e uma frase.", "contabilidade", "engajamento", "balde", [["quote", "mtf-balde", 1]]],
+    ["mtf-cartola-frase", "Não é mágica", "A cartola, a varinha e uma frase sobre trabalho.", "confeitaria", "bastidores", "cartola", [["quote", "mtf-cartola", 1]]],
+    ["mtf-pedra-frase", "Peso demais", "A pedra enorme e uma frase de alívio.", "psicologia", "engajamento", "pedra", [["quote", "mtf-pedra", 1]]],
+    ["mtf-latas-antes", "O fio da conversa", "As latas com o fio frouxo e com o fio esticado.", "idiomas", "correcao", "latas", [["compare", "mtf-latas-dois", 1]]],
+    ["mtf-maquina-frase", "Leia em voz alta", "Uma frase na folha da máquina de escrever.", "enem", "engajamento", "maquina", [["quote", "mtf-maquina", 1]]],
+  ],
+  story: [
+    ["story-mtf-monitor", "Story busca", "A pergunta do cliente na tela de tubo.", "advocacia", "engajamento", "monitor", [["quote", "mtf-monitor", 1]]],
+    ["story-mtf-anzol", "Story isca", "O anzol descendo do alto da tela.", "creator", "engajamento", "anzol", [["quote", "mtf-anzol", 1]]],
+    ["story-mtf-outdoor", "Story outdoor", "Frase no painel com espaço para a caixinha.", "moda", "engajamento", "outdoor", [["quote", "mtf-outdoor", 1]], 1],
+    ["story-mtf-latas", "Story alguém escuta?", "O telefone de lata e uma pergunta.", "psicologia", "engajamento", "latas", [["quote", "mtf-latas", 1]]],
+    ["story-mtf-balde", "Story onde vaza?", "O balde furado e uma pergunta para responder.", "fitness", "engajamento", "balde", [["quote", "mtf-balde", 1]], 1],
+    ["story-mtf-fala", "Story só etiquetas", "Frase inteira em etiquetas sobre preto.", "cursos", "engajamento", "pedra", [["quote", "mtf-fala", 1]], 1],
+  ],
+};
 
 /** Interferência: retrato e ilustração. O desenho muda de estado de página em página. */
 const INTERF: Record<TemplateFormatKind, IdeaSpec[]> = {
@@ -556,27 +737,27 @@ const ORDEM: Record<TemplateFormatKind, CauseSpec[]> = {
   carousel: [
     ["ord-escala", "Vida além do trabalho", "Letra em bojo com arame na capa, os dois lados da página e a pauta numerada.", "trabalho", "manifesto", "ord_rubro", "ordem", [["cover", "ord-bojo"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-chamada"]]],
     ["ord-casa", "Casa não é luxo", "Funil de letras em papel gasto com a casa em xilogravura.", "moradia", "manifesto", "ord_papel", "mutirao", [["cover", "ord-trem"], ["step", "ord-passo"], ["step", "ord-passo"], ["quote", "ord-gotica"], ["list", "ord-lista"], ["cta", "ord-capa"]]],
-    ["ord-floresta", "Floresta em pé", "Bandeira limão sobre foto em duas tintas.", "clima", "manifesto", "ord_mata", "lambe", [["cover", "ord-bandeira"], ["step", "ord-passo"], ["compare", "ord-versus"], ["quote", "ord-frase"], ["list", "ord-lista"], ["cta", "ord-arco"]]],
+    ["ord-floresta", "Floresta em pé", "Bandeira limão sobre foto em duas tintas.", "clima", "manifesto", "ord_mata", "lambelambe", [["cover", "ord-bandeira"], ["step", "ord-passo"], ["compare", "ord-versus"], ["quote", "ord-frase"], ["list", "ord-lista"], ["cta", "ord-arco"]]],
     ["ord-terra", "Da terra para a mesa", "Frase em arco sobre o trigo, pauta e convite.", "comida", "manifesto", "ord_sol", "ordem", [["cover", "ord-arco"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-trem"]]],
     ["ord-catraca", "Cidade sem catraca", "Letra que avança na capa, com o ônibus no pé.", "transporte", "manifesto", "ord_rubro", "passeata", [["cover", "ord-perspectiva"], ["step", "ord-passo"], ["step", "ord-passo"], ["list", "ord-ato"], ["quote", "ord-frase"], ["cta", "ord-bojo"]]],
     ["ord-sus", "Saúde é de todos", "Letras rasgadas enchendo a capa e o coração na frente.", "saude", "manifesto", "ord_papel", "ordem", [["cover", "ord-capa"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-chamada"]]],
     ["ord-escola", "Povo de pé", "Funil com o livro na frente e a página partida em dois.", "educacao", "manifesto", "ord_sol", "passeata", [["cover", "ord-trem"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["quote", "ord-gotica"], ["cta", "ord-arco"]]],
     ["ord-marcha", "Vivas e livres", "Arco de letras sobre a rosa, em roxo e lilás.", "mulheres", "manifesto", "ord_lilas", "barricada", [["cover", "ord-arco"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-ato"], ["quote", "ord-frase"], ["cta", "ord-chamada"]]],
     ["ord-cabeca", "De cabeça erguida", "Punho em xilogravura, letra larga e leitura direta.", "antirracismo", "manifesto", "ord_sol", "barricada", [["cover", "ord-capa"], ["step", "ord-passo"], ["step", "ord-passo"], ["compare", "ord-versus"], ["list", "ord-lista"], ["cta", "ord-perspectiva"]]],
-    ["ord-roteiro", "Roteiro de organização", "Do convite ao ato, em três passos e uma lista para levar.", "organizar", "manifesto", "ord_rubro", "lambe", [["cover", "ord-chamada"], ["step", "ord-passo"], ["step", "ord-passo"], ["step", "ord-passo"], ["list", "ord-ato"], ["cta", "ord-bojo"]]],
+    ["ord-roteiro", "Roteiro de organização", "Do convite ao ato, em três passos e uma lista para levar.", "organizar", "manifesto", "ord_rubro", "lambelambe", [["cover", "ord-chamada"], ["step", "ord-passo"], ["step", "ord-passo"], ["step", "ord-passo"], ["list", "ord-ato"], ["cta", "ord-bojo"]]],
   ],
   single: [
     ["ord-espinho", "Letra de espinho", "Linhas góticas tortas presas com fita transparente.", "democracia", "manifesto", "ord_rubro", "cordel", [["quote", "ord-gotica"]]],
     ["ord-onda", "Frase em onda", "Uma frase ondulando na página com fumaça de cor.", "organizar", "manifesto", "ord_rubro", "passeata", [["quote", "ord-frase"]]],
-    ["ord-pauta", "Pauta numerada", "Quatro pontos para salvar e cobrar.", "transporte", "manifesto", "ord_papel", "lambe", [["list", "ord-lista"]]],
+    ["ord-pauta", "Pauta numerada", "Quatro pontos para salvar e cobrar.", "transporte", "manifesto", "ord_papel", "lambelambe", [["list", "ord-lista"]]],
     ["ord-lados", "De que lado", "A mesma questão por dois lados, em duas cores.", "comida", "manifesto", "ord_mata", "ordem", [["compare", "ord-versus"]]],
-    ["ord-faixa", "Faixa na foto", "Frase em bandeira sobre foto em duas tintas.", "democracia", "manifesto", "ord_rubro", "lambe", [["cover", "ord-bandeira"]]],
+    ["ord-faixa", "Faixa na foto", "Frase em bandeira sobre foto em duas tintas.", "democracia", "manifesto", "ord_rubro", "lambelambe", [["cover", "ord-bandeira"]]],
     ["ord-convoca", "Cartaz de encontro", "Chamada torta, moldura de arame e blocos de informação.", "organizar", "manifesto", "ord_lilas", "mutirao", [["list", "ord-ato"]]],
   ],
   story: [
     ["story-ord-bojo", "Story bojo", "Frase inteira em bojo com arame por cima.", "saude", "manifesto", "ord_rubro", "ordem", [["quote", "ord-bojo"]]],
     ["story-ord-avanca", "Story letra que avança", "Linhas que crescem até o objeto no pé.", "trabalho", "manifesto", "ord_sol", "passeata", [["quote", "ord-perspectiva"]]],
-    ["story-ord-faixa", "Story faixa na foto", "Foto em duas tintas e frase em bandeira.", "moradia", "manifesto", "ord_rubro", "lambe", [["quote", "ord-bandeira"]]],
+    ["story-ord-faixa", "Story faixa na foto", "Foto em duas tintas e frase em bandeira.", "moradia", "manifesto", "ord_rubro", "lambelambe", [["quote", "ord-bandeira"]]],
     ["story-ord-ato", "Story convocação", "Cartaz de encontro na tela inteira.", "organizar", "manifesto", "ord_rubro", "mutirao", [["list", "ord-ato"]]],
     ["story-ord-arco", "Story arco", "Frase em arco sobre o objeto.", "mulheres", "manifesto", "ord_lilas", "barricada", [["quote", "ord-arco"]]],
     ["story-ord-chamada", "Story chamada", "O objeto anuncia e o convite fecha.", "clima", "manifesto", "ord_mata", "ordem", [["cta", "ord-chamada"]]],
@@ -601,6 +782,12 @@ export function mesaTemplates(): StarterTemplate[] {
   const pack = (family: StyleFamily, specs: Record<TemplateFormatKind, Array<Spec | PackSpec>>) =>
     (["carousel", "single", "story"] as const).flatMap(format => specs[format].map(build(format, family)));
   return [
+    ...(["carousel", "single", "story"] as const).flatMap(format => PRAZER[format].map(buildIdea(format, "prazer"))),
+    ...(["carousel", "single", "story"] as const).flatMap(format => PRECO[format].map(buildIdea(format, "preco"))),
+    ...(["carousel", "single", "story"] as const).flatMap(format => DIA[format].map(buildIdea(format, "dia"))),
+    ...(["carousel", "single", "story"] as const).flatMap(format => VOZ[format].map(buildIdea(format, "voz"))),
+    ...(["carousel", "single", "story"] as const).flatMap(format => FIGURA[format].map(buildIdea(format, "figura"))),
+    ...(["carousel", "single", "story"] as const).flatMap(format => METAFORA[format].map(buildIdea(format, "metafora"))),
     ...(["carousel", "single", "story"] as const).flatMap(format => INTERF[format].map(buildIdea(format, "interf"))),
     ...pack("traco", TRACO),
     ...pack("entre", ENTRE),

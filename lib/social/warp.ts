@@ -7,10 +7,10 @@ import { parseMarks } from "./canvas";
  * Tudo aqui é conta pura e sempre igual: a tela, a capa e o PNG saem com o mesmo desenho.
  */
 
-export const WARP_KINDS = ["reto", "bojo", "funil", "perspectiva", "onda", "bandeira", "leque", "torto"] as const;
+export const WARP_KINDS = ["reto", "bojo", "funil", "perspectiva", "onda", "bandeira", "leque", "torto", "abraco", "fuga"] as const;
 export type WarpKind = (typeof WARP_KINDS)[number];
 export const WARP_LABELS: Record<WarpKind, string> = {
-  reto: "Bloco reto", bojo: "Bojo", funil: "Funil", perspectiva: "Perspectiva", onda: "Onda", bandeira: "Bandeira", leque: "Arco", torto: "Torto",
+  reto: "Bloco reto", bojo: "Bojo", funil: "Funil", perspectiva: "Perspectiva", onda: "Onda", bandeira: "Bandeira", leque: "Arco", torto: "Torto", abraco: "Abraço", fuga: "Fuga",
 };
 
 /** Fontes com contorno pronto: a primeira é a reserva de quando o texto usa outra. */
@@ -22,6 +22,9 @@ export const POSTER_FONTS: ReadonlyArray<{ family: string; styles: string; label
   { family: "Dela Gothic One", styles: "400", label: "Larga" },
   { family: "Pirata One", styles: "400", label: "Gótica" },
   { family: "New Rocker", styles: "400", label: "Espinho" },
+  { family: "Modak", styles: "400", label: "Gorda" },
+  { family: "Chango", styles: "400", label: "Desenho animado" },
+  { family: "Bagel Fat One", styles: "400", label: "Fofa" },
 ];
 export const hasOutline = (family: string): boolean => POSTER_FONTS.some(f => f.family === family);
 export const posterFont = (family: string | undefined): string => (POSTER_FONTS.some(f => f.family === family) ? family! : POSTER_FONTS[0]!.family);
@@ -167,6 +170,10 @@ function bend(kind: WarpKind, k: number, u: number, v: number): Pt {
     case "bandeira": { const s = k >= 0 ? u : 1 - u, a = Math.abs(k); return [x, y * (1 + a * 0.35 * s) - a * (0.24 * s + 0.07 * Math.sin(s * Math.PI * 2))]; }
     case "leque": { const span = Math.max(0.02, Math.abs(k)) * 2.7, r = 1.25 / Math.max(0.35, Math.abs(k)) + (k >= 0 ? 1 - v : v), a = x * span; return [r * Math.sin(a), (k >= 0 ? -1 : 1) * r * Math.cos(a)]; }
     case "torto": return [x - k * 0.16 * y, y - k * 0.26 * x + k * 0.07 * x * y];
+    // Um lado reto e o outro cavado em cúpula: a letra das pontas cresce em volta do que está no meio.
+    case "abraco": { const dome = Math.max(0, 1 - (2 * x) ** 2) ** 0.62 * Math.abs(k) * 0.72; return [x, k >= 0 ? v * (1 - dome) : 1 - (1 - v) * (1 - dome)]; }
+    // Fachada vista de lado: uma ponta perto e enorme, a outra longe e pequena, com a base reta.
+    case "fuga": { const a = Math.abs(k) * 1.7, s = k >= 0 ? u : 1 - u, near = 1 / (1 + a * s), t = s * (1 + a) * near; return [(k >= 0 ? t : 1 - t) - 0.5, 1 - (1 - v) * near]; }
     default: return [x, y];
   }
 }
@@ -183,15 +190,30 @@ function noise(x: number, y: number, s: number): number {
   return (hash(i, j, s) * (1 - u) + hash(i + 1, j, s) * u) * (1 - v) + (hash(i, j + 1, s) * (1 - u) + hash(i + 1, j + 1, s) * u) * v;
 }
 
+/** Onde a página deformada cai, para reencaixar na caixa. */
+function reach(kind: WarpKind, k: number): [x0: number, x1: number, y0: number, y1: number] {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) {
+    const [x, y] = bend(kind, k, i / 24, j / 24);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  return [x0, x1, y0, y1];
+}
+
+/** Placa atrás da letra: o contorno da caixa com a mesma deformação. A folga e os cantos saem da espessura da linha. */
+export function warpPlate(w: number, h: number, kind: WarpKind, amount = 60): string {
+  const k = Math.max(-1, Math.min(1, amount / 100)), [x0, x1, y0, y1] = reach(kind, k), n = 24, pts: Pt[] = [];
+  for (let i = 0; i < n; i++) pts.push([i / n, 0]);
+  for (let i = 0; i < n; i++) pts.push([1, i / n]);
+  for (let i = 0; i < n; i++) pts.push([1 - i / n, 1]);
+  for (let i = 0; i < n; i++) pts.push([0, 1 - i / n]);
+  return `${pts.map(([u, v], i) => { const [a, b] = bend(kind, k, u, v); return `${i ? "L" : "M"}${(((a - x0) / (x1 - x0)) * w).toFixed(1)} ${(((b - y0) / (y1 - y0)) * h).toFixed(1)}`; }).join("")}Z`;
+}
+
 /** Desenho do texto na caixa `w` × `h`, um caminho por cor. */
 export function warpText(text: string, font: GlyphFile, w: number, h: number, o: WarpOptions): WarpPath[] {
   const k = Math.max(-1, Math.min(1, (o.amount ?? 60) / 100));
-  // Onde a página deformada cai, para reencaixar na caixa.
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) {
-    const [x, y] = bend(o.kind, k, i / 24, j / 24);
-    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-  }
+  const [x0, x1, y0, y1] = reach(o.kind, k);
   // No arco a faixa de letras é bem mais comprida e baixa do que a caixa em volta dela.
   const lines = warpLines(text, font, w, o.kind === "leque" ? h / (y1 - y0) : h, o.upper ?? true, o.tracking ?? 0);
   if (!lines.length) return [];

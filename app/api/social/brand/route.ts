@@ -6,7 +6,7 @@ import { requestWorkspaceId } from "@/lib/workspaces/request";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const headers = { "Cache-Control": "no-store" };
 

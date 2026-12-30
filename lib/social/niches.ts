@@ -1,4 +1,5 @@
-import { ideaById, ideaCover, ideaLook } from "./ideias";
+import { ideaById, ideaCover, ideaLook, ideaTexts } from "./ideias";
+import { NO_PRICE, NO_PRICE_MARK } from "./ideiasPreco";
 import type { SlideLook } from "./canvas";
 import { cutsAndScenes } from "./cutouts";
 import { NICHE_OBJECTS } from "./nicheObjects";
@@ -345,17 +346,113 @@ const MURAL_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
 /** Palavra de Ordem: cinco pares de cor e seis letras de cartaz. No nicho de manifesto cada modelo traz a cor da sua causa. */
 const ORDEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_creator: { paletteId: "ord_sol", typeSet: "passeata" },
-  mesa_contabil: { paletteId: "ord_papel", typeSet: "lambe" },
+  mesa_contabil: { paletteId: "ord_papel", typeSet: "lambelambe" },
   mesa_idiomas: { paletteId: "ord_lilas", typeSet: "passeata" },
   mesa_estetica: { paletteId: "ord_lilas", typeSet: "ordem" },
   mesa_psico: { paletteId: "ord_mata", typeSet: "ordem" },
   mesa_nutri: { paletteId: "ord_mata", typeSet: "passeata" },
   mesa_arquitetura: { paletteId: "ord_papel", typeSet: "mutirao" },
-  mesa_direito: { paletteId: "ord_rubro", typeSet: "lambe" },
+  mesa_direito: { paletteId: "ord_rubro", typeSet: "lambelambe" },
   mesa_fitness: { paletteId: "ord_sol", typeSet: "barricada" },
   mesa_doce: { paletteId: "ord_papel", typeSet: "ordem" },
   mesa_moda: { paletteId: "ord_rubro", typeSet: "ordem" },
   mesa_pet: { paletteId: "ord_sol", typeSet: "ordem" },
+};
+
+/** Muito Prazer, para páginas soltas: os modelos prontos seguem a cor da própria história. */
+const PRAZER_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "prz_lilas", typeSet: "prz_oi" },
+  mesa_contabil: { paletteId: "prz_menta", typeSet: "prz_comeco" },
+  mesa_idiomas: { paletteId: "prz_ceu", typeSet: "prz_mitos" },
+  mesa_estetica: { paletteId: "prz_rosa", typeSet: "prz_dia" },
+  mesa_psico: { paletteId: "prz_areia", typeSet: "prz_comeco" },
+  mesa_nutri: { paletteId: "prz_limao", typeSet: "prz_equipe" },
+  mesa_arquitetura: { paletteId: "prz_areia", typeSet: "prz_dia" },
+  mesa_direito: { paletteId: "prz_ceu", typeSet: "prz_comeco" },
+  mesa_fitness: { paletteId: "prz_coral", typeSet: "prz_jogo" },
+  mesa_doce: { paletteId: "prz_rosa", typeSet: "prz_equipe" },
+  mesa_moda: { paletteId: "prz_lilas", typeSet: "prz_dia" },
+  mesa_pet: { paletteId: "prz_gema", typeSet: "prz_oi" },
+};
+
+/** Preço Bom, para páginas soltas: os modelos prontos seguem a cor da própria história. */
+const PRECO_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "preco_uva", typeSet: "preco_liquida" },
+  mesa_contabil: { paletteId: "preco_ceu", typeSet: "preco_entrega" },
+  mesa_idiomas: { paletteId: "preco_limao", typeSet: "preco_chegada" },
+  mesa_estetica: { paletteId: "preco_chiclete", typeSet: "preco_combo" },
+  mesa_psico: { paletteId: "preco_hortela", typeSet: "preco_cupom" },
+  mesa_nutri: { paletteId: "preco_hortela", typeSet: "preco_liquida" },
+  mesa_arquitetura: { paletteId: "preco_laranja", typeSet: "preco_entrega" },
+  mesa_direito: { paletteId: "preco_ceu", typeSet: "preco_entrega" },
+  mesa_fitness: { paletteId: "preco_tomate", typeSet: "preco_ultimas" },
+  mesa_doce: { paletteId: "preco_chiclete", typeSet: "preco_volte" },
+  mesa_moda: { paletteId: "preco_uva", typeSet: "preco_chegada" },
+  mesa_pet: { paletteId: "preco_manga", typeSet: "preco_valor" },
+};
+
+/** Dia Bom, para páginas soltas: os modelos prontos seguem a cor da própria história. */
+const DIA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "dia_chiclete", typeSet: "vitrola_pop" },
+  mesa_contabil: { paletteId: "dia_papel", typeSet: "banca" },
+  mesa_idiomas: { paletteId: "dia_sol", typeSet: "calcada" },
+  mesa_estetica: { paletteId: "dia_oliva", typeSet: "camarim" },
+  mesa_psico: { paletteId: "dia_folha", typeSet: "varanda" },
+  mesa_nutri: { paletteId: "dia_oliva", typeSet: "padaria" },
+  mesa_arquitetura: { paletteId: "dia_mar", typeSet: "maresia" },
+  mesa_direito: { paletteId: "dia_ceu", typeSet: "domingo_cedo" },
+  mesa_fitness: { paletteId: "dia_sol", typeSet: "calcada" },
+  mesa_doce: { paletteId: "dia_cafe", typeSet: "padaria" },
+  mesa_moda: { paletteId: "dia_chiclete", typeSet: "vitrola_pop" },
+  mesa_pet: { paletteId: "dia_ceu", typeSet: "domingo_cedo" },
+};
+
+/** Voz Alta, para páginas soltas: os modelos prontos seguem a cor da própria história. */
+const VOZ_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "voz_rubi", typeSet: "vitrine_voz" },
+  mesa_contabil: { paletteId: "voz_ciano", typeSet: "radio_voz" },
+  mesa_idiomas: { paletteId: "voz_limao", typeSet: "megafone" },
+  mesa_estetica: { paletteId: "voz_rosa", typeSet: "recado_voz" },
+  mesa_psico: { paletteId: "voz_lilas", typeSet: "cursiva_voz" },
+  mesa_nutri: { paletteId: "voz_brasa", typeSet: "chiclete_voz" },
+  mesa_arquitetura: { paletteId: "voz_laranja", typeSet: "megafone" },
+  mesa_direito: { paletteId: "voz_neon", typeSet: "giz_neon" },
+  mesa_fitness: { paletteId: "voz_limao", typeSet: "muro_voz" },
+  mesa_doce: { paletteId: "voz_rosa", typeSet: "chiclete_voz" },
+  mesa_moda: { paletteId: "voz_lilas", typeSet: "cursiva_voz" },
+  mesa_pet: { paletteId: "voz_laranja", typeSet: "vitrine_voz" },
+};
+
+/** Figurinha, para páginas soltas: os modelos prontos seguem a cor da própria história. */
+const FIGURA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "fig_chiclete", typeSet: "adesivo" },
+  mesa_contabil: { paletteId: "fig_menta", typeSet: "vitrola" },
+  mesa_idiomas: { paletteId: "fig_ceu", typeSet: "brinde" },
+  mesa_estetica: { paletteId: "fig_lilas", typeSet: "estica" },
+  mesa_psico: { paletteId: "fig_lilas", typeSet: "docinho" },
+  mesa_nutri: { paletteId: "fig_limao", typeSet: "docinho" },
+  mesa_arquitetura: { paletteId: "fig_manga", typeSet: "estica" },
+  mesa_direito: { paletteId: "fig_ceu", typeSet: "vitrola" },
+  mesa_fitness: { paletteId: "fig_tomate", typeSet: "vitrola" },
+  mesa_doce: { paletteId: "fig_cereja", typeSet: "docinho" },
+  mesa_moda: { paletteId: "fig_chiclete", typeSet: "estica" },
+  mesa_pet: { paletteId: "fig_manga", typeSet: "brinde" },
+};
+
+/** Metáfora: cor de anúncio e letra condensada. */
+const METAFORA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "mtf_magenta", typeSet: "manchete" },
+  mesa_contabil: { paletteId: "mtf_turquesa", typeSet: "gancho" },
+  mesa_idiomas: { paletteId: "mtf_gema", typeSet: "recreio" },
+  mesa_estetica: { paletteId: "mtf_ardosia", typeSet: "tecla" },
+  mesa_psico: { paletteId: "mtf_roxo", typeSet: "recreio" },
+  mesa_nutri: { paletteId: "mtf_lima", typeSet: "gancho" },
+  mesa_arquitetura: { paletteId: "mtf_cobalto", typeSet: "tubo" },
+  mesa_direito: { paletteId: "mtf_ardosia", typeSet: "manchete" },
+  mesa_fitness: { paletteId: "mtf_laranja", typeSet: "obrao" },
+  mesa_doce: { paletteId: "mtf_laranja", typeSet: "recreio" },
+  mesa_moda: { paletteId: "mtf_roxo", typeSet: "manchete" },
+  mesa_pet: { paletteId: "mtf_gema", typeSet: "obrao" },
 };
 
 /** Interferência, para páginas soltas: os modelos prontos seguem a cor da própria história. */
@@ -407,7 +504,7 @@ const ENTRE_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
 };
 
 /** Pacotes que mostram pessoa ou objeto recortado e cenas na mesma página. */
-const CUT_FAMILIES = ["letra", "rasgo", "mural", "entre", "traco", "interf"];
+const CUT_FAMILIES = ["letra", "rasgo", "mural", "entre", "traco", "interf", "figura", "voz", "dia", "preco", "prazer"];
 
 /** Paleta e fontes que o nicho usa nos pacotes que mudam de cara com ele; null nos que têm cara própria. */
 export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; typeSet: string } | null {
@@ -419,6 +516,12 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
+  if (family === "prazer") return PRAZER_LOOK[kit.paletteId] ?? PRAZER_LOOK.mesa_creator!;
+  if (family === "preco") return PRECO_LOOK[kit.paletteId] ?? PRECO_LOOK.mesa_creator!;
+  if (family === "dia") return DIA_LOOK[kit.paletteId] ?? DIA_LOOK.mesa_creator!;
+  if (family === "voz") return VOZ_LOOK[kit.paletteId] ?? VOZ_LOOK.mesa_creator!;
+  if (family === "figura") return FIGURA_LOOK[kit.paletteId] ?? FIGURA_LOOK.mesa_creator!;
+  if (family === "metafora") return METAFORA_LOOK[kit.paletteId] ?? METAFORA_LOOK.mesa_creator!;
   if (family === "interf") return INTERF_LOOK[kit.paletteId] ?? INTERF_LOOK.mesa_creator!;
   if (family === "traco") return TRACO_LOOK[kit.paletteId] ?? TRACO_LOOK.mesa_creator!;
   if (family === "entre") return ENTRE_LOOK[kit.paletteId] ?? ENTRE_LOOK.mesa_creator!;
@@ -435,26 +538,28 @@ export function nicheLook(kit: NicheKit | null | undefined, family: string): Sli
   const photos = CUT_FAMILIES.includes(family) ? cutsAndScenes(kit?.id, kit?.photosFrom).join(",") : family === "cena" || family === "respiro" || family === "dentro" || family === "gente" || family === "ordem" ? scenesOf(kit?.photosFrom ?? kit?.id).join(",") : "";
   if (!kit) return photos ? { photos } : {};
   const style = nicheStyle(kit, family);
-  return { art: kit.objects.join(","), ...(style ? { typeSet: style.typeSet } : {}), ...(photos ? { photos } : {}) };
+  // Sem a marca, o post criado pela IA para um nicho regulado traria cifrão, porcentagem e cupom no desenho.
+  const calm = family === "preco" && [kit.id, kit.photosFrom].some(id => id && (NO_PRICE.has(id) || id === "manifesto"));
+  return { art: kit.objects.join(","), ...(style ? { typeSet: style.typeSet } : {}), ...(photos ? { photos: calm ? `${NO_PRICE_MARK},${photos}` : photos } : {}) };
 }
 
 const hashOf = (s: string) => [...s].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 /** Na Ideia em Cena a história manda: o nicho entra na frase da capa, na lista e no botão. */
 function ideaForNiche(template: StarterTemplate, spec: NonNullable<StarterTemplate["idea"]>, kit: NicheKit): StarterTemplate {
-  const idea = ideaById(spec.id);
+  const idea = ideaById(spec.id), texts = ideaTexts(idea, kit.id);
   const at = hashOf(template.id);
   let list = at;
   const blocks = template.blocks.map((block, i): StudioBlockJson => {
-    const [title, body] = idea.beats[Math.min(Math.max(0, spec.scenes[i]! - 2), idea.beats.length - 1)]!;
-    const [phrase, foot] = idea.phrases[(spec.phrase ?? 0) % idea.phrases.length]!;
+    const [title, body] = texts.beats[Math.min(Math.max(0, spec.scenes[i]! - 2), texts.beats.length - 1)]!;
+    const [phrase, foot] = texts.phrases[(spec.phrase ?? 0) % texts.phrases.length]!;
     const [head, sub] = ideaCover(idea, kit.id);
     switch (block.type) {
       case "socialCover": return { ...block, props: { ...block.props, eyebrow: "", title: head, subtitle: sub, cta: "" } };
       case "socialStep": return { ...block, props: { ...block.props, eyebrow: "", title, body, tip: "" } };
       case "socialQuote": return { ...block, props: { ...block.props, eyebrow: "", quote: phrase, author: foot } };
       case "socialBeforeAfter": {
-        const [t, wrongLabel, wrongText, rightLabel, rightText] = idea.compare;
+        const [t, wrongLabel, wrongText, rightLabel, rightText] = texts.compare;
         return { ...block, props: { ...block.props, eyebrow: "", title: t, wrongLabel, wrongText, rightLabel, rightText, note: "" } };
       }
       case "socialChecklist": {
@@ -465,7 +570,7 @@ function ideaForNiche(template: StarterTemplate, spec: NonNullable<StarterTempla
       default: return block;
     }
   });
-  return { ...template, blocks, paletteId: idea.paletteId, look: { art: kit.objects.join(","), ...ideaLook(idea, spec.turn ? [...spec.scenes, spec.turn] : spec.scenes) } };
+  return { ...template, blocks, paletteId: idea.paletteId, look: { art: kit.objects.join(","), ...ideaLook(idea, spec.turn ? [...spec.scenes, spec.turn] : spec.scenes, { id: kit.id, seed: at }) } };
 }
 
 /**

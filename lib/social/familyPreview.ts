@@ -3,9 +3,15 @@ import { STYLE_FAMILIES } from "./canvas";
 import { STARTER_TEMPLATES, type StarterTemplate, type TemplateFormatKind } from "./starterTemplates";
 
 /** As famílias com tipografia e paleta próprias, na ordem em que aparecem para escolher. */
-export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
+export const PACK_FAMILIES: ReadonlyArray<StyleFamily> = ["prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "duo", "numerada", "rosa", "datilo", "poster", "zine"];
 
 export const PACK_INFO: Record<string, { name: string; blurb: string }> = {
+  prazer: { name: "Muito Prazer", blurb: "Para se apresentar: um personagem que você monta atravessa as páginas, com bichos, polaroide e letra grande. Pele, cabelo, óculos e roupa mudam em um toque." },
+  preco: { name: "Preço Bom", blurb: "Promoção e varejo: manchete em fuga numa placa, etiqueta de preço, cupom, toldo e produto em 3D. Preço, prazo e desenho mudam em um toque." },
+  dia: { name: "Dia Bom", blurb: "Lifestyle: foto de dia comum, palavra enorme por trás da pessoa, cursiva por cima e emojis 3D. Tudo continua texto." },
+  voz: { name: "Voz Alta", blurb: "A frase vira a imagem: bloco no rosto, neon no corpo, texto no contorno da pessoa e letra gorda que abraça. Tudo continua texto." },
+  figura: { name: "Figurinha", blurb: "Cor chapada, pessoa recortada e frase em letra de adesivo. Contorno, etiqueta, ícones e desenhos mudam de cor, espessura e forma." },
+  metafora: { name: "Metáfora", blurb: "Um objeto em preto e branco sobre cor forte explica o problema: balde furado, outdoor, cartola, latas com barbante. Título, etiquetas e recados são texto." },
   interf: { name: "Interferência", blurb: "Retrato em preto e branco com ilustração por cima: cobra, raios, relógio derretido, pássaros. Cada parte do desenho muda de cor e de forma." },
   traco: { name: "Traço Vivo", blurb: "Letra desenhada a giz e pincel, foto em preto e branco contornada à mão, raios, setas e balões. Cada letra e cada ponto do traço se ajusta." },
   entre: { name: "Entrelinhas", blurb: "Uma palavra cresce e passa por trás do objeto. Reta e itálica na mesma palavra, tecido, moldura, caderno, placa e lembrete de celular, com muito respiro." },

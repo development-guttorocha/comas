@@ -1,4 +1,4 @@
-import type { CanvasElement, CanvasPathEl } from "./canvas";
+import type { CanvasElement, CanvasPathEl, CanvasTextEl } from "./canvas";
 import { PATH_VIEWBOX, smoothPathD, type StrokePoint } from "./freehand";
 
 /**
@@ -50,6 +50,9 @@ export function refitPath(el: CanvasPathEl, strokes: readonly StrokePoint[][]): 
   return { x: cx - w / 2, y: cy - h / 2, w, h, d: strokesD(norm, el) };
 }
 
+/** A linha de um texto que segue um traço, como desenho livre: serve para arrastar os pontos. */
+export const followPath = (el: CanvasTextEl): CanvasPathEl => ({ id: el.id, type: "path", role: "decor", x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation, d: el.follow ?? "", color: el.color, strokeWidth: el.size });
+
 /** Cópia com ids novos: o traço continua preso à cópia da foto; sem ela na cópia, fica solto. */
 export function relinkTraces<T extends CanvasElement>(source: readonly CanvasElement[], copies: readonly T[]): T[] {
   return copies.map(el => {
@@ -100,4 +103,18 @@ export function hatchStrokes(shape: ReadonlyArray<[number, number]>, gap: number
     }
   }
   return out;
+}
+
+/** O ponto da página cai dentro da forma cheia? Serve para o texto por cima escolher a cor que contrasta. */
+export function insidePath(el: CanvasPathEl, px: number, py: number): boolean {
+  const x = ((el.flipX ? el.x + el.w - px : px - el.x) / el.w) * PATH_VIEWBOX, y = ((el.flipY ? el.y + el.h - py : py - el.y) / el.h) * PATH_VIEWBOX;
+  let inside = false;
+  for (const stroke of pathStrokes(el.d)) {
+    const pts = curvePoints(stroke, 1, 1, 6, { closed: true, sharp: el.sharp });
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [ax, ay] = pts[i]!, [bx, by] = pts[j]!;
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    }
+  }
+  return inside;
 }

@@ -6,9 +6,9 @@ function colorsOf(el: CanvasElement): CanvasColor[] {
   return [...(el.fill ? [el.fill] : []), ...(el.strokeWidth > 0 ? [el.color] : []), ...(el.edge ? [el.edge.color] : []), ...(el.dash ? [el.dash] : [])];
 }
 
-/** Cores diferentes de um grupo de traços. Grupo com outra coisa dentro fica de fora: cada elemento tem o seu painel. */
+/** Cores diferentes de um grupo de traços, com ou sem texto junto. Grupo com foto ou forma fica de fora: cada elemento tem o seu painel. */
 export function groupColors(els: readonly CanvasElement[]): CanvasColor[] {
-  return els.every(el => el.type === "path") ? [...new Set(els.flatMap(colorsOf))] : [];
+  return els.every(el => el.type === "path" || el.type === "text") ? [...new Set(els.flatMap(colorsOf))] : [];
 }
 
 /** Troca uma cor por outra em todos os lugares em que ela aparece no traço. */

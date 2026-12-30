@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FONT_WEIGHTS, type CanvasShadow, type CanvasTextEl } from "@/lib/social/canvas";
+import { CONTOUR_THICK, FONT_WEIGHTS, type CanvasShadow, type CanvasTextEl } from "@/lib/social/canvas";
 import type { SocialPalette } from "@/lib/social/types";
 import { SWASH_FONTS, type TextMix } from "@/lib/social/textMix";
 import { parseStyles, webFontWeights } from "@/lib/social/webFonts";
@@ -49,7 +49,11 @@ const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
 ];
 
 /** Variantes com caixa desenhada (fundo, contorno e sombra fazem efeito). */
-const BOX_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "marker", "label", "highlight", "bubble", "words", "tiles", "beads", "contour"]);
+const BOX_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "marker", "label", "highlight", "bubble", "words", "tags", "tiles", "beads", "contour"]);
+/** Etiquetas que podem ganhar espessura embaixo. */
+const SLAB_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "card", "label"]);
+/** Estilos que desenham letra por letra: preço e risco não valem neles. */
+const PIECES = new Set<CanvasTextEl["variant"]>(["words", "tags", "tiles", "beads", "beads3d", "contour", "highlight"]);
 /** Variantes em que o contorno aparece. */
 const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label", "bubble", "contour"]);
 const INKS: Array<{ id: CanvasTextEl["ink"]; label: string }> = [{ id: undefined, label: "Lisa" }, { id: "worn", label: "Gasta" }, { id: "blur", label: "Fora de foco" }, { id: "copy", label: "Fotocópia" }];
@@ -71,6 +75,8 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
   const hasBorder = BORDER_VARIANTS.has(el.variant);
   /** Letra deformada: enche a caixa, então tamanho, peso, alinhamento e entrelinha não valem. */
   const sketched = Boolean(el.sketch) && el.variant === "plain";
+  /** Texto preso a um traço livre. */
+  const following = Boolean(el.follow) && el.variant === "plain";
   const warped = (Boolean(el.warp) && el.variant === "plain") || sketched;
 
   return (
@@ -108,7 +114,19 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
         </div>
       ) : null}
 
-      {el.variant === "plain" && !el.list ? (
+      {following ? (
+        <div>
+          <span className={st.sectionLabel}>Texto no traço</span>
+          <div className={st.pillGrid}>
+            {onLetter ? <button type="button" className={st.softChip} aria-pressed={letter !== undefined} onClick={() => onLetter(letter !== undefined ? undefined : null)}>{letter !== undefined ? "Terminar edição" : "Editar o caminho"}</button> : null}
+            <button type="button" className={st.softChip} aria-pressed={Boolean(el.spread)} onClick={() => patch({ spread: el.spread ? undefined : true })}>Espalhar no traço</button>
+            <button type="button" className={st.softChip} onClick={() => { onLetter?.(undefined); patch({ follow: undefined, spread: undefined }); }}>Soltar do traço</button>
+          </div>
+          <Hint>Arraste as bolinhas para mudar o caminho. A letra encolhe quando a frase não cabe na linha.</Hint>
+        </div>
+      ) : null}
+
+      {el.variant === "plain" && !el.list && !following ? (
         <div>
           <span className={st.sectionLabel}>Desenhar à mão</span>
           <div className={st.pillGrid}>
@@ -135,7 +153,7 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
 
       {sketched ? <SketchInspector el={el} sketch={el.sketch!} palette={palette} patch={patch} letter={letter} onLetter={onLetter} /> : null}
 
-      {el.variant === "plain" && !el.list && !sketched ? (
+      {el.variant === "plain" && !el.list && !sketched && !following ? (
         <div>
           <span className={st.sectionLabel}>Deformar a letra</span>
           <div className={st.pillGrid}>
@@ -167,6 +185,8 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
           ) : null}
           <SliderField label="Borda rasgada" unit="%" min={0} max={100} step={1} value={el.warpEdge ?? 0} format={v => v.toFixed(0)} onChange={(v, history) => patch({ warpEdge: Math.round(v) }, { history })} />
           <SliderField label="Letras soltas" unit="%" min={0} max={100} step={1} value={el.warpLoose ?? 0} format={v => v.toFixed(0)} onChange={(v, history) => patch({ warpLoose: Math.round(v) || undefined }, { history })} />
+          <ColorField label="Placa atrás da letra" value={el.plate} palette={palette} allowNone onChange={plate => patch({ plate: plate === "transparent" ? undefined : plate })} />
+          {el.plate ? <SliderField label="Folga da placa" unit="px" min={0} max={90} step={1} value={el.platePad ?? 34} onChange={(v, history) => patch({ platePad: Math.round(v) }, { history })} /> : null}
           <div>
             <span className={st.sectionLabel}>Letra de cartaz</span>
             <div className={st.pillGrid}>
@@ -245,7 +265,7 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
             Itálico
           </button>
           )}
-          {el.variant === "plain" && !el.list && !warped ? (
+          {el.variant === "plain" && !el.list && !warped && !following ? (
             <button type="button" className={st.softChip} aria-pressed={Boolean(el.spread)} onClick={() => patch({ spread: el.spread ? undefined : true })}>
               Espalhar palavras
             </button>
@@ -254,6 +274,16 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
             <button type="button" className={st.softChip} aria-pressed={Boolean(el.dropCap)} onClick={() => patch({ dropCap: el.dropCap ? undefined : {}, swash: undefined })}>
               Letra capitular
             </button>
+          ) : null}
+          {!el.list && !warped && !following && !PIECES.has(el.variant) ? (
+            <>
+              <button type="button" className={st.softChip} aria-pressed={Boolean(el.price)} title="Cifrão, centavos e complemento pequenos em volta do número: R$ 49,90 /mês, 50% OFF" onClick={() => patch({ price: el.price ? undefined : true })}>
+                Preço
+              </button>
+              <button type="button" className={st.softChip} aria-pressed={Boolean(el.struck)} onClick={() => patch({ struck: el.struck ? undefined : true })}>
+                Riscado
+              </button>
+            </>
           ) : null}
         </div>
       </div>
@@ -291,12 +321,12 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
         </div>
       ) : null}
 
-      {el.variant === "plain" && !el.list && !warped && !el.text.includes("\n") ? (
+      {el.variant === "plain" && !el.list && !warped && !following && !el.text.includes("\n") ? (
         <SliderField
           label="Curva"
           unit="°"
-          min={-90}
-          max={90}
+          min={-350}
+          max={350}
           step={1}
           value={el.arc ?? 0}
           format={v => v.toFixed(0)}
@@ -336,6 +366,25 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
         onChange={markColor => patch({ markColor: markColor === "note" ? undefined : markColor })}
       />
 
+      {el.variant === "plain" && !el.follow && !el.arc && !el.sketch && !el.spread ? (
+        <button type="button" className={st.softChip} aria-pressed={Boolean(el.frontLine)} title="O contorno da letra aparece na frente da pessoa ou do objeto que cobre a palavra" onClick={() => patch({ frontLine: !el.frontLine || undefined })}>
+          Contorno por cima da foto
+        </button>
+      ) : null}
+      {el.variant === "plain" && !el.list && !el.follow && !el.arc && !el.sketch && !el.spread && !el.warp ? (
+        <div>
+          <span className={st.sectionLabel}>Colunas</span>
+          <div className={st.pillGrid}>
+            {[1, 2, 3, 4].map(n => (
+              <button key={n} type="button" className={st.softChip} aria-pressed={(el.columns ?? 1) === n} aria-label={n === 1 ? "Uma coluna" : `${n} colunas`} onClick={() => patch({ columns: n === 1 ? undefined : n })}>{n}</button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <SliderField label="Brilho neon" unit="%" min={0} max={100} step={1} value={el.glow ?? 0} onChange={(v, history) => patch({ glow: Math.round(v) || undefined }, { history })} />
+      {el.glow ? <ColorField label="Cor do brilho" value={el.glowColor ?? el.color} palette={palette} onChange={glowColor => patch({ glowColor })} /> : null}
+
       {hasBox ? (
         <>
           <ColorField
@@ -345,6 +394,27 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
             allowNone
             onChange={fill => patch({ fill })}
           />
+          {el.variant === "tags" ? (
+            <ColorField label="Cor da linha de baixo" value={el.fillAlt ?? el.fill} palette={palette} onChange={fillAlt => patch({ fillAlt })} />
+          ) : null}
+
+          {el.variant === "contour" ? (
+            <>
+              <SliderField
+                label="Espessura do contorno"
+                unit="%"
+                min={2}
+                max={16}
+                step={0.5}
+                value={el.rim ?? CONTOUR_THICK}
+                onChange={(rim, history) => patch({ rim: Math.round(rim * 2) / 2 }, { history })}
+              />
+              <div className={st.pillGrid}>
+                <button type="button" className={st.softChip} aria-pressed={!el.rimFlat} onClick={() => patch({ rimFlat: undefined })}>Com sombra</button>
+                <button type="button" className={st.softChip} aria-pressed={Boolean(el.rimFlat)} onClick={() => patch({ rimFlat: true })}>Chapado</button>
+              </div>
+            </>
+          ) : null}
 
           {hasBorder ? (
             <>
@@ -362,6 +432,13 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
               {el.borderWidth ? (
                 <ColorField label="Cor do contorno" value={el.borderColor ?? "black"} palette={palette} onChange={borderColor => patch({ borderColor })} />
               ) : null}
+            </>
+          ) : null}
+
+          {SLAB_VARIANTS.has(el.variant) ? (
+            <>
+              <SliderField label="Espessura embaixo" unit="px" min={0} max={40} step={1} value={el.slab ?? 0} onChange={(v, history) => patch({ slab: Math.round(v) || undefined }, { history })} />
+              {el.slab && !el.borderWidth ? <ColorField label="Cor da espessura" value={el.borderColor ?? "contrast"} palette={palette} onChange={borderColor => patch({ borderColor })} /> : null}
             </>
           ) : null}
 

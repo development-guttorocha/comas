@@ -1,4 +1,6 @@
 import type { RuntimeEnv } from "@/lib/admin/apiKeys";
+import { AiError } from "@/lib/ai/textModels";
+
 const DEFAULT_BASE_URL = "https://api.muapi.ai";
 
 export type MuapiMediaKind = "image" | "video" | "audio";
@@ -11,53 +13,28 @@ export type MuapiModelPreset = {
   defaultParams?: Record<string, unknown>;
 };
 
+/** Modelos de vídeo, com os endereços e campos conferidos em muapi.ai/playground em 29/dez/2026. As imagens ficam em `lib/ai/images.ts`. */
 export const MUAPI_PRESETS: MuapiModelPreset[] = [
   {
-    slug: "z-image-turbo",
-    label: "Z-Image Turbo (Rápido · ~$0.007)",
-    kind: "image",
-    hint: "Ótimo custo-benefício para ilustrações e fundos editoriais de slides.",
-    defaultParams: { width: 1088, height: 1344 },
-  },
-  {
-    slug: "flux-dev-image",
-    label: "FLUX Dev (Editorial · Alta textura)",
-    kind: "image",
-    hint: "Fotografia editorial, objetos sobre mesa, cadernos, livros e texturas.",
-    defaultParams: { width: 1088, height: 1344 },
-  },
-  {
-    slug: "gpt-image-2-text-to-image",
-    label: "GPT Image 2 (Fidelidade de prompt)",
-    kind: "image",
-    hint: "Ideal quando a cena exige composição precisa ou tipografia integrada.",
-  },
-  {
-    slug: "seedream-5-0-pro",
-    label: "Seedream 5.0 Pro (Artístico)",
-    kind: "image",
-    hint: "Estilo editorial ilustrado e direção de arte marcante.",
-  },
-  {
-    slug: "grok-imagine-video-1-5-lite",
-    label: "Grok Imagine Video 1.5 Lite (Vídeo econômico)",
+    slug: "seedance-2.6-text-to-video",
+    label: "Seedance 2.6 (Melhor resultado)",
     kind: "video",
-    hint: "Clipes curtos para fundo de Reels (B-roll) com baixo custo.",
-    defaultParams: { aspect_ratio: "9:16", duration: 5 },
+    hint: "Movimento de câmera de cinema, para o fundo do Reel.",
+    defaultParams: { aspect_ratio: "9:16", duration: 5, resolution: "1080p", generate_audio: false },
   },
   {
-    slug: "wan-3-0-text-to-video",
-    label: "Wan 3.0 Text-to-Video (1080p + Áudio)",
+    slug: "wan3.0-text-to-video",
+    label: "Wan 3.0 (Com som ambiente)",
     kind: "video",
-    hint: "Gera vídeo com áudio ambiente sincronizado.",
-    defaultParams: { aspect_ratio: "9:16", duration: 5 },
+    hint: "Gera o vídeo com som combinado com a cena.",
+    defaultParams: { aspect_ratio: "9:16", duration: 5, resolution: "1080p" },
   },
   {
-    slug: "seedance-2-5-text-to-video",
-    label: "Seedance 2.5 (Cinematográfico)",
+    slug: "grok-imagine-text-to-video",
+    label: "Grok Imagine (Econômico)",
     kind: "video",
-    hint: "Movimento de câmera suave para fundos de vídeo.",
-    defaultParams: { aspect_ratio: "9:16", duration: 5 },
+    hint: "Clipe curto de baixo custo, bom para testar a ideia.",
+    defaultParams: { aspect_ratio: "9:16", duration: 6, resolution: "720p" },
   },
 ];
 
@@ -86,6 +63,16 @@ export function getMuapiKey(env: RuntimeEnv): string {
 
 export function isMuapiConfigured(env: RuntimeEnv): boolean {
   return getMuapiKey(env).length > 0;
+}
+
+/** A recusa da MuAPI em palavras simples. O `account` do erro diz se vale tentar outro modelo ou outro provedor. */
+export function muapiFailure(status: number, detail: string): AiError {
+  if (status === 402 || /insufficient|not enough|no credits?|balance/i.test(detail)) return new AiError("Sua conta na MuAPI está sem saldo. Adicione créditos lá e tente de novo.", true);
+  if (status === 401 || status === 403) return new AiError("A MuAPI recusou a chave. Confira se ela foi copiada inteira e se continua ativa.", true);
+  if (/moderation|safety|nsfw|content.?policy/i.test(detail)) return new AiError("A MuAPI recusou este pedido pelas regras de conteúdo dela. Mude a descrição e tente de novo.");
+  if (status === 429) return new AiError("A MuAPI está com pedidos demais agora. Espere um pouco e tente de novo.", true);
+  if (status >= 500) return new AiError("A MuAPI está fora do ar agora. Tente de novo em instantes.", true);
+  return new AiError(`A MuAPI não aceitou o pedido (${status}). ${detail.slice(0, 160)}`.trim(), true);
 }
 
 function normalizePrediction(raw: Record<string, unknown>, headers?: Headers): MuapiJobResponse {
@@ -151,7 +138,7 @@ export async function submitMuapiJob(input: {
 }, env: RuntimeEnv): Promise<MuapiJobResponse> {
   const key = getMuapiKey(env);
   if (!key) {
-    throw new Error("MUAPI_API_KEY não configurada. Adicione na Vercel ou em .env.local.");
+    throw new Error("A MuAPI ainda não está conectada neste espaço. Cole a chave em Conexões.");
   }
 
   const slug = input.model.trim().replace(/^\/+|\/+$/g, "");
@@ -178,17 +165,19 @@ export async function submitMuapiJob(input: {
 
   if (!res.ok) {
     const err = await res.text().catch(() => "");
-    throw new Error(`MuAPI recusou a tarefa (${res.status}): ${err.slice(0, 220)}`);
+    throw muapiFailure(res.status, err);
   }
 
   const raw = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return normalizePrediction(raw, res.headers);
+  const job = normalizePrediction(raw, res.headers);
+  if (!job.requestId && !job.outputs.length) throw new AiError("A MuAPI não devolveu o número do pedido. Tente de novo.", true);
+  return job;
 }
 
 export async function getMuapiJobResult(requestId: string, env: RuntimeEnv): Promise<MuapiJobResponse> {
   const key = getMuapiKey(env);
   if (!key) {
-    throw new Error("MUAPI_API_KEY não configurada.");
+    throw new Error("A MuAPI ainda não está conectada neste espaço. Cole a chave em Conexões.");
   }
   const cleanId = requestId.trim();
   if (!/^[a-zA-Z0-9_-]+$/.test(cleanId)) {
@@ -203,7 +192,7 @@ export async function getMuapiJobResult(requestId: string, env: RuntimeEnv): Pro
 
   if (!res.ok) {
     const err = await res.text().catch(() => "");
-    throw new Error(`Erro ao consultar resultado MuAPI (${res.status}): ${err.slice(0, 180)}`);
+    throw muapiFailure(res.status, err);
   }
 
   const raw = (await res.json().catch(() => ({}))) as Record<string, unknown>;

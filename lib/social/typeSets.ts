@@ -18,6 +18,7 @@ export type TypeSet = { id: string; label: string; hint: string; fonts: Partial<
 const INTER: SetFont = { family: "Inter Tight", styles: "300,400,500,600,700,800", scale: 1.04 };
 const HOST: SetFont = { family: "Host Grotesk", styles: "300,400,500,600,700", scale: 0.93 };
 const FAMI: SetFont = { family: "Familjen Grotesk", styles: "400,500,600,700", scale: 1.01 };
+const FIGT: SetFont = { family: "Figtree", styles: "300,400,500,600,700,800", scale: 1 };
 const JOST: SetFont = { family: "Jost", styles: "300,400,500,600,700", scale: 1.04 };
 
 export const TYPE_SETS: readonly TypeSet[] = [
@@ -329,6 +330,146 @@ export const TYPE_SETS: readonly TypeSet[] = [
     voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "script", weight: 400 } },
   },
   {
+    id: "padaria", label: "Padaria", hint: "Bloco alto com cursiva macia",
+    fonts: { sans: INTER, display: { family: "Anton", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "calcada", label: "Calçada", hint: "Condensada firme com cursiva de placa",
+    fonts: { sans: HOST, display: { family: "Sofia Sans Extra Condensed", styles: "900", scale: 1 }, hand: { family: "Kaushan Script", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "display", weight: 900 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "varanda", label: "Varanda", hint: "Condensada fina com cursiva redonda",
+    fonts: { sans: FIGT, display: { family: "League Gothic", styles: "400", scale: 1 }, hand: { family: "Courgette", styles: "400", scale: 0.92 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "domingo_cedo", label: "Domingo cedo", hint: "Bloco com cursiva retrô",
+    fonts: { sans: INTER, display: { family: "Barlow Condensed", styles: "800", scale: 1 }, hand: { family: "Yellowtail", styles: "400", scale: 1.1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "maresia", label: "Maresia", hint: "Bloco largo com cursiva de barco",
+    fonts: { sans: JOST, display: { family: "Passion One", styles: "700", scale: 1 }, hand: { family: "Lobster", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 700 }, alt: { font: "display", weight: 700 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "vitrola_pop", label: "Vitrola", hint: "Condensada pesada com cursiva gorda",
+    fonts: { sans: HOST, display: { family: "Big Shoulders Display", styles: "900", scale: 1 }, hand: { family: "Leckerli One", styles: "400", scale: 0.92 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "display", weight: 900 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "banca", label: "Banca", hint: "Condensada de jornal com cursiva de letreiro",
+    fonts: { sans: INTER, display: { family: "Special Gothic Condensed One", styles: "400", scale: 1 }, hand: { family: "Mr Dafoe", styles: "400", scale: 1.12 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "camarim", label: "Camarim", hint: "Bloco alto com cursiva macia de batom",
+    fonts: { sans: FIGT, display: { family: "Smooch Sans", styles: "900", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "display", weight: 900 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "megafone", label: "Megafone", hint: "Bloco condensado com letra de caneta",
+    fonts: { sans: INTER, display: { family: "Anton", styles: "400", scale: 1 }, hand: { family: "Caveat Brush", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "giz_neon", label: "Letreiro", hint: "Bloco recortado com pincel aceso",
+    fonts: { sans: HOST, display: { family: "Londrina Solid", styles: "100,300,400,900", scale: 1 }, hand: { family: "Caveat Brush", styles: "400", scale: 1.0 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "chiclete_voz", label: "Chiclete", hint: "Letra gorda e macia com caneta",
+    fonts: { sans: FIGT, display: { family: "Modak", styles: "400", scale: 1 }, hand: { family: "Gochi Hand", styles: "400", scale: 1.05 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "vitrine_voz", label: "Desenho", hint: "Letra de desenho animado com sem serifa",
+    fonts: { sans: INTER, display: { family: "Chango", styles: "400", scale: 1 }, hand: { family: "Covered By Your Grace", styles: "400", scale: 1.2 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "radio_voz", label: "Rádio", hint: "Bloco largo com marcador",
+    fonts: { sans: HOST, display: { family: "Dela Gothic One", styles: "400", scale: 1 }, hand: { family: "Permanent Marker", styles: "400", scale: 0.9 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "recado_voz", label: "Recado", hint: "Bloco condensado com letra corrida de bilhete",
+    fonts: { sans: JOST, display: { family: "Anton", styles: "400", scale: 1 }, hand: { family: "Mansalva", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "cursiva_voz", label: "Balão", hint: "Letra fofa com pincel solto",
+    fonts: { sans: FIGT, display: { family: "Bagel Fat One", styles: "400", scale: 1 }, hand: { family: "Covered By Your Grace", styles: "400", scale: 1.2 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "muro_voz", label: "Muro", hint: "Letra de faixa com marcador grosso",
+    fonts: { sans: HOST, display: { family: "Protest Strike", styles: "400", scale: 1 }, hand: { family: "Rock Salt", styles: "400", scale: 0.72 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "hand", weight: 400 } },
+  },
+  {
+    id: "adesivo", label: "Adesivo", hint: "Serifa condensada bem junta com uma linha itálica",
+    fonts: { serif: { family: "Libre Caslon Condensed", styles: "400,500,600,700", scale: 1.06 }, sans: FIGT, script: { family: "Instrument Serif", styles: "400,400i", scale: 1.16, italic: true } },
+    voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "vitrola", label: "Vitrola", hint: "Serifa cheia de capa com pincel de disco",
+    fonts: { serif: { family: "Gloock", styles: "400", scale: 0.98 }, sans: HOST, script: { family: "Yellowtail", styles: "400", scale: 1 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "estica", label: "Estica", hint: "Serifa alta e estreita de moda",
+    fonts: { serif: { family: "Imbue", styles: "400,500,600,700", scale: 1.24 }, sans: JOST, script: { family: "Instrument Serif", styles: "400,400i", scale: 1.16, italic: true } },
+    voices: { main: { font: "serif", weight: 600 }, alt: { font: "serif", weight: 600 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "brinde", label: "Brinde", hint: "Serifa preta de cartaz com itálico",
+    fonts: { serif: { family: "Bigshot One", styles: "400", scale: 0.98 }, sans: FIGT, script: { family: "Playfair Display", styles: "500,500i", scale: 1, italic: true } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 500 } },
+  },
+  {
+    id: "carimbada", label: "Carimbada", hint: "Serifa de jornal, firme e estreita",
+    fonts: { serif: { family: "Gupter", styles: "400,500,700", scale: 1.04 }, sans: INTER, script: { family: "Instrument Serif", styles: "400,400i", scale: 1.16, italic: true } },
+    voices: { main: { font: "serif", weight: 700 }, alt: { font: "serif", weight: 700 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "docinho", label: "Docinho", hint: "Serifa macia de vitrine com laço",
+    fonts: { serif: { family: "DM Serif Display", styles: "400,400i", scale: 0.98 }, sans: JOST, script: { family: "Ephesis", styles: "400", scale: 1.1 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "script", weight: 400 } },
+  },
+  {
+    id: "manchete", label: "Manchete", hint: "Condensada preta de cartaz com recado à mão",
+    fonts: { serif: { family: "Anton", styles: "400", scale: 1 }, sans: HOST, hand: { family: "Nothing You Could Do", styles: "400", scale: 0.9 } },
+    voices: { main: { font: "serif", weight: 400, upper: true }, alt: { font: "serif", weight: 400, upper: true }, accent: { font: "serif", weight: 400, upper: true } },
+  },
+  {
+    id: "gancho", label: "Gancho", hint: "Condensada firme de anúncio com caneta",
+    fonts: { serif: { family: "Barlow Condensed", styles: "500,600,700,800", scale: 1.08 }, sans: INTER, hand: { family: "Covered By Your Grace", styles: "400", scale: 0.95 } },
+    voices: { main: { font: "serif", weight: 800, upper: true }, alt: { font: "serif", weight: 800, upper: true }, accent: { font: "serif", weight: 800, upper: true } },
+  },
+  {
+    id: "tecla", label: "Tecla", hint: "Letra de máquina de escrever com caneta",
+    fonts: { serif: { family: "Special Elite", styles: "400", scale: 0.98 }, sans: HOST, hand: { family: "Nothing You Could Do", styles: "400", scale: 0.9 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
+    id: "tubo", label: "Tubo", hint: "Condensada quadrada de tela antiga",
+    fonts: { serif: { family: "Smooch Sans", styles: "500,600,700,800,900", scale: 1.2 }, sans: INTER, hand: { family: "Just Me Again Down Here", styles: "400", scale: 1.2 } },
+    voices: { main: { font: "serif", weight: 900, upper: true }, alt: { font: "serif", weight: 900, upper: true }, accent: { font: "serif", weight: 900, upper: true } },
+  },
+  {
+    id: "recreio", label: "Barbante", hint: "Gorda, estreita e bem-humorada, com caneta",
+    fonts: { serif: { family: "Passion One", styles: "400,700", scale: 1.08 }, sans: HOST, hand: { family: "Covered By Your Grace", styles: "400", scale: 0.95 } },
+    voices: { main: { font: "serif", weight: 700 }, alt: { font: "serif", weight: 700 }, accent: { font: "serif", weight: 700 } },
+  },
+  {
+    id: "obrao", label: "Britadeira", hint: "Larga e muito pesada, com caneta",
+    fonts: { serif: { family: "Bowlby One", styles: "400", scale: 0.8 }, sans: HOST, hand: { family: "Mansalva", styles: "400", scale: 0.86 } },
+    voices: { main: { font: "serif", weight: 400 }, alt: { font: "serif", weight: 400 }, accent: { font: "serif", weight: 400 } },
+  },
+  {
     id: "ordem", label: "Recortada", hint: "Letra de cartaz cortada à mão, com sem serifa",
     fonts: { sans: HOST, display: { family: "Londrina Solid", styles: "100,300,400,900", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
@@ -341,7 +482,7 @@ export const TYPE_SETS: readonly TypeSet[] = [
     fonts: { sans: HOST, display: { family: "Protest Guerrilla", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
   {
-    id: "lambe", label: "Lambe-lambe", hint: "Condensada pesada de cartaz de rua",
+    id: "lambelambe", label: "Lambe-lambe", hint: "Condensada pesada de cartaz de rua",
     fonts: { sans: HOST, display: { family: "Anton", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
   {
@@ -352,10 +493,80 @@ export const TYPE_SETS: readonly TypeSet[] = [
     id: "cordel", label: "Cordel gótico", hint: "Letra gótica de bico fino, com sem serifa",
     fonts: { sans: HOST, display: { family: "Pirata One", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
+  {
+    id: "prz_oi", label: "Muito prazer", hint: "Letra larga e recado à mão",
+    fonts: { sans: INTER, display: { family: "Special Gothic Expanded One", styles: "400", scale: 1 }, script: { family: "Covered By Your Grace", styles: "400", scale: 1 }, hand: { family: "Covered By Your Grace", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "prz_equipe", label: "Crachá", hint: "Bloco pesado com letra de caderno",
+    fonts: { sans: FIGT, display: { family: "Dela Gothic One", styles: "400", scale: 1 }, script: { family: "Gochi Hand", styles: "400", scale: 1 }, hand: { family: "Gochi Hand", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "prz_dia", label: "Diário", hint: "Redonda e larga com caneta fina",
+    fonts: { sans: HOST, display: { family: "Unbounded", styles: "800", scale: 1 }, script: { family: "Mansalva", styles: "400", scale: 1 }, hand: { family: "Mansalva", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
+  },
+  {
+    id: "prz_comeco", label: "Primeira página", hint: "Grotesca de personalidade com cursiva solta",
+    fonts: { sans: FAMI, display: { family: "Bricolage Grotesque", styles: "800", scale: 1 }, script: { family: "Nothing You Could Do", styles: "400", scale: 1 }, hand: { family: "Nothing You Could Do", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
+  },
+  {
+    id: "prz_mitos", label: "Não é bem assim", hint: "Letra gorda com bilhete",
+    fonts: { sans: INTER, display: { family: "Bowlby One", styles: "400", scale: 1 }, script: { family: "Just Me Again Down Here", styles: "400", scale: 1 }, hand: { family: "Just Me Again Down Here", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "prz_jogo", label: "Jogo rápido", hint: "Curva e firme com pincel",
+    fonts: { sans: HOST, display: { family: "Gabarito", styles: "800", scale: 1 }, script: { family: "Caveat Brush", styles: "400", scale: 1 }, hand: { family: "Caveat Brush", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 800 }, alt: { font: "display", weight: 800 }, accent: { font: "display", weight: 800 } },
+  },
+  {
+    id: "preco_liquida", label: "Liquidação", hint: "Letra de placa de feira com sans firme",
+    fonts: { sans: INTER, display: { family: "Londrina Solid", styles: "900", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "display", weight: 900 }, accent: { font: "display", weight: 900 } },
+  },
+  {
+    id: "preco_chegada", label: "Vitrine nova", hint: "Cartaz pesado e inclinado",
+    fonts: { sans: FIGT, display: { family: "Protest Strike", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_combo", label: "Combo", hint: "Letra gorda e macia",
+    fonts: { sans: HOST, display: { family: "Bagel Fat One", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_entrega", label: "Encarte", hint: "Condensada de encarte",
+    fonts: { sans: INTER, display: { family: "Anton", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_ultimas", label: "Últimas peças", hint: "Bloco largo de aviso",
+    fonts: { sans: FIGT, display: { family: "Dela Gothic One", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_cupom", label: "Cupom", hint: "Letra redonda de embalagem",
+    fonts: { sans: JOST, display: { family: "Chango", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_valor", label: "Preço justo", hint: "Pincel firme de cartaz",
+    fonts: { sans: HOST, display: { family: "Protest Guerrilla", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_volte", label: "Volte sempre", hint: "Letra inflada de letreiro",
+    fonts: { sans: JOST, display: { family: "Modak", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { prazer: "prz_oi", preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 

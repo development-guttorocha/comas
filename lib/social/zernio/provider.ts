@@ -5,6 +5,9 @@ import {
 
 const API = "https://zernio.com/api/v1";
 const AUTH_HOSTS = ["zernio.com", "www.zernio.com", "instagram.com", "www.instagram.com", "api.instagram.com"];
+const POST_URL_HOSTS = ["instagram.com", "www.instagram.com"];
+const DEFAULT_TIMEOUT_MS = 8_000;
+const PUBLISH_NOW_TIMEOUT_MS = 50_000;
 
 function trustedUrl(value: unknown, allowed: (host: string) => boolean): URL {
   const url = typeof value === "string" && URL.canParse(value) ? new URL(value) : null;
@@ -12,6 +15,15 @@ function trustedUrl(value: unknown, allowed: (host: string) => boolean): URL {
     throw new IntegrationError("unexpected_provider_response", 502);
   }
   return url;
+}
+
+function optionalPostUrl(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value || !URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.port || url.username || url.password || !POST_URL_HOSTS.includes(url.hostname)) {
+    return undefined;
+  }
+  return url.href;
 }
 
 function readPost(raw: unknown, externalId: string, accountId: string): ProviderPost {
@@ -24,7 +36,13 @@ function readPost(raw: unknown, externalId: string, accountId: string): Provider
     targets.length !== 1 || target.platform !== "instagram" || targetId !== accountId) {
     throw new IntegrationError("unexpected_provider_response", 502);
   }
-  return { id: post._id, status: post.status, updatedAt: new Date(post.updatedAt).toISOString() };
+  const platformPostUrl = optionalPostUrl(target.platformPostUrl);
+  return {
+    id: post._id,
+    status: post.status,
+    updatedAt: new Date(post.updatedAt).toISOString(),
+    ...(platformPostUrl ? { platformPostUrl } : {}),
+  };
 }
 
 export class ZernioRestProvider implements PublishingProvider {
@@ -36,9 +54,9 @@ export class ZernioRestProvider implements PublishingProvider {
 
   private async request(
     path: string,
-    options: { body?: unknown; id?: string } = {},
+    options: { body?: unknown; id?: string; timeoutMs?: number } = {},
   ): Promise<Record<string, unknown>> {
-    const { body, id } = options;
+    const { body, id, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
     let response: Response;
     try {
       response = await this.fetcher(API + path, {
@@ -52,7 +70,7 @@ export class ZernioRestProvider implements PublishingProvider {
         body: body === undefined ? undefined : JSON.stringify(body),
         redirect: "error",
         cache: "no-store",
-        signal: AbortSignal.timeout(8_000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       throw new IntegrationError("provider_unavailable", 503);
@@ -154,16 +172,17 @@ export class ZernioRestProvider implements PublishingProvider {
   }
 
   async schedule(input: Omit<ScheduleInput, "images" | "studioPostId">, media: string[]): Promise<ProviderPost> {
-    assertLeadTime(input.scheduledFor);
+    const immediate = input.publishNow === true;
+    if (!immediate) assertLeadTime(input.scheduledFor);
     const result = await this.request("/posts", {
       id: input.id,
+      ...(immediate ? { timeoutMs: PUBLISH_NOW_TIMEOUT_MS } : {}),
       body: {
         externalId: input.id,
         content: input.caption,
         platforms: [{ platform: "instagram", accountId: input.accountId }],
         mediaItems: media.map(url => ({ type: "image", url })),
-        scheduledFor: input.scheduledFor,
-        timezone: "UTC",
+        ...(immediate ? { publishNow: true } : { scheduledFor: input.scheduledFor, timezone: "UTC" }),
       },
     });
     return readPost(result.post, input.id, input.accountId);

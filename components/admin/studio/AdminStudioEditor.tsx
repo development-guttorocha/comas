@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- media thumbnails come from blob, supabase, data URLs or local public. */
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -25,7 +24,6 @@ import {
   cloneSlide,
   contrastRatio,
   DEFAULT_PALETTE_ID,
-  ELEMENT_DOCK_GROUPS,
   ELEMENT_PRESETS,
   iconEl,
   imageEl,
@@ -57,7 +55,8 @@ import {
   type TextVariant,
 } from "@/lib/social/canvas";
 import { compileDocToSlides, compileSlidesToReel } from "@/lib/social/compileDoc";
-import { continueOnNextPage, placeCutoutInFront } from "@/lib/social/pageContinuity";
+import { changeCharacter, personOf, sameCharacterEverywhere } from "@/lib/social/characters";
+import { continueOnNextPage, placeCutoutInFront, syncRuns } from "@/lib/social/pageContinuity";
 import { applyBackgroundCutout, restoreBackgroundOriginal } from "@/lib/social/backgroundCutout";
 import {
   multiSelectable, reorderSelectedElements, scaleSelectedElements,
@@ -71,6 +70,7 @@ import {
 import { CompositionBar } from "./CompositionBar";
 import { DEFAULT_SOCIAL_THEME } from "@/lib/social/presets";
 import { placePiece, type LibraryObject } from "@/lib/social/objectLibrary";
+import { addSections, type AddItem } from "@/lib/social/addCatalog";
 import { studioResourceUrl, type StudioResource } from "@/lib/social/resources";
 import type { VectorAsset } from "@/lib/social/vectorCatalog";
 import {
@@ -109,6 +109,7 @@ import { themeFonts } from "@/lib/social/brandLook";
 import { brandTypeSetId } from "@/lib/social/typeSets";
 import { EchoField } from "./inspector/EchoField";
 import { ShapeStyleInspector, Slider } from "./inspector/ShapeStyleInspector";
+import { CharacterInspector } from "./inspector/CharacterInspector";
 import { GroupColors } from "./inspector/GroupColors";
 import { PathStyleInspector } from "./inspector/PathStyleInspector";
 import { DEFAULT_PEN, PenToolbar, penMode, type PenSettings } from "./PenToolbar";
@@ -130,20 +131,19 @@ import {
   TrashIcon,
   UndoIcon,
   UpIcon,
-  UploadIcon,
 } from "../icons";
 import { MediaProvider, useMediaPicker } from "../MediaPicker";
 import MuapiGeneratorDialog from "../MuapiGeneratorDialog";
 import Skeleton from "../Skeleton";
 import FormatVersionsDialog from "./FormatVersionsDialog";
 import ZernioScheduleDialog from "./ZernioScheduleDialog";
+import { fitBlobsToBudget, ZERNIO_JPEG_QUALITY } from "@/lib/social/zernio/payload";
 import { useLeaveGuard } from "../useLeaveGuard";
 import styles from "../admin.module.css";
 import st from "./studioEditor.module.css";
-import AddPanel, { ADD_SEARCH_ID, type AddTab } from "./AddPanel";
-import StudioResourceLibrary from "./StudioResourceLibrary";
-import { ElementPresetThumb } from "./ElementPresetThumb";
-import { swapPhoto, traceOver } from "@/lib/social/photoTrace";
+import AddPanel, { ADD_SEARCH_ID, AddSections, type AddView } from "./AddPanel";
+import { followPhoto, swapPhoto, traceOver } from "@/lib/social/photoTrace";
+import { pathStrokes, strokesD } from "@/lib/social/pathPoints";
 import { moveSketchEdits } from "@/lib/social/sketch";
 import type { FineEdit } from "@/components/social/FineEdit";
 import { tracePhoto } from "./tracePhoto";
@@ -442,7 +442,7 @@ function StudioInner({
 
   // Active tool & panels
   const [activeTool, setActiveTool] = useState<StudioPanel>("modelos");
-  const [addTab, setAddTab] = useState<AddTab>("elementos");
+  const [addView, setAddView] = useState<AddView>("inicio");
   const [exportFormat, setExportFormat] = useState<ExportFormat>("png");
   const [modelFamily, setModelFamily] = useState<StyleFamily | "all">("all");
   // Telas largas: os ajustes da seleção ficam numa coluna fixa à direita da arte, e o painel da esquerda só abre quando se pede uma ferramenta.
@@ -516,7 +516,7 @@ function StudioInner({
   const artFrameRef = useRef<HTMLDivElement>(null);
   /** Arrastando uma foto sobre a arte: id da foto que será trocada, ou "page" para entrar na página. */
   const [dropOver, setDropOver] = useState<string | null>(null);
-  const [muapiTarget, setMuapiTarget] = useState<{ mode: "element"; elementId: string } | { mode: "new" } | null>(null);
+  const [muapiTarget, setMuapiTarget] = useState<{ mode: "element"; elementId: string } | { mode: "new"; object?: boolean } | null>(null);
   const [cutoutTarget, setCutoutTarget] = useState<{ elementId: string; source: string; slideId: string; inFront?: boolean } | null>(null);
   const [customAiPrompt, setCustomAiPrompt] = useState("");
   const [recording, setRecording] = useState(false);
@@ -591,6 +591,15 @@ function StudioInner({
   useEffect(() => {
     loadPhotos();
   }, [loadPhotos]);
+
+  // Aviso deixado por quem criou o post (a IA não conseguiu fazer uma das imagens, por exemplo).
+  useEffect(() => {
+    const key = `estudio-aviso:${post.id}`;
+    const notice = sessionStorage.getItem(key);
+    if (!notice) return;
+    sessionStorage.removeItem(key);
+    show(notice);
+  }, [post.id, show]);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -679,10 +688,11 @@ function StudioInner({
       // Estilo/posição/foto mexidos pelo usuário ficam marcados (`edited`) para sobreviver à troca de layout.
       const nextSlides = slides.map((s, i) => {
         if (i !== idx) return s;
-        const next = updater(s);
+        const moved = updater(s), elements = followPhoto(s.elements, moved.elements);
+        const next = elements === moved.elements ? moved : { ...moved, elements };
         return syncContent(markEdits ? markEditedElements(s, next) : next);
       });
-      commitCanvas({ ...canvas, slides: nextSlides }, { recordHistory, coalesceKey });
+      commitCanvas({ ...canvas, slides: slides[idx] ? syncRuns(nextSlides, idx, slides[idx]) : nextSlides }, { recordHistory, coalesceKey });
     },
     [canvas, commitCanvas, slides],
   );
@@ -1040,9 +1050,9 @@ function StudioInner({
     setPanelOpen(true);
   }
 
-  /** Painel Adicionar, já na coleção pedida e com o cursor na busca (no celular o teclado não sobe sozinho). */
-  function openAdd(tab?: AddTab, opener?: HTMLButtonElement) {
-    if (tab) setAddTab(tab);
+  /** Painel Adicionar, já na categoria pedida e com o cursor na busca (no celular o teclado não sobe sozinho). */
+  function openAdd(view?: AddView, opener?: HTMLButtonElement) {
+    if (view) setAddView(view);
     if (opener) panelOpenerRef.current = opener;
     if (activeTool !== "adicionar" || !panelOpen) {
       setSheetExpanded(false);
@@ -1198,6 +1208,20 @@ function StudioInner({
     }
   }
 
+  /** A linha vira texto que segue o mesmo caminho, no mesmo lugar da pilha. */
+  function writeOnPath(line: Extract<CanvasElement, { type: "path" }>) {
+    const { x, y, w, h, rotation } = line, id = `w_${Date.now().toString(36)}`;
+    const strokes = pathStrokes(line.d).map(s => s.map(p => ({ x: line.flipX ? 1000 - p.x : p.x, y: line.flipY ? 1000 - p.y : p.y })));
+    // O texto anda da esquerda para a direita, qualquer que seja o sentido em que a linha foi riscada.
+    const main = [...strokes].sort((a, b) => b.length - a.length)[0]!;
+    if (main[0]!.x > main.at(-1)!.x) main.reverse();
+    const text: CanvasElement = { ...textEl("free", "escreva aqui a frase que segue o traço", { x, y, w, h }, { font: "hand", size: 64, weight: 400, color: line.color, lineHeight: 1 }), id, rotation, follow: strokesD([main]), spread: true };
+    updateSlideAt(safeIdx, s => ({ ...s, elements: s.elements.map(el => (el.id === line.id ? text : el)) }));
+    setFineEdit(null);
+    setSelectedElementIds([id]);
+    show("Agora é texto. Dois cliques para escrever; em Texto no traço dá para mudar o caminho.", "good");
+  }
+
   function startDrawing() {
     lastDrawnIdRef.current = null;
     setSelectedElementIds([]);
@@ -1265,6 +1289,17 @@ function StudioInner({
     show(`${asset.label} · adicionado à arte.`, "good");
   }
 
+  /** Objeto criado pela IA: entra inteiro, na proporção dele, como os da biblioteca. */
+  function insertCreatedObject(url: string, width = 1, height = 1) {
+    const factor = (W * 0.52) / Math.max(width, height);
+    const w = width * factor;
+    const h = height * factor;
+    const made = imageEl("free", url, { x: (W - w) / 2, y: (H - h) / 2, w, h }, { fit: "contain" });
+    updateSlideAt(safeIdx, s => ({ ...s, elements: [...s.elements, made] }));
+    setSelectedElementId(made.id);
+    closeCompactPanel();
+  }
+
   function insertObject(object: LibraryObject) {
     if (object.kind === "image") {
       insertResource(object.asset);
@@ -1273,6 +1308,13 @@ function StudioInner({
     addMadeElement(placePiece(object.el, aspect));
     // Peça de foto ainda vai pedir a imagem.
     if (object.el.type !== "image") show(`${object.label} · adicionado à arte.`, "good");
+  }
+
+  function insertItem(item: AddItem) {
+    if (item.kind === "preset") addPresetElement(item.presetId);
+    else if (item.kind === "vector") insertVector(item.asset);
+    else if (item.kind === "object") insertObject(item.object);
+    else insertResource(item.asset);
   }
 
   function insertVector(asset: VectorAsset) {
@@ -1756,13 +1798,40 @@ function StudioInner({
     );
   }
 
-  async function renderSlideToBlob(idx: number, format: "png" | "jpg" = "png"): Promise<Blob | null> {
+  async function reencodeBlobAsJpeg(blob: Blob, quality: number): Promise<Blob> {
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      img.decoding = "async";
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("Falha ao decodificar imagem exportada."));
+        img.src = objectUrl;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth || W;
+      canvas.height = img.naturalHeight || H;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return blob;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const next = await new Promise<Blob | null>(resolve =>
+        canvas.toBlob(resolve, "image/jpeg", quality),
+      );
+      return next ?? blob;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  async function renderSlideToBlob(idx: number, format: "png" | "jpg" = "png", quality = 0.92): Promise<Blob | null> {
     const node = exportRefs.current[idx];
     if (!node) return null;
     await waitForExportAssets(node);
     const size = { width: W, height: H, scale: 1 };
     const dataUrl = format === "jpg"
-      ? await domToJpeg(node, { ...size, quality: 0.92, backgroundColor: "#ffffff" })
+      ? await domToJpeg(node, { ...size, quality, backgroundColor: "#ffffff" })
       : await domToPng(node, size);
     return await (await fetch(dataUrl)).blob();
   }
@@ -1773,10 +1842,11 @@ function StudioInner({
     try {
       const blobs: Blob[] = [];
       for (let i = 0; i < slides.length; i++) {
-        const blob = await renderSlideToBlob(i);
+        const blob = await renderSlideToBlob(i, "jpg", ZERNIO_JPEG_QUALITY);
         if (blob) blobs.push(blob);
       }
-      return blobs;
+      const budgeted = await fitBlobsToBudget(blobs, reencodeBlobAsJpeg);
+      return budgeted.blobs;
     } finally {
       setExportMounted(false);
     }
@@ -2023,6 +2093,16 @@ function StudioInner({
             {selectionIsOneGroup ? `Grupo com ${selectedCount} elementos` : `${selectedCount} elementos selecionados`}
           </strong>
           {compositionBar}
+          {selectionIsOneGroup ? <CharacterInspector els={selectedEls} others={slides.some(s => s.elements.some(el => el.type === "path" && el.person && JSON.stringify(el.person) !== JSON.stringify(personOf(selectedEls)?.person)))} onEverywhere={headId => {
+            const next = sameCharacterEverywhere(slides, headId), group = selectedEls[0]?.groupId;
+            commitCanvas({ ...canvas, slides: next });
+            setSelectedElementIds(next[safeIdx]!.elements.filter(el => el.groupId === group).map(el => el.id));
+          }} onChange={(headId, look) => {
+            const next = changeCharacter(slides, headId, look);
+            const head = next[safeIdx]?.elements.find(el => el.id === headId);
+            commitCanvas({ ...canvas, slides: next });
+            if (head) setSelectedElementIds(next[safeIdx]!.elements.filter(el => el.groupId === head.groupId).map(el => el.id));
+          }} /> : null}
           {selectionIsOneGroup ? <GroupColors els={selectedEls} palette={palette} onChange={next => updateSlideAt(safeIdx, s => ({ ...s, elements: s.elements.map(el => next.get(el.id) ?? el) }))} /> : null}
         </div>
       ) : null}
@@ -2250,6 +2330,7 @@ function StudioInner({
                       { id: "highlight", label: "Destaque" },
                       { id: "bubble", label: "Balão de mensagem" },
                       { id: "words", label: "Palavras coladas" },
+                      { id: "tags", label: "Etiqueta por linha" },
                       { id: "tiles", label: "Letras recortadas" },
                       { id: "beads", label: "Miçangas" },
                       { id: "beads3d", label: "Miçangas 3D" },
@@ -2439,7 +2520,7 @@ function StudioInner({
             <ShapeStyleInspector el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} />
           ) : null}
           {selectedElement.type === "path" ? (
-            <PathStyleInspector key={selectedElement.id} el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} point={fine ? fine.pick : undefined} onPoint={pickFine(selectedElement.id)} />
+            <PathStyleInspector key={selectedElement.id} el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} point={fine ? fine.pick : undefined} onPoint={pickFine(selectedElement.id)} onWrite={() => writeOnPath(selectedElement)} />
           ) : null}
           <EchoField echo={selectedElement.echo} onChange={echo => patchSelectedElement(selectedElement.id, { echo })} />
           <details>
@@ -3108,243 +3189,40 @@ function StudioInner({
                       </div>
                       <span>+</span>
                     </button>
+                    <AddSections
+                      sections={addSections("letras").filter(section => section.label !== "Textos")}
+                      look={{ palette, slideBg: elementThumbBg, samples: elementSamples }}
+                      onPick={insertItem}
+                    />
                   </div>
                 ) : null}
 
-                {/* 3. ABA ADICIONAR: busca única + elementos, recursos e fotos */}
+                {/* 3. ABA ADICIONAR: categorias pelo que a coisa é, com uma busca só */}
                 {activeTool === "adicionar" ? (
                   <AddPanel
-                    tab={addTab}
-                    onTab={setAddTab}
+                    view={addView}
+                    onView={setAddView}
                     photos={mediaFiles}
-                    palette={palette}
-                    slideBg={elementThumbBg}
-                    samples={elementSamples}
-                    onPreset={addPresetElement}
-                    onVector={insertVector}
-                    onResource={insertResource}
-                    onObject={insertObject}
+                    photoDragType={PHOTO_DRAG_TYPE}
+                    uploading={uploadingPhoto}
+                    drawing={drawing}
+                    emojis={STICKER_EMOJIS}
+                    look={{ palette, slideBg: elementThumbBg, samples: elementSamples }}
+                    onItem={insertItem}
+                    onEmoji={addEmojiSticker}
+                    onDraw={() => (drawing ? finishDrawing() : startDrawing())}
                     onPhoto={insertImageOnSlide}
                     onStockPhoto={insertStockPhoto}
-                  >
-                {addTab === "elementos" ? (
-                  <>
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Desenhar à mão</span>
-                      <button
-                        type="button"
-                        className={st.elementShowcase}
-                        aria-pressed={drawing}
-                        style={{ background: "#f4f1ec", color: "#181926" }}
-                        onClick={() => (drawing ? finishDrawing() : startDrawing())}
-                      >
-                        <svg viewBox="0 0 120 40" width="96" height="32" aria-hidden fill="none" stroke="#d9383a" strokeWidth="3.5" strokeLinecap="round">
-                          <path d="M8 26c14-16 26-18 30-6s16 10 26-4 22-10 26 2 14 8 22 0" />
-                        </svg>
-                        <span style={{ fontWeight: 700 }}>{drawing ? "Desenhando… (toque para sair)" : "✎ Desenhar"}</span>
-                      </button>
-                    </div>
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Post-it de caderno</span>
-                      <button
-                        type="button"
-                        className={st.elementShowcase}
-                        style={{ background: "#fef3c7", color: "#181926" }}
-                        onClick={() => addPresetElement("post-it")}
-                      >
-                        <span
-                          style={{
-                            padding: "8px 16px",
-                            background: "#f8e07a",
-                            borderRadius: 6,
-                            transform: "rotate(-3deg)",
-                            boxShadow: "0 6px 14px rgba(0,0,0,0.12)",
-                            fontFamily: "var(--font-studio-hand), cursive",
-                            fontSize: 21,
-                          }}
-                        >
-                          Anota no post-it!
-                        </span>
-                      </button>
-                    </div>
-
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Tarjas e etiquetas</span>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                        <button
-                          type="button"
-                          className={st.elementShowcase}
-                          style={{ background: "#ede9fe", color: "#3e2a8d", minHeight: 62 }}
-                          onClick={() => addPresetElement("pilula")}
-                        >
-                          <span style={{ background: "#3e2a8d", color: "#fff", padding: "5px 14px", borderRadius: 999, fontSize: 12 }}>
-                            DESTAQUE
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className={st.elementShowcase}
-                          style={{ background: "#181926", color: "#ffffff", minHeight: 62 }}
-                          onClick={() => addPresetElement("tarja")}
-                        >
-                          <span style={{ background: "#e5b314", color: "#181926", padding: "5px 10px", borderRadius: 6, fontSize: 12, fontWeight: 800 }}>
-                            TARJA
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Setas e grifos desenhados</span>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                        <button
-                          type="button"
-                          className={st.elementShowcase}
-                          style={{ background: "#ffe4e6", color: "#be123c", minHeight: 62 }}
-                          onClick={() => addPresetElement("seta")}
-                        >
-                          <span style={{ fontSize: 26 }}>↷</span> Seta
-                        </button>
-                        <button
-                          type="button"
-                          className={st.elementShowcase}
-                          style={{ background: "#fef9c3", color: "#854d0e", minHeight: 62 }}
-                          onClick={() => addPresetElement("sublinhado")}
-                        >
-                          <span style={{ textDecoration: "underline wavy #d97706" }}>Grifo</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className={st.elementBanner}>
-                      <span className={st.sectionLabel}>Figurinhas rápidas</span>
-                      <div className={st.emojiRow}>
-                        {STICKER_EMOJIS.map(em => (
-                          <button key={em} type="button" className={st.emojiBtn} onClick={() => addEmojiSticker(em)}>
-                            {em}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {ELEMENT_DOCK_GROUPS.map(group => (
-                      <div key={group.id} className={st.elementBanner}>
-                        <span className={st.sectionLabel}>{group.label}</span>
-                        <div className={st.elementGrid}>
-                          {group.presets.map(id => {
-                            const sample = elementSamples.get(id);
-                            if (!sample) return null;
-                            return (
-                              <button
-                                key={id}
-                                type="button"
-                                className={st.elementTile}
-                                title={`Colocar ${sample.label.toLowerCase()} na página`}
-                                onClick={() => addPresetElement(id)}
-                              >
-                                <span className={st.elementTileArt} style={{ background: elementThumbBg }}>
-                                  <ElementPresetThumb el={sample.el} all={sample.all} palette={palette} slideBg={elementThumbBg} />
-                                </span>
-                                <span className={st.elementTileName}>{sample.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </>
-                ) : null}
-
-                {addTab === "fotos" ? (
-                  <>
-                    <div style={{ display: "grid", gap: 8 }}>
-                      <label className={`${styles.button} ${styles.primary} ${st.wrapBtn} ${st.fileLabel}`}>
-                        <UploadIcon />
-                        {uploadingPhoto ? "Enviando foto…" : "Enviar foto"}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          className={st.fileInput}
-                          disabled={uploadingPhoto}
-                          onChange={e => {
-                            void handleDirectPhotoUpload(e.target.files);
-                            e.target.value = "";
-                          }}
-                        />
-                      </label>
-
-                      <button
-                        type="button"
-                        className={`${styles.button} ${st.wrapBtn}`}
-                        onClick={async () => {
-                          const picked = await pickMedia("");
-                          if (picked) {
-                            insertImageOnSlide(picked);
-                            loadPhotos();
-                          }
-                        }}
-                      >
-                        Abrir biblioteca de mídia
-                      </button>
-
-                      <button
-                        type="button"
-                        className={`${styles.button} ${st.wrapBtn}`}
-                        onClick={() => setMuapiTarget({ mode: "new" })}
-                      >
-                        <SparkIcon />Criar imagem com IA
-                      </button>
-                    </div>
-
-                    <div>
-                      <span className={st.sectionLabel}>Suas fotos salvas (clique ou arraste para a arte)</span>
-                      {mediaFiles.length === 0 ? (
-                        <p className={styles.hint} style={{ margin: 0 }}>
-                          Suas fotos enviadas e imagens criadas aparecem aqui para reutilizar quando quiser.
-                        </p>
-                      ) : (
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-                          {mediaFiles.slice(0, 24).map(file => (
-                            <button
-                              key={file.url}
-                              type="button"
-                              onClick={() => insertImageOnSlide(file.url)}
-                              draggable
-                              onDragStart={event => {
-                                event.dataTransfer.setData(PHOTO_DRAG_TYPE, file.url);
-                                event.dataTransfer.effectAllowed = "copy";
-                              }}
-                              style={{
-                                padding: 0,
-                                border: "1px solid #e6e8f1",
-                                borderRadius: 12,
-                                overflow: "hidden",
-                                aspectRatio: "1 / 1",
-                                background: "#f3f4fa",
-                              }}
-                              title={`Usar ${file.name}`}
-                            >
-                              <img src={file.url} alt={file.name} draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </>
-                ) : null}
-
-                {addTab === "recursos" ? (
-                  <StudioResourceLibrary
-                    onInsert={insertResource}
-                    onInsertObject={insertObject}
-                    palette={palette}
-                    slideBg={elementThumbBg}
-                    onInsertVector={insertVector}
-                    onInsertStockUrl={insertStockPhoto}
+                    onUpload={files => void handleDirectPhotoUpload(files)}
+                    onMedia={async () => {
+                      const picked = await pickMedia("");
+                      if (!picked) return;
+                      insertImageOnSlide(picked);
+                      loadPhotos();
+                    }}
+                    onCreateImage={() => setMuapiTarget({ mode: "new" })}
+                    onCreateObject={() => setMuapiTarget({ mode: "new", object: true })}
                   />
-                ) : null}
-                  </AddPanel>
                 ) : null}
 
                 {/* 4. ABA FONTES */}
@@ -3791,7 +3669,7 @@ function StudioInner({
                     <div className={st.railAdd}>
                       <button type="button" className={st.railAddBtn} onClick={() => addPresetElement("texto")}>Texto</button>
                       <button type="button" className={st.railAddBtn} onClick={event => openAdd("fotos", event.currentTarget)}>Foto</button>
-                      <button type="button" className={st.railAddBtn} onClick={event => openAdd("elementos", event.currentTarget)}>Forma</button>
+                      <button type="button" className={st.railAddBtn} onClick={event => openAdd("formas", event.currentTarget)}>Forma</button>
                     </div>
                   </section>
                 </div>
@@ -4051,10 +3929,18 @@ function StudioInner({
       <MuapiGeneratorDialog
         open={muapiTarget !== null}
         kindFilter="image"
-        inlineDataUrl
+        object={muapiTarget?.mode === "new" && muapiTarget.object}
+        defaultAspect={({ carousel: "4:5", portrait: "3:4", square: "1:1", story: "9:16" } as const)[aspect]}
         defaultPrompt={`Ilustração ou fotografia editorial delicada sobre ${post.title.trim() || "o tema do post"}, paleta ${palette.background} e ${palette.accent}, sem palavras escritas`}
         onClose={() => setMuapiTarget(null)}
-        onResult={url => {
+        onResult={(url, meta) => {
+          if (muapiTarget?.mode === "new" && muapiTarget.object) {
+            insertCreatedObject(url, meta.width, meta.height);
+            loadPhotos();
+            setMuapiTarget(null);
+            show(meta.opaque ? "Objeto criado, mas a IA deixou um fundo. Use Remover fundo na foto." : "Objeto criado e colocado na página!", meta.opaque ? undefined : "good");
+            return;
+          }
           if (muapiTarget?.mode === "element") {
             updateSlideAt(safeIdx, s => ({
               ...s,
@@ -4079,8 +3965,17 @@ function StudioInner({
         slideCount={slides.length}
         aspect={aspect}
         onExportBlobs={exportSlideBlobs}
-        onScheduled={plannedDate => {
-          show(`Post agendado no Instagram para ${plannedDate}!`, "good");
+        onScheduled={(plannedDate, result) => {
+          if (result?.mode === "now") {
+            show(
+              result.status === "published"
+                ? "Post publicado no Instagram!"
+                : "Publicação enviada! O Instagram está concluindo o post em instantes.",
+              "good",
+            );
+          } else {
+            show(`Post agendado no Instagram para ${plannedDate}!`, "good");
+          }
         }}
         onClose={() => setZernioOpen(false)}
       />

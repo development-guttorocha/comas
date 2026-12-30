@@ -1,4 +1,4 @@
-import { askText, modelForKey, type AiTextProvider } from "@/lib/ai/textModels";
+import { askText, type AiTextProvider } from "@/lib/ai/textModels";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -593,6 +593,27 @@ export async function listKeys(workspaceId: string = DEFAULT_WORKSPACE_ID): Prom
   });
 }
 
+/**
+ * The keys a person sees in Conexões: those of the space they are in and, for platform administrators in any
+ * space, the platform's. An owner of `default` who does not administer the platform never sees the latter.
+ */
+export async function listKeysFor(ws: string, platformAdmin: boolean): Promise<KeyRow[]> {
+  const [own, platform] = await Promise.all([
+    listKeys(ws),
+    platformAdmin && !isDefault(ws) ? listKeys(DEFAULT_WORKSPACE_ID) : Promise.resolve([]),
+  ]);
+  const mine = platformAdmin && isDefault(ws) ? own : own.filter(k => !isPlatformKey(k.env));
+  return [...mine, ...platform.filter(k => isPlatformKey(k.env))];
+}
+
+/** Whether this request is about a platform key, by its id in the list or by the variable of a new key. */
+export async function targetsPlatformKey(input: { id?: string; env?: string }): Promise<boolean> {
+  if (input.env && isPlatformKey(input.env.trim().toUpperCase())) return true;
+  if (!input.id) return false;
+  const { provider } = await findProvider(DEFAULT_WORKSPACE_ID, input.id);
+  return Boolean(provider && isPlatformKey(provider.env));
+}
+
 async function findProvider(ws: string, id: string) {
   const { store, localEnv } = await readCombinedState(ws);
   return {
@@ -781,7 +802,7 @@ async function probeKey(test: AiProviderTest, key: string): Promise<{ ok: boolea
 const CONNECTABLE: Record<string, AiTextProvider> = { openai: "openai", antigravity: "gemini", anthropic: "anthropic", deepseek: "deepseek" };
 
 /**
- * Cadastro guiado: confere a chave antes de gravar, escolhe um modelo que ela alcança e faz uma pergunta curta,
+ * Cadastro guiado: confere a chave antes de gravar, deixa o modelo no automático (o melhor que ela alcança) e faz uma pergunta curta,
  * porque uma conta sem saldo lista os modelos normalmente e só falha na hora de escrever.
  */
 export async function connectAi(id: string, value: string, workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<{ saved: boolean; ok: boolean; message: string }> {
@@ -792,7 +813,7 @@ export async function connectAi(id: string, value: string, workspaceId: string =
   if (key.length < 16 || /\s/.test(key)) return { saved: false, ok: false, message: "Isso não parece uma chave completa. Copie de novo e cole aqui." };
   const probe = await probeKey(provider.test, key);
   if (!probe.ok) return { saved: false, ok: false, message: probe.refused ? "Esta chave foi recusada. Confira se você copiou ela inteira." : probe.message };
-  await saveKey({ id, value: key, model: modelForKey(ai, probe.models ?? []) }, workspaceId);
+  await saveKey({ id, value: key, model: "" }, workspaceId);
   try {
     await askText(await getRuntimeEnv(workspaceId, true), ai, { prompt: "Responda apenas: ok", timeoutMs: 25_000 });
     return { saved: true, ok: true, message: "IA conectada." };

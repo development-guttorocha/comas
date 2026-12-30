@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { modelCovers, postCoverUrl, templateCoverArt, templateCoverUrl } from "./coverArt";
-import { coverMayFetch } from "./coverRender";
+import { coverMayFetch, inTurn } from "./coverRender";
 import { bestTemplates } from "./nicheRanking";
 import { NICHES } from "./niches";
 import { DEFAULT_SOCIAL_THEME } from "./presets";
@@ -54,4 +54,17 @@ test("a geração em lotes cobre todos os modelos em todos os nichos e começa p
   }
   const first = bestTemplates(NICHES[0], "carousel", 1)[0]!;
   assert.deepEqual(modelCovers()[0], templateCoverArt(first.id, NICHES[0]!.id, null));
+});
+
+test("na fila do gerador, quem tem prazo desiste sem fazer o trabalho e não prende a vez dos outros", async () => {
+  let free = () => {};
+  const held = new Promise<void>(resolve => { free = resolve; });
+  const busy = [1, 2, 3].map(n => inTurn(() => held.then(() => n)));
+  let worked = false;
+  assert.equal(await inTurn(async () => { worked = true; return 4; }, 20), null);
+  assert.equal(worked, false);
+  const patient = inTurn(async () => 5);
+  free();
+  assert.deepEqual(await Promise.all([...busy, patient]), [1, 2, 3, 5]);
+  assert.equal(await inTurn(async () => 6, 20), 6);
 });

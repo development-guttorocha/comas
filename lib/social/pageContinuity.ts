@@ -23,15 +23,49 @@ export function continueOnNextPage(slides: CanvasSlide[], index: number, ids: re
   const right = Math.max(...chosen.map(el => el.x + el.w));
   const left = Math.min(...chosen.map(el => el.x));
   const move = right > width + 8 ? 0 : Math.round(width - (left + right) / 2);
-  const moved = page.elements.map(el => (move && chosen.includes(el) ? { ...el, x: el.x + move } : el));
   const group = chosen.length > 1 ? newId("g") : undefined;
+  // Personagem vai inteiro para as duas páginas: sem o rosto, a outra metade não acompanha a troca de traços.
+  const people = new Set(chosen.filter(el => el.type === "path" && el.person).map(el => el.groupId));
+  const crosses = (el: CanvasElement) => (people.has(el.groupId) && el.groupId ? true : el.x + move + el.w > width);
+  // As duas metades ficam ligadas: o que mudar numa muda na outra.
+  const runs = new Map(chosen.filter(crosses).map(el => [el.id, el.run ?? newId("r")]));
+  const moved = page.elements.map(el => (chosen.includes(el) && (move || runs.has(el.id)) ? { ...el, x: el.x + move, ...(runs.has(el.id) ? { run: runs.get(el.id) } : {}) } : el));
   const copies = chosen
-    .filter(el => el.x + move + el.w > width)
-    .map(el => ({ ...el, id: newId(el.type[0]!), role: "free" as const, part: undefined, x: el.x + move - width, groupId: group }) as CanvasElement);
+    .filter(crosses)
+    .map(el => ({ ...el, id: newId(el.type[0]!), role: "free" as const, part: undefined, x: el.x + move - width, groupId: group, run: runs.get(el.id) }) as CanvasElement);
   // Na página seguinte a peça fica atrás dos textos que já estavam lá.
   const text = next.elements.findIndex(el => el.type === "text" && el.role !== "decor");
   const at = text < 0 ? next.elements.length : text;
   return slides.map((s, i) => (i === index ? { ...s, elements: moved } : i === index + 1 ? { ...s, elements: [...s.elements.slice(0, at), ...copies, ...s.elements.slice(at)] } : s));
+}
+
+/** O que uma cópia ligada recebe da outra; posição vai como deslocamento, e o resto é da página. */
+const OWN_KEYS = new Set(["id", "role", "part", "x", "y", "groupId", "locked", "edited", "run"]);
+
+/**
+ * Repete nas outras páginas o que mudou numa peça que atravessa a emenda (`run`): texto, estilo, tamanho e
+ * posição. Cada cópia anda o mesmo tanto, então a emenda continua certa mesmo com páginas fora de ordem.
+ */
+export function syncRuns(slides: CanvasSlide[], index: number, before: CanvasSlide): CanvasSlide[] {
+  const now = slides[index];
+  if (!now) return slides;
+  const old = new Map(before.elements.map(el => [el.id, el]));
+  const changes = now.elements.flatMap(el => {
+    const was = el.run ? old.get(el.id) : undefined;
+    if (!was || was === el || was.type !== el.type) return [];
+    const a = was as unknown as Record<string, unknown>, b = el as unknown as Record<string, unknown>;
+    const patch = Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => !OWN_KEYS.has(k) && a[k] !== b[k]).map(k => [k, b[k]]));
+    const dx = el.x - was.x, dy = el.y - was.y;
+    return dx || dy || Object.keys(patch).length ? [{ run: el.run, type: el.type, patch, dx, dy }] : [];
+  });
+  if (!changes.length) return slides;
+  return slides.map((s, i) => (i === index || !s.elements.some(el => changes.some(c => c.run === el.run)) ? s : {
+    ...s,
+    elements: s.elements.map(el => {
+      const c = el.run ? changes.find(c => c.run === el.run && c.type === el.type) : undefined;
+      return c ? { ...el, ...c.patch, x: el.x + c.dx, y: el.y + c.dy } as CanvasElement : el;
+    }),
+  }));
 }
 
 /** Põe o recorte da foto por cima de tudo, no mesmo lugar: os textos passam por trás da pessoa ou do objeto. */
