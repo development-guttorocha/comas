@@ -27,6 +27,16 @@ const nextConfig = (): NextConfig => ({
   turbopack: {
     root: process.cwd(),
   },
+  // Nomes antigos do painel que ainda circulam em links e favoritos (IZI-20). Temporário (307) para não
+  // prender o navegador caso o nome volte a ser usado.
+  async redirects() {
+    return [
+      { source: "/admin/conexoes", destination: "/admin/chaves", permanent: false },
+      { source: "/admin/conexoes/:path*", destination: "/admin/chaves", permanent: false },
+      { source: "/admin/identidade", destination: "/admin/marca", permanent: false },
+      { source: "/admin/identidade/:path*", destination: "/admin/marca", permanent: false },
+    ];
+  },
   async headers() {
     const policy = [
       "object-src 'none'",

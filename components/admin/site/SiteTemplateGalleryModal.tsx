@@ -28,6 +28,10 @@ type CommonProps = {
   theme?: SocialTheme | null;
   initialTemplateId?: string;
   initialBrandName?: string;
+  /** Endereço já digitado (ex.: rascunho guardado depois de a sessão expirar). */
+  initialSlug?: string;
+  /** Aviso dentro do modal, acima do toast, com uma ação (ex.: entrar de novo). */
+  notice?: { message: string; actionLabel: string; actionHref: string } | null;
   busy?: boolean;
   onClose: () => void;
 };
@@ -94,7 +98,17 @@ function defaultSelectedTemplateId(
 }
 
 export default function SiteTemplateGalleryModal(props: SiteTemplateGalleryModalProps) {
-  const { open, mode, theme, initialTemplateId, initialBrandName, busy = false, onClose } = props;
+  const {
+    open,
+    mode,
+    theme,
+    initialTemplateId,
+    initialBrandName,
+    initialSlug,
+    notice,
+    busy = false,
+    onClose,
+  } = props;
   const currentTemplateId = mode === "switch" ? props.currentDoc.templateId : undefined;
   const currentPageName = mode === "switch" ? props.currentDoc.name : "";
 
@@ -104,7 +118,7 @@ export default function SiteTemplateGalleryModal(props: SiteTemplateGalleryModal
   const [brandInput, setBrandInput] = useState(
     () => initialBrandName ?? currentPageName,
   );
-  const [slugInput, setSlugInput] = useState("");
+  const [slugInput, setSlugInput] = useState(() => initialSlug ?? "");
   const [nameError, setNameError] = useState("");
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
   const [preserveContent, setPreserveContent] = useState(true);
@@ -117,11 +131,11 @@ export default function SiteTemplateGalleryModal(props: SiteTemplateGalleryModal
     if (!open) return;
     setSelectedId(defaultSelectedTemplateId(initialTemplateId, currentTemplateId));
     setBrandInput(initialBrandName ?? currentPageName);
-    setSlugInput("");
+    setSlugInput(initialSlug ?? "");
     setNameError("");
     setPreserveContent(true);
     setKeepCurrentTheme(false);
-  }, [open, initialTemplateId, initialBrandName, currentTemplateId, currentPageName]);
+  }, [open, initialTemplateId, initialBrandName, initialSlug, currentTemplateId, currentPageName]);
 
   useEffect(() => {
     if (!open) return;
@@ -462,6 +476,21 @@ export default function SiteTemplateGalleryModal(props: SiteTemplateGalleryModal
               Nomes, textos e imagens são exemplos. Você troca tudo no rascunho antes de publicar.
             </p>
           )}
+
+          {notice ? (
+            <div
+              role="alert"
+              className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-comas-danger bg-comas-surface px-3 py-2"
+            >
+              <p className="m-0 flex-1 text-sm font-medium text-comas-danger">{notice.message}</p>
+              <a
+                href={notice.actionHref}
+                className="inline-flex h-9 items-center rounded-full bg-comas-ink px-4 text-sm font-semibold text-comas-surface no-underline"
+              >
+                {notice.actionLabel}
+              </a>
+            </div>
+          ) : null}
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button variant="ghost" onClick={onClose} disabled={busy}>

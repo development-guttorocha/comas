@@ -96,19 +96,25 @@ export default function AdminSocialMedia() {
     });
 
   async function upload(list: FileList | null) {
-    if (!list?.length) return;
+    // Cópia na hora: o FileList do <input> é vivo e esvazia quando o campo é limpo logo depois.
+    const files = Array.from(list ?? []);
+    if (!files.length) return;
     setBusy("Enviando arquivos para a biblioteca…");
+    let sent = 0;
     try {
-      for (const file of Array.from(list)) {
+      for (const file of files) {
         const form = new FormData();
         form.set("folder", "estudio");
         form.set("file", file);
         await api("/api/social/media", { method: "POST", body: form });
+        sent += 1;
       }
       await load();
-      show(`${list.length} ${list.length === 1 ? "arquivo enviado" : "arquivos enviados"}!`, "good");
+      show(`${sent} ${sent === 1 ? "arquivo enviado" : "arquivos enviados"}!`, "good");
     } catch (e) {
-      show(e);
+      if (sent) await load().catch(() => {});
+      if (sent) show(`${sent} de ${files.length} enviados. ${e instanceof Error ? e.message : "Falha no envio."}`, "bad");
+      else show(e);
     } finally {
       setBusy("");
     }

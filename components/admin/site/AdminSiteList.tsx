@@ -23,6 +23,43 @@ import { Card } from "../ui/Card";
 import SiteTemplateGalleryModal, { type SiteTemplateGallerySwitchOptions } from "./SiteTemplateGalleryModal";
 import SiteTemplateThumb from "./SiteTemplateThumb";
 
+type SiteCreateDraft = { templateId: string; name: string; slug: string };
+
+const SITE_CREATE_DRAFT_KEY = "izibizi:site-create-draft";
+const SITE_RELOGIN_HREF = `/admin/login?next=${encodeURIComponent("/admin/site")}`;
+
+function readSiteCreateDraft(): SiteCreateDraft | null {
+  try {
+    const raw = window.sessionStorage.getItem(SITE_CREATE_DRAFT_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<SiteCreateDraft>;
+    if (typeof value.templateId !== "string" || !findSiteTemplate(value.templateId)) return null;
+    return {
+      templateId: value.templateId,
+      name: typeof value.name === "string" ? value.name : "",
+      slug: typeof value.slug === "string" ? value.slug : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveSiteCreateDraft(draft: SiteCreateDraft) {
+  try {
+    window.sessionStorage.setItem(SITE_CREATE_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Sem sessionStorage (modo privado restrito): o modal aberto ainda guarda os valores.
+  }
+}
+
+function clearSiteCreateDraft() {
+  try {
+    window.sessionStorage.removeItem(SITE_CREATE_DRAFT_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 const LEGACY_TEMPLATE_LABELS: Record<SitePageTemplate, string> = {
   landing: "Página institucional",
   course: "Turma / Curso",
@@ -288,6 +325,8 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
   const [openMenuSlug, setOpenMenuSlug] = useState<string | null>(null);
 
   const [createInitialTemplateId, setCreateInitialTemplateId] = useState<string | null>(null);
+  const [createDraft, setCreateDraft] = useState<SiteCreateDraft | null>(null);
+  const [createNotice, setCreateNotice] = useState<string | null>(null);
   const [switchTarget, setSwitchTarget] = useState<ListPageItem | null>(null);
   const [busyAction, setBusyAction] = useState(false);
 
@@ -329,6 +368,23 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
   useEffect(() => {
     void load();
   }, []);
+
+  // Voltou do login depois de a sessão expirar no meio da criação: reabre o
+  // modal com o nome e o endereço que a pessoa já tinha digitado.
+  useEffect(() => {
+    const draft = readSiteCreateDraft();
+    if (!draft) return;
+    setCreateDraft(draft);
+    setCreateInitialTemplateId(draft.templateId);
+  }, []);
+
+  function closeCreateModal() {
+    if (busyAction) return;
+    setCreateInitialTemplateId(null);
+    setCreateDraft(null);
+    setCreateNotice(null);
+    clearSiteCreateDraft();
+  }
 
   useEffect(() => {
     if (!openMenuSlug) return;
@@ -416,11 +472,20 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
           ...(input.startMode ? { startMode: input.startMode } : {}),
         },
       });
+      clearSiteCreateDraft();
+      setCreateNotice(null);
       setCreateInitialTemplateId(null);
       router.push(`/admin/site/${encodeURIComponent(data.page.slug)}`);
     } catch (err) {
-      show(err);
       setBusyAction(false);
+      if ((err as { status?: unknown })?.status === 401) {
+        // Mantém o modal aberto com o que foi digitado e guarda uma cópia para
+        // reabrir depois do login. O aviso fica dentro do modal, acima do toast.
+        saveSiteCreateDraft({ templateId: input.template.id, name: input.name, slug: input.slug ?? "" });
+        setCreateNotice("Sua sessão expirou. O nome e o endereço ficaram guardados: entre de novo e continue daqui.");
+        return;
+      }
+      show(err);
     }
   }
 
@@ -779,8 +844,15 @@ export default function AdminSiteList({ publicBase }: { publicBase?: string }) {
         mode="create"
         theme={theme}
         initialTemplateId={createInitialTemplateId ?? undefined}
+        initialBrandName={createDraft?.name}
+        initialSlug={createDraft?.slug}
+        notice={
+          createNotice
+            ? { message: createNotice, actionLabel: "Entrar de novo", actionHref: SITE_RELOGIN_HREF }
+            : null
+        }
         busy={busyAction}
-        onClose={() => !busyAction && setCreateInitialTemplateId(null)}
+        onClose={closeCreateModal}
         onConfirmCreate={handleConfirmCreate}
       />
 
