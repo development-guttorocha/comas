@@ -31,6 +31,7 @@ import {
   layoutById,
   layoutFamilyOf,
   isSlicedHeadline,
+  renderFont,
   layoutsFor,
   markEditedElements,
   paletteById,
@@ -48,12 +49,10 @@ import {
   type CanvasElement,
   type CanvasFont,
   type CanvasSlide,
-  type CanvasTextEl,
   type CanvasTexture,
   type StudioCanvas,
   type SlideLook,
   type StyleFamily,
-  type TextVariant,
 } from "@/lib/social/canvas";
 import { compileDocToSlides, compileSlidesToReel } from "@/lib/social/compileDoc";
 import { changeCharacter, personOf, sameCharacterEverywhere } from "@/lib/social/characters";
@@ -99,12 +98,14 @@ import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync"
 import { googleSyncTrashWarning } from "./googleSyncFeedback";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
-import { TextStyleInspector } from "./inspector/TextStyleInspector";
+import { activeEffectGroups, textFontWeights, TextStyleInspector } from "./inspector/TextStyleInspector";
+import { IconButton } from "./inspector/IconButton";
+import { hasEmphasis, removeBoldEmphasis, toggleEmphasis, type EmphasisMarker, type TextRange } from "@/lib/social/textEmphasis";
 import { GoogleFontPicker } from "./inspector/GoogleFontPicker";
 import { ensureGlyphs } from "@/components/social/glyphLoader";
 import { ensureWebFont } from "@/components/social/webFontLoader";
 import { canvasFontFor, nearestWeight, webFontWeights } from "@/lib/social/webFonts";
-import { SlicedHeadlineField } from "./SlicedHeadlineField";
+import { SlicedHeadlineField, type SlicedHeadlineHandle } from "./SlicedHeadlineField";
 import { ColorField } from "./inspector/ColorField";
 import { ImageStyleInspector } from "./inspector/ImageStyleInspector";
 import { PostFonts, PostObjects, typeSetLabel } from "./LookPanel";
@@ -128,7 +129,13 @@ import {
   CloseIcon,
   CopyIcon,
   DownIcon,
+  BaselineIcon,
+  BoldIcon,
+  ChevronDownIcon,
+  HighlighterIcon,
+  ItalicIcon,
   MoreIcon,
+  PenLineIcon,
   PlusIcon,
   RedoIcon,
   SparkIcon,
@@ -167,6 +174,17 @@ type ExportFormat = "png" | "jpg" | "pdf";
 /** "post" é a folha do celular com páginas, roteiro e legenda; no computador isso mora no rodapé. */
 type StudioPanel = DockTool | "propriedades" | "mais" | "post";
 type PostTab = "paginas" | "roteiro" | "legenda";
+type TextTab = "texto" | "caixa" | "efeitos";
+const TEXT_TABS: Array<{ id: TextTab; label: string }> = [
+  { id: "texto", label: "Texto" },
+  { id: "caixa", label: "Caixa" },
+  { id: "efeitos", label: "Efeitos" },
+];
+const WORD_MARKS: Array<{ marker: EmphasisMarker; label: string; icon: ReactNode }> = [
+  { marker: "*", label: "Negrito na palavra", icon: <BoldIcon /> },
+  { marker: "_", label: "Itálico na palavra", icon: <ItalicIcon /> },
+  { marker: "==", label: "Grifar palavra selecionada", icon: <HighlighterIcon /> },
+];
 const POST_TABS: Array<{ id: PostTab; label: string }> = [
   { id: "paginas", label: "Páginas" },
   { id: "roteiro", label: "Roteiro" },
@@ -507,6 +525,14 @@ function StudioInner({
   const [editingElementId, setEditingElementId] = useState<string | null>(null);
   const [inspectorEditing, setInspectorEditing] = useState(false);
   const [wordColorOpen, setWordColorOpen] = useState(false);
+  /** Aba do painel de texto; volta para "Texto" a cada novo elemento selecionado. */
+  const [textTabFor, setTextTabFor] = useState<{ id: string; tab: TextTab } | null>(null);
+  /** Manchete dividida: elemento cuja edição de linha isolada está aberta. */
+  const [lineEditFor, setLineEditFor] = useState<string | null>(null);
+  const [titleDraft, setTitleDraft] = useState<{ key: string; text: string; range: TextRange | null } | null>(null);
+  /** Campo onde a ênfase na palavra age: o título inteiro ou a linha. */
+  const [emphasisOn, setEmphasisOn] = useState<"title" | "line">("title");
+  const slicedFieldRef = useRef<SlicedHeadlineHandle>(null);
   const [selectionRange, setSelectionRange] = useState<TextSelectionRange | null>(null);
   const [stageFitWidth, setStageFitWidth] = useState(400);
   const [zoom, setZoom] = useState(1);
@@ -1090,60 +1116,20 @@ function StudioInner({
     markDirty();
   }
 
-  /** Liga/desliga uma marca (`==grifo==` ou `_itálico_`) na seleção do texto, ou na última palavra. */
-  function toggleTextMark(marker: "==" | "_") {
-    const target =
-      selectedElement?.type === "text"
-        ? selectedElement
-        : (activeSlide.elements.find(e => e.type === "text" && e.role !== "chrome" && e.role !== "decor") as CanvasTextEl | undefined);
-    if (!target) {
-      show(marker === "==" ? "Clique em um texto na página para destacar uma palavra." : "Clique em um texto na página para pôr uma palavra em itálico.");
+  /**
+   * Ênfase na palavra do painel de texto (negrito, itálico, grifo, cursiva, cor): age na seleção do
+   * campo em uso, ou na última palavra. Em manchete dividida, o padrão é o título inteiro.
+   */
+  function emphasize(edit: (text: string, range: TextRange | null) => string) {
+    if (selectedElement?.type !== "text") return;
+    const sliced = isSlicedHeadline(activeSlide, selectedElement.role);
+    if (sliced && (emphasisOn === "title" || lineEditFor !== selectedElement.id) && slicedFieldRef.current) {
+      slicedFieldRef.current.apply(edit);
       return;
     }
-
-    const n = marker.length;
-    const esc = marker === "==" ? "==" : "_";
-    const wrapped = new RegExp(`^${esc}[\\s\\S]*${esc}$`);
-    const any = marker === "==" ? /==([^=]+)==/g : /(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu;
-
-    let nextText = target.text;
-    if (selectionRange && selectionRange.elementId === target.id && selectionRange.end > selectionRange.start) {
-      const before = target.text.slice(0, selectionRange.start);
-      let mid = target.text.slice(selectionRange.start, selectionRange.end);
-      const after = target.text.slice(selectionRange.end);
-      if (mid.length > n * 2 && wrapped.test(mid)) {
-        nextText = `${before}${mid.slice(n, -n)}${after}`;
-      } else {
-        // Espaços nas pontas ficam fora da marca (senão `_` não fecha a palavra).
-        const lead = mid.match(/^\s*/)![0];
-        const trail = mid.match(/\s*$/)![0];
-        mid = mid.trim();
-        nextText = mid ? `${before}${lead}${marker}${mid}${marker}${trail}${after}` : target.text;
-      }
-    } else if (new RegExp(any.source, any.flags).test(target.text)) {
-      nextText = target.text.replace(new RegExp(any.source, any.flags), "$1");
-    } else {
-      nextText = target.text.replace(/(\S+?)([.!?…:,;)]*)(\s*)$/, `${marker}$1${marker}$2$3`);
-    }
-
-    updateSlideAt(safeIdx, s => ({
-      ...s,
-      elements: s.elements.map(e => (e.id === target.id && e.type === "text" ? withLetters(e, { ...e, text: nextText }) : e)),
-    }));
-  }
-
-  /** Troca a fonte (`{script|…}`) ou a cor (`{accent|…}`) do trecho selecionado, ou da última palavra. */
-  function applyWordStyle(key: string | null, kind: "font" | "color") {
-    const target =
-      selectedElement?.type === "text"
-        ? selectedElement
-        : (activeSlide.elements.find(e => e.type === "text" && e.role !== "chrome" && e.role !== "decor") as CanvasTextEl | undefined);
-    if (!target) {
-      show(kind === "font" ? "Clique em um texto na página para pôr uma palavra em letra cursiva." : "Clique em um texto na página para mudar a cor de uma palavra.");
-      return;
-    }
+    const target = selectedElement;
     const range = selectionRange && selectionRange.elementId === target.id ? selectionRange : null;
-    const nextText = applyStyleMark(target.text, range, key, kind);
+    const nextText = edit(target.text, range);
     if (nextText === target.text) return;
     updateSlideAt(safeIdx, s => ({
       ...s,
@@ -1159,10 +1145,6 @@ function StudioInner({
     [aspect],
   );
   const elementThumbBg = resolveColor(activeSlide.background, palette);
-
-  function handleHighlight() {
-    toggleTextMark("==");
-  }
 
   function addPresetElement(presetId: string) {
     const preset = ELEMENT_PRESETS.find(p => p.id === presetId);
@@ -2102,6 +2084,31 @@ function StudioInner({
     }));
   }
 
+  // Painel de texto: aba ativa, manchete dividida e o texto onde a ênfase na palavra age.
+  const textTab: TextTab = selectedElement && textTabFor?.id === selectedElement.id ? textTabFor.tab : "texto";
+  const slicedRole = selectedElement?.type === "text" && isSlicedHeadline(activeSlide, selectedElement.role) ? selectedElement.role : null;
+  const sliced = slicedRole !== null;
+  const lineEditOpen = Boolean(selectedElement && lineEditFor === selectedElement.id);
+  const emphasisOnTitle = sliced && (emphasisOn === "title" || !lineEditOpen);
+  const slicedFieldKey = `${activeSlide.id}_${slicedRole}`;
+  const syncTitleDraft = useCallback((text: string, range: TextRange | null) => {
+    setTitleDraft({ key: slicedFieldKey, text, range });
+  }, [slicedFieldKey]);
+  const currentTitleDraft = titleDraft?.key === slicedFieldKey ? titleDraft : null;
+  const emphasisText = emphasisOnTitle && slicedRole
+    ? currentTitleDraft?.text ?? activeSlide.content[slicedRole] ?? ""
+    : selectedElement?.type === "text" ? selectedElement.text : "";
+  // Negrito na palavra não aparece em fonte de um peso só nem nas pesadas (Archivo Black, Anton): o botão avisa.
+  const boldNote = (() => {
+    if (selectedElement?.type !== "text") return null;
+    const font = renderFont(selectedElement, activeSlide.layoutId, theme.displayFont);
+    if (!selectedElement.webFont && (font === "display" || font === "condensed")) return "Esta fonte já é pesada: use grifo ou cor.";
+    return textFontWeights(selectedElement).length === 1 ? "Esta fonte tem um peso só: use grifo ou cor." : null;
+  })();
+  const emphasisRange = emphasisOnTitle
+    ? currentTitleDraft?.range ?? null
+    : selectionRange && selectedElement && selectionRange.elementId === selectedElement.id ? selectionRange : null;
+
   // O inspetor da seleção: à direita da arte em telas largas, dentro do painel de ferramentas no resto.
   const selectionInspector = (
     <>
@@ -2128,269 +2135,270 @@ function StudioInner({
       {/* Se houver elemento selecionado, mostra controles simples e diretos no topo */}
       {selectedElement && (railInspector || (activeTool !== "adicionar" && activeTool !== "mais" && activeTool !== "post")) ? (
         <div className={`${st.inspectorBox}${activeTool === "texto" || activeTool === "propriedades" ? "" : " " + st.desktopOnly}`}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <strong style={{ fontSize: 12.5 }}>
-              {ROLE_LABELS[selectedElement.role] ? `Selecionado: ${ROLE_LABELS[selectedElement.role]}` : selectedElement.type === "text"
-                ? "Texto selecionado"
-                : selectedElement.type === "image"
-                  ? "Foto selecionada"
-                  : selectedElement.type === "icon"
-                    ? selectedElement.label || "Ícone / Ilustração"
-                    : selectedElement.type === "path"
-                      ? "Desenho selecionado"
-                      : "Elemento selecionado"}
-            </strong>
-            <button
-              type="button"
-              className={`${styles.button} ${styles.ghost} ${styles.small}`}
-              style={{ color: "#d9383a" }}
-              aria-label="Excluir elemento selecionado"
-              title="Excluir elemento selecionado"
-              onClick={removeSelectedElement}
-            >
-              <TrashIcon /> Excluir elemento
-            </button>
+          <div className={st.textPanelHead}>
+            <div className={st.textPanelTitle}>
+              <strong>
+                {ROLE_LABELS[selectedElement.role] ? ROLE_LABELS[selectedElement.role] : selectedElement.type === "text"
+                  ? "Texto"
+                  : selectedElement.type === "image"
+                    ? "Foto"
+                    : selectedElement.type === "icon"
+                      ? selectedElement.label || "Ícone / Ilustração"
+                      : selectedElement.type === "path"
+                        ? "Desenho"
+                        : "Elemento"}
+              </strong>
+              <span>
+                <IconButton label="Duplicar elemento" onClick={duplicateSelection}><CopyIcon /></IconButton>
+                <IconButton label="Excluir elemento" tone="danger" onClick={removeSelectedElement}><TrashIcon /></IconButton>
+              </span>
+            </div>
+            {selectedElement.type === "text" ? (
+              <div className={st.textTabs} role="tablist" aria-label="Ajustes do texto">
+                {TEXT_TABS.map(tab => {
+                  const fx = tab.id === "efeitos" ? activeEffectGroups(selectedElement).size : 0;
+                  const boxed = tab.id === "caixa" && selectedElement.variant !== "plain";
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      id={`text-tab-${tab.id}`}
+                      aria-controls="text-tab-panel"
+                      aria-selected={textTab === tab.id}
+                      tabIndex={textTab === tab.id ? 0 : -1}
+                      onClick={() => setTextTabFor({ id: selectedElement.id, tab: tab.id })}
+                      onKeyDown={event => {
+                        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                        event.preventDefault();
+                        const at = TEXT_TABS.findIndex(t => t.id === textTab);
+                        const next = TEXT_TABS[(at + (event.key === "ArrowRight" ? 1 : TEXT_TABS.length - 1)) % TEXT_TABS.length]!;
+                        setTextTabFor({ id: selectedElement.id, tab: next.id });
+                        document.getElementById(`text-tab-${next.id}`)?.focus();
+                      }}
+                    >
+                      {tab.label}
+                      {fx ? <span className={st.tabBadge} aria-label={`${fx} ligado${fx > 1 ? "s" : ""}`}>{fx}</span> : null}
+                      {boxed ? <span className={st.tabDot} aria-label="formato escolhido" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
 
           {selectedElement.type === "text" ? (
-            <>
-              {isSlicedHeadline(activeSlide, selectedElement.role) ? (
-                <SlicedHeadlineField
-                  key={`${activeSlide.id}_${selectedElement.role}`}
-                  text={activeSlide.content[selectedElement.role] ?? ""}
-                  onCommit={text => {
-                    const role = selectedElement.role;
-                    if (!isSlicedHeadline(activeSlide, role)) return;
-                    updateSlideAt(safeIdx, s => resliceRole(s, role, aspect, text), true, undefined, false);
-                  }}
-                />
-              ) : null}
-              <label className={st.inspectorField}>
-                <span>Editar texto na arte</span>
-                <textarea
-                  key={selectedElement.id}
-                  className={styles.textarea}
-                  rows={3}
-                  value={selectedElement.text}
-                  onFocus={() => {
-                    inspectorTextChanged.current = false;
-                    setInspectorEditing(true);
-                  }}
-                  onBlur={() => {
-                    setInspectorEditing(false);
-                    if (inspectorTextChanged.current) resliceAfterEdit(selectedElement.id);
-                  }}
-                  onSelect={event => {
-                    const field = event.currentTarget;
-                    setSelectionRange({ elementId: selectedElement.id, start: field.selectionStart, end: field.selectionEnd });
-                  }}
-                  onChange={event => {
-                    const text = event.currentTarget.value;
-                    updateSlideAt(safeIdx, slide => ({
-                      ...slide,
-                      elements: slide.elements.map(el => el.id === selectedElement.id && el.type === "text" ? withLetters(el, { ...el, text }) : el),
-                    }), !inspectorTextChanged.current);
-                    inspectorTextChanged.current = true;
-                  }}
-                />
-              </label>
-              <div className={st.pillGrid}>
-                <button type="button" className={st.softChip} onClick={handleHighlight}>
-                  🖍 Grifar palavra
-                </button>
-                <button
-                  type="button"
-                  className={st.softChip}
-                  title="Selecione uma palavra no texto e toque aqui. Também dá para escrever _assim_."
-                  onClick={() => toggleTextMark("_")}
-                  style={{ fontStyle: "italic" }}
-                >
-                  Itálico na palavra
-                </button>
-                <button
-                  type="button"
-                  className={st.softChip}
-                  title="Selecione uma palavra e toque aqui para escrevê-la em letra cursiva. Também dá para escrever {script|assim}."
-                  onClick={() => applyWordStyle("script", "font")}
-                  style={{ fontFamily: FONT_STACK.script, fontSize: 15 }}
-                >
-                  Cursiva na palavra
-                </button>
-                <button
-                  type="button"
-                  className={st.softChip}
-                  title="Selecione uma palavra e escolha a cor dela. Também dá para escrever {accent|assim}."
-                  aria-expanded={wordColorOpen}
-                  aria-pressed={wordColorOpen}
-                  onClick={() => setWordColorOpen(o => !o)}
-                >
-                  🎨 Cor na palavra
-                </button>
-                <button
-                  type="button"
-                  className={st.softChip}
-                  onClick={() =>
-                    updateSlideAt(safeIdx, s => ({
-                      ...s,
-                      elements: s.elements.map(el =>
-                        el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.max(12, Math.round(el.size / 1.08) - 2) } : el,
-                      ),
-                    }))
-                  }
-                >
-                  A−
-                </button>
-                <button
-                  type="button"
-                  className={st.softChip}
-                  onClick={() =>
-                    updateSlideAt(safeIdx, s => ({
-                      ...s,
-                      elements: s.elements.map(el =>
-                        el.id === selectedElement.id && el.type === "text" ? { ...el, size: Math.min(1200, Math.round(el.size * 1.08) + 2) } : el,
-                      ),
-                    }))
-                  }
-                >
-                  A+
-                </button>
-              </div>
-              {wordColorOpen ? (
-                <div style={{ display: "grid", gap: 6, padding: 10, border: "1px solid #e2e5f1", borderRadius: 12 }}>
-                  <ColorField
-                    label="Cor da palavra selecionada"
-                    value={undefined}
-                    palette={palette}
-                    onChange={color => {
-                      if (color && color !== "transparent") applyWordStyle(color, "color");
-                    }}
-                  />
-                  <div className={st.pillGrid}>
-                    <button type="button" className={st.softChip} onClick={() => applyWordStyle(null, "color")}>
-                      Tirar cor
+            <div id="text-tab-panel" role="tabpanel" aria-labelledby={`text-tab-${textTab}`} className={st.textPanel}>
+              {textTab === "texto" ? (
+                <>
+                  {sliced ? (
+                    <SlicedHeadlineField
+                      key={slicedFieldKey}
+                      handle={slicedFieldRef}
+                      text={slicedRole ? activeSlide.content[slicedRole] ?? "" : ""}
+                      onFocus={() => setEmphasisOn("title")}
+                      onDraftSelection={syncTitleDraft}
+                      onCommit={text => {
+                        const role = selectedElement.role;
+                        if (!isSlicedHeadline(activeSlide, role)) return;
+                        updateSlideAt(safeIdx, s => resliceRole(s, role, aspect, text), true, undefined, false);
+                      }}
+                    />
+                  ) : null}
+                  {sliced ? (
+                    <button
+                      type="button"
+                      className={st.lineToggle}
+                      aria-expanded={lineEditOpen}
+                      aria-controls="text-line-field"
+                      onClick={() => {
+                        setLineEditFor(lineEditOpen ? null : selectedElement.id);
+                        setEmphasisOn(lineEditOpen ? "title" : "line");
+                      }}
+                    >
+                      Editar só esta linha <ChevronDownIcon />
                     </button>
-                    <button type="button" className={st.softChip} onClick={() => setWordColorOpen(false)}>
-                      Fechar
-                    </button>
+                  ) : null}
+                  {!sliced || lineEditOpen ? (
+                    <label className={st.inspectorField} id="text-line-field">
+                      <span>{sliced ? "Só esta linha" : "Texto"}</span>
+                      <textarea
+                        key={selectedElement.id}
+                        className={styles.textarea}
+                        rows={sliced ? 2 : 3}
+                        value={selectedElement.text}
+                        onFocus={() => {
+                          inspectorTextChanged.current = false;
+                          setInspectorEditing(true);
+                          setEmphasisOn("line");
+                        }}
+                        onBlur={() => {
+                          setInspectorEditing(false);
+                          if (inspectorTextChanged.current) resliceAfterEdit(selectedElement.id);
+                        }}
+                        onSelect={event => {
+                          const field = event.currentTarget;
+                          setSelectionRange({ elementId: selectedElement.id, start: field.selectionStart, end: field.selectionEnd });
+                        }}
+                        onChange={event => {
+                          const text = event.currentTarget.value;
+                          updateSlideAt(safeIdx, slide => ({
+                            ...slide,
+                            elements: slide.elements.map(el => el.id === selectedElement.id && el.type === "text" ? withLetters(el, { ...el, text }) : el),
+                          }), !inspectorTextChanged.current);
+                          inspectorTextChanged.current = true;
+                        }}
+                      />
+                    </label>
+                  ) : null}
+
+                  <div className={st.textGroup}>
+                    <span className={st.sectionLabel} style={{ marginBottom: 0 }}>Na palavra selecionada</span>
+                    <div className={st.iconGroup} role="group" aria-label="Ênfase na palavra selecionada" style={{ justifySelf: "start" }}>
+                      {WORD_MARKS.map(m => {
+                        const removalOnly = m.marker === "*" && boldNote !== null;
+                        const pressed = removalOnly
+                          ? removeBoldEmphasis(emphasisText, emphasisRange) !== emphasisText
+                          : hasEmphasis(emphasisText, emphasisRange, m.marker);
+                        const blocked = removalOnly && !pressed;
+                        return (
+                          <IconButton
+                            key={m.marker}
+                            label={m.label}
+                            tip={blocked ? boldNote : undefined}
+                            pressed={pressed}
+                            aria-disabled={blocked || undefined}
+                            aria-describedby={removalOnly ? "negrito-aviso" : undefined}
+                            keepFocus
+                            onClick={() => {
+                              if (!blocked) emphasize(removalOnly ? removeBoldEmphasis : (text, range) => toggleEmphasis(text, range, m.marker));
+                            }}
+                          >
+                            {m.icon}
+                          </IconButton>
+                        );
+                      })}
+                      <IconButton label="Letra cursiva na palavra" keepFocus onClick={() => emphasize((text, range) => applyStyleMark(text, range, "script", "font"))}>
+                        <PenLineIcon />
+                      </IconButton>
+                      <IconButton
+                        label="Cor na palavra selecionada"
+                        aria-expanded={wordColorOpen}
+                        aria-controls="word-color"
+                        keepFocus
+                        onClick={() => setWordColorOpen(o => !o)}
+                      >
+                        <BaselineIcon />
+                      </IconButton>
+                    </div>
+                    {boldNote ? <span id="negrito-aviso" className={st.weightNote}>{boldNote}</span> : null}
+                    {wordColorOpen ? (
+                      <div id="word-color" style={{ display: "grid", gap: 6, padding: 10, border: "1px solid #e8e4dd", borderRadius: 12, background: "#ffffff" }}>
+                        <ColorField
+                          label="Cor da palavra selecionada"
+                          value={undefined}
+                          palette={palette}
+                          onChange={color => {
+                            if (color && color !== "transparent") emphasize((text, range) => applyStyleMark(text, range, color, "color"));
+                          }}
+                        />
+                        <div className={st.pillGrid}>
+                          <button type="button" className={st.softChip} onClick={() => emphasize((text, range) => applyStyleMark(text, range, null, "color"))}>
+                            Tirar cor
+                          </button>
+                          <button type="button" className={st.softChip} onClick={() => setWordColorOpen(false)}>
+                            Fechar
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
-                </div>
-              ) : null}
 
-              <div>
-                <span className={st.sectionLabel}>Tipo de letra</span>
-                <div className={st.pillGrid}>
-                  {(
-                    [
-                      { id: "serif", label: "Livro" },
-                      { id: "sans", label: "Limpa" },
-                      { id: "display", label: "Forte" },
-                      { id: "hand", label: "Manuscrita" },
-                      { id: "condensed", label: "Condensada" },
-                      { id: "mono", label: "Máquina" },
-                      { id: "script", label: "Cursiva" },
-                    ] as Array<{ id: CanvasFont; label: string }>
-                  ).map(f => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      className={st.softChip}
-                      aria-pressed={!selectedElement.webFont && selectedElement.font === f.id}
-                      onClick={() =>
+                  <TextStyleInspector
+                    section="texto"
+                    el={selectedElement}
+                    palette={palette}
+                    weightDescriptionId={boldNote ? "negrito-aviso" : undefined}
+                    patch={(changes, opts) => patchSelectedElement(selectedElement.id, changes, opts?.history ?? true)}
+                  />
+
+                  <div>
+                    <span className={st.sectionLabel}>Fonte</span>
+                    <div className={st.pillGrid}>
+                      {(
+                        [
+                          { id: "serif", label: "Livro" },
+                          { id: "sans", label: "Limpa" },
+                          { id: "display", label: "Forte" },
+                          { id: "hand", label: "Manuscrita" },
+                          { id: "condensed", label: "Condensada" },
+                          { id: "mono", label: "Máquina" },
+                          { id: "script", label: "Cursiva" },
+                        ] as Array<{ id: CanvasFont; label: string }>
+                      ).map(f => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          className={st.softChip}
+                          aria-pressed={!selectedElement.webFont && selectedElement.font === f.id}
+                          onClick={() =>
+                            updateSlideAt(safeIdx, s => ({
+                              ...s,
+                              elements: s.elements.map(el =>
+                                el.id === selectedElement.id && el.type === "text"
+                                  ? { ...el, font: f.id, fontPicked: true, webFont: undefined, webFontStyles: undefined }
+                                  : el,
+                              ),
+                            }))
+                          }
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                    <GoogleFontPicker
+                      value={selectedElement.webFont}
+                      onPick={font =>
                         updateSlideAt(safeIdx, s => ({
                           ...s,
                           elements: s.elements.map(el =>
                             el.id === selectedElement.id && el.type === "text"
-                              ? { ...el, font: f.id, fontPicked: true, webFont: undefined, webFontStyles: undefined }
+                              ? font
+                                ? {
+                                    ...el,
+                                    font: canvasFontFor(font.category),
+                                    fontPicked: true,
+                                    webFont: font.family,
+                                    webFontStyles: font.styles,
+                                    weight: nearestWeight(webFontWeights(font.styles), el.weight || 400),
+                                  }
+                                : { ...el, webFont: undefined, webFontStyles: undefined }
                               : el,
                           ),
                         }))
                       }
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-                <GoogleFontPicker
-                  value={selectedElement.webFont}
-                  onPick={font =>
-                    updateSlideAt(safeIdx, s => ({
-                      ...s,
-                      elements: s.elements.map(el =>
-                        el.id === selectedElement.id && el.type === "text"
-                          ? font
-                            ? {
-                                ...el,
-                                font: canvasFontFor(font.category),
-                                fontPicked: true,
-                                webFont: font.family,
-                                webFontStyles: font.styles,
-                                weight: nearestWeight(webFontWeights(font.styles), el.weight || 400),
-                              }
-                            : { ...el, webFont: undefined, webFontStyles: undefined }
-                          : el,
-                      ),
-                    }))
-                  }
+                    />
+                  </div>
+
+                  <TextStyleInspector
+                    section="espaco"
+                    el={selectedElement}
+                    palette={palette}
+                    patch={(changes, opts) => patchSelectedElement(selectedElement.id, changes, opts?.history ?? true)}
+                  />
+                </>
+              ) : (
+                <TextStyleInspector
+                  section={textTab}
+                  el={selectedElement}
+                  palette={palette}
+                  patch={(changes, opts) => patchSelectedElement(selectedElement.id, changes, opts?.history ?? true)}
+                  letter={fine ? fine.pick : undefined}
+                  onLetter={pickFine(selectedElement.id)}
+                  echo={<EchoField echo={selectedElement.echo} onChange={echo => patchSelectedElement(selectedElement.id, { echo })} />}
                 />
-              </div>
-
-              <div>
-                <span className={st.sectionLabel}>Formato da caixa</span>
-                <div className={st.pillGrid}>
-                  {(
-                    [
-                      { id: "plain", label: "Livre" },
-                      { id: "pill", label: "Pílula" },
-                      { id: "tarja", label: "Tarja" },
-                      { id: "note", label: "Post-it" },
-                      { id: "card", label: "Cartão" },
-                      { id: "marker", label: "Marcador" },
-                      { id: "label", label: "Etiqueta" },
-                      { id: "highlight", label: "Destaque" },
-                      { id: "bubble", label: "Balão de mensagem" },
-                      { id: "words", label: "Palavras coladas" },
-                      { id: "tags", label: "Etiqueta por linha" },
-                      { id: "tiles", label: "Letras recortadas" },
-                      { id: "beads", label: "Miçangas" },
-                      { id: "beads3d", label: "Miçangas 3D" },
-                      { id: "contour", label: "Contorno de adesivo" },
-                    ] as Array<{ id: TextVariant; label: string }>
-                  ).map(v => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      className={st.softChip}
-                      aria-pressed={selectedElement.variant === v.id}
-                      onClick={() =>
-                        updateSlideAt(safeIdx, s => ({
-                          ...s,
-                          elements: s.elements.map(el =>
-                            el.id === selectedElement.id && el.type === "text"
-                              ? {
-                                  ...el,
-                                  variant: v.id,
-                                  fill: v.id === "note" ? "note" : v.id === "plain" ? undefined : el.fill ?? (v.id === "highlight" ? "accentSoft" : v.id === "bubble" ? "surface" : "accent"),
-                                  color: v.id === "note" ? "black" : "contrast",
-                                }
-                              : el,
-                          ),
-                        }))
-                      }
-                    >
-                      {v.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <ColorField
-                label="Cor do texto"
-                value={selectedElement.color}
-                palette={palette}
-                extra={[{ id: "contrast", label: "Automático" }]}
-                onChange={color => patchSelectedElement(selectedElement.id, { color: color ?? "contrast" })}
-              />
-            </>
+              )}
+            </div>
           ) : null}
 
           {selectedElement.type === "image" ? (
@@ -2514,15 +2522,6 @@ function StudioInner({
             </>
           ) : null}
 
-          {selectedElement.type === "text" ? (
-            <TextStyleInspector
-              el={selectedElement}
-              palette={palette}
-              patch={(changes, opts) => patchSelectedElement(selectedElement.id, changes, opts?.history ?? true)}
-              letter={fine ? fine.pick : undefined}
-              onLetter={pickFine(selectedElement.id)}
-            />
-          ) : null}
           {selectedElement.type === "image" && selectedElement.src ? (
             <div>
               <span className={st.sectionLabel}>Rabiscar por cima</span>
@@ -2546,7 +2545,7 @@ function StudioInner({
           {selectedElement.type === "path" ? (
             <PathStyleInspector key={selectedElement.id} el={selectedElement} palette={palette} patch={changes => patchSelectedElement(selectedElement.id, changes)} point={fine ? fine.pick : undefined} onPoint={pickFine(selectedElement.id)} onWrite={() => writeOnPath(selectedElement)} />
           ) : null}
-          <EchoField echo={selectedElement.echo} onChange={echo => patchSelectedElement(selectedElement.id, { echo })} />
+          {selectedElement.type === "text" ? null : <EchoField echo={selectedElement.echo} onChange={echo => patchSelectedElement(selectedElement.id, { echo })} />}
           <details>
             <summary style={{ cursor: "pointer", fontSize: 12.5, fontWeight: 600, padding: "6px 0" }}>
               Duplicar, travar e alinhar
