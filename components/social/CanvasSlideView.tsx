@@ -1,5 +1,6 @@
 "use client";
 
+import { edgeCss, wavyBox, wavyOval } from "@/lib/social/edges";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import {
   CANVAS_MARGIN,
@@ -324,7 +325,7 @@ function PieceText({ text, el, palette, parentBg, fontSize }: { text: string; el
           const own = el.color && el.color !== "contrast" ? resolveColor(el.color, palette, bg) : undefined;
           const step = lines.length > 1 && el.align !== "center" ? `${i % 2 ? 0.34 : 0}em` : undefined;
           return (
-            <span key={i} style={{ position: "relative", zIndex: lines.length - i, whiteSpace: "nowrap", lineHeight: 1, background: bg, color: own && contrastRatio(own, bg) >= 3 ? own : resolveColor("contrast", palette, bg), padding: "0.13em 0.22em 0.15em", marginTop: i ? "-0.03em" : 0, marginLeft: el.align === "right" ? undefined : step, marginRight: el.align === "right" ? step : undefined, transform: `rotate(${(i % 2 ? 0.9 : -1.4).toFixed(1)}deg)`, boxShadow: shadowCss(el.shadow) }}>
+            <span key={i} style={{ position: "relative", zIndex: lines.length - i, whiteSpace: "nowrap", lineHeight: 1, background: bg, color: own && contrastRatio(own, bg) >= 3 ? own : resolveColor("contrast", palette, bg), padding: "0.13em 0.22em 0.15em", marginTop: i ? "-0.03em" : 0, marginLeft: el.align === "right" ? undefined : step, marginRight: el.align === "right" ? step : undefined, transform: `rotate(${(i % 2 ? 0.9 : -1.4).toFixed(1)}deg)`, boxShadow: shadowCss(el.shadow), borderRadius: el.corner, ...edgeCss(el.borderWidth, el.borderWidth ? resolveColor(el.borderColor ?? "contrast", palette, bg) : undefined, el.dash) }}>
               {el.upper ? line.trim().toUpperCase() : line.trim()}
             </span>
           );
@@ -815,6 +816,20 @@ function ShapeArtwork(props: { el: CanvasShapeEl; palette: SocialPalette; slideB
   );
 }
 
+/** Fundo de borda ondulada, com contorno liso ou tracejado. A sombra acompanha as ondas. */
+function WavyBack({ el, fill, border, oval }: { el: Pick<CanvasShapeEl, "w" | "h" | "wave" | "dash" | "borderWidth" | "shadow">; fill: string; border?: string; oval?: boolean }) {
+  const draw = oval ? wavyOval : wavyBox, wave = el.wave ?? 40, bw = border && el.borderWidth ? el.borderWidth : 0;
+  // Por dentro: a mesma onda numa caixa menor, para o traço correr paralelo à beira.
+  const gap = wave * 0.34 + bw, inside = bw > 0 && el.dash === "inside";
+  const line = { fill: "none", stroke: border, strokeWidth: bw, strokeLinejoin: "round" as const, strokeDasharray: el.dash ? `${bw * 3} ${bw * 2.2}` : undefined };
+  return (
+    <svg aria-hidden viewBox={`0 0 ${el.w} ${el.h}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, overflow: "visible", filter: shapeDropShadow(el.shadow) }}>
+      <path d={draw(el.w, el.h, wave)} fill={fill} {...(bw && !inside ? { ...line, fill } : {})} />
+      {inside ? <path transform={`translate(${gap} ${gap})`} d={draw(el.w - 2 * gap, el.h - 2 * gap, (wave * (el.w - 2 * gap)) / el.w)} {...line} /> : null}
+    </svg>
+  );
+}
+
 function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palette: SocialPalette; slideBg: string }) {
   const color = resolveColor(el.fill, palette, slideBg);
   const borderHex = el.borderWidth ? resolveColor(el.borderColor ?? "primary", palette, slideBg) : undefined;
@@ -1180,6 +1195,9 @@ function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palett
       />
     );
   }
+  if (el.wave && (el.shape === "rect" || el.shape === "circle")) {
+    return <div style={{ width: "100%", height: "100%", position: "relative", opacity }}><WavyBack el={el} fill={color} border={borderHex} oval={el.shape === "circle"} /></div>;
+  }
   return (
     <div
       style={{
@@ -1188,8 +1206,8 @@ function ShapeArtworkInner({ el, palette, slideBg }: { el: CanvasShapeEl; palett
         boxSizing: "border-box",
         background: color,
         opacity: el.opacity ?? 1,
-        borderRadius: el.shape === "circle" ? "9999px" : `${el.radius ?? 24}px`,
-        border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+        borderRadius: el.shape === "circle" ? (el.oval ? "50%" : "9999px") : `${el.radius ?? 24}px`,
+        ...edgeCss(el.borderWidth, borderHex, el.dash),
         boxShadow: shadowCss(el.shadow),
       }}
     />
@@ -1638,13 +1656,14 @@ export default function CanvasSlideView({
 
     const hugActive = Boolean(el.hug && (el.variant === "pill" || el.variant === "tarja" || el.variant === "label") && !isEditing);
 
+    const wavy = Boolean(el.wave) && el.variant === "card" && !isEditing;
     const surfaceDecoration: CSSProperties =
       el.variant === "pill"
         ? {
             background: fillHex,
             borderRadius: 999,
             padding: "11px 26px",
-            border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+            ...edgeCss(el.borderWidth, borderHex, el.dash),
             boxShadow: slabCss ?? shadowCss(el.shadow),
           }
         : el.variant === "tarja"
@@ -1652,7 +1671,7 @@ export default function CanvasSlideView({
               background: fillHex,
               borderRadius: 14,
               padding: "16px 28px",
-              border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+              ...edgeCss(el.borderWidth, borderHex, el.dash),
               boxShadow: slabCss ?? shadowCss(el.shadow, "0 10px 26px rgba(18,14,26,0.14)"),
             }
           : el.variant === "note"
@@ -1661,16 +1680,16 @@ export default function CanvasSlideView({
                 background: fillHex || "#F8E07A",
                 borderRadius: "6px 6px 28px 6px",
                 padding: "38px 40px",
-                border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+                ...edgeCss(el.borderWidth, borderHex, el.dash),
                 boxShadow: shadowCss(el.shadow, "0 20px 38px rgba(18,14,26,0.22)"),
               }
             : el.variant === "card"
               ? {
-                  background: fillHex,
-                  borderRadius: el.corner ?? 24,
+                  background: wavy ? undefined : fillHex,
+                  borderRadius: wavy ? undefined : el.oval ? "50%" : el.corner ?? 24,
                   padding: el.boxPad !== undefined ? el.boxPad : "26px 32px",
-                  border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
-                  boxShadow: slabCss ?? shadowCss(el.shadow),
+                  ...(wavy ? {} : edgeCss(el.borderWidth, borderHex, el.dash)),
+                  boxShadow: wavy ? undefined : slabCss ?? shadowCss(el.shadow),
                 }
               : el.variant === "bubble"
                 ? {
@@ -1695,7 +1714,7 @@ export default function CanvasSlideView({
                       background: fillHex,
                       borderRadius: 0,
                       padding: "10px 20px",
-                      border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
+                      ...edgeCss(el.borderWidth, borderHex, el.dash),
                       boxShadow: slabCss ?? shadowCss(el.shadow),
                     }
                   : {};
@@ -1711,10 +1730,10 @@ export default function CanvasSlideView({
       color: lineOnly ? "transparent" : textHex,
       WebkitTextFillColor: lineOnly ? "transparent" : undefined,
       WebkitTextStroke: lineOnly ? `${FRONT_LINE}px ${textHex}` : undefined,
-      textAlign: el.align,
+      textAlign: el.justify ? "justify" : el.align,
       wordBreak: "break-word",
       whiteSpace: "pre-wrap",
-      textWrap: el.measured && !isEditing ? "nowrap" : fontSize >= 48 && !el.list ? "balance" : undefined,
+      textWrap: el.measured && !isEditing ? "nowrap" : fontSize >= 48 && !el.justify && !el.list ? "balance" : undefined,
       fontVariantNumeric: el.role === "chrome" || el.role === "step" ? "tabular-nums" : undefined,
     };
 
@@ -1794,7 +1813,12 @@ export default function CanvasSlideView({
 
     // Balão de mensagem: o desenho fica atrás da caixa de texto, fora do `overflow: hidden` (a sombra não é cortada).
     const withBubble = (content: ReactNode) =>
-      el.variant === "bubble" ? (
+      wavy ? (
+        <div style={{ position: "relative", width: "100%", height: "100%" }}>
+          <WavyBack el={el} fill={fillHex} border={borderHex} oval={el.oval} />
+          <div style={{ position: "absolute", inset: 0 }}>{content}</div>
+        </div>
+      ) : el.variant === "bubble" ? (
         <div style={{ position: "relative", width: "100%", height: "100%" }}>
           <BubbleBack el={el} fill={fillHex} border={borderHex} />
           <div style={{ position: "absolute", inset: 0 }}>{content}</div>

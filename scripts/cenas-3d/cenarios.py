@@ -236,7 +236,7 @@ def go(name, out, w, spp):
     s = base(w, w if info != 'fita' else w // 4, spp, True); s.view_settings.view_transform = 'Khronos PBR Neutral'; s.view_settings.look = 'None'; s.view_settings.exposure = -.1; world((.93, .96, 1), .75)
     bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); pts = []
     for o in D.objects:
-        if o.type in ('MESH', 'CURVE'):
+        if o.type in ('MESH', 'CURVE') and o.visible_camera:
             e = o.evaluated_get(dg); me = e.to_mesh(); st = max(1, len(me.vertices) // 300); pts += [e.matrix_world @ me.vertices[i].co for i in range(0, len(me.vertices), st)]; e.to_mesh_clear()
     if info == 'fita': sun((-1, .5, 1.1), 3.1, ang=.08); bpy.ops.mesh.primitive_plane_add(size=120); bpy.context.object.is_shadow_catcher = True; camera_((0, 0, 30), (0, 0, 0), ortho=40)
     else:

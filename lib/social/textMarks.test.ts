@@ -134,7 +134,7 @@ test("bubbleText e presets de balão", () => {
 });
 
 test("renderFont: tema sans só troca serif em modelos antigos", () => {
-  const legacy = LAYOUTS.find(l => !["natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"].includes(l.family));
+  const legacy = LAYOUTS.find(l => !["tecla", "natureza", "prazer", "preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"].includes(l.family));
   const fresh = LAYOUTS.find(l => l.family === "rosa") ?? LAYOUTS.find(l => l.family === "colagem")!;
   const el = { font: "serif" as const, role: "title" as const };
   assert.equal(layoutFamilyOf("nao-existe"), undefined);
