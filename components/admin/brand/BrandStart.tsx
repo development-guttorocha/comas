@@ -34,6 +34,7 @@ import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import AiConnect from "../connect/AiConnect";
 import { api, Toast, useToast } from "../client";
+import { ChevronDownIcon } from "../icons";
 import NichePicker from "../studio/NichePicker";
 import { TemplateThumb } from "../studio/SlideThumb";
 import { ORIGINAL, useNiche } from "../studio/useNiche";
@@ -551,11 +552,18 @@ export default function BrandStart({
       <div className={styles.sheet}>
         <div className={`${styles.page} ${b.page}`}>
           <div className={b.topBar}>
-            {workspaceName ? (
-              <span className={b.workspacePill} title={`Espaço ativo: ${workspaceName}`}>
-                Espaço: <strong>{workspaceName}</strong>
-              </span>
-            ) : <span />}
+            <div className={b.topContext}>
+              {workspaceName ? (
+                <span className={b.workspacePill} title={`Espaço ativo: ${workspaceName}`}>
+                  <span>Espaço:</span> <strong>{workspaceName}</strong>
+                </span>
+              ) : <span />}
+              {step !== "resumo" ? (
+                <button type="button" className={`${styles.button} ${styles.ghost} ${b.mobileSkip}`} onClick={() => void skip()}>
+                  {step === "posts" ? "Ir para o Início" : "Pular por enquanto"}
+                </button>
+              ) : null}
+            </div>
             {step !== "resumo" ? (
               <ol className={b.steps} aria-label="Etapas">
                 {steps.map((s, i) => (
@@ -570,7 +578,7 @@ export default function BrandStart({
           {restoredDraft && step !== "resumo" ? (
             <div className={b.draftNotice} role="status" aria-live="polite">
               <span>{resume ? "Sessão retomada — continuando de onde você parou." : "Continuando de onde você parou."}</span>
-              <button type="button" className={`${styles.button} ${styles.small} ${styles.ghost} ${b.minTouch}`} onClick={discardDraft}>
+              <button type="button" className={`${styles.button} ${styles.small} ${styles.ghost} ${b.minTouch} ${b.textAction}`} onClick={discardDraft}>
                 Descartar rascunho
               </button>
             </div>
@@ -589,7 +597,7 @@ export default function BrandStart({
                     <a href={reloginHref} className={`${styles.button} ${styles.primary} ${b.minTouch}`}>
                       Entrar novamente e continuar
                     </a>
-                    <button type="button" className={`${styles.button} ${styles.ghost} ${b.minTouch}`} onClick={() => setRecovery(null)}>
+                    <button type="button" className={`${styles.button} ${styles.ghost} ${b.minTouch} ${b.textAction}`} onClick={() => setRecovery(null)}>
                       Fechar aviso
                     </button>
                   </div>
@@ -613,7 +621,7 @@ export default function BrandStart({
                     </button>
                     <button
                       type="button"
-                      className={`${styles.button} ${styles.ghost} ${b.minTouch}`}
+                      className={`${styles.button} ${styles.ghost} ${b.minTouch} ${b.textAction}`}
                       onClick={() => window.location.reload()}
                     >
                       Recarregar no espaço atual
@@ -639,7 +647,7 @@ export default function BrandStart({
                         Tentar novamente
                       </button>
                     ) : null}
-                    <button type="button" className={`${styles.button} ${styles.ghost} ${b.minTouch}`} onClick={() => setRecovery(null)}>
+                    <button type="button" className={`${styles.button} ${styles.ghost} ${b.minTouch} ${b.textAction}`} onClick={() => setRecovery(null)}>
                       Fechar aviso
                     </button>
                   </div>
@@ -750,9 +758,11 @@ export default function BrandStart({
                   Começar pelo logo
                   <input type="file" accept="image/*,.svg" onChange={e => { void startFromLogo(e.target.files?.[0]); e.target.value = ""; }} />
                 </label>
-                <button type="button" className={`${styles.button} ${b.minTouch}`} onClick={goToManualFromUrl}>
-                  Preencher à mão
-                </button>
+                {!siteError ? (
+                  <button type="button" className={`${styles.button} ${b.minTouch}`} onClick={goToManualFromUrl}>
+                    Preencher à mão
+                  </button>
+                ) : null}
               </div>
             </section>
           ) : null}
@@ -955,7 +965,7 @@ export default function BrandStart({
                   onClick={() => setMobilePreviewOpen(prev => !prev)}
                 >
                   <span>Ver prévia da minha marca</span>
-                  <span aria-hidden="true">{mobilePreviewOpen ? "▲" : "▼"}</span>
+                  <span className={b.previewChevron} aria-hidden="true"><ChevronDownIcon /></span>
                 </button>
                 <div id="onboarding-brand-preview" className={b.preview}>
                   {options.map(t => (

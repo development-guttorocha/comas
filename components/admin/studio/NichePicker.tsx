@@ -112,12 +112,12 @@ export default function NichePicker({
     };
   }, [open]);
 
-  function chooseOption(id: string) {
+  function chooseOption(id: string, returnFocus = true) {
     setAsking(false);
     setOpen(false);
     setQuery("");
     pick(id);
-    triggerRef.current?.focus();
+    if (returnFocus) triggerRef.current?.focus();
   }
 
   function startCustom() {
@@ -246,7 +246,7 @@ export default function NichePicker({
                       data-active={idx === highlight || undefined}
                       data-selected={selected || undefined}
                       onMouseEnter={() => setHighlight(idx)}
-                      onClick={() => chooseOption(opt.id)}
+                      onClick={event => chooseOption(opt.id, event.detail === 0)}
                     >
                       <span>{opt.label}</span>
                       {opt.group ? <small className={p.group}>{opt.group}</small> : null}
