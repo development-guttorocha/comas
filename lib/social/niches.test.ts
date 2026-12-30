@@ -189,9 +189,10 @@ test("Ideia em Cena: toda cena existe, todo nicho tem a sua frase e a cor fica c
     const pet = templateForNiche(base, nicheById("pet"));
     assert.equal(pet.paletteId, base.paletteId);
     // Dia Bom: alguns nichos trocam a foto da história pela do próprio dia a dia.
-    if (base.family !== "dia") assert.equal(pet.look?.photos, base.look?.photos);
+    // Preço Bom: a pessoa da capa também troca pela do nicho.
+    if (base.family !== "dia" && base.family !== "preco") assert.equal(pet.look?.photos, base.look?.photos);
     // História de retrato: o recorte existe e a pessoa é a mesma em todas as páginas.
-    if (base.family === "interf" || base.family === "figura" || base.family === "voz" || base.family === "dia") { assert.equal(cutUrls(pet.look!.photos).length, 1, base.id); continue; }
+    if (base.family === "interf" || base.family === "figura" || base.family === "voz" || base.family === "dia" || base.family === "preco") { assert.equal(cutUrls(pet.look!.photos).length, 1, base.id); continue; }
     // Metáfora não usa foto: o objeto faz parte da página.
     if (base.family === "metafora") { assert.ok(!canvasOf(pet).slides.some(s => s.content.image), base.id); continue; }
     // Uma cena por página, na ordem da história.

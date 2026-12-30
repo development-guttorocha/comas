@@ -37,7 +37,8 @@ import { textureCss } from "@/lib/social/textureCss";
 import { copyMaskUrl, wornMaskUrl } from "@/lib/social/grainPng";
 import { beadSrc } from "@/lib/social/letterBeads";
 import { nearestWeight, webFontStack, webFontWeights } from "@/lib/social/webFonts";
-import { warpText } from "@/lib/social/warp";
+import { warpPlate, warpText } from "@/lib/social/warp";
+import { PRICE_GAP, PRICE_SCALE, priceEm, priceLift, splitPrice, type PriceParts } from "@/lib/social/price";
 import { LetterOverlay, PointOverlay, type FineEdit } from "./FineEdit";
 import { SketchText } from "./SketchArt";
 import { useGlyphs } from "./glyphLoader";
@@ -422,16 +423,44 @@ function frontLineLayer(elements: readonly CanvasElement[], at: number): number 
   return (over.findLast(o => o.front) ?? over.at(-1) ?? { i: at }).i + 1;
 }
 
-export function WarpText({ el, text, color, runColor, line }: { el: CanvasTextEl; text: string; color: string; runColor: (c: CanvasColor) => string; line?: number }) {
+export function WarpText({ el, text, color, runColor, line, plateHex }: { el: CanvasTextEl; text: string; color: string; runColor: (c: CanvasColor) => string; line?: number; plateHex?: string }) {
   const font = useGlyphs(el.webFont);
   const { w, h, warp, warpAmount, warpEdge, warpLoose, upper, letterSpacing } = el;
   const paths = useMemo(() => (font && warp ? warpText(text, font, w, h, { kind: warp, amount: warpAmount, edge: warpEdge, loose: warpLoose, upper, tracking: letterSpacing }) : []), [font, text, w, h, warp, warpAmount, warpEdge, warpLoose, upper, letterSpacing]);
   return (
     <svg role="img" aria-label={stripMarks(text)} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: "block", width: "100%", height: "100%", overflow: "visible" }}>
+      {plateHex && warp && !line ? <path d={warpPlate(w, h, warp, warpAmount)} fill={plateHex} stroke={plateHex} strokeWidth={(el.platePad ?? 34) * 2} strokeLinejoin="round" /> : null}
       {paths.map((p, i) => <path key={i} d={p.d} {...(line ? { fill: "none", stroke: color, strokeWidth: line, strokeLinejoin: "round" as const } : { fill: p.color ? runColor(p.color as CanvasColor) : color })} />)}
     </svg>
   );
 }
+
+/** Preço: tudo na mesma linha de base, com as partes pequenas alinhadas pelo alto do número. */
+function PriceText({ el, parts, weight }: { el: CanvasTextEl; parts: PriceParts; weight: number }) {
+  const small = (text: string, scale: number, up: boolean) => (
+    <span style={{ position: "relative", fontSize: `${scale}em`, letterSpacing: 0, lineHeight: 0, top: up ? `${-priceLift(el.webFont, weight, scale)}em` : undefined }}>{text}</span>
+  );
+  return (
+    <span aria-label={el.text} style={{ whiteSpace: "nowrap", fontVariantNumeric: "lining-nums" }}>
+      {parts.before ? <span style={{ marginRight: `${PRICE_GAP}em` }}>{small(parts.before, PRICE_SCALE.before, true)}</span> : null}
+      {parts.whole}
+      {parts.up || parts.down ? (
+        <span style={{ display: "inline-grid", alignItems: "baseline", marginLeft: `${PRICE_GAP}em`, textAlign: "left" }}>
+          {parts.up ? <span style={{ gridArea: "1 / 1" }}>{small(parts.up, PRICE_SCALE.up, true)}</span> : null}
+          {parts.down ? <span style={{ gridArea: "1 / 1" }}>{small(parts.down, PRICE_SCALE.down, !parts.up)}</span> : null}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** Risco de preço antigo: atravessa o texto na diagonal. */
+const Struck = ({ color, size, children }: { color: string; size: number; children: ReactNode }) => (
+  <span style={{ position: "relative", display: "inline-block" }}>
+    {children}
+    <span aria-hidden style={{ position: "absolute", left: "-3%", right: "-3%", top: "52%", height: Math.max(3, size * 0.075), background: color, borderRadius: 99, transform: "translateY(-50%) rotate(-5deg)" }} />
+  </span>
+);
 
 /** Linha em curva: cada letra gira em volta do centro do arco. A largura vem da medida da fonte, então o PNG sai igual. */
 function ArcText({ el, text, fontSize, tracking }: { el: CanvasTextEl; text: string; fontSize: number; tracking: number }) {
@@ -1503,7 +1532,7 @@ export default function CanvasSlideView({
 
     const parentBg = resolveParentSurface(slide.elements, zIdx, el, palette, slideBg);
     const fillHex = el.fill ? resolveColor(el.fill, palette, parentBg) : "transparent";
-    const behind = fillHex !== "transparent" ? fillHex : parentBg;
+    const behind = fillHex !== "transparent" ? fillHex : el.plate && el.warp ? resolveColor(el.plate, palette, parentBg) : parentBg;
     const textHex = resolveColor(el.color, palette, behind);
     const borderHex = el.borderWidth ? resolveColor(el.borderColor ?? "black", palette, parentBg) : undefined;
 
@@ -1540,6 +1569,7 @@ export default function CanvasSlideView({
     // Em colunas, o texto tem a largura de uma e a altura de todas somadas.
     const fontSize = autoFitFontSize({ ...el, font: resolvedFont, ...(cols > 1 ? { w: (el.w * 0.94) / cols, h: el.h * cols } : {}) }, resolved || el.text);
     const runColor = (c: CanvasColor) => resolveColor(c, palette, behind);
+    const slabCss = el.slab ? `0 ${el.slab}px 0 ${resolveColor(el.borderColor ?? "contrast", palette, parentBg)}` : undefined;
     const isEditing = interactive && editingElementId === el.id;
     const isDisplay = !el.webFont && (resolvedFont === "display" || resolvedFont === "condensed");
     // Archivo Black only ships weight 400; never apply synthetic bold smearing.
@@ -1576,7 +1606,7 @@ export default function CanvasSlideView({
             borderRadius: 999,
             padding: "11px 26px",
             border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
-            boxShadow: shadowCss(el.shadow),
+            boxShadow: slabCss ?? shadowCss(el.shadow),
           }
         : el.variant === "tarja"
           ? {
@@ -1584,7 +1614,7 @@ export default function CanvasSlideView({
               borderRadius: 14,
               padding: "16px 28px",
               border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
-              boxShadow: shadowCss(el.shadow, "0 10px 26px rgba(18,14,26,0.14)"),
+              boxShadow: slabCss ?? shadowCss(el.shadow, "0 10px 26px rgba(18,14,26,0.14)"),
             }
           : el.variant === "note"
             ? {
@@ -1601,7 +1631,7 @@ export default function CanvasSlideView({
                   borderRadius: 24,
                   padding: "26px 32px",
                   border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
-                  boxShadow: shadowCss(el.shadow),
+                  boxShadow: slabCss ?? shadowCss(el.shadow),
                 }
               : el.variant === "bubble"
                 ? {
@@ -1619,7 +1649,7 @@ export default function CanvasSlideView({
                     borderLeft: `8px solid ${resolveColor("accent", palette, parentBg)}`,
                     borderRadius: "0 18px 18px 0",
                     padding: "20px 26px",
-                    boxShadow: shadowCss(el.shadow),
+                    boxShadow: slabCss ?? shadowCss(el.shadow),
                   }
                 : el.variant === "label"
                   ? {
@@ -1627,7 +1657,7 @@ export default function CanvasSlideView({
                       borderRadius: 0,
                       padding: "10px 20px",
                       border: el.borderWidth && borderHex ? `${el.borderWidth}px solid ${borderHex}` : undefined,
-                      boxShadow: shadowCss(el.shadow),
+                      boxShadow: slabCss ?? shadowCss(el.shadow),
                     }
                   : {};
 
@@ -1843,7 +1873,7 @@ export default function CanvasSlideView({
     if (el.sketch && el.variant === "plain") return <SketchText el={el} text={resolved} color={textHex} runColor={runColor} />;
 
     if (el.warp && el.variant === "plain") {
-      return <div style={{ position: "relative", width: "100%", height: "100%" }}><WarpText el={el} text={resolved} color={textHex} runColor={runColor} line={lineOnly ? FRONT_LINE : undefined} /></div>;
+      return <div style={{ position: "relative", width: "100%", height: "100%" }}><WarpText el={el} text={resolved} color={textHex} runColor={runColor} line={lineOnly ? FRONT_LINE : undefined} plateHex={el.plate ? behind : undefined} /></div>;
     }
 
     if (el.arc && el.variant === "plain" && !resolved.includes("\n")) {
@@ -1852,6 +1882,13 @@ export default function CanvasSlideView({
           <ArcText el={el} text={stripMarks(resolved)} fontSize={fontSize} tracking={el.letterSpacing ?? 0} />
         </div>
       );
+    }
+
+    const price = el.price ? splitPrice(stripMarks(resolved)) : null;
+    if (price) {
+      const size = Math.min(el.size, el.w / priceEm(price, el.webFont, fontWeight, el.letterSpacing ?? 0));
+      const node = <PriceText el={el} parts={price} weight={fontWeight} />;
+      return withBubble(<div style={{ ...boxStyle, overflow: "visible", justifyContent: "center", fontSize: `${size}px` }}>{el.struck ? <Struck color={textHex} size={size}>{node}</Struck> : node}</div>);
     }
 
     const cap = (el.dropCap || el.swash) && el.variant === "plain" ? /^\p{L}/u.exec(resolved)?.[0] : undefined;
@@ -1873,7 +1910,7 @@ export default function CanvasSlideView({
           ) : cap ? <DropCap el={el} letter={cap} fontSize={fontSize} fontFamily={typographyStyle.fontFamily as string} color={runColor("pop")} /> : null}
           {logoMark}
           {el.prefix ? <span style={{ marginRight: 4 }}>{el.prefix}</span> : null}
-          <RichRuns mix={mix} text={cap ? (el.swash ? resolved.slice(cap.length) : resolved.slice(cap.length).trimStart()) : resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />
+          {el.struck ? <Struck color={textHex} size={fontSize}><RichRuns text={resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} /></Struck> : <RichRuns mix={mix} text={cap ? (el.swash ? resolved.slice(cap.length) : resolved.slice(cap.length).trimStart()) : resolved} markBg={markBg} markInk={markInk} isDisplay={isDisplay} runColor={runColor} />}
         </span>
         {el.variant === "note" ? (
           <span

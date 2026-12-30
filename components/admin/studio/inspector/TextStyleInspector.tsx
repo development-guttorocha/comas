@@ -50,6 +50,10 @@ const SHADOWS: Array<{ id: CanvasShadow; label: string }> = [
 
 /** Variantes com caixa desenhada (fundo, contorno e sombra fazem efeito). */
 const BOX_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "marker", "label", "highlight", "bubble", "words", "tags", "tiles", "beads", "contour"]);
+/** Etiquetas que podem ganhar espessura embaixo. */
+const SLAB_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "card", "label"]);
+/** Estilos que desenham letra por letra: preço e risco não valem neles. */
+const PIECES = new Set<CanvasTextEl["variant"]>(["words", "tags", "tiles", "beads", "beads3d", "contour", "highlight"]);
 /** Variantes em que o contorno aparece. */
 const BORDER_VARIANTS = new Set<CanvasTextEl["variant"]>(["pill", "tarja", "note", "card", "label", "bubble", "contour"]);
 const INKS: Array<{ id: CanvasTextEl["ink"]; label: string }> = [{ id: undefined, label: "Lisa" }, { id: "worn", label: "Gasta" }, { id: "blur", label: "Fora de foco" }, { id: "copy", label: "Fotocópia" }];
@@ -181,6 +185,8 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
           ) : null}
           <SliderField label="Borda rasgada" unit="%" min={0} max={100} step={1} value={el.warpEdge ?? 0} format={v => v.toFixed(0)} onChange={(v, history) => patch({ warpEdge: Math.round(v) }, { history })} />
           <SliderField label="Letras soltas" unit="%" min={0} max={100} step={1} value={el.warpLoose ?? 0} format={v => v.toFixed(0)} onChange={(v, history) => patch({ warpLoose: Math.round(v) || undefined }, { history })} />
+          <ColorField label="Placa atrás da letra" value={el.plate} palette={palette} allowNone onChange={plate => patch({ plate: plate === "transparent" ? undefined : plate })} />
+          {el.plate ? <SliderField label="Folga da placa" unit="px" min={0} max={90} step={1} value={el.platePad ?? 34} onChange={(v, history) => patch({ platePad: Math.round(v) }, { history })} /> : null}
           <div>
             <span className={st.sectionLabel}>Letra de cartaz</span>
             <div className={st.pillGrid}>
@@ -268,6 +274,16 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
             <button type="button" className={st.softChip} aria-pressed={Boolean(el.dropCap)} onClick={() => patch({ dropCap: el.dropCap ? undefined : {}, swash: undefined })}>
               Letra capitular
             </button>
+          ) : null}
+          {!el.list && !warped && !following && !PIECES.has(el.variant) ? (
+            <>
+              <button type="button" className={st.softChip} aria-pressed={Boolean(el.price)} title="Cifrão, centavos e complemento pequenos em volta do número: R$ 49,90 /mês, 50% OFF" onClick={() => patch({ price: el.price ? undefined : true })}>
+                Preço
+              </button>
+              <button type="button" className={st.softChip} aria-pressed={Boolean(el.struck)} onClick={() => patch({ struck: el.struck ? undefined : true })}>
+                Riscado
+              </button>
+            </>
           ) : null}
         </div>
       </div>
@@ -416,6 +432,13 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter }: Tex
               {el.borderWidth ? (
                 <ColorField label="Cor do contorno" value={el.borderColor ?? "black"} palette={palette} onChange={borderColor => patch({ borderColor })} />
               ) : null}
+            </>
+          ) : null}
+
+          {SLAB_VARIANTS.has(el.variant) ? (
+            <>
+              <SliderField label="Espessura embaixo" unit="px" min={0} max={40} step={1} value={el.slab ?? 0} onChange={(v, history) => patch({ slab: Math.round(v) || undefined }, { history })} />
+              {el.slab && !el.borderWidth ? <ColorField label="Cor da espessura" value={el.borderColor ?? "contrast"} palette={palette} onChange={borderColor => patch({ borderColor })} /> : null}
             </>
           ) : null}
 

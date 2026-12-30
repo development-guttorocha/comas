@@ -105,7 +105,7 @@ export function reviewStudioCanvas(
         });
       }
 
-      const surfaceHex = el.fill ? resolveColor(el.fill, palette, bgHex) : bgHex;
+      const own = el.fill ?? (el.plate && el.warp ? el.plate : undefined), surfaceHex = own ? resolveColor(own, palette, bgHex) : bgHex;
       const fgHex = resolveColor(el.color, palette, surfaceHex);
       const ratio = contrastRatio(fgHex, surfaceHex);
       if (ratio < 4.5 && !lowContrastReported) {

@@ -493,10 +493,50 @@ export const TYPE_SETS: readonly TypeSet[] = [
     id: "cordel", label: "Cordel gótico", hint: "Letra gótica de bico fino, com sem serifa",
     fonts: { sans: HOST, display: { family: "Pirata One", styles: "400", scale: 1 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
   },
+  {
+    id: "preco_liquida", label: "Liquidação", hint: "Letra de placa de feira com sans firme",
+    fonts: { sans: INTER, display: { family: "Londrina Solid", styles: "900", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 900 }, alt: { font: "display", weight: 900 }, accent: { font: "display", weight: 900 } },
+  },
+  {
+    id: "preco_chegada", label: "Vitrine nova", hint: "Cartaz pesado e inclinado",
+    fonts: { sans: FIGT, display: { family: "Protest Strike", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_combo", label: "Combo", hint: "Letra gorda e macia",
+    fonts: { sans: HOST, display: { family: "Bagel Fat One", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_entrega", label: "Encarte", hint: "Condensada de encarte",
+    fonts: { sans: INTER, display: { family: "Anton", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_ultimas", label: "Últimas peças", hint: "Bloco largo de aviso",
+    fonts: { sans: FIGT, display: { family: "Dela Gothic One", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_cupom", label: "Cupom", hint: "Letra redonda de embalagem",
+    fonts: { sans: JOST, display: { family: "Chango", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_valor", label: "Preço justo", hint: "Pincel firme de cartaz",
+    fonts: { sans: HOST, display: { family: "Protest Guerrilla", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
+  {
+    id: "preco_volte", label: "Volte sempre", hint: "Letra inflada de letreiro",
+    fonts: { sans: JOST, display: { family: "Modak", styles: "400", scale: 1 }, hand: { family: "Pacifico", styles: "400", scale: 0.86 }, serif: { family: "Instrument Serif", styles: "400,400i", scale: 1.2 } },
+    voices: { main: { font: "display", weight: 400 }, alt: { font: "display", weight: 400 }, accent: { font: "display", weight: 400 } },
+  },
 ];
 
 /** Combinação com que cada pacote foi desenhado, usada quando a pessoa não escolheu outra. */
-export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
+export const FAMILY_TYPE_SET: Partial<Record<StyleFamily, string>> = { preco: "preco_liquida", dia: "padaria", voz: "megafone", figura: "adesivo", metafora: "gancho", interf: "baixa", traco: "reticencia", entre: "entrelinha", ordem: "ordem", ideia: "degrau", costura: "costura", setenta: "setenta", ensaio: "gestao", tiragem: "prelo", revista: "capa", cena: "gestao", respiro: "gestao", letra: "caneta", rasgo: "faixa", mural: "baixa" };
 
 /* ---------------------------------------------------------------- fontes da marca */
 

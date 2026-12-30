@@ -1,4 +1,4 @@
-import { ideaById, ideaCover, ideaLook } from "./ideias";
+import { ideaById, ideaCover, ideaLook, ideaTexts } from "./ideias";
 import type { SlideLook } from "./canvas";
 import { cutsAndScenes } from "./cutouts";
 import { NICHE_OBJECTS } from "./nicheObjects";
@@ -358,6 +358,22 @@ const ORDEM_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_pet: { paletteId: "ord_sol", typeSet: "ordem" },
 };
 
+/** Preço Bom, para páginas soltas: os modelos prontos seguem a cor da própria história. */
+const PRECO_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
+  mesa_creator: { paletteId: "preco_uva", typeSet: "preco_liquida" },
+  mesa_contabil: { paletteId: "preco_ceu", typeSet: "preco_entrega" },
+  mesa_idiomas: { paletteId: "preco_limao", typeSet: "preco_chegada" },
+  mesa_estetica: { paletteId: "preco_chiclete", typeSet: "preco_combo" },
+  mesa_psico: { paletteId: "preco_hortela", typeSet: "preco_cupom" },
+  mesa_nutri: { paletteId: "preco_hortela", typeSet: "preco_liquida" },
+  mesa_arquitetura: { paletteId: "preco_laranja", typeSet: "preco_entrega" },
+  mesa_direito: { paletteId: "preco_ceu", typeSet: "preco_entrega" },
+  mesa_fitness: { paletteId: "preco_tomate", typeSet: "preco_ultimas" },
+  mesa_doce: { paletteId: "preco_chiclete", typeSet: "preco_volte" },
+  mesa_moda: { paletteId: "preco_uva", typeSet: "preco_chegada" },
+  mesa_pet: { paletteId: "preco_manga", typeSet: "preco_valor" },
+};
+
 /** Dia Bom, para páginas soltas: os modelos prontos seguem a cor da própria história. */
 const DIA_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
   mesa_creator: { paletteId: "dia_chiclete", typeSet: "vitrola_pop" },
@@ -471,7 +487,7 @@ const ENTRE_LOOK: Record<string, { paletteId: string; typeSet: string }> = {
 };
 
 /** Pacotes que mostram pessoa ou objeto recortado e cenas na mesma página. */
-const CUT_FAMILIES = ["letra", "rasgo", "mural", "entre", "traco", "interf", "figura", "voz", "dia"];
+const CUT_FAMILIES = ["letra", "rasgo", "mural", "entre", "traco", "interf", "figura", "voz", "dia", "preco"];
 
 /** Paleta e fontes que o nicho usa nos pacotes que mudam de cara com ele; null nos que têm cara própria. */
 export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; typeSet: string } | null {
@@ -483,6 +499,7 @@ export function nicheStyle(kit: NicheKit, family: string): { paletteId: string; 
   if (family === "respiro") return RESPIRO_LOOK[kit.paletteId] ?? RESPIRO_LOOK.mesa_creator!;
   if (family === "cena") return { paletteId: (ENSAIO_LOOK[kit.paletteId] ?? ENSAIO_LOOK.mesa_creator!).paletteId, typeSet: CENA_TYPE[kit.paletteId] ?? "galeria" };
   if (family === "revista") return REVISTA_LOOK[kit.paletteId] ?? REVISTA_LOOK.mesa_creator!;
+  if (family === "preco") return PRECO_LOOK[kit.paletteId] ?? PRECO_LOOK.mesa_creator!;
   if (family === "dia") return DIA_LOOK[kit.paletteId] ?? DIA_LOOK.mesa_creator!;
   if (family === "voz") return VOZ_LOOK[kit.paletteId] ?? VOZ_LOOK.mesa_creator!;
   if (family === "figura") return FIGURA_LOOK[kit.paletteId] ?? FIGURA_LOOK.mesa_creator!;
@@ -510,19 +527,19 @@ const hashOf = (s: string) => [...s].reduce((acc, ch) => (acc * 31 + ch.charCode
 
 /** Na Ideia em Cena a história manda: o nicho entra na frase da capa, na lista e no botão. */
 function ideaForNiche(template: StarterTemplate, spec: NonNullable<StarterTemplate["idea"]>, kit: NicheKit): StarterTemplate {
-  const idea = ideaById(spec.id);
+  const idea = ideaById(spec.id), texts = ideaTexts(idea, kit.id);
   const at = hashOf(template.id);
   let list = at;
   const blocks = template.blocks.map((block, i): StudioBlockJson => {
-    const [title, body] = idea.beats[Math.min(Math.max(0, spec.scenes[i]! - 2), idea.beats.length - 1)]!;
-    const [phrase, foot] = idea.phrases[(spec.phrase ?? 0) % idea.phrases.length]!;
+    const [title, body] = texts.beats[Math.min(Math.max(0, spec.scenes[i]! - 2), texts.beats.length - 1)]!;
+    const [phrase, foot] = texts.phrases[(spec.phrase ?? 0) % texts.phrases.length]!;
     const [head, sub] = ideaCover(idea, kit.id);
     switch (block.type) {
       case "socialCover": return { ...block, props: { ...block.props, eyebrow: "", title: head, subtitle: sub, cta: "" } };
       case "socialStep": return { ...block, props: { ...block.props, eyebrow: "", title, body, tip: "" } };
       case "socialQuote": return { ...block, props: { ...block.props, eyebrow: "", quote: phrase, author: foot } };
       case "socialBeforeAfter": {
-        const [t, wrongLabel, wrongText, rightLabel, rightText] = idea.compare;
+        const [t, wrongLabel, wrongText, rightLabel, rightText] = texts.compare;
         return { ...block, props: { ...block.props, eyebrow: "", title: t, wrongLabel, wrongText, rightLabel, rightText, note: "" } };
       }
       case "socialChecklist": {

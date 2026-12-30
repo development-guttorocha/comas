@@ -15,6 +15,7 @@ import { tracoLayouts } from "./tracoLayouts";
 import { interfLayouts } from "./interfLayouts";
 import { metaforaLayouts, propSet, type PropSet } from "./metaforaLayouts";
 import { diaLayouts } from "./diaLayouts";
+import { precoLayouts } from "./precoLayouts";
 import { vozLayouts } from "./vozLayouts";
 import { figurinhaLayouts, stickerSet, type StickerSet } from "./figurinhaLayouts";
 import { doodle } from "./doodles";
@@ -49,7 +50,7 @@ import { ASPECT_DIMENSIONS, type CompiledSlide, type StudioAspect, type StudioBl
 
 /* ---------------------------------------------------------------- tipos */
 
-export type StyleFamily = "dia" | "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
+export type StyleFamily = "preco" | "dia" | "voz" | "figura" | "metafora" | "interf" | "traco" | "entre" | "ordem" | "gente" | "dentro" | "ideia" | "letra" | "rasgo" | "mural" | "respiro" | "cena" | "revista" | "tiragem" | "ensaio" | "mesa" | "costura" | "setenta" | "colagem" | "poster" | "zine" | "duo" | "numerada" | "rosa" | "datilo" | "editorial" | "minimal" | "pop" | "jornal";
 
 export const STYLE_FAMILIES: ReadonlyArray<{
   id: StyleFamily;
@@ -57,6 +58,12 @@ export const STYLE_FAMILIES: ReadonlyArray<{
   shortLabel: string;
   description: string;
 }> = [
+  {
+    id: "preco",
+    label: "Preço Bom",
+    shortLabel: "Preço Bom",
+    description: "Varejo com cara de campanha: uma cor cheia por página, manchete curta que corre em fuga dentro de uma placa escura, produto por cima dela e etiquetas grossas para preço, prazo e condição. Título de duas a quatro palavras. No passo, o corpo pode começar com o preço no formato 'De R$ 89,90 por R$ 59,90.', que vira etiqueta. Nunca invente preço, desconto ou prazo que a pessoa não informou. Sem preço nem desconto para advocacia, saúde e contabilidade.",
+  },
   {
     id: "dia",
     label: "Dia Bom",
@@ -375,6 +382,15 @@ export type CanvasTextEl = ElBase & {
   warpAmount?: number;
   warpEdge?: number;
   warpLoose?: number;
+  /** Placa atrás da letra deformada, com a mesma forma: cor e folga (px). */
+  plate?: CanvasColor;
+  platePad?: number;
+  /** Preço de vitrine (`price.ts`): cifrão, centavos e complemento pequenos em volta do número. */
+  price?: boolean;
+  /** Risco por cima do texto, como o do preço antigo. */
+  struck?: boolean;
+  /** Espessura (px) da etiqueta: uma borda sólida embaixo da caixa, na cor `borderColor`. */
+  slab?: number;
   /**
    * Texto que segue um traço: `d` no mesmo formato do desenho livre (0–1000 na caixa), com pontos editáveis.
    * A letra encolhe quando a frase é maior que o traço; `spread` espalha a frase de uma ponta à outra.
@@ -6119,6 +6135,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   ...letraLayouts(),
   ...rasgoLayouts(),
+  ...precoLayouts(),
   ...diaLayouts(),
   ...vozLayouts(),
   ...figurinhaLayouts(),
@@ -6158,7 +6175,7 @@ export function layoutFamilyOf(layoutId: string | undefined): StyleFamily | unde
 }
 
 /** Famílias novas: desenham a própria tipografia e não seguem a fonte de título do tema da marca. */
-const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
+const OWN_TYPE_FAMILIES = new Set<StyleFamily>(["preco", "dia", "voz", "figura", "metafora", "interf", "traco", "entre", "ordem", "gente", "dentro", "ideia", "letra", "rasgo", "mural", "respiro", "cena", "revista", "tiragem", "ensaio", "mesa", "costura", "setenta", "colagem", "poster", "zine", "duo", "numerada", "rosa", "datilo"]);
 
 /**
  * Fonte usada no render. Modelos antigos trocam o serifado por sans quando o tema da marca pede
@@ -6289,7 +6306,7 @@ export function syncContent(slide: CanvasSlide): CanvasSlide {
 /* ---------------------------------------------------------------- edições que sobrevivem à troca de layout */
 
 /** Propriedades de estilo do texto que acompanham o elemento quando a página é remontada. */
-export const TEXT_STYLE_KEYS = ["font", "color", "fill", "fillAlt", "rim", "rimFlat", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose", "glow", "glowColor", "frontLine", "columns", "sketch", "mix", "swash"] as const;
+export const TEXT_STYLE_KEYS = ["font", "color", "fill", "fillAlt", "rim", "rimFlat", "variant", "letterSpacing", "italic", "upper", "markColor", "weight", "bubbleSide", "bubbleTail", "fontPicked", "webFont", "webFontStyles", "arc", "spread", "echo", "ink", "warp", "warpAmount", "warpEdge", "warpLoose", "plate", "platePad", "price", "struck", "slab", "glow", "glowColor", "frontLine", "columns", "sketch", "mix", "swash"] as const;
 /** O que a foto leva para a nova moldura (o `src` vem de `content.image`). */
 export const IMAGE_KEEP_KEYS = ["crop", "backgroundOriginalSrc", "focusX", "focusY", "zoom", "tone", "duoLight", "duoDark", "mask", "texture", "opacity", "cutline", "stampLevel", "echo"] as const;
 const GEOMETRY_KEYS = ["x", "y", "w", "h", "rotation", "flipX", "flipY"] as const;
@@ -7005,6 +7022,10 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
   { id: "texto-colunas", label: "Texto em colunas", make: a => ({ ...textEl("free", "Escreva aqui um texto mais longo. Ele se divide sozinho em duas colunas, e você escolhe quantas quer no painel do texto.", centerBox(a, 840, 260), { size: 38, weight: 500, lineHeight: 1.3, color: "contrast" }), columns: 2 }) },
   { id: "texto-contorno", label: "Texto que anda num traço", make: a => ({ ...textEl("free", "escreva aqui e arraste os pontos", centerBox(a, 820, 320), { font: "hand", size: 84, weight: 400, align: "center", lineHeight: 1, color: "contrast" }), follow: strokesD([[{ x: 20, y: 760 }, { x: 260, y: 300 }, { x: 500, y: 420 }, { x: 740, y: 680 }, { x: 980, y: 240 }]]), spread: true }) },
   { id: "letra-neon", label: "Letra neon", make: a => ({ ...textEl("free", "ACESO", centerBox(a, 760, 230), { font: "hand", size: 180, weight: 400, align: "center", lineHeight: 1.2, color: "accent" }), webFont: "Permanent Marker", webFontStyles: "400", glow: 60 }) },
+  { id: "letra-fachada", label: "Letra de fachada", make: a => ({ ...textEl("free", "abrimos hoje", centerBox(a, 820, 360), { font: "display", size: 120, weight: 400, upper: true, align: "center", lineHeight: 1, color: "background" }), webFont: "Protest Strike", webFontStyles: "400", warp: "fuga", warpAmount: 52, warpEdge: 0, plate: "primary", platePad: 40 }) },
+  { id: "preco", label: "Preço", make: a => ({ ...textEl("free", "R$ 59,90", centerBox(a, 700, 260), { size: 240, weight: 800, align: "center", lineHeight: 1, letterSpacing: -0.05, color: "primary" }), price: true }) },
+  { id: "preco-riscado", label: "Preço antigo riscado", make: a => ({ ...textEl("free", "De R$ 89,90", centerBox(a, 420, 84), { size: 48, weight: 700, align: "center", variant: "pill", fill: "primary", color: "background", lineHeight: 1 }), struck: true }) },
+  { id: "etiqueta-grossa", label: "Etiqueta com espessura", make: a => ({ ...textEl("free", "Só até sábado", centerBox(a, 460, 92), { size: 50, weight: 700, align: "center", variant: "pill", fill: "accentSoft", color: "primary", lineHeight: 1 }), borderWidth: 6, borderColor: "primary", slab: 12, rotation: -3 }) },
   { id: "letra-abraco", label: "Letra que abraça", make: a => ({ ...textEl("free", "ABRAÇO", centerBox(a, 860, 420), { font: "display", size: 180, weight: 400, align: "center", lineHeight: 1, color: "contrast" }), webFont: "Chango", webFontStyles: "400", warp: "abraco", warpAmount: 72, warpEdge: 0 }) },
   { id: "letra-adesivo", label: "Letra de adesivo", make: a => ({ ...textEl("free", "cola aqui", centerBox(a, 820, 220), { variant: "contour", font: "display", fill: "surface", color: "primary", size: 150, weight: 400, align: "center", lineHeight: 1.2 }), webFont: "Chango", webFontStyles: "400", rim: 7.5, rimFlat: true }) },
   stickerPreset("giro", "Carinha com texto girando"),
@@ -7314,7 +7335,7 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; category: AddCategoryId; l
     id: "destaques",
     category: "etiquetas",
     label: "Etiquetas e tarjas",
-    presets: ["pilula", "tarja", "etiqueta", "grifo", "etiqueta-colchete", "palavras-etiqueta", "frase-etiquetas", "etiqueta-bordada", "patch-oval", "patch-tag", "tag", "faixa-arroba"],
+    presets: ["pilula", "tarja", "etiqueta", "grifo", "etiqueta-colchete", "palavras-etiqueta", "frase-etiquetas", "etiqueta-bordada", "patch-oval", "patch-tag", "tag", "faixa-arroba", "preco", "preco-riscado", "etiqueta-grossa"],
   },
   {
     id: "baloes",
@@ -7344,7 +7365,7 @@ export const ELEMENT_DOCK_GROUPS: Array<{ id: string; category: AddCategoryId; l
     id: "letras",
     category: "letras",
     label: "Letras com efeito",
-    presets: ["manchete-condensada", "letra-adesivo", "letra-arco", "letra-onda", "letra-bojo", "letra-bandeira", "letra-funil", "letra-perspectiva", "letra-contorno", "adesivo-duplo", "letra-rasgada", "letra-espinho", "letra-gasta", "letra-desfocada", "letras-recorte", "micangas", "micangas-3d", "letra-neon", "letra-abraco"],
+    presets: ["manchete-condensada", "letra-adesivo", "letra-arco", "letra-onda", "letra-bojo", "letra-bandeira", "letra-funil", "letra-perspectiva", "letra-contorno", "adesivo-duplo", "letra-rasgada", "letra-espinho", "letra-gasta", "letra-desfocada", "letras-recorte", "micangas", "micangas-3d", "letra-neon", "letra-abraco", "letra-fachada"],
   },
   {
     id: "letras-mao",
