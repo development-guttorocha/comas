@@ -2010,6 +2010,7 @@
 .textPanel { display: grid; gap: 12px; min-width: 0; }
 .textPanel .iconBtn { width: 30px; height: 30px; }
 .textRow.nowrap { gap: 6px; }
+.weightNote { margin-top: -2px; font-size: 12px; line-height: 1.35; color: #57534e; }
 /* No trilho que rola, o cabeçalho cola no topo sem deixar texto aparecer por cima dele. */
 .inspectorRail:has(.textPanelHead) { padding-top: 0; }
 .inspectorRail .textPanelHead { top: 0; margin-top: 0; }

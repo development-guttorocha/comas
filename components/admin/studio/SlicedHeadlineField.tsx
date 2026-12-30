@@ -59,6 +59,7 @@ export function SlicedHeadlineField({
       <textarea
         ref={fieldRef}
         className={styles.textarea}
+        style={{ minHeight: 64 }}
         rows={2}
         value={draft}
         onFocus={() => {

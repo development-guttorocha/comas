@@ -157,7 +157,7 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter, secti
                 aria-label="Peso da letra"
                 value={singleWeight ? weights[0] : nearestWeight(weights, el.weight || 400)}
                 disabled={singleWeight}
-                title={singleWeight ? "Esta fonte só tem um peso. Para destacar uma palavra, use o negrito ou o grifo na palavra." : undefined}
+                aria-describedby={singleWeight ? `peso-unico-${el.id}` : undefined}
                 onChange={e => patch({ weight: Number(e.currentTarget.value) })}
               >
                 {WEIGHTS.filter(w => weights.includes(w.id)).map(w => (
@@ -166,6 +166,9 @@ export function TextStyleInspector({ el, palette, patch, letter, onLetter, secti
                 {weights.filter(w => !WEIGHTS.some(x => x.id === w)).map(w => <option key={w} value={w}>{w}</option>)}
               </select>
             </div>
+            {singleWeight ? (
+              <span id={`peso-unico-${el.id}`} className={st.weightNote}>Peso único: destaque com negrito ou grifo.</span>
+            ) : null}
           </div>
         )}
 
