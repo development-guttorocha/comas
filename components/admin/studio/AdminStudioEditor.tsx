@@ -95,6 +95,8 @@ import CanvasSlideView, { type TextSelectionRange } from "@/components/social/Ca
 import AdminShell from "../AdminShell";
 import BusyOverlay from "../BusyOverlay";
 import { api, Toast, useToast } from "../client";
+import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
+import { googleSyncTrashWarning } from "./googleSyncFeedback";
 import CreatorFeedbackDialog from "../CreatorFeedbackDialog";
 import { CropProvider, useCropper } from "../CropDialog";
 import { TextStyleInspector } from "./inspector/TextStyleInspector";
@@ -1916,8 +1918,9 @@ function StudioInner({
       if (dirty && !(await save(undefined, true))) {
         throw new Error("Não foi possível salvar suas alterações antes de mover o post para a lixeira.");
       }
-      await api(`/api/social/posts?id=${encodeURIComponent(post.id)}`, { method: "DELETE" });
-      router.replace("/admin/estudio/lixeira");
+      const data = await api<{ googleSync?: GoogleCalendarSyncResult }>(`/api/social/posts?id=${encodeURIComponent(post.id)}`, { method: "DELETE" });
+      const warning = googleSyncTrashWarning(data.googleSync, "trash");
+      router.replace(warning ? "/admin/estudio/lixeira?googleSync=error" : "/admin/estudio/lixeira");
     } catch (err) {
       show(err);
       setBusyLabel("");
@@ -3990,15 +3993,18 @@ function StudioInner({
         aspect={aspect}
         onExportBlobs={exportSlideBlobs}
         onScheduled={(plannedDate, result) => {
-          if (result?.mode === "now") {
-            show(
-              result.status === "published"
+          const baseMessage = result?.mode === "now"
+            ? (result.status === "published"
                 ? "Post publicado no Instagram!"
-                : "Publicação enviada! O Instagram está concluindo o post em instantes.",
-              "good",
-            );
+                : "Publicação enviada! O Instagram está concluindo o post em instantes.")
+            : `Post agendado no Instagram para ${plannedDate}!`;
+
+          if (result?.googleSync?.status === "error") {
+            show(`${baseMessage} Porém, não sincronizou no Google Calendar: ${result.googleSync.message}`, "bad");
+          } else if (result?.googleSync?.status === "synced") {
+            show(`${baseMessage.replace(/!$/, "")} e espelhado no Google Calendar!`, "good");
           } else {
-            show(`Post agendado no Instagram para ${plannedDate}!`, "good");
+            show(baseMessage, "good");
           }
         }}
         onClose={() => setZernioOpen(false)}

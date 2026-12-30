@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CloseIcon, SparkIcon } from "../icons";
 import { ASPECT_DIMENSIONS, canScheduleAspect, type StudioAspect } from "@/lib/social/studioTypes";
+import type { GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
 import { MAX_FORM_BYTES } from "@/lib/social/zernio/contracts";
 import { formatPayloadTooLargeError, totalBlobBytes } from "@/lib/social/zernio/payload";
 import styles from "../admin.module.css";
@@ -23,6 +24,7 @@ export type ZernioPublishResult = {
   plannedDate: string;
   status?: string;
   platformPostUrl?: string;
+  googleSync?: GoogleCalendarSyncResult;
 };
 
 type ScheduleApiResponse = {
@@ -219,17 +221,20 @@ export default function ZernioScheduleDialog({
 
       attemptRef.current = null;
       const plannedDate = immediate ? formatLocalDate(new Date()) : scheduledLocal.slice(0, 10);
-      await fetch("/api/social/calendar", {
+      const calendarPayload = await fetch("/api/social/calendar", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: postId, plannedDate }),
-      }).catch(() => {});
+      })
+        .then(r => (r.ok ? r.json().catch(() => null) : null))
+        .catch(() => null) as { googleSync?: GoogleCalendarSyncResult } | null;
 
       const publishResult: ZernioPublishResult = {
         mode,
         plannedDate,
         status: data?.status,
         platformPostUrl: typeof data?.platformPostUrl === "string" ? data.platformPostUrl : undefined,
+        googleSync: calendarPayload?.googleSync,
       };
       onScheduled(plannedDate, publishResult);
       if (immediate && publishResult.platformPostUrl) {

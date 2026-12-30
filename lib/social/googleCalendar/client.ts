@@ -112,15 +112,51 @@ export async function listCalendarEvents(
   return { events };
 }
 
+/** Find an existing active Google Calendar event previously mirrored for this izibizi post. */
+export async function findCalendarEventByPostId(
+  accessToken: string,
+  calendarId: string,
+  postId: string,
+): Promise<{ eventId: string | null; scopeMissing?: boolean; calendarMissing?: boolean }> {
+  const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`);
+  url.searchParams.set("privateExtendedProperty", `comasPostId=${postId}`);
+  url.searchParams.set("showDeleted", "false");
+  url.searchParams.set("maxResults", "10");
+
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => { throw new GoogleTokenError("unavailable"); });
+
+  if (response.status === 403) return { eventId: null, scopeMissing: true };
+  if (response.status === 404) return { eventId: null, calendarMissing: true };
+  if (!response.ok) {
+    throw new GoogleTokenError(response.status === 401 ? "invalid" : "unavailable");
+  }
+  const data = (await response.json()) as { items?: GoogleEventItem[] };
+  for (const item of Array.isArray(data.items) ? data.items : []) {
+    if (item.status === "cancelled" || typeof item.id !== "string" || !item.id) continue;
+    if (item.extendedProperties?.private?.comasPostId === postId) {
+      return { eventId: item.id };
+    }
+  }
+  return { eventId: null };
+}
+
 /** G02: Push or update a izibizi editorial post as an all-day event on Google Calendar. */
 export async function upsertCalendarEvent(
   accessToken: string,
   calendarId: string,
-  input: { eventId?: string | null; postId: string; title: string; date: string; formatLabel?: string },
-): Promise<{ eventId: string; scopeMissing?: boolean }> {
+  input: { eventId?: string | null; postId: string; title: string; date: string; formatLabel?: string; editUrl?: string },
+): Promise<{ eventId: string; scopeMissing?: boolean; calendarMissing?: boolean }> {
+  const description = input.editUrl
+    ? `Planejado no Estúdio izibizi (${input.formatLabel || "Post"}). Abrir/editar: ${input.editUrl}`
+    : `Planejado no Estúdio izibizi (${input.formatLabel || "Post"}).`;
   const payload = {
+    status: "confirmed",
     summary: `[izibizi] ${input.title || "Post editorial"}`,
-    description: `Planejado no Estúdio izibizi (${input.formatLabel || "Post"}). ID: ${input.postId}`,
+    description,
     start: { date: input.date },
     end: { date: nextCalendarDay(input.date) },
     extendedProperties: {
@@ -146,9 +182,12 @@ export async function upsertCalendarEvent(
   }).catch(() => { throw new GoogleTokenError("unavailable"); });
 
   if (response.status === 403) return { eventId: "", scopeMissing: true };
-  if (response.status === 404 && input.eventId) {
+  if ((response.status === 404 || response.status === 410) && input.eventId) {
     // Event was deleted externally in Google Calendar; recreate it cleanly.
     return upsertCalendarEvent(accessToken, calendarId, { ...input, eventId: null });
+  }
+  if (response.status === 404 && !input.eventId) {
+    return { eventId: "", calendarMissing: true };
   }
   if (!response.ok) {
     throw new GoogleTokenError(response.status === 401 ? "invalid" : "unavailable");

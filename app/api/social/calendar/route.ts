@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sameOrigin } from "@/lib/translations/auth";
+import { getSocialSession } from "@/lib/social/auth";
 import { sessionWorkspaceId } from "@/lib/workspaces/request";
-import { calendarToday, isCalendarDate } from "@/lib/social/calendar";
+import { CALENDAR_FORMAT_LABELS, calendarToday, isCalendarDate } from "@/lib/social/calendar";
+import { studioPostUrl, syncPostToGoogleCalendar, type GoogleCalendarSyncResult } from "@/lib/social/googleCalendar/sync";
 import { listCalendarPosts, setSocialPostPlannedDate } from "@/lib/social/store";
 
 const headers = { "Cache-Control": "no-store" };
@@ -23,7 +25,8 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   if (!sameOrigin(request)) return error("Origem inválida.", 403);
-  const ws = await sessionWorkspaceId();
+  const session = await getSocialSession();
+  const ws = session.authenticated && session.workspace ? session.workspace.id : null;
   if (!ws) return error("Não autorizado.", 401);
 
   const body = await request.json().catch(() => null);
@@ -36,7 +39,21 @@ export async function PATCH(request: NextRequest) {
   try {
     const post = await setSocialPostPlannedDate(ws, id, plannedDate);
     if (!post) return error("Este post não está disponível no calendário.", 404);
-    return NextResponse.json({ post }, { headers });
+
+    let googleSync: GoogleCalendarSyncResult = { status: "skipped", reason: "disconnected" };
+    if (session.email) {
+      googleSync = await syncPostToGoogleCalendar({
+        workspaceId: ws,
+        ownerEmail: session.email,
+        postId: post.id,
+        title: post.title,
+        plannedDate: post.plannedDate,
+        formatLabel: CALENDAR_FORMAT_LABELS[post.format],
+        studioUrl: studioPostUrl(post.id, new URL(request.url).origin, post.format),
+      });
+    }
+
+    return NextResponse.json({ post, googleSync }, { headers });
   } catch {
     return error("Não foi possível salvar a data. Tente novamente.", 503);
   }
